@@ -21,6 +21,7 @@ import sys
 from pathlib import Path
 
 from authz_role import AuthzConcept, decisions
+from entry_guard import ArchiveConcept, unguarded_extractions
 from file_read import FileReadConcept, unguarded_reads
 from object_loader import LoaderConcept, untrusted_loads
 from route_sink import Concept, reach_in_tree
@@ -160,7 +161,24 @@ AUTHZ_CONCEPTS: tuple[AuthzConcept, ...] = (
 )
 
 
+#: The archive concepts, answered by their own predicate. A concept here is about entries an archive supplies, which
+#: never appear in the source, so nothing is followed: what is asked is whether a containment check gates the extraction.
+ARCHIVE_CONCEPTS: tuple[ArchiveConcept, ...] = (
+    ArchiveConcept(
+        id="fc.python.archive-extract-entry-paths",
+        weakness_id="WK-045",
+        sink_calls=frozenset({"extract", "extractall"}),
+        listing_calls=frozenset({"namelist", "infolist", "getnames", "getmembers"}),
+        all_entries_sinks=frozenset({"extractall"}),
+        normalisers=frozenset({"realpath", "os.path.realpath", "abspath", "os.path.abspath", "resolve", "normpath",
+                               "os.path.normpath"}),
+        containment_checks=frozenset({"commonpath", "os.path.commonpath", "is_relative_to"}),
+    ),
+)
+
+
 def scan(src: Path, concepts: tuple[Concept, ...] = CONCEPTS,
+         archive_concepts: tuple[ArchiveConcept, ...] = ARCHIVE_CONCEPTS,
          upload_concepts: tuple[UploadConcept, ...] = UPLOAD_CONCEPTS,
          file_read_concepts: tuple[FileReadConcept, ...] = FILE_READ_CONCEPTS,
          loader_concepts: tuple[LoaderConcept, ...] = OBJECT_LOADER_CONCEPTS,
@@ -199,6 +217,10 @@ def scan(src: Path, concepts: tuple[Concept, ...] = CONCEPTS,
             loads = untrusted_loads(tree, loader_concept, filename=rel.as_posix())
             results += [{"check_id": loader_concept.id, "path": rel.as_posix(), "start": r.line, "end": r.line,
                          "function": r.function} for r in loads]
+        for archive_concept in archive_concepts:
+            extractions = unguarded_extractions(tree, archive_concept, filename=rel.as_posix())
+            results += [{"check_id": archive_concept.id, "path": rel.as_posix(), "start": r.line, "end": r.line,
+                         "function": r.function} for r in extractions]
         for authz_concept in authz_concepts:
             decided = decisions(tree, authz_concept, filename=rel.as_posix())
             results += [{"check_id": authz_concept.id, "path": rel.as_posix(), "start": r.line, "end": r.line,
