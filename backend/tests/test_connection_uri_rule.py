@@ -11,7 +11,6 @@ import subprocess
 import tomllib
 
 import pytest
-
 from tests.conftest import TOOL_ROOT
 from tests.tool_requirements import tool_reason
 
