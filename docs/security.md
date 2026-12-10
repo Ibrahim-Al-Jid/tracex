@@ -159,14 +159,14 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 40 concepts, 68 capabilities, 20 supported capabilities.
-- 68 checks over 40 weaknesses, using 7 tools.
-- Support states: implemented 48, supported 20.
-- Languages: any 8, dockerfile 5, javascript 7, json 7, python 21, terraform 5, text 8, toml 3, typescript 7, yaml 6.
-- Ecosystems: cargo 1, go 1, maven 1, npm 6, pnpm 1, pypi 6, yarn 1, and 51 not tied to one ecosystem.
-- Tools: dockerfile-checks 2, flow-checks 13, gitleaks 8, internal-checks 10, osv-scanner 8, semgrep 15, trivy 12.
+- 48 concepts, 76 capabilities, 20 supported capabilities.
+- 76 checks over 48 weaknesses, using 7 tools.
+- Support states: implemented 56, supported 20.
+- Languages: any 8, dockerfile 5, javascript 7, json 7, python 29, terraform 5, text 8, toml 3, typescript 7, yaml 6.
+- Ecosystems: cargo 1, go 1, maven 1, npm 6, pnpm 1, pypi 6, yarn 1, and 59 not tied to one ecosystem.
+- Tools: dockerfile-checks 2, flow-checks 13, gitleaks 8, internal-checks 10, osv-scanner 8, semgrep 23, trivy 12.
 - Re-proved against a scan record, with a positive, a clean, a fixed and a near-miss fixture: CAP-WK-001-express-session, CAP-WK-002-pypi-lockfile, CAP-WK-014-django-cookie-httponly, CAP-WK-014-flask-cookie-httponly, CAP-WK-015-django-debug, CAP-WK-015-flask-debug, CAP-WK-016-cors-any-origin-credentials, CAP-WK-017-npm-non-registry-dependency, CAP-WK-025-aws-access-token, CAP-WK-027-kubernetes-use-specific-tags, CAP-WK-033-kubernetes-no-mounted-hostpath, CAP-WK-033-kubernetes-no-privileged-containers, CAP-WK-034-kubernetes-no-auto-mount-service-token, CAP-WK-035-gcp-api-key, CAP-WK-036-github-fine-grained-pat, CAP-WK-036-github-pat, CAP-WK-036-gitlab-pat, CAP-WK-037-private-key, CAP-WK-038-connection-uri-password, CAP-WK-039-aws-s3-block-public-acls.
-- Taxonomies, read from catalog/taxonomies/: 44 CWEs named, 11 of 40 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
+- Taxonomies, read from catalog/taxonomies/: 44 CWEs named, 15 of 48 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
 
 ### Checks
 
@@ -240,6 +240,14 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-051-authz-from-client-role | WK-051 | CWE-863 (#17) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-052-request-url-outbound | WK-052 | CWE-918 (#22) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-053-csrf-exempt-route | WK-053 | CWE-352 (#3) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-054-session-cookie-samesite-none | WK-054 | CWE-352 (#3) | python | django, flask | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-055-django-secret-key-literal | WK-055 | CWE-321 | python | django | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-056-allowed-hosts-wildcard | WK-056 | CWE-20 (#18) | python | django | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-057-transport-security-off | WK-057 | CWE-319 | python | django | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-058-password-hasher-md5-or-sha1 | WK-058 | CWE-522 | python | django | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-059-password-validation-off | WK-059 | CWE-522 | python | django | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-060-drf-view-drops-authentication | WK-060 | CWE-306 (#21) | python | django, django-rest-framework | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-061-authentication-middleware-missing | WK-061 | CWE-306 (#21) | python | django | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 
 ### Limitations
 
@@ -673,6 +681,58 @@ One entry per check, as its record states it. A limitation is what the check can
 - A route is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route), or by carrying the exemption itself, which is the only marker a Django view has. A view registered by a router object, a URL table or a DRF @api_view is not read, so an exemption on one is not reported.
 - A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
 - The fixtures, one at a time: positive/app.py switches the protection on with csrf = CSRFProtect(app) and exempts a POST route through that handle, and reports; fixed/app.py is the same module with the exemption decorator removed and nothing else changed, and reports nothing; clean/app.py never switches the protection on and exempts nothing, and reports nothing; near_miss/read_only.py exempts a route that accepts no state-changing method, and reports nothing; near_miss/disabled_globally.py exempts a state-changing route in a file that switches the protection off, and reports nothing; near_miss/split_configuration.py exempts a state-changing route in a file that never mentions the protection, which is the split-configuration false negative stated above, and reports nothing.
+
+#### CAP-WK-054-session-cookie-samesite-none
+
+- SESSION_COOKIE_SAMESITE is read as an explicit None in a settings-shaped Python file, and in the two Flask forms an app usually writes: app.config["SESSION_COOKIE_SAMESITE"] = None and app.config.update(SESSION_COOKIE_SAMESITE=None). A value computed at runtime, read from the environment, assembled in another module, or set through app.config.from_object or a config class is not read, and a project that sets the attribute to None in a module the scan does not see is not reported.
+- Django defaults the setting to "Lax" and Flask leaves it unset, so the absent setting is not a finding and the near-miss tree is a settings module that never mentions it.
+- Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so.
+
+#### CAP-WK-055-django-secret-key-literal
+
+- SECRET_KEY is read as a string literal, as os.environ.get or os.getenv with a string literal default, as django-environ env("SECRET_KEY", default="..."), and as a read with no default followed by `or "<literal>"`. A key assembled from parts, a key read from a settings include chain, and a key taken from a variable are not evaluated.
+- An empty literal, SECRET_KEY = "", is reported: an empty constant is still a constant.
+- This is not WK-025: the concept is the assignment that makes the key a constant, not a secret found anywhere in the tree, so a key file outside the settings module is neither reported nor read.
+- The fixtures carry one invented placeholder string and nothing that resembles a working key; the record says so because a fixture for this concept has to hold something in the key position.
+- Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so.
+
+#### CAP-WK-056-allowed-hosts-wildcard
+
+- ALLOWED_HOSTS is read as a list literal that holds "*", as a literal list concatenated with a literal list holding "*" in either order, as += with a literal list holding "*", and as os.environ.get or os.getenv with "*" as the default. A list built by concatenating two variables, a value read from a settings include chain, and a wildcard assembled at runtime are not evaluated.
+- The documented subdomain form ".example.com" matches every subdomain of one domain and is deliberately not reported: it is not a wildcard. A bare "*" inside a string that is not a list element, such as a comment, is not read.
+- Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so.
+
+#### CAP-WK-057-transport-security-off
+
+- The rule reads each file on its own. SECURE_HSTS_SECONDS = 0 and SECURE_SSL_REDIRECT = False are reported where they are written, and the include chain is not resolved, so a base module that sets 0 and a later module that turns the value back on is reported at the base module. The pair in positive/settings/override_back_on_base.py with positive/settings/override_back_on_production.py is a known false positive, recorded here and nowhere else: this check is implemented, so it carries no proof_scan record, and this limitation and that labelled fixture pair are the only record of it.
+- A value computed at runtime, a value read from the environment, and a value assembled in a module the scan does not see are not evaluated. A commented-out assignment is not read, and neither is a value set through a dictionary update.
+- Dev and test settings modules that set SECURE_HSTS_SECONDS = 0 on purpose, so that a local browser is not pinned to HSTS, are reported like any other module. The rule cannot tell a local settings module from a deployed one, and the finding says which file it read.
+
+#### CAP-WK-058-password-hasher-md5-or-sha1
+
+- PASSWORD_HASHERS is read as a list literal whose first entry is a quoted dotted path, in single or double quotes, whether the list holds one entry or more. A list assembled by concatenation, a list read from the environment, a tuple, and a hasher named by a variable are not evaluated.
+- Only the first entry decides the finding, because that is the hasher Django uses for new passwords. A weak hasher later in the list is not reported and is the near-miss tree, and a list that holds only a weak hasher is reported, because that entry is also the first.
+- Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so.
+
+#### CAP-WK-059-password-validation-off
+
+- AUTH_PASSWORD_VALIDATORS is read as an empty list literal. A list emptied at runtime, a list built from a constant defined elsewhere, and a project that assigns the setting to a variable are not evaluated.
+- A list holding one weak validator is not reported and is the near-miss tree: the concept is that no validation runs, not that the validation is thin.
+- Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so.
+
+#### CAP-WK-060-drf-view-drops-authentication
+
+- authentication_classes = [] is read as an empty list literal inside a class whose own base list names one of the Django REST Framework view bases the rule lists: APIView, GenericAPIView, ViewSet, GenericViewSet, ModelViewSet, ReadOnlyModelViewSet, ListAPIView, CreateAPIView, RetrieveAPIView, UpdateAPIView, DestroyAPIView, ListCreateAPIView, RetrieveUpdateAPIView, RetrieveUpdateDestroyAPIView. The base is read in the first or the last position of the base list, so a class with three or more bases that puts the view base in the middle is not read.
+- A view that inherits the attribute from a project base class is not reported, because that base is not read; the clean tree holds a plain class with the same attribute to show the rule does not fire outside a view class.
+- A list emptied at runtime, an empty list handed in through a mixin or a base class, and a subclass that overrides the attribute in another module are not evaluated.
+- permission_classes = [AllowAny] with the default authentication in place is a different concept and is the near-miss tree; it is not reported here.
+
+#### CAP-WK-061-authentication-middleware-missing
+
+- MIDDLEWARE is read as a list literal and the list is searched as text, so a comment inside the list that names AuthenticationMiddleware silences a finding, and a comment that names SessionMiddleware with no real entry creates one. The two shapes are disclosed rather than matched apart: the rule cannot tell a quoted entry from a quoted word in a comment. A list built by concatenation, extended in another module, or assembled at runtime is not evaluated.
+- A subclass of AuthenticationMiddleware is recognised by its name, so a project that lists accounts.middleware.CustomAuthenticationMiddleware is not reported, which is the near-miss tree. A subclass whose own name does not end in AuthenticationMiddleware is reported as missing, because the rule reads the dotted strings and cannot follow the class.
+- A project that lists no session middleware at all is not reported and is the clean tree: without the session middleware the concept does not apply.
+- Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so.
 
 <!-- /generated: coverage-matrix -->
 

@@ -1,0 +1,41 @@
+{
+  "id": "CAP-WK-061-authentication-middleware-missing",
+  "version": "1",
+  "weakness_id": "WK-061",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [
+    "django"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-061-authentication-middleware-missing.yml": "sha256:cc893397289b16016680081db7a5696b33e874b75448279af8b5601b02dffcf2"
+  },
+  "rule_id": "tracex.wk-061.authentication-middleware-missing",
+  "applicability": {
+    "requires_any_path_matching": [
+      "settings.py",
+      "settings_*.py",
+      "settings/*.py",
+      "settings/**/*.py"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean",
+    "near_miss": "fixtures/near_miss",
+    "fixed": "fixtures/fixed"
+  },
+  "limitations": [
+    "MIDDLEWARE is read as a list literal and the list is searched as text, so a comment inside the list that names AuthenticationMiddleware silences a finding, and a comment that names SessionMiddleware with no real entry creates one. The two shapes are disclosed rather than matched apart: the rule cannot tell a quoted entry from a quoted word in a comment. A list built by concatenation, extended in another module, or assembled at runtime is not evaluated.",
+    "A subclass of AuthenticationMiddleware is recognised by its name, so a project that lists accounts.middleware.CustomAuthenticationMiddleware is not reported, which is the near-miss tree. A subclass whose own name does not end in AuthenticationMiddleware is reported as missing, because the rule reads the dotted strings and cannot follow the class.",
+    "A project that lists no session middleware at all is not reported and is the clean tree: without the session middleware the concept does not apply.",
+    "Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so."
+  ]
+}

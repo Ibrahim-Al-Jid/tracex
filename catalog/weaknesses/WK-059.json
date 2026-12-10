@@ -1,0 +1,26 @@
+{
+  "id": "WK-059",
+  "name": "Password validation turned off",
+  "cwe": [
+    "CWE-522"
+  ],
+  "family": "configuration",
+  "description": "AUTH_PASSWORD_VALIDATORS is an empty list, so Django accepts any password a user chooses and the project's registration and password-change forms enforce nothing.",
+  "evidence_predicates": [
+    "a reviewed rule matched an AUTH_PASSWORD_VALIDATORS assignment whose value is an empty list",
+    "the finding names the settings file and the line the assignment starts on"
+  ],
+  "rule_refs": [
+    "tracex.wk-059.password-validation-off"
+  ],
+  "capability_refs": [
+    "CAP-WK-059-password-validation-off"
+  ],
+  "remediation": "Configure the validators the project needs. MinimumLengthValidator, CommonPasswordValidator, NumericPasswordValidator and UserAttributeSimilarityValidator are the four Django ships configured in a new project.",
+  "limitations": [
+    "AUTH_PASSWORD_VALIDATORS is read as an empty list literal. A list emptied at runtime, a list built from a constant defined elsewhere, and a project that assigns the setting to a variable are not evaluated.",
+    "A list holding one weak validator is not reported and is the near-miss tree: the concept is that no validation runs, not that the validation is thin.",
+    "Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so."
+  ],
+  "source_version": "python-config-1"
+}

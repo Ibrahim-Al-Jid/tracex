@@ -1,0 +1,183 @@
+# TraceX-authored rule. One concept, one rule file: the check folder that holds it is its manifest.
+rules:
+  - id: tracex.wk-060.drf-view-drops-authentication
+    languages: [python]
+    severity: WARNING
+    message: >-
+      A Django REST Framework view class sets authentication_classes to an empty list, so it runs with no authentication. permission_classes = [AllowAny] with the default authentication in place is a different concept and is not reported.
+    metadata:
+      weakness_id: WK-060
+      cwe: ["CWE-306"]
+      rule_pack: configuration
+      rule_version: "1"
+    patterns:
+      - pattern: authentication_classes = []
+      - pattern-either:
+          - patterns:
+              - pattern-inside: |
+                  class $C(APIView):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(APIView, ...):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(..., APIView):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(GenericAPIView):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(GenericAPIView, ...):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(..., GenericAPIView):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(ViewSet):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(ViewSet, ...):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(..., ViewSet):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(GenericViewSet):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(GenericViewSet, ...):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(..., GenericViewSet):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(ModelViewSet):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(ModelViewSet, ...):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(..., ModelViewSet):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(ReadOnlyModelViewSet):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(ReadOnlyModelViewSet, ...):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(..., ReadOnlyModelViewSet):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(ListAPIView):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(ListAPIView, ...):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(..., ListAPIView):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(CreateAPIView):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(CreateAPIView, ...):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(..., CreateAPIView):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(RetrieveAPIView):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(RetrieveAPIView, ...):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(..., RetrieveAPIView):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(UpdateAPIView):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(UpdateAPIView, ...):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(..., UpdateAPIView):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(DestroyAPIView):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(DestroyAPIView, ...):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(..., DestroyAPIView):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(ListCreateAPIView):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(ListCreateAPIView, ...):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(..., ListCreateAPIView):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(RetrieveUpdateAPIView):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(RetrieveUpdateAPIView, ...):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(..., RetrieveUpdateAPIView):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(RetrieveUpdateDestroyAPIView):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(RetrieveUpdateDestroyAPIView, ...):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  class $C(..., RetrieveUpdateDestroyAPIView):
+                      ...

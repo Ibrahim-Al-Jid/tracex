@@ -1,0 +1,40 @@
+{
+  "id": "CAP-WK-059-password-validation-off",
+  "version": "1",
+  "weakness_id": "WK-059",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [
+    "django"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-059-password-validation-off.yml": "sha256:49ce9dbd6c3ceb407ca001472cebbb85258d457d8cc2946d8e628006e1b4a7bb"
+  },
+  "rule_id": "tracex.wk-059.password-validation-off",
+  "applicability": {
+    "requires_any_path_matching": [
+      "settings.py",
+      "settings_*.py",
+      "settings/*.py",
+      "settings/**/*.py"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean",
+    "near_miss": "fixtures/near_miss",
+    "fixed": "fixtures/fixed"
+  },
+  "limitations": [
+    "AUTH_PASSWORD_VALIDATORS is read as an empty list literal. A list emptied at runtime, a list built from a constant defined elsewhere, and a project that assigns the setting to a variable are not evaluated.",
+    "A list holding one weak validator is not reported and is the near-miss tree: the concept is that no validation runs, not that the validation is thin.",
+    "Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so."
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "id": "WK-060",
+  "name": "A view that drops authentication",
+  "cwe": [
+    "CWE-306"
+  ],
+  "family": "configuration",
+  "description": "A Django REST framework APIView or ViewSet subclass sets authentication_classes to an empty list, so the view runs with no authentication at all and every request is anonymous unless the view checks a permission class itself.",
+  "evidence_predicates": [
+    "a reviewed rule matched an authentication_classes = [] class attribute in a Python source file",
+    "the finding names the file and the line the assignment is on"
+  ],
+  "rule_refs": [
+    "tracex.wk-060.drf-view-drops-authentication"
+  ],
+  "capability_refs": [
+    "CAP-WK-060-drf-view-drops-authentication"
+  ],
+  "remediation": "Leave authentication_classes unset so the project's DEFAULT_AUTHENTICATION_CLASSES apply, and express what a view allows with permission_classes. A view that must be public belongs in a permission class, not in an empty authentication list.",
+  "limitations": [
+    "authentication_classes = [] is read as an empty list literal inside a class whose own base list names one of the Django REST Framework view bases the rule lists: APIView, GenericAPIView, ViewSet, GenericViewSet, ModelViewSet, ReadOnlyModelViewSet, ListAPIView, CreateAPIView, RetrieveAPIView, UpdateAPIView, DestroyAPIView, ListCreateAPIView, RetrieveUpdateAPIView, RetrieveUpdateDestroyAPIView. The base is read in the first or the last position of the base list, so a class with three or more bases that puts the view base in the middle is not read.",
+    "A view that inherits the attribute from a project base class is not reported, because that base is not read; the clean tree holds a plain class with the same attribute to show the rule does not fire outside a view class.",
+    "A list emptied at runtime, an empty list handed in through a mixin or a base class, and a subclass that overrides the attribute in another module are not evaluated.",
+    "permission_classes = [AllowAny] with the default authentication in place is a different concept and is the near-miss tree; it is not reported here."
+  ],
+  "source_version": "python-config-1"
+}

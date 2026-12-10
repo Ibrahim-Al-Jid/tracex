@@ -1,0 +1,40 @@
+{
+  "id": "CAP-WK-056-allowed-hosts-wildcard",
+  "version": "1",
+  "weakness_id": "WK-056",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [
+    "django"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-056-allowed-hosts-wildcard.yml": "sha256:55cfc6904906480de024aa37c9e86ef8ce9daf346f01d72f557ef90c1df4918c"
+  },
+  "rule_id": "tracex.wk-056.allowed-hosts-wildcard",
+  "applicability": {
+    "requires_any_path_matching": [
+      "settings.py",
+      "settings_*.py",
+      "settings/*.py",
+      "settings/**/*.py"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean",
+    "near_miss": "fixtures/near_miss",
+    "fixed": "fixtures/fixed"
+  },
+  "limitations": [
+    "ALLOWED_HOSTS is read as a list literal that holds \"*\", as a literal list concatenated with a literal list holding \"*\" in either order, as += with a literal list holding \"*\", and as os.environ.get or os.getenv with \"*\" as the default. A list built by concatenating two variables, a value read from a settings include chain, and a wildcard assembled at runtime are not evaluated.",
+    "The documented subdomain form \".example.com\" matches every subdomain of one domain and is deliberately not reported: it is not a wildcard. A bare \"*\" inside a string that is not a list element, such as a comment, is not read.",
+    "Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so."
+  ]
+}

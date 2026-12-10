@@ -1,0 +1,28 @@
+{
+  "id": "WK-055",
+  "name": "Django SECRET_KEY falls back to a literal",
+  "cwe": [
+    "CWE-321"
+  ],
+  "family": "configuration",
+  "description": "SECRET_KEY is assigned a literal string, or os.environ.get is given a literal default, so the key that signs sessions and password-reset tokens is a constant in the source and every deployment of the code shares it.",
+  "evidence_predicates": [
+    "a reviewed rule matched a SECRET_KEY assignment whose value is a string literal, or os.environ.get / os.getenv with a string literal default",
+    "the finding names the settings file and the line the assignment starts on"
+  ],
+  "rule_refs": [
+    "tracex.wk-055.django-secret-key-literal"
+  ],
+  "capability_refs": [
+    "CAP-WK-055-django-secret-key-literal"
+  ],
+  "remediation": "Read the key from the environment with no default and fail at start-up when it is missing, or read it from a file the deployment mounts. Never keep a working key in the repository.",
+  "limitations": [
+    "SECRET_KEY is read as a string literal, as os.environ.get or os.getenv with a string literal default, as django-environ env(\"SECRET_KEY\", default=\"...\"), and as a read with no default followed by `or \"<literal>\"`. A key assembled from parts, a key read from a settings include chain, and a key taken from a variable are not evaluated.",
+    "An empty literal, SECRET_KEY = \"\", is reported: an empty constant is still a constant.",
+    "This is not WK-025: the concept is the assignment that makes the key a constant, not a secret found anywhere in the tree, so a key file outside the settings module is neither reported nor read.",
+    "The fixtures carry one invented placeholder string and nothing that resembles a working key; the record says so because a fixture for this concept has to hold something in the key position.",
+    "Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so."
+  ],
+  "source_version": "python-config-1"
+}

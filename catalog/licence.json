@@ -421,6 +421,102 @@
       "notice": null,
       "reviewed_by": "TraceX-authored: no third-party licence to review",
       "reviewed_at": "2026-12-10"
+    },
+    {
+      "rule_file": "catalog/checks/CAP-WK-054-session-cookie-samesite-none/rules/wk-054-session-cookie-samesite-none.yml",
+      "source": ".",
+      "source_url": "this repository",
+      "licence": "LicenseRef-TraceX",
+      "family": "first_party",
+      "modified": false,
+      "ships": true,
+      "notice": null,
+      "reviewed_by": "TraceX-authored: no third-party licence to review",
+      "reviewed_at": "2026-12-10"
+    },
+    {
+      "rule_file": "catalog/checks/CAP-WK-055-django-secret-key-literal/rules/wk-055-django-secret-key-literal.yml",
+      "source": ".",
+      "source_url": "this repository",
+      "licence": "LicenseRef-TraceX",
+      "family": "first_party",
+      "modified": false,
+      "ships": true,
+      "notice": null,
+      "reviewed_by": "TraceX-authored: no third-party licence to review",
+      "reviewed_at": "2026-12-10"
+    },
+    {
+      "rule_file": "catalog/checks/CAP-WK-056-allowed-hosts-wildcard/rules/wk-056-allowed-hosts-wildcard.yml",
+      "source": ".",
+      "source_url": "this repository",
+      "licence": "LicenseRef-TraceX",
+      "family": "first_party",
+      "modified": false,
+      "ships": true,
+      "notice": null,
+      "reviewed_by": "TraceX-authored: no third-party licence to review",
+      "reviewed_at": "2026-12-10"
+    },
+    {
+      "rule_file": "catalog/checks/CAP-WK-057-transport-security-off/rules/wk-057-transport-security-off.yml",
+      "source": ".",
+      "source_url": "this repository",
+      "licence": "LicenseRef-TraceX",
+      "family": "first_party",
+      "modified": false,
+      "ships": true,
+      "notice": null,
+      "reviewed_by": "TraceX-authored: no third-party licence to review",
+      "reviewed_at": "2026-12-10"
+    },
+    {
+      "rule_file": "catalog/checks/CAP-WK-058-password-hasher-md5-or-sha1/rules/wk-058-password-hasher-md5-or-sha1.yml",
+      "source": ".",
+      "source_url": "this repository",
+      "licence": "LicenseRef-TraceX",
+      "family": "first_party",
+      "modified": false,
+      "ships": true,
+      "notice": null,
+      "reviewed_by": "TraceX-authored: no third-party licence to review",
+      "reviewed_at": "2026-12-10"
+    },
+    {
+      "rule_file": "catalog/checks/CAP-WK-059-password-validation-off/rules/wk-059-password-validation-off.yml",
+      "source": ".",
+      "source_url": "this repository",
+      "licence": "LicenseRef-TraceX",
+      "family": "first_party",
+      "modified": false,
+      "ships": true,
+      "notice": null,
+      "reviewed_by": "TraceX-authored: no third-party licence to review",
+      "reviewed_at": "2026-12-10"
+    },
+    {
+      "rule_file": "catalog/checks/CAP-WK-060-drf-view-drops-authentication/rules/wk-060-drf-view-drops-authentication.yml",
+      "source": ".",
+      "source_url": "this repository",
+      "licence": "LicenseRef-TraceX",
+      "family": "first_party",
+      "modified": false,
+      "ships": true,
+      "notice": null,
+      "reviewed_by": "TraceX-authored: no third-party licence to review",
+      "reviewed_at": "2026-12-10"
+    },
+    {
+      "rule_file": "catalog/checks/CAP-WK-061-authentication-middleware-missing/rules/wk-061-authentication-middleware-missing.yml",
+      "source": ".",
+      "source_url": "this repository",
+      "licence": "LicenseRef-TraceX",
+      "family": "first_party",
+      "modified": false,
+      "ships": true,
+      "notice": null,
+      "reviewed_by": "TraceX-authored: no third-party licence to review",
+      "reviewed_at": "2026-12-10"
     }
   ]
 }

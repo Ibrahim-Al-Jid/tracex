@@ -1,0 +1,26 @@
+{
+  "id": "WK-056",
+  "name": "ALLOWED_HOSTS accepts any host",
+  "cwe": [
+    "CWE-20"
+  ],
+  "family": "configuration",
+  "description": "A Django settings module sets ALLOWED_HOSTS to a list that holds the wildcard \"*\", or defaults it to \"*\" when the environment variable is missing, so Host header validation accepts any host name.",
+  "evidence_predicates": [
+    "a reviewed rule matched an ALLOWED_HOSTS assignment whose value contains the wildcard \"*\"",
+    "the finding names the settings file and the line the assignment starts on"
+  ],
+  "rule_refs": [
+    "tracex.wk-056.allowed-hosts-wildcard"
+  ],
+  "capability_refs": [
+    "CAP-WK-056-allowed-hosts-wildcard"
+  ],
+  "remediation": "List the host names the application is served from. Django's documented subdomain form, \".example.com\", matches every subdomain of one domain and is not a wildcard.",
+  "limitations": [
+    "ALLOWED_HOSTS is read as a list literal that holds \"*\", as a literal list concatenated with a literal list holding \"*\" in either order, as += with a literal list holding \"*\", and as os.environ.get or os.getenv with \"*\" as the default. A list built by concatenating two variables, a value read from a settings include chain, and a wildcard assembled at runtime are not evaluated.",
+    "The documented subdomain form \".example.com\" matches every subdomain of one domain and is deliberately not reported: it is not a wildcard. A bare \"*\" inside a string that is not a list element, such as a comment, is not read.",
+    "Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so."
+  ],
+  "source_version": "python-config-1"
+}

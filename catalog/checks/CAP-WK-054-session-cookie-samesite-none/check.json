@@ -1,0 +1,41 @@
+{
+  "id": "CAP-WK-054-session-cookie-samesite-none",
+  "version": "1",
+  "weakness_id": "WK-054",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [
+    "django",
+    "flask"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-054-session-cookie-samesite-none.yml": "sha256:a2690d75ea381b5915f23fe3b0399380481a12ee5116df8b3ea3165ba30ff8e6"
+  },
+  "rule_id": "tracex.wk-054.session-cookie-samesite-none",
+  "applicability": {
+    "requires_any_path_matching": [
+      "settings.py",
+      "settings_*.py",
+      "settings/*.py",
+      "settings/**/*.py"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean",
+    "near_miss": "fixtures/near_miss",
+    "fixed": "fixtures/fixed"
+  },
+  "limitations": [
+    "SESSION_COOKIE_SAMESITE is read as an explicit None in a settings-shaped Python file, and in the two Flask forms an app usually writes: app.config[\"SESSION_COOKIE_SAMESITE\"] = None and app.config.update(SESSION_COOKIE_SAMESITE=None). A value computed at runtime, read from the environment, assembled in another module, or set through app.config.from_object or a config class is not read, and a project that sets the attribute to None in a module the scan does not see is not reported.",
+    "Django defaults the setting to \"Lax\" and Flask leaves it unset, so the absent setting is not a finding and the near-miss tree is a settings module that never mentions it.",
+    "Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so."
+  ]
+}

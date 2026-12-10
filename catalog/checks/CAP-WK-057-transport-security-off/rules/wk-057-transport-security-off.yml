@@ -1,0 +1,15 @@
+# TraceX-authored rule. One concept, one rule file: the check folder that holds it is its manifest.
+rules:
+  - id: tracex.wk-057.transport-security-off
+    languages: [python]
+    severity: WARNING
+    message: >-
+      The settings module that carries this line sets SECURE_HSTS_SECONDS to 0 or SECURE_SSL_REDIRECT to False, so transport security is off where this module is loaded.
+    metadata:
+      weakness_id: WK-057
+      cwe: ["CWE-319"]
+      rule_pack: configuration
+      rule_version: "1"
+    pattern-either:
+      - pattern: SECURE_HSTS_SECONDS = 0
+      - pattern: SECURE_SSL_REDIRECT = False
