@@ -1,0 +1,30 @@
+{
+  "id": "WK-036",
+  "name": "Source forge token committed in source",
+  "cwe": [
+    "CWE-798"
+  ],
+  "family": "secrets",
+  "description": "A file in the uploaded source contains a value shaped like a source forge access token: a GitHub personal access token, a GitHub fine-grained token or a GitLab personal access token. The finding names where it is and which rule matched, and never the value itself.",
+  "evidence_predicates": [
+    "a rule in the pinned gitleaks rule set matched a file in the extracted source",
+    "the file and line the match was read from"
+  ],
+  "rule_refs": [
+    "gitleaks.github-pat",
+    "gitleaks.github-fine-grained-pat",
+    "gitleaks.gitlab-pat"
+  ],
+  "capability_refs": [
+    "CAP-WK-036-github-pat",
+    "CAP-WK-036-github-fine-grained-pat",
+    "CAP-WK-036-gitlab-pat"
+  ],
+  "remediation": "Revoke the token at the forge, remove it from the file, and read it from the environment or a secret store instead. A forge token carries whatever the account could do, so revocation comes before cleanup.",
+  "limitations": [
+    "A match is a string that looks like a credential. It does not prove the value is live, and a miss does not prove there is no secret.",
+    "The scanner reads the uploaded tree, not its history, so a secret that was committed and later removed is not found.",
+    "The value is never carried into a finding, a report or a log: only the path, the line and the rule are."
+  ],
+  "source_version": "gitleaks-8.30.1"
+}

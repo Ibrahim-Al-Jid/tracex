@@ -1,0 +1,26 @@
+{
+  "id": "WK-037",
+  "name": "Private key committed in source",
+  "cwe": [
+    "CWE-321"
+  ],
+  "family": "secrets",
+  "description": "A file in the uploaded source contains a PEM private key block: a BEGIN header, a base64 body and an END footer. The finding names where it is and which rule matched, and never the value, a prefix of it or a decoded form.",
+  "evidence_predicates": [
+    "a rule in the pinned gitleaks rule set matched a file in the extracted source",
+    "the file and line the match was read from"
+  ],
+  "rule_refs": [
+    "gitleaks.private-key"
+  ],
+  "capability_refs": [
+    "CAP-WK-037-private-key"
+  ],
+  "remediation": "Treat the key as compromised, replace it at whatever it authenticates to, remove it from the file, and keep the replacement outside the repository.",
+  "limitations": [
+    "A match is a string that looks like a credential. It does not prove the value is live, and a miss does not prove there is no secret.",
+    "The scanner reads the uploaded tree, not its history, so a secret that was committed and later removed is not found.",
+    "The value is never carried into a finding, a report or a log: only the path, the line and the rule are."
+  ],
+  "source_version": "gitleaks-8.30.1"
+}
