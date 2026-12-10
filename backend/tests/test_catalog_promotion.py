@@ -65,14 +65,9 @@ def test_every_claimed_state_has_both_fixtures() -> None:
 
 #: Duplicates that exist today, frozen so the set can only shrink and so the finding is visible in review rather than
 #: fixed by weakening the check. Phase 5 is where the catalogue grows, and the merge belongs there with the records.
-DUPLICATE_ALLOWLIST: frozenset[frozenset[str]] = frozenset(
-    {
-        # Both are Gitleaks rules proved by the same tree: the AWS key in it is also a generic API key, so one fixture
-        # fires both. Either the second becomes a capability under one concept or the two concepts are one; phase 5 decides
-        # with the rest of the secrets family, which grows from one weakness to ten.
-        frozenset({"CAP-WK-025-aws-access-token", "CAP-WK-025-generic-api-key"}),
-    }
-)
+#: Empty, and it stays empty: the one entry it held was WK-025's two secrets capabilities, which were proved by the same
+#: three files until each got a positive tree of its own. A duplicate found from now on is reported, never allowlisted.
+DUPLICATE_ALLOWLIST: frozenset[frozenset[str]] = frozenset()
 
 
 def test_no_two_positive_fixtures_are_the_same() -> None:

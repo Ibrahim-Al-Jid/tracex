@@ -1,0 +1,40 @@
+{
+  "id": "CAP-WK-058-password-hasher-md5-or-sha1",
+  "version": "1",
+  "weakness_id": "WK-058",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [
+    "django"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-058-password-hasher-md5-or-sha1.yml": "sha256:a3cc49092e5b709f680c9d80b0c24dac4f219e9f05962b92842e60c9111dc608"
+  },
+  "rule_id": "tracex.wk-058.password-hasher-md5-or-sha1",
+  "applicability": {
+    "requires_any_path_matching": [
+      "settings.py",
+      "settings_*.py",
+      "settings/*.py",
+      "settings/**/*.py"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean",
+    "near_miss": "fixtures/near_miss",
+    "fixed": "fixtures/fixed"
+  },
+  "limitations": [
+    "PASSWORD_HASHERS is read as a list literal whose first entry is a quoted dotted path, in single or double quotes, whether the list holds one entry or more. A list assembled by concatenation, a list read from the environment, a tuple, and a hasher named by a variable are not evaluated.",
+    "Only the first entry decides the finding, because that is the hasher Django uses for new passwords. A weak hasher later in the list is not reported and is the near-miss tree, and a list that holds only a weak hasher is reported, because that entry is also the first.",
+    "Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so."
+  ]
+}

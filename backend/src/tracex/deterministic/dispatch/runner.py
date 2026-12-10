@@ -279,7 +279,13 @@ def run_registered_tool(
             for target in targets or []:
                 source = snapshot_root / target
                 rel = PurePosixPath(target)
-                if (rel.is_absolute() or ".." in rel.parts or source.name not in accepted or not is_lockfile(target)
+                # The authority on what a scanner may be handed is the scanner's own accepted list, not the
+                # inventory vocabulary: the two answer different questions, and go.mod is where they disagree. The
+                # Go scanner is pointed at go.mod and reads the versions from the go.sum beside it, which is measured
+                # in the tool record, while the inventory reads go.sum and has no parser for go.mod. Asking the
+                # inventory here rejected the one target the Go capability can work on, and the capability failed
+                # before its tool ever started.
+                if (rel.is_absolute() or ".." in rel.parts or source.name not in accepted
                         or not _inside(snapshot_root, source) or source.is_symlink() or not source.is_file()):
                     raise ToolFailure("invalid_dependency_target", tool=tool_id)
                 projected = source_dir / target

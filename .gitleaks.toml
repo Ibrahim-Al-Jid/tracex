@@ -34,6 +34,10 @@ regexes = [
   # so that enabling that rule over the repository would still leave the fixture values alone.
   '''^S3cr3t-Pg-2026$''',
   '''^Qz7-Lm2-Rt9$''',
+  # The generic API key shape WK-025's own positive fixture holds, so the two secret capabilities are proved by two
+  # files rather than one: an assignment whose name says what it holds, with no provider prefix another rule owns.
+  # Anchored like the rest, and not widened.
+  '''^pk_live_51HxQ2eZvKYlo2C9pQrStUvW8x$''',
 ]
 paths = [
   # Redaction tests: made-up AWS, JWT, PEM and API-key shapes that the redactor must catch.

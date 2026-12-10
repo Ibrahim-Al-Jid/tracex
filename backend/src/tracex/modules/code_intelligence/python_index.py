@@ -1,4 +1,4 @@
-"""Static Python symbols, local imports and direct Flask/Django route links."""
+"""Static Python symbols, local imports and the Flask and Django route links the index can see."""
 
 from __future__ import annotations
 
@@ -34,9 +34,51 @@ def _module_target(path: str, module: str, level: int, modules: dict[str, dict[s
     return matches[0] if len(matches) == 1 else None
 
 
+def _owner_is_router(owner: ast.expr | None, routers: set[str], bound_names: set[str]) -> bool:
+    """Whether the object in `@thing.route(...)` can be a Flask router.
+
+    A router does not have to be built in the file that decorates with it: a blueprint is usually created in one module
+    and imported where its views live, and an app object is imported the same way. Anything the module imported can
+    therefore be the object, and the decorator's own shape is what keeps the reading honest.
+    """
+    if isinstance(owner, ast.Name):
+        return owner.id in routers or owner.id in bound_names
+    return (isinstance(owner, ast.Attribute) and isinstance(owner.value, ast.Name)
+            and owner.value.id in bound_names)
+
+
+def _route_decorator(decorator: ast.expr, routers: set[str], bound_names: set[str]) -> ast.Attribute | None:
+    fn = decorator.func if isinstance(decorator, ast.Call) else decorator
+    if isinstance(fn, ast.Attribute) and fn.attr in ROUTE_METHODS and _owner_is_router(fn.value, routers, bound_names):
+        return fn
+    return None
+
+
+def _handler_target(handler: ast.expr | None, path: str, modules: dict[str, dict[str, IndexedSymbol]],
+                    bindings: dict[str, IndexedSymbol],
+                    module_aliases: dict[str, dict[str, IndexedSymbol]]) -> IndexedSymbol | None:
+    """The symbol a route hands to, including the class a class-based view is built from."""
+    if isinstance(handler, ast.Name):
+        return modules[path].get(handler.id) or bindings.get(handler.id)
+    if isinstance(handler, ast.Attribute):
+        if isinstance(handler.value, ast.Name):
+            if handler.attr == "as_view":
+                return modules[path].get(handler.value.id) or bindings.get(handler.value.id)
+            return module_aliases.get(handler.value.id, {}).get(handler.attr)
+        return None
+    if isinstance(handler, ast.Call):
+        fn = handler.func
+        if isinstance(fn, ast.Attribute) and fn.attr == "as_view":
+            return _handler_target(fn.value, path, modules, bindings, module_aliases)
+        if isinstance(fn, ast.Name):
+            return modules[path].get(fn.id) or bindings.get(fn.id)
+    return None
+
+
 def add_python_index(index: CodeIndex, snapshot: Snapshot, max_file_bytes: int) -> None:
     trees: dict[str, ast.Module] = {}
     modules: dict[str, dict[str, IndexedSymbol]] = {}
+    methods: dict[str, dict[str, IndexedSymbol]] = {}
     text_lines: dict[str, list[bytes]] = {}
     offsets: dict[str, list[int]] = {}
 
@@ -75,6 +117,7 @@ def add_python_index(index: CodeIndex, snapshot: Snapshot, max_file_bytes: int) 
         index.files.append(IndexedFile(path, file.digest, "python", "parsed"))
         module = IndexedSymbol(f"{path}:module", path, path, "module", 1, max(1, len(lines)), 0, len(source))
         local = modules[path] = {"": module}
+        methods[path] = {}
         index.symbols.append(module)
         for node in tree.body:
             if isinstance(node, (*FUNCTIONS, ast.ClassDef)):
@@ -82,8 +125,12 @@ def add_python_index(index: CodeIndex, snapshot: Snapshot, max_file_bytes: int) 
                 local.setdefault(node.name, declaration)
                 index.symbols.append(declaration)
                 if isinstance(node, ast.ClassDef):
-                    index.symbols.extend(symbol(path, f"{node.name}.{child.name}", "method", child)
-                                         for child in node.body if isinstance(child, FUNCTIONS))
+                    for child in node.body:
+                        if not isinstance(child, FUNCTIONS):
+                            continue
+                        method = symbol(path, f"{node.name}.{child.name}", "method", child)
+                        index.symbols.append(method)
+                        methods[path][f"{node.name}.{child.name}"] = method
 
     for path, tree in trees.items():
         bindings: dict[str, IndexedSymbol] = {}
@@ -91,6 +138,7 @@ def add_python_index(index: CodeIndex, snapshot: Snapshot, max_file_bytes: int) 
         flask_factories: set[str] = set()
         flask_aliases: set[str] = set()
         django_routes: set[str] = set()
+        bound_names: set[str] = set()
         for item in ast.walk(tree):
             if not isinstance(item, (ast.Import, ast.ImportFrom)):
                 continue
@@ -98,6 +146,7 @@ def add_python_index(index: CodeIndex, snapshot: Snapshot, max_file_bytes: int) 
                 base = (item.module or "") if isinstance(item, ast.ImportFrom) else alias.name
                 level = item.level if isinstance(item, ast.ImportFrom) else 0
                 name = alias.asname or (alias.name if isinstance(item, ast.ImportFrom) else alias.name.split(".")[0])
+                bound_names.add(name)
                 if base == "flask" and not level:
                     if isinstance(item, ast.Import):
                         flask_aliases.add(name)
@@ -137,25 +186,53 @@ def add_python_index(index: CodeIndex, snapshot: Snapshot, max_file_bytes: int) 
             if not isinstance(node, FUNCTIONS):
                 continue
             for decorator in node.decorator_list:
-                fn = decorator.func if isinstance(decorator, ast.Call) else decorator
-                if isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name) and fn.value.id in routers and fn.attr in ROUTE_METHODS:
-                    route = symbol(path, node.name, "route", decorator)
+                if _route_decorator(decorator, routers, bound_names) is None:
+                    continue
+                route = symbol(path, node.name, "route", decorator)
+                index.symbols.append(route)
+                _edge(index, route, modules[path].get(node.name), "handled_by", "handler_not_resolved")
+
+        # Class-based views decorate their methods rather than a free function, and the route belongs to the method.
+        for cls in tree.body:
+            if not isinstance(cls, ast.ClassDef):
+                continue
+            for child in cls.body:
+                if not isinstance(child, FUNCTIONS):
+                    continue
+                for decorator in child.decorator_list:
+                    if _route_decorator(decorator, routers, bound_names) is None:
+                        continue
+                    route = symbol(path, f"{cls.name}.{child.name}", "route", decorator)
                     index.symbols.append(route)
-                    _edge(index, route, modules[path].get(node.name), "handled_by", "handler_not_resolved")
+                    _edge(index, route, methods[path].get(f"{cls.name}.{child.name}"), "handled_by",
+                          "handler_not_resolved")
+
+        # The same route written as a call: `app.add_url_rule("/x", "x", handler)` or with `view_func=`, which is how a
+        # class-based view is mounted.
+        for item in ast.walk(tree):
+            if not (isinstance(item, ast.Call) and isinstance(item.func, ast.Attribute)
+                    and item.func.attr == "add_url_rule"
+                    and _owner_is_router(item.func.value, routers, bound_names)):
+                continue
+            handler: ast.expr | None = item.args[2] if len(item.args) >= 3 else None
+            for keyword in item.keywords:
+                if keyword.arg == "view_func":
+                    handler = keyword.value
+            rule = item.args[0] if item.args else None
+            name = rule.value if isinstance(rule, ast.Constant) and isinstance(rule.value, str) else "add_url_rule"
+            route = symbol(path, name, "route", item)
+            index.symbols.append(route)
+            _edge(index, route, _handler_target(handler, path, modules, bindings, module_aliases), "handled_by",
+                  "handler_not_resolved")
 
         for item in ast.walk(tree):
             if not (isinstance(item, ast.Call) and isinstance(item.func, ast.Name)
                     and item.func.id in django_routes and len(item.args) >= 2):
                 continue
-            handler = item.args[1]
-            target = None
-            if isinstance(handler, ast.Name):
-                target = modules[path].get(handler.id) or bindings.get(handler.id)
-            elif isinstance(handler, ast.Attribute) and isinstance(handler.value, ast.Name):
-                target = module_aliases.get(handler.value.id, {}).get(handler.attr)
             route = symbol(path, "django.url", "route", item)
             index.symbols.append(route)
-            _edge(index, route, target, "handled_by", "handler_not_resolved")
+            _edge(index, route, _handler_target(item.args[1], path, modules, bindings, module_aliases), "handled_by",
+                  "handler_not_resolved")
 
     if trees or any(file.language == "python" for file in snapshot.files):
-        index.parser_version += "+python-ast-1"
+        index.parser_version += "+python-ast-2"

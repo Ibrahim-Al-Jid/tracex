@@ -28,6 +28,7 @@ from fail_open import FailOpenConcept, open_failures
 from file_read import FileReadConcept, unguarded_reads
 from object_loader import LoaderConcept, untrusted_loads
 from outbound_url import UrlConcept, unguarded_calls
+from route_guard import RouteGuardConcept, unguarded_routes
 from route_sink import Concept, reach_in_tree
 from upload_path import UploadConcept, unguarded_saves
 
@@ -268,6 +269,65 @@ FAIL_OPEN_CONCEPTS: tuple[FailOpenConcept, ...] = (
     ),
 )
 
+ROUTE_GUARD_CONCEPTS: tuple[RouteGuardConcept, ...] = (
+    RouteGuardConcept(
+        id="fc.python.route-without-auth-guard",
+        weakness_id="WK-085",
+        guard="authentication",
+        # The decorators the frameworks in this catalogue ship for it: Flask-Login's login_required, Flask-JWT's and
+        # Flask-JWT-Extended's jwt_required and fresh_jwt_required, FastAPI's Depends-based guards spelled as a decorator,
+        # Django's login_required and staff_member_required, and the hand-rolled require_login and auth_required that
+        # most applications write once and use everywhere.
+        auth_decorators=frozenset({"login_required", "auth_required", "authentication_required", "require_login",
+                                   "requires_auth", "require_auth", "jwt_required", "fresh_jwt_required",
+                                   "token_required", "staff_member_required", "user_passes_test", "authenticated",
+                                   "verified_user_required"}),
+        # The same guards called at the top of the body, which is how a framework without decorator support writes it.
+        auth_calls=frozenset({"login_required", "require_login", "require_auth", "requires_auth", "authenticate",
+                              "check_auth", "verify_token", "verify_jwt", "ensure_authenticated", "current_user_or_401"}),
+        auth_attributes=frozenset({"is_authenticated", "is_anonymous"}),
+        authorization_decorators=frozenset(),
+        authorization_calls=frozenset(),
+        authorization_attributes=frozenset(),
+        method_decorators=frozenset({"post", "put", "patch", "delete"}),
+        state_changing_methods=frozenset({"POST", "PUT", "PATCH", "DELETE"}),
+        # A write that is meant to be reachable without a session says so in its own name. The list is short on purpose:
+        # every entry is a route whose whole job is to serve a caller who is not signed in yet, or one that proves itself
+        # another way, and a handler named after one of them is not reported.
+        public_names=frozenset({"login", "signin", "sign_in", "logout", "signup", "sign_up", "register", "registration",
+                                "reset", "forgot", "verify", "confirm", "webhook", "callback", "health", "public"}),
+    ),
+    RouteGuardConcept(
+        id="fc.python.route-without-authz-check",
+        weakness_id="WK-086",
+        guard="authorization",
+        # Read only to keep the pair disjoint: this concept reports a route that authenticates the caller and stops there.
+        auth_decorators=frozenset({"login_required", "auth_required", "authentication_required", "require_login",
+                                   "requires_auth", "require_auth", "jwt_required", "fresh_jwt_required",
+                                   "token_required", "staff_member_required", "user_passes_test", "authenticated",
+                                   "verified_user_required"}),
+        auth_calls=frozenset({"login_required", "require_login", "require_auth", "requires_auth", "authenticate",
+                              "check_auth", "verify_token", "verify_jwt", "ensure_authenticated",
+                              "current_user_or_401"}),
+        auth_attributes=frozenset({"is_authenticated", "is_anonymous"}),
+        # The guards that ask whether this caller may make this change: a permission, a role, an ownership test.
+        authorization_decorators=frozenset({"permission_required", "permissions_required", "require_permission",
+                                            "require_role", "role_required", "roles_required", "requires_role",
+                                            "requires_permission", "admin_required", "owner_required",
+                                            "require_owner", "authorization_required", "authorize", "can_access",
+                                            "has_permission", "is_authorized", "permission_classes"}),
+        authorization_calls=frozenset({"check_permission", "require_permission", "ensure_permission",
+                                       "assert_permission", "has_permission", "check_role", "has_role", "require_role",
+                                       "is_authorized", "authorize", "can_access", "check_ownership", "owns",
+                                       "is_owner", "ensure_owner"}),
+        authorization_attributes=frozenset({"is_admin", "is_staff", "is_superuser", "has_permission", "is_owner"}),
+        method_decorators=frozenset({"post", "put", "patch", "delete"}),
+        state_changing_methods=frozenset({"POST", "PUT", "PATCH", "DELETE"}),
+        public_names=frozenset({"login", "signin", "sign_in", "logout", "signup", "sign_up", "register", "registration",
+                                "reset", "forgot", "verify", "confirm", "webhook", "callback", "health", "public"}),
+    ),
+)
+
 
 def scan(src: Path, concepts: tuple[Concept, ...] = CONCEPTS,
          archive_concepts: tuple[ArchiveConcept, ...] = ARCHIVE_CONCEPTS,
@@ -278,6 +338,7 @@ def scan(src: Path, concepts: tuple[Concept, ...] = CONCEPTS,
          csrf_concepts: tuple[CsrfConcept, ...] = CSRF_CONCEPTS,
          exception_concepts: tuple[ExceptionConcept, ...] = EXCEPTION_CONCEPTS,
          fail_open_concepts: tuple[FailOpenConcept, ...] = FAIL_OPEN_CONCEPTS,
+         route_guard_concepts: tuple[RouteGuardConcept, ...] = ROUTE_GUARD_CONCEPTS,
          url_concepts: tuple[UrlConcept, ...] = URL_CONCEPTS) -> dict:
     """Every flow the concepts claim, over every Python file under ``src``."""
     results: list[dict] = []
@@ -337,6 +398,10 @@ def scan(src: Path, concepts: tuple[Concept, ...] = CONCEPTS,
             failures = open_failures(tree, fail_open_concept, filename=rel.as_posix())
             results += [{"check_id": fail_open_concept.id, "path": rel.as_posix(), "start": r.line, "end": r.line,
                          "function": r.function} for r in failures]
+        for route_guard_concept in route_guard_concepts:
+            unguarded = unguarded_routes(tree, route_guard_concept, filename=rel.as_posix())
+            results += [{"check_id": route_guard_concept.id, "path": rel.as_posix(), "start": r.line, "end": r.line,
+                         "function": r.function} for r in unguarded]
     unread = sorted(set(bad))
     # One record per parse failure, and it is the runner's channel: that entry is what the policy turns into a coverage
     # limitation, so a second list of the same paths beside it was a copy nobody read and could drift.

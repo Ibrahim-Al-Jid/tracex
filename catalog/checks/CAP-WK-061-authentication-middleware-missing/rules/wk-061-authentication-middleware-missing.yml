@@ -1,0 +1,24 @@
+# TraceX-authored rule. One concept, one rule file: the check folder that holds it is its manifest.
+rules:
+  - id: tracex.wk-061.authentication-middleware-missing
+    languages: [python]
+    severity: WARNING
+    message: >-
+      MIDDLEWARE lists the session middleware and no authentication middleware, so request.user is never populated. A subclass of AuthenticationMiddleware listed under its own dotted path is not reported.
+    metadata:
+      weakness_id: WK-061
+      cwe: ["CWE-306"]
+      rule_pack: configuration
+      rule_version: "1"
+    patterns:
+      - pattern: MIDDLEWARE = $LIST
+      - metavariable-pattern:
+          metavariable: $LIST
+          language: generic
+          patterns:
+            - pattern-regex: '(?s).*SessionMiddleware.*'
+      - metavariable-pattern:
+          metavariable: $LIST
+          language: generic
+          patterns:
+            - pattern-not-regex: '(?s).*AuthenticationMiddleware.*'

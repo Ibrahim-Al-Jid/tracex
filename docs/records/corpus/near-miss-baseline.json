@@ -55,6 +55,11 @@
       "own_weakness": 0,
       "state": "completed"
     },
+    "CAP-WK-025-generic-api-key": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
     "CAP-WK-027-dockerfile-use-specific-tags": {
       "other_findings": [
         "WK-026"
@@ -219,8 +224,58 @@
       "other_findings": [],
       "own_weakness": 0,
       "state": "completed"
+    },
+    "CAP-WK-054-session-cookie-samesite-none": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-055-django-secret-key-literal": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-056-allowed-hosts-wildcard": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-057-transport-security-off": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-058-password-hasher-md5-or-sha1": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-059-password-validation-off": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-060-drf-view-drops-authentication": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-061-authentication-middleware-missing": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-085-route-without-auth-guard": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-086-route-without-authz-check": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
     }
   },
   "own_weakness_total": 2,
-  "trees": 43
+  "trees": 54
 }

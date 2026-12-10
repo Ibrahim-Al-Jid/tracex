@@ -10,6 +10,7 @@ from tracex.deterministic.dispatch.normalizers.contract import Exclusion, ToolOu
 
 def _osv(data: dict[str, Any], tool: dict[str, Any]) -> ToolOutput:
     """One observation per (lockfile, package version, advisory group). Aliases of one advisory are one group."""
+    rules: dict[str, str] = tool.get("builtin_rules") or {}
     observations: list[dict[str, Any]] = []
     scanned: list[str] = []
     vendored = ecosystems = unreadable = 0
@@ -23,7 +24,10 @@ def _osv(data: dict[str, Any], tool: dict[str, Any]) -> ToolOutput:
         for pkg in res.get("packages", []):
             info = pkg["package"]
             ecosystem = info["ecosystem"]
-            if ecosystem not in ("npm", "PyPI"):
+            rule_id = f"osv.{ecosystem.lower()}.advisory-match"
+            if rule_id not in rules:
+                # the tool record is the list of ecosystems this output is mapped for; one without a rule is reported
+                # as an exclusion rather than dropped, so a snapshot added without a capability cannot vanish
                 ecosystems += len(pkg.get("groups", []))
                 continue
             vulns = {v["id"]: v for v in pkg.get("vulnerabilities", [])}
@@ -33,8 +37,8 @@ def _osv(data: dict[str, Any], tool: dict[str, Any]) -> ToolOutput:
                     unreadable += 1
                     continue
                 observations.append({
-                    "kind": "dependency_advisory", "rule_id": f"osv.{ecosystem.lower()}.advisory-match",
-                    "weakness_id": "WK-002",
+                    "kind": "dependency_advisory", "rule_id": rule_id,
+                    "weakness_id": rules[rule_id],
                     "locator": {"path": path, "package": info["name"], "version": info["version"],
                                 "ecosystem": info["ecosystem"], "advisory_id": ids[0]},
                     "identity": f"{info['ecosystem']}:{info['name']}@{info['version']}|{ids[0]}",

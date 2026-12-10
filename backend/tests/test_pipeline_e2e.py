@@ -136,6 +136,11 @@ def test_positive_fixture_produces_finding_and_report(fresh_db_url, tmp_path):
         assert "errorhandler" in cov["CAP-WK-015-errorhandler-unconditional"][1]
         assert cov["CAP-WK-016-cors-any-origin-credentials"][0] == "not_applicable"
         assert "cors" in cov["CAP-WK-016-cors-any-origin-credentials"][1]
+        # Every observation a scan writes names the check that ships its rule and the fingerprint of that rule as it
+        # was when the row was made (step 0.1): a NULL here would send a reader back to the registry for an answer the
+        # row is supposed to carry.
+        rows = c.execute(text("SELECT capability_id, rule_fingerprint FROM observations")).all()
+        assert rows and all(r.capability_id and r.rule_fingerprint for r in rows), rows
         ev = c.execute(text("SELECT locator, content_digest FROM evidence")).one()
         assert "snippet" not in json.dumps(ev.locator) and len(ev.content_digest) == 64
         # the code index is stored for the snapshot and summarised in the report (TRX-24)

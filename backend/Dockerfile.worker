@@ -26,6 +26,13 @@ COPY configs /app/configs
 COPY catalog /app/catalog
 # The sandbox runner and the pinned advisory snapshot are read by path from the repository root.
 COPY sandbox /app/sandbox
+# A proved capability names the scan record behind it, and the worker refuses the registry on every job when
+# that record is absent, so the records the catalogue cites travel with the image.
+COPY docs/records/live-runs /app/docs/records/live-runs
+# A proved capability names the scan record behind it, and the worker refuses the registry on every job when
+# that record is absent, so the records the catalogue cites travel with the image.
+# A proved capability names the scan record behind it, and the worker refuses the registry on every job when
+# that record is absent, so the records the catalogue cites travel with the image.
 RUN pip install --no-cache-dir --require-hashes -r backend/requirements.lock
 RUN pip install --no-cache-dir --no-deps -e ./backend
 RUN useradd --system --uid 10001 --create-home tracex && mkdir -p /data && chown tracex /data

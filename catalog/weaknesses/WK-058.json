@@ -1,0 +1,26 @@
+{
+  "id": "WK-058",
+  "name": "Password hasher set to MD5 or SHA1",
+  "cwe": [
+    "CWE-522"
+  ],
+  "family": "configuration",
+  "description": "PASSWORD_HASHERS lists Django's MD5PasswordHasher or SHA1PasswordHasher first, so new passwords are stored under a hash that is fast to compute and long broken.",
+  "evidence_predicates": [
+    "a reviewed rule matched a PASSWORD_HASHERS list whose first entry is MD5PasswordHasher or SHA1PasswordHasher",
+    "the finding names the settings file and the line the assignment starts on"
+  ],
+  "rule_refs": [
+    "tracex.wk-058.password-hasher-md5-or-sha1"
+  ],
+  "capability_refs": [
+    "CAP-WK-058-password-hasher-md5-or-sha1"
+  ],
+  "remediation": "Keep a strong hasher first: PBKDF2PasswordHasher (Django's default), Argon2PasswordHasher or BCryptSHA256PasswordHasher. A weak hasher later in the list is only reached for hashes that already use it.",
+  "limitations": [
+    "PASSWORD_HASHERS is read as a list literal whose first entry is a quoted dotted path, in single or double quotes, whether the list holds one entry or more. A list assembled by concatenation, a list read from the environment, a tuple, and a hasher named by a variable are not evaluated.",
+    "Only the first entry decides the finding, because that is the hasher Django uses for new passwords. A weak hasher later in the list is not reported and is the near-miss tree, and a list that holds only a weak hasher is reported, because that entry is also the first.",
+    "Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so."
+  ],
+  "source_version": "python-config-1"
+}

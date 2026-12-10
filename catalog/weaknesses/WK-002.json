@@ -5,25 +5,32 @@
     "CWE-1395"
   ],
   "family": "dependency",
-  "description": "A resolved npm package version in a lockfile matches a published advisory in the pinned offline advisory snapshot.",
+  "description": "A resolved package version in a lockfile, or a declared one in a build file that has no lockfile, matches a published advisory in the pinned offline advisory snapshot for its ecosystem.",
   "evidence_predicates": [
     "resolved package name and version read from a committed lockfile",
     "advisory record present in the pinned snapshot version used by the run"
   ],
   "rule_refs": [
     "osv.npm.advisory-match",
-    "osv.pypi.advisory-match"
+    "osv.pypi.advisory-match",
+    "osv.go.advisory-match",
+    "osv.crates.io.advisory-match",
+    "osv.maven.advisory-match"
   ],
   "capability_refs": [
     "CAP-WK-002-npm-lockfile",
     "CAP-WK-002-pypi-lockfile",
     "CAP-WK-002-yarn-lockfile",
     "CAP-WK-002-pnpm-lockfile",
-    "CAP-WK-002-poetry-lockfile"
+    "CAP-WK-002-poetry-lockfile",
+    "CAP-WK-002-go-mod",
+    "CAP-WK-002-cargo-lockfile",
+    "CAP-WK-002-maven-pom"
   ],
   "remediation": "Upgrade to a version outside the affected range named by the advisory, then regenerate the lockfile.",
   "limitations": [
-    "Uses pinned reviewed npm and PyPI advisories. A match does not establish runtime reachability."
+    "Uses pinned reviewed advisories for npm, PyPI, Go, crates.io and Maven. A match does not establish runtime reachability.",
+    "An ecosystem with no snapshot beside the scanner produces no finding, so the snapshot a scan matched against is named in its notes."
   ],
-  "source_version": "osv-snapshot-npm-pypi"
+  "source_version": "osv-snapshot-five-ecosystems"
 }

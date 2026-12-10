@@ -1,5 +1,4 @@
-# Fixture: a value shaped like an AWS access key, made up, and allowlisted by path in .gitleaks.toml so the
-# repository's own scan does not report it. It is not the AWS documentation example key: gitleaks' default config
-# allowlists that one, and a fixture the scanner ignores would prove nothing. The finding must name this file and
-# the rule and never the value.
-AWS_ACCESS_KEY_ID = "AKIAQZ7X4LMN2PQRSTUV"
+# Fixture: a value shaped like a generic API key, made up, and allowlisted by path in .gitleaks.toml so the
+# repository's own scan does not report it. The shape is the one the generic rule exists for: an assignment whose
+# name says what it holds and whose value is random, with no provider prefix that another rule already owns.
+PAYMENTS_API_KEY = "pk_live_51HxQ2eZvKYlo2C9pQrStUvW8x"

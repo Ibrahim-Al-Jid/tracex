@@ -1,0 +1,29 @@
+{
+  "id": "WK-085",
+  "name": "State-changing route whose handler carries no authentication guard",
+  "cwe": [
+    "CWE-306"
+  ],
+  "family": "rule",
+  "description": "A route accepts POST, PUT, PATCH or DELETE, so a request to it changes state, and the handler proves nothing about who is calling: no sign-in decorator, no authentication call in the body, and no refusal of an anonymous request. Anyone who can reach the route can perform the change. The check reads the guard from the handler itself, in its decorators, in the calls and attribute reads in its body, and in the denial it raises.",
+  "evidence_predicates": [
+    "a Python route in the extracted source was read by the route-guard check and its handler accepts a state-changing method",
+    "the check reported the route, with the line its handler is written on, because the handler carries no authentication guard"
+  ],
+  "rule_refs": [
+    "fc.python.route-without-auth-guard"
+  ],
+  "capability_refs": [
+    "CAP-WK-085-route-without-auth-guard"
+  ],
+  "remediation": "Put an authentication guard on the handler: the framework's sign-in decorator, or the call at the top of the body that refuses an unauthenticated request. Where the route is meant to be reachable without a session, name it as one and say in the code why.",
+  "limitations": [
+    "The scan hands the check one file at a time, so a guard applied outside the handler's own file is invisible: a blueprint or router that carries the guard for every route on it, a middleware list that authenticates before the view runs, and a decorator defined in another module all leave the handler looking unguarded, and the route is reported.",
+    "A guard is read as a decorator whose chain ends in one of the names the concept lists, a call in the handler's body to one of them, a read of is_authenticated or is_anonymous, or a denial that raises 401 or 403. A guard written another way - a base class whose dispatch method authenticates, a framework-level dependency, a token verified in a before_request hook - is not read.",
+    "A route whose handler name contains one of the words the concept lists as public - login, signin, signup, register, reset, verify, webhook, callback, health, public - is not reported, because such a route's job is to serve a caller who is not signed in yet. The list is a convention this rule reads, not a proof it makes: a handler named check_login that serves an authenticated change is missed, and a handler named transfer that should be public is reported.",
+    "A route is state-changing when its decorator names a method in a methods list or as the decorator itself, or when the handler compares the request's method against one. A handler that accepts a write without ever naming or testing the method is read as read-only and is not reported.",
+    "A route is recognised by its route decorator, or by one of the method decorators the concept lists. A view registered by a router object, a URL table, or a class-based view's method is not a handler this rule reads.",
+    "The fixtures, one at a time: positive/app.py reports a POST route with no guard, fixed/app.py is the same route with the sign-in decorator added, and this rule reports nothing: the caller is authenticated and their right to move funds is still unchecked, which is WK-086's finding and not this one's, clean/app.py reports nothing because its route carries both guards, and the two near misses - public_login.py and guarded_route.py - each report nothing for the reason their own case states."
+  ],
+  "source_version": "tracex-flow-checks-1"
+}

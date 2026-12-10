@@ -1,0 +1,26 @@
+{
+  "id": "WK-057",
+  "name": "Transport security turned off in a settings module",
+  "cwe": [
+    "CWE-319"
+  ],
+  "family": "configuration",
+  "description": "A settings module writes SECURE_HSTS_SECONDS = 0 or SECURE_SSL_REDIRECT = False, so a deployment that loads that module serves plain HTTP or never tells the browser to stay on HTTPS. The rule reports the line that carries the unsafe value in the file that writes it; it does not resolve the include chain to the value that finally loads.",
+  "evidence_predicates": [
+    "a reviewed rule matched SECURE_HSTS_SECONDS = 0 or SECURE_SSL_REDIRECT = False in a settings-shaped file",
+    "the finding names the file that carries the unsafe value and the line it starts on"
+  ],
+  "rule_refs": [
+    "tracex.wk-057.transport-security-off"
+  ],
+  "capability_refs": [
+    "CAP-WK-057-transport-security-off"
+  ],
+  "remediation": "Set SECURE_HSTS_SECONDS to a positive value and SECURE_SSL_REDIRECT to True in every module that writes either setting, including the production module that overrides a base module. Where a dev or test module sets 0 on purpose, keep it out of the deployed settings chain and expect this check to report it until it is.",
+  "limitations": [
+    "The rule reads each file on its own. SECURE_HSTS_SECONDS = 0 and SECURE_SSL_REDIRECT = False are reported where they are written, and the include chain is not resolved, so a base module that sets 0 and a later module that turns the value back on is reported at the base module. The pair in positive/settings/override_back_on_base.py with positive/settings/override_back_on_production.py is a known false positive, recorded here and nowhere else: this check is implemented, so it carries no proof_scan record, and this limitation and that labelled fixture pair are the only record of it.",
+    "A value computed at runtime, a value read from the environment, and a value assembled in a module the scan does not see are not evaluated. A commented-out assignment is not read, and neither is a value set through a dictionary update.",
+    "Dev and test settings modules that set SECURE_HSTS_SECONDS = 0 on purpose, so that a local browser is not pinned to HSTS, are reported like any other module. The rule cannot tell a local settings module from a deployed one, and the finding says which file it read."
+  ],
+  "source_version": "python-config-1"
+}

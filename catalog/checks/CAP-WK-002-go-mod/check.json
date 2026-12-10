@@ -1,0 +1,38 @@
+{
+  "id": "CAP-WK-002-go-mod",
+  "version": "1",
+  "weakness_id": "WK-002",
+  "languages": [
+    "text"
+  ],
+  "frameworks": [
+    "go"
+  ],
+  "tool_id": "osv-scanner",
+  "tool_version": "2.7.1",
+  "rules": {},
+  "rule_id": "osv.go.advisory-match",
+  "applicability": {
+    "requires_any_file_named": [
+      "go.mod"
+    ],
+    "when_missing": {
+      "state": "skipped",
+      "reason": "no go.mod found, so the dependency task was skipped"
+    }
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "lockfile_path_package_version_advisory_id"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean",
+    "no_lockfile": "fixtures/no_lockfile"
+  },
+  "limitations": [
+    "The Go extractor reads go.mod as the package source and the versions from the go.sum beside it; go.sum on its own is not a package source the scanner accepts, so a module tree with no go.mod is not this check's finding.",
+    "A module replaced by a filesystem path or a git revision is read at the version go.mod and go.sum record, if they record one.",
+    "The advisory match is offline against the pinned OSV Go snapshot, so a module the snapshot does not carry produces no finding rather than a network lookup."
+  ]
+}

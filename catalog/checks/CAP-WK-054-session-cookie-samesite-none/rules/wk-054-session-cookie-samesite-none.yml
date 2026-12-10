@@ -1,0 +1,19 @@
+# TraceX-authored rule. One concept, one rule file: the check folder that holds it is its manifest.
+rules:
+  - id: tracex.wk-054.session-cookie-samesite-none
+    languages: [python]
+    severity: WARNING
+    message: >-
+      SESSION_COOKIE_SAMESITE is explicitly None, so the session cookie is sent on cross-site requests. Django's default is "Lax" and Flask's is unset, so only an explicit None is reported.
+    metadata:
+      weakness_id: WK-054
+      cwe: ["CWE-352"]
+      rule_pack: configuration
+      rule_version: "1"
+    pattern-either:
+      - pattern: SESSION_COOKIE_SAMESITE = None
+      - pattern: SESSION_COOKIE_SAMESITE = "None"
+      - pattern: SESSION_COOKIE_SAMESITE = 'None'
+      - pattern: $APP.config["SESSION_COOKIE_SAMESITE"] = None
+      - pattern: $APP.config['SESSION_COOKIE_SAMESITE'] = None
+      - pattern: $APP.config.update(SESSION_COOKIE_SAMESITE=None)

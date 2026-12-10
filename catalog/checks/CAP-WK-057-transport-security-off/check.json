@@ -1,0 +1,40 @@
+{
+  "id": "CAP-WK-057-transport-security-off",
+  "version": "1",
+  "weakness_id": "WK-057",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [
+    "django"
+  ],
+  "tool_id": "semgrep",
+  "tool_version": "1.187.0",
+  "rules": {
+    "wk-057-transport-security-off.yml": "sha256:9be2bfa9b302d78b842d6f6afd1564894eb04c44c077abe63fa9459122cf47b6"
+  },
+  "rule_id": "tracex.wk-057.transport-security-off",
+  "applicability": {
+    "requires_any_path_matching": [
+      "settings.py",
+      "settings_*.py",
+      "settings/*.py",
+      "settings/**/*.py"
+    ]
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean",
+    "near_miss": "fixtures/near_miss",
+    "fixed": "fixtures/fixed"
+  },
+  "limitations": [
+    "The rule reads each file on its own. SECURE_HSTS_SECONDS = 0 and SECURE_SSL_REDIRECT = False are reported where they are written, and the include chain is not resolved, so a base module that sets 0 and a later module that turns the value back on is reported at the base module. The pair in positive/settings/override_back_on_base.py with positive/settings/override_back_on_production.py is a known false positive, recorded here and nowhere else: this check is implemented, so it carries no proof_scan record, and this limitation and that labelled fixture pair are the only record of it.",
+    "A value computed at runtime, a value read from the environment, and a value assembled in a module the scan does not see are not evaluated. A commented-out assignment is not read, and neither is a value set through a dictionary update.",
+    "Dev and test settings modules that set SECURE_HSTS_SECONDS = 0 on purpose, so that a local browser is not pinned to HSTS, are reported like any other module. The rule cannot tell a local settings module from a deployed one, and the finding says which file it read."
+  ]
+}

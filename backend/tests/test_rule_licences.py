@@ -35,7 +35,7 @@ def _row(**extra: object) -> Row:
 def test_the_shipped_register_covers_every_rule_file_and_the_registry_accepts_it() -> None:
     rows, errors = read_register(repo_root())
     assert errors == [], errors
-    assert len(rows) == 35  # 18 rule files before phase 5; the eleven checks add their own .trivyignore, and 1.4's
+    assert len(rows) == 43  # 18 rule files before phase 5; the eleven checks add their own .trivyignore, and 1.4's
     # four secret checks add their own gitleaks.toml, sorted(rows)
     assert load_registry().errors == []
     for path, row in rows.items():

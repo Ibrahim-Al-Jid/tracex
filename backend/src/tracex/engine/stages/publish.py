@@ -266,9 +266,12 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
         # one example path, so the matrix says the tool saw it and the report does not print it. Step 1.6 works the list.
         for row in unclaimed:
             check_row = {"check_id": f"unclaimed:{row['tool_id']}:{row['check']}", "state": "unclaimed",
-                         "reason": f"{row['count']} finding(s), severity {row['severity']}, "
-                                   f"example {row['example_path']}: no registered capability owns this check, "
-                                   f"so it is recorded and not reviewed",
+                         # a row that knows why it was refused says so in its own words; the unclaimed rows say the
+                         # one thing that is true of them, which is that no registered capability owns the check
+                         "reason": row.get("reason") or (
+                             f"{row['count']} finding(s), severity {row['severity']}, "
+                             f"example {row['example_path']}: no registered capability owns this check, "
+                             f"so it is recorded and not reviewed"),
                          "eligible_count": 0, "reviewed_count": 0}
             coverage_records.append(check_row)
             c.execute(

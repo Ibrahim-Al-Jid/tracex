@@ -1,0 +1,26 @@
+{
+  "id": "WK-054",
+  "name": "Session cookie written without SameSite",
+  "cwe": [
+    "CWE-352"
+  ],
+  "family": "configuration",
+  "description": "A Django or Flask settings module sets the session cookie's SameSite attribute to None, so the browser sends the session cookie on cross-site requests and the application has to defend every state-changing request with its own token.",
+  "evidence_predicates": [
+    "a reviewed rule matched an explicit SESSION_COOKIE_SAMESITE assignment whose value is None",
+    "the finding names the settings file and the line the assignment starts on"
+  ],
+  "rule_refs": [
+    "tracex.wk-054.session-cookie-samesite-none"
+  ],
+  "capability_refs": [
+    "CAP-WK-054-session-cookie-samesite-none"
+  ],
+  "remediation": "Set SESSION_COOKIE_SAMESITE to \"Lax\" or \"Strict\". Django's default is \"Lax\", so a project that never sets the value is already safe; only an explicit None removes the attribute.",
+  "limitations": [
+    "SESSION_COOKIE_SAMESITE is read as an explicit None in a settings-shaped Python file, and in the two Flask forms an app usually writes: app.config[\"SESSION_COOKIE_SAMESITE\"] = None and app.config.update(SESSION_COOKIE_SAMESITE=None). A value computed at runtime, read from the environment, assembled in another module, or set through app.config.from_object or a config class is not read, and a project that sets the attribute to None in a module the scan does not see is not reported.",
+    "Django defaults the setting to \"Lax\" and Flask leaves it unset, so the absent setting is not a finding and the near-miss tree is a settings module that never mentions it.",
+    "Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so."
+  ],
+  "source_version": "python-config-1"
+}

@@ -1,0 +1,38 @@
+{
+  "id": "CAP-WK-002-maven-pom",
+  "version": "1",
+  "weakness_id": "WK-002",
+  "languages": [
+    "text"
+  ],
+  "frameworks": [
+    "maven"
+  ],
+  "tool_id": "osv-scanner",
+  "tool_version": "2.7.1",
+  "rules": {},
+  "rule_id": "osv.maven.advisory-match",
+  "applicability": {
+    "requires_any_file_named": [
+      "pom.xml"
+    ],
+    "when_missing": {
+      "state": "skipped",
+      "reason": "no pom.xml found, so the dependency task was skipped"
+    }
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "lockfile_path_package_version_advisory_id"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean",
+    "no_lockfile": "fixtures/no_lockfile"
+  },
+  "limitations": [
+    "Maven resolves versions at build time and writes no lockfile, so the pom's own declarations are the set there is, and a version a parent pom or a property supplies is read only when the pom states it.",
+    "A dependency whose version comes from dependency management or a BOM without a local override is not this check's finding.",
+    "The advisory match is offline against the pinned OSV Maven snapshot, so a group and artifact the snapshot does not carry produces no finding rather than a network lookup."
+  ]
+}

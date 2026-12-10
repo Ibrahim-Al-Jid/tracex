@@ -413,3 +413,39 @@ def test_snapshot_selection_keeps_only_reviewed_npm_advisories():
     assert sorted(records) == ["GHSA-keep"]
     assert records["GHSA-keep"].endswith(b"\n") and b'": ' not in records["GHSA-keep"]  # canonical bytes, one line
     assert mod.package_names(records) == ["p"]
+
+
+# ---- what a scanner may be handed --------------------------------------------------------------------------------
+
+@needs_tools
+def test_a_go_tree_is_scanned_at_go_mod_which_the_inventory_does_not_call_a_lockfile(tmp_path):
+    """The Go capability's target is go.mod, and the inventory vocabulary lists go.sum instead.
+
+    The gate in front of a lockfile-mode run used to ask the inventory whether the target was a lockfile, so the one
+    target the Go scanner can work on was refused before the tool started and the capability failed with a status no
+    reader could act on. The scanner's own accepted list is the authority; this is the tree that proves it.
+    """
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "go.mod").write_text("module example.com/fixture\n\ngo 1.21\n\nrequire github.com/dgrijalva/jwt-go v3.2.0+incompatible\n")
+    (src / "go.sum").write_text(
+        "github.com/dgrijalva/jwt-go v3.2.0+incompatible h1:AeJPa0S7f2Z6b1S0mQkXc0n6lQhM0Xk1pQe9lZ8m0u0=\n")
+    result = runner.run_registered_tool(load_registry(), "osv-scanner", src, TOOL_ROOT, load_limits(),
+                                        targets=["go.mod"])
+    assert result.status == "ok"
+    assert result.scanned_paths == ["go.mod"]
+    assert [obs["locator"]["package"] for obs in result.observations] == ["github.com/dgrijalva/jwt-go"]
+    # The normaliser keeps the group's first id as the locator's advisory id and the rest as aliases, and the Go
+    # database's own record is among them: this is the advisory the tool record proves against the pinned snapshot.
+    assert "GO-2020-0017" in json.dumps(result.observations[0])
+
+
+@needs_tools
+def test_a_file_the_scanner_does_not_accept_is_still_refused(tmp_path):
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "notes.txt").write_text("not a lockfile\n")
+    with pytest.raises(failure.ToolFailure) as exc:
+        runner.run_registered_tool(load_registry(), "osv-scanner", src, TOOL_ROOT, load_limits(),
+                                   targets=["notes.txt"])
+    assert exc.value.status == "invalid_dependency_target"

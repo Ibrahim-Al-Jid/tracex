@@ -29,37 +29,51 @@
       "licence": "LGPL-2.1 (Semgrep Community Edition engine)",
       "used_as": "unmodified command-line tool run in the sandbox, installed from PyPI with a pinned version",
       "rules": "Only rules written by TraceX in rules/ are used (TraceX-authored). Rules from the Semgrep Registry or the semgrep-rules repository are NOT used or bundled: they are under Semgrep Rules License v1.0, which allows internal business use only and forbids use in competing products or SaaS offerings.",
-      "source": "https://docs.semgrep.dev/licensing"
+      "source": "https://docs.semgrep.dev/licensing",
+      "pin": "PyPI, installed by CI at the version in `.github/workflows/ci.yml`",
+      "verified_by": "that version line in `.github/workflows/ci.yml` and the hash-pinned entry in `backend/requirements.lock`"
     },
     "osv-scanner": {
       "licence": "Apache-2.0",
       "used_as": "unmodified release binary run offline in the sandbox, version pinned in CI with a SHA-256 check",
-      "source": "https://github.com/google/osv-scanner/blob/main/LICENSE"
+      "source": "https://github.com/google/osv-scanner/blob/main/LICENSE",
+      "pin": "the release tarball CI downloads at the version in `.github/workflows/ci.yml`",
+      "verified_by": "the sha256 line beside that download in `.github/workflows/ci.yml`"
     },
     "internal-checks": {
       "licence": "TraceX-authored (sandbox/checks/internal_checks.py)",
       "used_as": "standard-library Python script run in the sandbox",
-      "source": "this repository"
+      "source": "this repository",
+      "pin": "this repository, `sandbox/checks/internal_checks.py`",
+      "verified_by": "the rule digests in each check record, checked by `scripts/rules_manifest.py --check`"
     },
     "flow-checks": {
       "licence": "TraceX-authored (sandbox/checks/flow_checks.py)",
       "used_as": "standard-library Python script run in the sandbox, reading the source the plan extracted",
-      "source": "this repository"
+      "source": "this repository",
+      "pin": "this repository, `sandbox/checks/flow_checks.py`",
+      "verified_by": "the rule digests in each check record, checked by `scripts/rules_manifest.py --check`"
     },
     "dockerfile-checks": {
       "licence": "TraceX-authored (sandbox/checks/dockerfile_checks.py)",
       "used_as": "standard-library Python script run in the sandbox, reading the Dockerfile the plan extracted",
-      "source": "this repository"
+      "source": "this repository",
+      "pin": "this repository, `sandbox/checks/dockerfile_checks.py`",
+      "verified_by": "the rule digests in each check record, checked by `scripts/rules_manifest.py --check`"
     },
     "gitleaks": {
       "licence": "MIT",
       "used_as": "unmodified release binary run offline in the sandbox, version pinned in CI with a SHA-256 check",
-      "source": "https://github.com/gitleaks/gitleaks/blob/master/LICENSE"
+      "source": "https://github.com/gitleaks/gitleaks/blob/master/LICENSE",
+      "pin": "the release tarball CI downloads at the version in `.github/workflows/ci.yml`",
+      "verified_by": "the sha256 line beside that download in `.github/workflows/ci.yml`"
     },
     "trivy": {
       "licence": "Apache-2.0",
       "used_as": "unmodified release binary run offline in the sandbox, version pinned in CI with a SHA-256 check",
-      "source": "https://github.com/aquasecurity/trivy/blob/main/LICENSE"
+      "source": "https://github.com/aquasecurity/trivy/blob/main/LICENSE",
+      "pin": "the release tarball CI downloads at the version in `.github/workflows/ci.yml`",
+      "verified_by": "the sha256 line beside that download in `.github/workflows/ci.yml`"
     }
   },
   "advisory_snapshots": {

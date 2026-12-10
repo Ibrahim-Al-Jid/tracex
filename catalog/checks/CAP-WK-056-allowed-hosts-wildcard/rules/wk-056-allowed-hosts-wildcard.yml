@@ -1,0 +1,27 @@
+# TraceX-authored rule. One concept, one rule file: the check folder that holds it is its manifest.
+rules:
+  - id: tracex.wk-056.allowed-hosts-wildcard
+    languages: [python]
+    severity: WARNING
+    message: >-
+      ALLOWED_HOSTS holds the wildcard "*", so Host header validation accepts any host name. The documented subdomain form ".example.com" is not a wildcard and is not reported.
+    metadata:
+      weakness_id: WK-056
+      cwe: ["CWE-20"]
+      rule_pack: configuration
+      rule_version: "1"
+    pattern-either:
+      - pattern: ALLOWED_HOSTS = ["*"]
+      - pattern: ALLOWED_HOSTS = ['*']
+      - pattern: ALLOWED_HOSTS = ["*", ...]
+      - pattern: ALLOWED_HOSTS = [..., "*"]
+      - pattern: ALLOWED_HOSTS = ["*"] + $REST
+      - pattern: ALLOWED_HOSTS = ['*'] + $REST
+      - pattern: ALLOWED_HOSTS = $REST + ["*"]
+      - pattern: ALLOWED_HOSTS = $REST + ['*']
+      - pattern: ALLOWED_HOSTS += ["*"]
+      - pattern: ALLOWED_HOSTS += ['*']
+      - pattern: ALLOWED_HOSTS = os.environ.get($NAME, "*").split(",")
+      - pattern: ALLOWED_HOSTS = os.environ.get($NAME, '*').split(",")
+      - pattern: ALLOWED_HOSTS = os.getenv($NAME, "*").split(",")
+      - pattern: ALLOWED_HOSTS = os.getenv($NAME, '*').split(",")

@@ -1,0 +1,39 @@
+{
+  "id": "CAP-WK-086-route-without-authz-check",
+  "version": "1",
+  "weakness_id": "WK-086",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [],
+  "tool_id": "flow-checks",
+  "tool_version": "1",
+  "rule_id": "fc.python.route-without-authz-check",
+  "applicability": {
+    "requires_languages": [
+      "python"
+    ],
+    "not_applicable_reason": "no Python source in the snapshot"
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "rules": {},
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
+  },
+  "limitations": [
+    "The scan hands this check one file at a time. A guard applied outside the handler's own file - a blueprint or router that carries it for every route on it, a middleware list that authenticates before the view runs, a permission class on a view set, a decorator defined in another module - is invisible, so the route is reported as unguarded. That is a false positive on those shapes, and it is the largest limitation this check has.",
+    "An authorization check is read as a decorator whose chain ends in one of the names the concept lists - permission_required, require_role, owner_required, permission_classes and the rest - a call in the body to one of them, a read of is_admin, is_staff, is_superuser, has_permission or is_owner, or a refusal that raises 403. A handler that scopes its work instead of testing a right, loading the record with owner_id=current_user.id so another caller's record is never found, is reported: the check reads the guard, not the query.",
+    "The pair is disjoint. A handler that never authenticates the caller is WK-085's finding, not this one's, so one route is one finding with one reason.",
+    "A handler whose own name contains one of the words the concept lists as public - login, signin, signup, register, reset, verify, webhook, callback, health, public - is not reported, because a route named that way exists to serve a caller who is not signed in yet. The list is a convention the rule reads, not a proof it makes: a public-looking name on a change that should be guarded is missed, and a guarded route whose name happens to contain one of the words is not read.",
+    "A route is state-changing when its decorator names a method in a methods list or as the decorator itself, or when the handler compares the request's method against one. A handler that accepts a write without ever naming or testing the method is read as read-only and is not reported.",
+    "A route is recognised by its route decorator, or by one of the method decorators the concept lists. A view registered by a router object, a URL table, or a class-based view's method is not a handler this rule reads.",
+    "A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report.",
+    "The fixtures, one at a time: positive/app.py reports a signed-in POST route that writes the order it was handed with no authorization check; fixed/app.py is the same route with a permission decorator added, and reports nothing; clean/app.py carries a permission and an ownership test, and reports nothing; near_miss/ownership_check.py decides ownership in the body with is_owner and a 403, and reports nothing; near_miss/read_only.py authenticates the caller and reads a list, so there is no write to authorize and it reports nothing."
+  ]
+}

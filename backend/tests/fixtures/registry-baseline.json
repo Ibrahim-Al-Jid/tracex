@@ -148,6 +148,142 @@
       "version": "1",
       "weakness_id": "WK-001"
     },
+    "CAP-WK-002-cargo-lockfile": {
+      "applicability": {
+        "requires_any_file_named": [
+          "Cargo.lock"
+        ],
+        "when_missing": {
+          "reason": "no Cargo.lock found, so the dependency task was skipped",
+          "state": "skipped"
+        }
+      },
+      "evidence_requirements": [
+        "lockfile_path_package_version_advisory_id"
+      ],
+      "fixtures": {
+        "clean": {
+          "Cargo.lock": "8c123ad7d909a4db044f4e6a3b372d26f05f7618bf9fb6e31ba35cbf6e7d3c8b",
+          "Cargo.toml": "fc17ca3122ad666880d7c91e4fede7ebf2eae6a4c5533b35609d21c0acfa82e6"
+        },
+        "no_lockfile": {
+          "Cargo.toml": "76a0bf1f824e14883dbdb6dbf2c0a2980709cd117e386b343418d82dde0de6ae"
+        },
+        "positive": {
+          "Cargo.lock": "17429f0aec0ef4416c152e3fd47f649cc4d381e713c1003d1daac0615aeb7493",
+          "Cargo.toml": "4e0f2daca6303f590bef2e64ab87650058b3931d1aba45857c3ab9ee4b033b66"
+        }
+      },
+      "frameworks": [
+        "cargo"
+      ],
+      "id": "CAP-WK-002-cargo-lockfile",
+      "languages": [
+        "toml"
+      ],
+      "limitations": [
+        "Only the versions Cargo.lock resolves are read, so a requirement in Cargo.toml is not this check's question.",
+        "A path or git dependency carries no registry checksum, so it is read as the version Cargo.lock records and matched on that alone.",
+        "The advisory match is offline against the pinned OSV crates.io snapshot, which keeps the RustSec RUSTSEC- records beside the GHSA ones, so a crate the snapshot does not carry produces no finding rather than a network lookup."
+      ],
+      "rule_files": {},
+      "rule_id": "osv.crates.io.advisory-match",
+      "support_state": "implemented",
+      "tool_id": "osv-scanner",
+      "tool_version": "2.7.1",
+      "version": "1",
+      "weakness_id": "WK-002"
+    },
+    "CAP-WK-002-go-mod": {
+      "applicability": {
+        "requires_any_file_named": [
+          "go.mod"
+        ],
+        "when_missing": {
+          "reason": "no go.mod found, so the dependency task was skipped",
+          "state": "skipped"
+        }
+      },
+      "evidence_requirements": [
+        "lockfile_path_package_version_advisory_id"
+      ],
+      "fixtures": {
+        "clean": {
+          "go.mod": "b0cdc6b2e406887bdfc9abf24cd7136721e6a5bce0c5ae5fea89c3b09a1df1d7",
+          "go.sum": "9bc55208633c3d72ae3654b270e42bf0ca0a771cdc223b09cc93531adce3a217"
+        },
+        "no_lockfile": {
+          "go.mod": "02d6e3c88e3a39f0ee2f15f440330a7dc3895be5c1d1812549aecbfebed81623"
+        },
+        "positive": {
+          "go.mod": "9487f608cb055206b052247b0fb79201884eb9ccd36525102467b11414981887",
+          "go.sum": "b3c9733cb427577bf0c288bee454b5ec9fdf2f51f08767c85d29a1e1b959365c"
+        }
+      },
+      "frameworks": [
+        "go"
+      ],
+      "id": "CAP-WK-002-go-mod",
+      "languages": [
+        "text"
+      ],
+      "limitations": [
+        "The Go extractor reads go.mod as the package source and the versions from the go.sum beside it; go.sum on its own is not a package source the scanner accepts, so a module tree with no go.mod is not this check's finding.",
+        "A module replaced by a filesystem path or a git revision is read at the version go.mod and go.sum record, if they record one.",
+        "The advisory match is offline against the pinned OSV Go snapshot, so a module the snapshot does not carry produces no finding rather than a network lookup."
+      ],
+      "rule_files": {},
+      "rule_id": "osv.go.advisory-match",
+      "support_state": "implemented",
+      "tool_id": "osv-scanner",
+      "tool_version": "2.7.1",
+      "version": "1",
+      "weakness_id": "WK-002"
+    },
+    "CAP-WK-002-maven-pom": {
+      "applicability": {
+        "requires_any_file_named": [
+          "pom.xml"
+        ],
+        "when_missing": {
+          "reason": "no pom.xml found, so the dependency task was skipped",
+          "state": "skipped"
+        }
+      },
+      "evidence_requirements": [
+        "lockfile_path_package_version_advisory_id"
+      ],
+      "fixtures": {
+        "clean": {
+          "pom.xml": "93301a18bdc9eeb5326f3fe39199023909c5ef089ee6fc8b72707e6087c21624"
+        },
+        "no_lockfile": {
+          "pom.xml": "6427943fe5459e493e48b917ae0626a25c677430d979fb49f12c268b69d1c978"
+        },
+        "positive": {
+          "pom.xml": "80c895e5cd69963da352fe8fa8ea04a65f81250fa9daba148461c86ddee8da30"
+        }
+      },
+      "frameworks": [
+        "maven"
+      ],
+      "id": "CAP-WK-002-maven-pom",
+      "languages": [
+        "text"
+      ],
+      "limitations": [
+        "Maven resolves versions at build time and writes no lockfile, so the pom's own declarations are the set there is, and a version a parent pom or a property supplies is read only when the pom states it.",
+        "A dependency whose version comes from dependency management or a BOM without a local override is not this check's finding.",
+        "The advisory match is offline against the pinned OSV Maven snapshot, so a group and artifact the snapshot does not carry produces no finding rather than a network lookup."
+      ],
+      "rule_files": {},
+      "rule_id": "osv.maven.advisory-match",
+      "support_state": "implemented",
+      "tool_id": "osv-scanner",
+      "tool_version": "2.7.1",
+      "version": "1",
+      "weakness_id": "WK-002"
+    },
     "CAP-WK-002-npm-lockfile": {
       "applicability": {
         "requires_any_file_named": [
@@ -1356,10 +1492,16 @@
           "package.json": "65739876167034e9f89909ba522b3235a3b9716c86200730062b7893711ea9c1",
           "settings.py": "101103b69e3222c1ca614cee97078fc91a45280e1b82e6e0e4782efab84aae14"
         },
+        "fixed": {
+          "settings.py": "75ad47bd3a7f88d4bb7a9349a33d794430dec24d5c69b2bda0e4450ecbf89f51"
+        },
+        "near_miss": {
+          "settings.py": "04644aecca39700b216cbf21359ee9fa9d8359286a2d2679d6780b39b507e6c1"
+        },
         "positive": {
           "package-lock.json": "a1ee6052b853cb97797fb6258f89a853d384490609d2e96a800965563bd3bdb1",
           "package.json": "65739876167034e9f89909ba522b3235a3b9716c86200730062b7893711ea9c1",
-          "settings.py": "6271616918c7502c6563cfaefab78383e5693d4590cb9b032f7763bca74ceccf"
+          "settings.py": "2e0335b0fbaa6edf96a0f8e1ee5bda1a592bb1f7102a9e1c44c54ef3e6077c2c"
         }
       },
       "frameworks": [
@@ -2943,6 +3085,510 @@
       "tool_version": "1",
       "version": "1",
       "weakness_id": "WK-053"
+    },
+    "CAP-WK-054-session-cookie-samesite-none": {
+      "applicability": {
+        "requires_any_path_matching": [
+          "settings.py",
+          "settings_*.py",
+          "settings/*.py",
+          "settings/**/*.py"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "settings.py": "22bb63f526fe9ad04754c1948fab275edfb5fe83bcb9778d07094e97f8f4653c"
+        },
+        "fixed": {
+          "settings.py": "9170089ae1dce7c43e4617c70a1d2ed5042e1416eeba554af296e9504f870c03"
+        },
+        "near_miss": {
+          "settings.py": "69e53e3c838e234383b801f1ae3036a198d5bbe6aec8502b50ebdf3bb9be99d2"
+        },
+        "positive": {
+          "flask_app.py": "29c6adc4586cd30f53c0a8e30505f022d6198e1805aaa949bd5f6ab1aad58957",
+          "flask_update.py": "9b43e004c3e00bc1301556d5422e22a10d6fc0648a7d7f6f1fd50b2df9d62242",
+          "settings.py": "825e4d3d3805d577a4fe4155264ce2a06454553326748d9d5cd53f5dbf396302",
+          "settings_none_string.py": "3e5babdd336ff2c301ccd0307041d15a2f6e74a97cf11e8f55a081bf71e48a7f"
+        }
+      },
+      "frameworks": [
+        "django",
+        "flask"
+      ],
+      "id": "CAP-WK-054-session-cookie-samesite-none",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "SESSION_COOKIE_SAMESITE is read as an explicit None in a settings-shaped Python file, and in the two Flask forms an app usually writes: app.config[\"SESSION_COOKIE_SAMESITE\"] = None and app.config.update(SESSION_COOKIE_SAMESITE=None). A value computed at runtime, read from the environment, assembled in another module, or set through app.config.from_object or a config class is not read, and a project that sets the attribute to None in a module the scan does not see is not reported.",
+        "Django defaults the setting to \"Lax\" and Flask leaves it unset, so the absent setting is not a finding and the near-miss tree is a settings module that never mentions it.",
+        "Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so."
+      ],
+      "rule_files": {
+        "wk-054-session-cookie-samesite-none.yml": "a2690d75ea381b5915f23fe3b0399380481a12ee5116df8b3ea3165ba30ff8e6"
+      },
+      "rule_id": "tracex.wk-054.session-cookie-samesite-none",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-054"
+    },
+    "CAP-WK-055-django-secret-key-literal": {
+      "applicability": {
+        "requires_any_path_matching": [
+          "settings.py",
+          "settings_*.py",
+          "settings/*.py",
+          "settings/**/*.py"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "settings.py": "0aed892213e974a73466c6c9f895cd4c6641693dec7d3eaad28ee3714f7403a6"
+        },
+        "fixed": {
+          "settings.py": "15ad60b3659a1d4738141644a6dacea0b3b9270a5155fb22a3c02d1997dc94aa"
+        },
+        "near_miss": {
+          "settings.py": "86bbeb700a0593001c1359acc2b12b4b70281b6dce400a9a6371d5d88b8de8d3"
+        },
+        "positive": {
+          "settings.py": "4d910bd0fdc9133bb47372d7fefc4b43cf06d5e8d6dd84860a259e2ded27bf65",
+          "settings_env.py": "75dd31d3d6d1240e330032c0cc20ae8c669028a9c3371767eda629358b2d0245",
+          "settings_environ_lib.py": "caac51cdf8455193ffe19228fb6dc805e3cf617098a48938c6e9f8a90745e39c",
+          "settings_environ_or.py": "07692aedb30fdf4b89a9b1d25b86c93fcebd2c950fe7aca76693e2a0b6e4184b"
+        }
+      },
+      "frameworks": [
+        "django"
+      ],
+      "id": "CAP-WK-055-django-secret-key-literal",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "SECRET_KEY is read as a string literal, as os.environ.get or os.getenv with a string literal default, as django-environ env(\"SECRET_KEY\", default=\"...\"), and as a read with no default followed by `or \"<literal>\"`. A key assembled from parts, a key read from a settings include chain, and a key taken from a variable are not evaluated.",
+        "An empty literal, SECRET_KEY = \"\", is reported: an empty constant is still a constant.",
+        "This is not WK-025: the concept is the assignment that makes the key a constant, not a secret found anywhere in the tree, so a key file outside the settings module is neither reported nor read.",
+        "The fixtures carry one invented placeholder string and nothing that resembles a working key; the record says so because a fixture for this concept has to hold something in the key position.",
+        "Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so."
+      ],
+      "rule_files": {
+        "wk-055-django-secret-key-literal.yml": "72b6010b1de12ad56f536a104cbc8d5ae2b54d579a3cb044f74aa27b9417a30e"
+      },
+      "rule_id": "tracex.wk-055.django-secret-key-literal",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-055"
+    },
+    "CAP-WK-056-allowed-hosts-wildcard": {
+      "applicability": {
+        "requires_any_path_matching": [
+          "settings.py",
+          "settings_*.py",
+          "settings/*.py",
+          "settings/**/*.py"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "settings.py": "e297188bc2263b5ce7e88382d4ac3b6cf14c52f5c8a2da8a782f8b0fd6707f76"
+        },
+        "fixed": {
+          "settings.py": "ca0df0bc4db519e76719c827b333a822e1ff98a6c53891fe21e0bedb23fe990c"
+        },
+        "near_miss": {
+          "settings.py": "675ac044219198f1e6de05d85e8f4ff6eff9d4c23cfc4f0b1641ad5785e4cbcc"
+        },
+        "positive": {
+          "settings.py": "101f98dee6719199fbef1dc05ccd3054740aaac142a38d8dd757708b635649b6",
+          "settings_concat.py": "fbdb974c3fde31d473cd1d2d5d723a6b59273196851e80a70ba5811269c8c13b",
+          "settings_concat_last.py": "3a8a85caa46d11914983c27fe72e9113b8d17e40cef6f5178468e45c81147a55",
+          "settings_env.py": "10c6ff6bdddb9cb2fbc492021e5ed67b08342807dadc8ba953e200d4e3f07d95",
+          "settings_extend.py": "7e18f300b43703ceecf3a4d66af263bfc987ea1de2eaa70067840a46e0eeb691"
+        }
+      },
+      "frameworks": [
+        "django"
+      ],
+      "id": "CAP-WK-056-allowed-hosts-wildcard",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "ALLOWED_HOSTS is read as a list literal that holds \"*\", as a literal list concatenated with a literal list holding \"*\" in either order, as += with a literal list holding \"*\", and as os.environ.get or os.getenv with \"*\" as the default. A list built by concatenating two variables, a value read from a settings include chain, and a wildcard assembled at runtime are not evaluated.",
+        "The documented subdomain form \".example.com\" matches every subdomain of one domain and is deliberately not reported: it is not a wildcard. A bare \"*\" inside a string that is not a list element, such as a comment, is not read.",
+        "Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so."
+      ],
+      "rule_files": {
+        "wk-056-allowed-hosts-wildcard.yml": "55cfc6904906480de024aa37c9e86ef8ce9daf346f01d72f557ef90c1df4918c"
+      },
+      "rule_id": "tracex.wk-056.allowed-hosts-wildcard",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-056"
+    },
+    "CAP-WK-057-transport-security-off": {
+      "applicability": {
+        "requires_any_path_matching": [
+          "settings.py",
+          "settings_*.py",
+          "settings/*.py",
+          "settings/**/*.py"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "settings/base.py": "48fc0e3911321c207485aa6ad0499fdd62ff9515f056515dea9b6bd2a7c17128",
+          "settings/production.py": "63f5e70da8b4e53266090d5ff95e077bcdb159fa5c67b01d2ae1c014d11d69c1"
+        },
+        "fixed": {
+          "settings/base.py": "48fc0e3911321c207485aa6ad0499fdd62ff9515f056515dea9b6bd2a7c17128",
+          "settings/production.py": "c7b0a748722d8ffa6f4ce78b4b8aa8d3d0145dc4dc0e2d3fc12d0f5f3608c929"
+        },
+        "near_miss": {
+          "settings/production.py": "509ec797c7e5215bdaf1fd21826049cf8824b34e6a3f4ddc5e2cc482e19d3c10"
+        },
+        "positive": {
+          "settings/base.py": "48fc0e3911321c207485aa6ad0499fdd62ff9515f056515dea9b6bd2a7c17128",
+          "settings/override_back_on_base.py": "d75f6c0e9696524fd22bce8249e24c58bb8a43f62927201aa9dd7a3ff9c0c61d",
+          "settings/override_back_on_production.py": "77f3bc45baf60826bdf27de5184c1371ce3259e31b694ce4b7b3fcf7a5e27120",
+          "settings/production.py": "23075a2df99ac9360e0d026ff3df48989ef6ff0c08e701a9461aff76e99047e3",
+          "settings/staging.py": "61efa86ae2606c3a0f08122c835d228df3ceed0a242e67c123a47588ebc87495"
+        }
+      },
+      "frameworks": [
+        "django"
+      ],
+      "id": "CAP-WK-057-transport-security-off",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "The rule reads each file on its own. SECURE_HSTS_SECONDS = 0 and SECURE_SSL_REDIRECT = False are reported where they are written, and the include chain is not resolved, so a base module that sets 0 and a later module that turns the value back on is reported at the base module. The pair in positive/settings/override_back_on_base.py with positive/settings/override_back_on_production.py is a known false positive, recorded here and nowhere else: this check is implemented, so it carries no proof_scan record, and this limitation and that labelled fixture pair are the only record of it.",
+        "A value computed at runtime, a value read from the environment, and a value assembled in a module the scan does not see are not evaluated. A commented-out assignment is not read, and neither is a value set through a dictionary update.",
+        "Dev and test settings modules that set SECURE_HSTS_SECONDS = 0 on purpose, so that a local browser is not pinned to HSTS, are reported like any other module. The rule cannot tell a local settings module from a deployed one, and the finding says which file it read."
+      ],
+      "rule_files": {
+        "wk-057-transport-security-off.yml": "9be2bfa9b302d78b842d6f6afd1564894eb04c44c077abe63fa9459122cf47b6"
+      },
+      "rule_id": "tracex.wk-057.transport-security-off",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-057"
+    },
+    "CAP-WK-058-password-hasher-md5-or-sha1": {
+      "applicability": {
+        "requires_any_path_matching": [
+          "settings.py",
+          "settings_*.py",
+          "settings/*.py",
+          "settings/**/*.py"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "settings.py": "6af1e853cafdaee6a6e76ea27fcfe3a8251f8cb9dbedfdb7a85fd84af2d9bab2"
+        },
+        "fixed": {
+          "settings.py": "3b25d65647c5f765971b3d5981dbc4d109f7832c7522d33798b539f43572dc16"
+        },
+        "near_miss": {
+          "settings.py": "e654634e74bcd5c793070a5fb398edd1442a5356d0ec3853d9a22791ad6a4f57"
+        },
+        "positive": {
+          "settings.py": "f1e7a9b70360d7b11b5f6e1deb5d538f956d3744cdf3b4d167e2a90726d52505",
+          "settings_sha1.py": "41754a46ae43f740465012e0cce54b611b3b1bf24190fa631c8ecd4985160f63",
+          "settings_single_quoted.py": "ae56771f0f8579824446d080ba7eb3e953b8122bc0788c22a3826dcca728362f",
+          "settings_weak_only.py": "6165110ad350fb28c7900deeaa0981db1f6c366660489bab9ae0600a58a4a175"
+        }
+      },
+      "frameworks": [
+        "django"
+      ],
+      "id": "CAP-WK-058-password-hasher-md5-or-sha1",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "PASSWORD_HASHERS is read as a list literal whose first entry is a quoted dotted path, in single or double quotes, whether the list holds one entry or more. A list assembled by concatenation, a list read from the environment, a tuple, and a hasher named by a variable are not evaluated.",
+        "Only the first entry decides the finding, because that is the hasher Django uses for new passwords. A weak hasher later in the list is not reported and is the near-miss tree, and a list that holds only a weak hasher is reported, because that entry is also the first.",
+        "Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so."
+      ],
+      "rule_files": {
+        "wk-058-password-hasher-md5-or-sha1.yml": "a3cc49092e5b709f680c9d80b0c24dac4f219e9f05962b92842e60c9111dc608"
+      },
+      "rule_id": "tracex.wk-058.password-hasher-md5-or-sha1",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-058"
+    },
+    "CAP-WK-059-password-validation-off": {
+      "applicability": {
+        "requires_any_path_matching": [
+          "settings.py",
+          "settings_*.py",
+          "settings/*.py",
+          "settings/**/*.py"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "settings.py": "bb3c284b79fa29565dc3074cdf2bf5b85d7ab3c2f5a18c8a51148234e94afcb3"
+        },
+        "fixed": {
+          "settings.py": "b42fe4d6a02cd23b883fc7079bfcfcac55a7741dbb78dd81031823f601857701"
+        },
+        "near_miss": {
+          "settings.py": "43e1edd431ed5485626cbe8377aa57685f3da65bcd0725ad5024f406c8b87edd"
+        },
+        "positive": {
+          "settings.py": "73a3ccdecec3be044aeaa0fe578acb040a3accdc69f4c394b4ffee5dcda78642"
+        }
+      },
+      "frameworks": [
+        "django"
+      ],
+      "id": "CAP-WK-059-password-validation-off",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "AUTH_PASSWORD_VALIDATORS is read as an empty list literal. A list emptied at runtime, a list built from a constant defined elsewhere, and a project that assigns the setting to a variable are not evaluated.",
+        "A list holding one weak validator is not reported and is the near-miss tree: the concept is that no validation runs, not that the validation is thin.",
+        "Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so."
+      ],
+      "rule_files": {
+        "wk-059-password-validation-off.yml": "49ce9dbd6c3ceb407ca001472cebbb85258d457d8cc2946d8e628006e1b4a7bb"
+      },
+      "rule_id": "tracex.wk-059.password-validation-off",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-059"
+    },
+    "CAP-WK-060-drf-view-drops-authentication": {
+      "applicability": {
+        "not_applicable_reason": "no Python source in the snapshot",
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "helper.py": "dc459c7be26bb1d32d17b72c738a18358ff5d213ca9cf107ee04ea069cf7823b",
+          "views.py": "0aead1755e15d85c5aa1fc3b3b97af681645193e9869465392181dbe46fac837"
+        },
+        "fixed": {
+          "views.py": "442e5a0a40d37ef790819b347ba217c8065fea048efb7e0db0c0b6d14b170cc7"
+        },
+        "near_miss": {
+          "views.py": "5b8b30720f5261e43373b3a81b61bfface384724c5c29de4dd31046767fe5c14"
+        },
+        "positive": {
+          "generic_views.py": "210a9a7b774081736a171942b0fad1462138c53235d48068372d73f533a915ef",
+          "views.py": "8fd35694096f75cf9535f59f4a686474fe81163aae2c592b6468d638aebfe5d4"
+        }
+      },
+      "frameworks": [
+        "django",
+        "django-rest-framework"
+      ],
+      "id": "CAP-WK-060-drf-view-drops-authentication",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "authentication_classes = [] is read as an empty list literal inside a class whose own base list names one of the Django REST Framework view bases the rule lists: APIView, GenericAPIView, ViewSet, GenericViewSet, ModelViewSet, ReadOnlyModelViewSet, ListAPIView, CreateAPIView, RetrieveAPIView, UpdateAPIView, DestroyAPIView, ListCreateAPIView, RetrieveUpdateAPIView, RetrieveUpdateDestroyAPIView. The base is read in the first or the last position of the base list, so a class with three or more bases that puts the view base in the middle is not read.",
+        "A view that inherits the attribute from a project base class is not reported, because that base is not read; the clean tree holds a plain class with the same attribute to show the rule does not fire outside a view class.",
+        "A list emptied at runtime, an empty list handed in through a mixin or a base class, and a subclass that overrides the attribute in another module are not evaluated.",
+        "permission_classes = [AllowAny] with the default authentication in place is a different concept and is the near-miss tree; it is not reported here."
+      ],
+      "rule_files": {
+        "wk-060-drf-view-drops-authentication.yml": "2c2acc024c217cbf25ab55ad965e6aa041eb341ac2e380b3e04cc74279d1b03c"
+      },
+      "rule_id": "tracex.wk-060.drf-view-drops-authentication",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-060"
+    },
+    "CAP-WK-061-authentication-middleware-missing": {
+      "applicability": {
+        "requires_any_path_matching": [
+          "settings.py",
+          "settings_*.py",
+          "settings/*.py",
+          "settings/**/*.py"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "settings.py": "6de988055e04afeb98ba986133017b32bb5be1d996edf1ccb8e53cba9c2efaf2"
+        },
+        "fixed": {
+          "settings.py": "0ea7d880115f78726f5149d72e229fe098107624310af0ebbb987f320fb3f643"
+        },
+        "near_miss": {
+          "settings.py": "d2cc9840e62f6503cf464c0dd56bf6b4e8a0e531289723bbea67407da299abc0"
+        },
+        "positive": {
+          "settings.py": "19fab712c99d437a0e51ab4dae5efbfc25f513c07591dd4f48d66e1f9e5db58f"
+        }
+      },
+      "frameworks": [
+        "django"
+      ],
+      "id": "CAP-WK-061-authentication-middleware-missing",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "MIDDLEWARE is read as a list literal and the list is searched as text, so a comment inside the list that names AuthenticationMiddleware silences a finding, and a comment that names SessionMiddleware with no real entry creates one. The two shapes are disclosed rather than matched apart: the rule cannot tell a quoted entry from a quoted word in a comment. A list built by concatenation, extended in another module, or assembled at runtime is not evaluated.",
+        "A subclass of AuthenticationMiddleware is recognised by its name, so a project that lists accounts.middleware.CustomAuthenticationMiddleware is not reported, which is the near-miss tree. A subclass whose own name does not end in AuthenticationMiddleware is reported as missing, because the rule reads the dotted strings and cannot follow the class.",
+        "A project that lists no session middleware at all is not reported and is the clean tree: without the session middleware the concept does not apply.",
+        "Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so."
+      ],
+      "rule_files": {
+        "wk-061-authentication-middleware-missing.yml": "cc893397289b16016680081db7a5696b33e874b75448279af8b5601b02dffcf2"
+      },
+      "rule_id": "tracex.wk-061.authentication-middleware-missing",
+      "support_state": "implemented",
+      "tool_id": "semgrep",
+      "tool_version": "1.187.0",
+      "version": "1",
+      "weakness_id": "WK-061"
+    },
+    "CAP-WK-085-route-without-auth-guard": {
+      "applicability": {
+        "not_applicable_reason": "no Python source in the snapshot",
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "app.py": "3c9e3bf10261f32e1fcde4864bcbc1dcd50a253c6ef24c74a0305f642bde0c26"
+        },
+        "fixed": {
+          "app.py": "a8793938d74f36b79ed9402a30b1238a0081522b046d1a66c9080a97b85b0460"
+        },
+        "near_miss": {
+          "guarded_route.py": "d19db7b5231eb6141be60a502743a7d66389e29bf913b344cb87722df9c483d9",
+          "public_login.py": "2dc2775aeccacc7e39822c70c7179fb4b0aff7f2c769eefc95836bfdd147c350"
+        },
+        "positive": {
+          "app.py": "903ec91856649f5dddb3ad6d6ee650c7d3b556da50ffe33a8c4e495025823d4e"
+        }
+      },
+      "frameworks": [],
+      "id": "CAP-WK-085-route-without-auth-guard",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "The scan hands this check one file at a time. A guard applied outside the handler's own file - a blueprint or router that carries it for every route on it, a middleware list that authenticates before the view runs, a permission class on a view set, a decorator defined in another module - is invisible, so the route is reported as unguarded. That is a false positive on those shapes, and it is the largest limitation this check has.",
+        "A guard is read as a decorator whose chain ends in one of the names the concept lists - login_required, jwt_required, require_login, auth_required and the rest - a call in the handler's body to one of them, a read of is_authenticated or is_anonymous, or a refusal that raises 401 or 403. A guard written any other way, such as a base class whose dispatch method authenticates or a token verified in a before_request hook, is not read.",
+        "A handler whose own name contains one of the words the concept lists as public - login, signin, signup, register, reset, verify, webhook, callback, health, public - is not reported, because a route named that way exists to serve a caller who is not signed in yet. The list is a convention the rule reads, not a proof it makes: a public-looking name on a change that should be guarded is missed, and a guarded route whose name happens to contain one of the words is not read.",
+        "A route is state-changing when its decorator names a method in a methods list or as the decorator itself, or when the handler compares the request's method against one. A handler that accepts a write without ever naming or testing the method is read as read-only and is not reported.",
+        "A route is recognised by its route decorator, or by one of the method decorators the concept lists. A view registered by a router object, a URL table, or a class-based view's method is not a handler this rule reads.",
+        "A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report.",
+        "The fixtures, one at a time: positive/app.py reports a POST route that moves funds with no guard; fixed/app.py is the same route with the sign-in decorator and the permission check added, and this rule reports nothing because the caller is authenticated; clean/app.py carries the sign-in decorator and a permission, and reports nothing; near_miss/public_login.py is the sign-in route itself, a write that is meant to be reachable without a session, and reports nothing; near_miss/guarded_route.py authenticates with require_login() and checks the permission with check_permission() in the body instead of a decorator, and reports nothing."
+      ],
+      "rule_files": {},
+      "rule_id": "fc.python.route-without-auth-guard",
+      "support_state": "implemented",
+      "tool_id": "flow-checks",
+      "tool_version": "1",
+      "version": "1",
+      "weakness_id": "WK-085"
+    },
+    "CAP-WK-086-route-without-authz-check": {
+      "applicability": {
+        "not_applicable_reason": "no Python source in the snapshot",
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "app.py": "4adfdec2d01c55143d712c0104d867fc5efe13a0ebadb929acd5e8ecdfbeb102"
+        },
+        "fixed": {
+          "app.py": "fe6504c9fefaa9e4619528dbb26b504e656f645a254bc82fd2213d25368dec1f"
+        },
+        "near_miss": {
+          "ownership_check.py": "2713ae83a38707a5f4ab07e9f2d8fbf649f8ce8167a0363b85b37dc1362850f9",
+          "read_only.py": "e20a28fc136ab55d0198c94585efa8f83d3d433f537c5e744a003ba53e94688d"
+        },
+        "positive": {
+          "app.py": "32a1908aa01509035e0dca64941a1bc21453fe33c9d9b0af28bb905c87179bc7"
+        }
+      },
+      "frameworks": [],
+      "id": "CAP-WK-086-route-without-authz-check",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "The scan hands this check one file at a time. A guard applied outside the handler's own file - a blueprint or router that carries it for every route on it, a middleware list that authenticates before the view runs, a permission class on a view set, a decorator defined in another module - is invisible, so the route is reported as unguarded. That is a false positive on those shapes, and it is the largest limitation this check has.",
+        "An authorization check is read as a decorator whose chain ends in one of the names the concept lists - permission_required, require_role, owner_required, permission_classes and the rest - a call in the body to one of them, a read of is_admin, is_staff, is_superuser, has_permission or is_owner, or a refusal that raises 403. A handler that scopes its work instead of testing a right, loading the record with owner_id=current_user.id so another caller's record is never found, is reported: the check reads the guard, not the query.",
+        "The pair is disjoint. A handler that never authenticates the caller is WK-085's finding, not this one's, so one route is one finding with one reason.",
+        "A handler whose own name contains one of the words the concept lists as public - login, signin, signup, register, reset, verify, webhook, callback, health, public - is not reported, because a route named that way exists to serve a caller who is not signed in yet. The list is a convention the rule reads, not a proof it makes: a public-looking name on a change that should be guarded is missed, and a guarded route whose name happens to contain one of the words is not read.",
+        "A route is state-changing when its decorator names a method in a methods list or as the decorator itself, or when the handler compares the request's method against one. A handler that accepts a write without ever naming or testing the method is read as read-only and is not reported.",
+        "A route is recognised by its route decorator, or by one of the method decorators the concept lists. A view registered by a router object, a URL table, or a class-based view's method is not a handler this rule reads.",
+        "A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report.",
+        "The fixtures, one at a time: positive/app.py reports a signed-in POST route that writes the order it was handed with no authorization check; fixed/app.py is the same route with a permission decorator added, and reports nothing; clean/app.py carries a permission and an ownership test, and reports nothing; near_miss/ownership_check.py decides ownership in the body with is_owner and a 403, and reports nothing; near_miss/read_only.py authenticates the caller and reads a list, so there is no write to authorize and it reports nothing."
+      ],
+      "rule_files": {},
+      "rule_id": "fc.python.route-without-authz-check",
+      "support_state": "implemented",
+      "tool_id": "flow-checks",
+      "tool_version": "1",
+      "version": "1",
+      "weakness_id": "WK-086"
     }
   },
   "rules": {
@@ -3044,6 +3690,24 @@
       "rule_pack": "builtin:flow-checks",
       "rule_version": "1",
       "weakness_id": "WK-052"
+    },
+    "fc.python.route-without-auth-guard": {
+      "builtin": true,
+      "cwe": [
+        "CWE-306"
+      ],
+      "rule_pack": "builtin:flow-checks",
+      "rule_version": "1",
+      "weakness_id": "WK-085"
+    },
+    "fc.python.route-without-authz-check": {
+      "builtin": true,
+      "cwe": [
+        "CWE-862"
+      ],
+      "rule_pack": "builtin:flow-checks",
+      "rule_version": "1",
+      "weakness_id": "WK-086"
     },
     "fc.python.shell-command-built-string": {
       "builtin": true,
@@ -3251,6 +3915,33 @@
       "rule_version": "3",
       "weakness_id": "WK-022"
     },
+    "osv.crates.io.advisory-match": {
+      "builtin": true,
+      "cwe": [
+        "CWE-1395"
+      ],
+      "rule_pack": "builtin:osv-scanner",
+      "rule_version": "2.7.1",
+      "weakness_id": "WK-002"
+    },
+    "osv.go.advisory-match": {
+      "builtin": true,
+      "cwe": [
+        "CWE-1395"
+      ],
+      "rule_pack": "builtin:osv-scanner",
+      "rule_version": "2.7.1",
+      "weakness_id": "WK-002"
+    },
+    "osv.maven.advisory-match": {
+      "builtin": true,
+      "cwe": [
+        "CWE-1395"
+      ],
+      "rule_pack": "builtin:osv-scanner",
+      "rule_version": "2.7.1",
+      "weakness_id": "WK-002"
+    },
     "osv.npm.advisory-match": {
       "builtin": true,
       "cwe": [
@@ -3404,6 +4095,78 @@
       "rule_version": "1",
       "weakness_id": "WK-016"
     },
+    "tracex.wk-054.session-cookie-samesite-none": {
+      "builtin": false,
+      "cwe": [
+        "CWE-352"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-054"
+    },
+    "tracex.wk-055.django-secret-key-literal": {
+      "builtin": false,
+      "cwe": [
+        "CWE-321"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-055"
+    },
+    "tracex.wk-056.allowed-hosts-wildcard": {
+      "builtin": false,
+      "cwe": [
+        "CWE-20"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-056"
+    },
+    "tracex.wk-057.transport-security-off": {
+      "builtin": false,
+      "cwe": [
+        "CWE-319"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-057"
+    },
+    "tracex.wk-058.password-hasher-md5-or-sha1": {
+      "builtin": false,
+      "cwe": [
+        "CWE-522"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-058"
+    },
+    "tracex.wk-059.password-validation-off": {
+      "builtin": false,
+      "cwe": [
+        "CWE-522"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-059"
+    },
+    "tracex.wk-060.drf-view-drops-authentication": {
+      "builtin": false,
+      "cwe": [
+        "CWE-306"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-060"
+    },
+    "tracex.wk-061.authentication-middleware-missing": {
+      "builtin": false,
+      "cwe": [
+        "CWE-306"
+      ],
+      "rule_pack": "configuration",
+      "rule_version": "1",
+      "weakness_id": "WK-061"
+    },
     "trivy.aws-ec2-no-public-ingress-acl": {
       "builtin": true,
       "cwe": [
@@ -3553,6 +4316,8 @@
         "fc.python.html-response-unencoded": "WK-044",
         "fc.python.request-path-built-filename": "WK-049",
         "fc.python.request-url-outbound": "WK-052",
+        "fc.python.route-without-auth-guard": "WK-085",
+        "fc.python.route-without-authz-check": "WK-086",
         "fc.python.shell-command-built-string": "WK-041",
         "fc.python.sql-statement-built-strings": "WK-043",
         "fc.python.unsafe-object-loader-untrusted": "WK-050",
@@ -3655,7 +4420,10 @@
         "pnpm-lock.yaml",
         "requirements.txt",
         "poetry.lock",
-        "Pipfile.lock"
+        "Pipfile.lock",
+        "go.mod",
+        "Cargo.lock",
+        "pom.xml"
       ],
       "argv": [
         "{tool_root}/bin/osv-scanner",
@@ -3675,6 +4443,9 @@
         "{lockfiles}"
       ],
       "builtin_rules": {
+        "osv.crates.io.advisory-match": "WK-002",
+        "osv.go.advisory-match": "WK-002",
+        "osv.maven.advisory-match": "WK-002",
         "osv.npm.advisory-match": "WK-002",
         "osv.pypi.advisory-match": "WK-002"
       },
@@ -3685,7 +4456,7 @@
       "id": "osv-scanner",
       "license": "Apache-2.0",
       "name": "OSV-Scanner (offline lockfile matching)",
-      "notes": "Only declared targets are passed via --lockfile. Offline advisory matching uses pinned npm and PyPI data at /work/db with dependency resolution disabled.",
+      "notes": "Only declared targets are passed via --lockfile. Offline advisory matching uses the pinned snapshots at /work/db, one per ecosystem the scanner reports: npm, PyPI, Go, crates.io, Maven, each in its own osv-scalibr/<ecosystem>/all.zip, with dependency resolution disabled. An ecosystem with no snapshot beside it produces no finding, so the snapshot a scan matched against is named in the scan notes. go.sum is not a target the scanner accepts on its own (measured: 'No package sources found'), so a Go tree is scanned at go.mod and the versions come from the go.sum beside it.",
       "ok_exit_codes": [
         0,
         1
@@ -3829,12 +4600,15 @@
         "CAP-WK-002-pypi-lockfile",
         "CAP-WK-002-yarn-lockfile",
         "CAP-WK-002-pnpm-lockfile",
-        "CAP-WK-002-poetry-lockfile"
+        "CAP-WK-002-poetry-lockfile",
+        "CAP-WK-002-go-mod",
+        "CAP-WK-002-cargo-lockfile",
+        "CAP-WK-002-maven-pom"
       ],
       "cwe": [
         "CWE-1395"
       ],
-      "description": "A resolved npm package version in a lockfile matches a published advisory in the pinned offline advisory snapshot.",
+      "description": "A resolved package version in a lockfile, or a declared one in a build file that has no lockfile, matches a published advisory in the pinned offline advisory snapshot for its ecosystem.",
       "evidence_predicates": [
         "resolved package name and version read from a committed lockfile",
         "advisory record present in the pinned snapshot version used by the run"
@@ -3842,15 +4616,19 @@
       "family": "dependency",
       "id": "WK-002",
       "limitations": [
-        "Uses pinned reviewed npm and PyPI advisories. A match does not establish runtime reachability."
+        "Uses pinned reviewed advisories for npm, PyPI, Go, crates.io and Maven. A match does not establish runtime reachability.",
+        "An ecosystem with no snapshot beside the scanner produces no finding, so the snapshot a scan matched against is named in its notes."
       ],
       "name": "Vulnerable dependency",
       "remediation": "Upgrade to a version outside the affected range named by the advisory, then regenerate the lockfile.",
       "rule_refs": [
         "osv.npm.advisory-match",
-        "osv.pypi.advisory-match"
+        "osv.pypi.advisory-match",
+        "osv.go.advisory-match",
+        "osv.crates.io.advisory-match",
+        "osv.maven.advisory-match"
       ],
-      "source_version": "osv-snapshot-npm-pypi"
+      "source_version": "osv-snapshot-five-ecosystems"
     },
     "WK-003": {
       "capability_refs": [
@@ -4892,6 +5670,276 @@
       "remediation": "Do not exempt a state-changing route from CSRF protection. Where a caller cannot carry a token, authenticate the request another way - a signed header, an origin check, or a token in the body - and keep the framework's protection on.",
       "rule_refs": [
         "fc.python.csrf-exempt-route"
+      ],
+      "source_version": "tracex-flow-checks-1"
+    },
+    "WK-054": {
+      "capability_refs": [
+        "CAP-WK-054-session-cookie-samesite-none"
+      ],
+      "cwe": [
+        "CWE-352"
+      ],
+      "description": "A Django or Flask settings module sets the session cookie's SameSite attribute to None, so the browser sends the session cookie on cross-site requests and the application has to defend every state-changing request with its own token.",
+      "evidence_predicates": [
+        "a reviewed rule matched an explicit SESSION_COOKIE_SAMESITE assignment whose value is None",
+        "the finding names the settings file and the line the assignment starts on"
+      ],
+      "family": "configuration",
+      "id": "WK-054",
+      "limitations": [
+        "SESSION_COOKIE_SAMESITE is read as an explicit None in a settings-shaped Python file, and in the two Flask forms an app usually writes: app.config[\"SESSION_COOKIE_SAMESITE\"] = None and app.config.update(SESSION_COOKIE_SAMESITE=None). A value computed at runtime, read from the environment, assembled in another module, or set through app.config.from_object or a config class is not read, and a project that sets the attribute to None in a module the scan does not see is not reported.",
+        "Django defaults the setting to \"Lax\" and Flask leaves it unset, so the absent setting is not a finding and the near-miss tree is a settings module that never mentions it.",
+        "Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so."
+      ],
+      "name": "Session cookie written without SameSite",
+      "remediation": "Set SESSION_COOKIE_SAMESITE to \"Lax\" or \"Strict\". Django's default is \"Lax\", so a project that never sets the value is already safe; only an explicit None removes the attribute.",
+      "rule_refs": [
+        "tracex.wk-054.session-cookie-samesite-none"
+      ],
+      "source_version": "python-config-1"
+    },
+    "WK-055": {
+      "capability_refs": [
+        "CAP-WK-055-django-secret-key-literal"
+      ],
+      "cwe": [
+        "CWE-321"
+      ],
+      "description": "SECRET_KEY is assigned a literal string, or os.environ.get is given a literal default, so the key that signs sessions and password-reset tokens is a constant in the source and every deployment of the code shares it.",
+      "evidence_predicates": [
+        "a reviewed rule matched a SECRET_KEY assignment whose value is a string literal, or os.environ.get / os.getenv with a string literal default",
+        "the finding names the settings file and the line the assignment starts on"
+      ],
+      "family": "configuration",
+      "id": "WK-055",
+      "limitations": [
+        "SECRET_KEY is read as a string literal, as os.environ.get or os.getenv with a string literal default, as django-environ env(\"SECRET_KEY\", default=\"...\"), and as a read with no default followed by `or \"<literal>\"`. A key assembled from parts, a key read from a settings include chain, and a key taken from a variable are not evaluated.",
+        "An empty literal, SECRET_KEY = \"\", is reported: an empty constant is still a constant.",
+        "This is not WK-025: the concept is the assignment that makes the key a constant, not a secret found anywhere in the tree, so a key file outside the settings module is neither reported nor read.",
+        "The fixtures carry one invented placeholder string and nothing that resembles a working key; the record says so because a fixture for this concept has to hold something in the key position.",
+        "Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so."
+      ],
+      "name": "Django SECRET_KEY falls back to a literal",
+      "remediation": "Read the key from the environment with no default and fail at start-up when it is missing, or read it from a file the deployment mounts. Never keep a working key in the repository.",
+      "rule_refs": [
+        "tracex.wk-055.django-secret-key-literal"
+      ],
+      "source_version": "python-config-1"
+    },
+    "WK-056": {
+      "capability_refs": [
+        "CAP-WK-056-allowed-hosts-wildcard"
+      ],
+      "cwe": [
+        "CWE-20"
+      ],
+      "description": "A Django settings module sets ALLOWED_HOSTS to a list that holds the wildcard \"*\", or defaults it to \"*\" when the environment variable is missing, so Host header validation accepts any host name.",
+      "evidence_predicates": [
+        "a reviewed rule matched an ALLOWED_HOSTS assignment whose value contains the wildcard \"*\"",
+        "the finding names the settings file and the line the assignment starts on"
+      ],
+      "family": "configuration",
+      "id": "WK-056",
+      "limitations": [
+        "ALLOWED_HOSTS is read as a list literal that holds \"*\", as a literal list concatenated with a literal list holding \"*\" in either order, as += with a literal list holding \"*\", and as os.environ.get or os.getenv with \"*\" as the default. A list built by concatenating two variables, a value read from a settings include chain, and a wildcard assembled at runtime are not evaluated.",
+        "The documented subdomain form \".example.com\" matches every subdomain of one domain and is deliberately not reported: it is not a wildcard. A bare \"*\" inside a string that is not a list element, such as a comment, is not read.",
+        "Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so."
+      ],
+      "name": "ALLOWED_HOSTS accepts any host",
+      "remediation": "List the host names the application is served from. Django's documented subdomain form, \".example.com\", matches every subdomain of one domain and is not a wildcard.",
+      "rule_refs": [
+        "tracex.wk-056.allowed-hosts-wildcard"
+      ],
+      "source_version": "python-config-1"
+    },
+    "WK-057": {
+      "capability_refs": [
+        "CAP-WK-057-transport-security-off"
+      ],
+      "cwe": [
+        "CWE-319"
+      ],
+      "description": "A settings module writes SECURE_HSTS_SECONDS = 0 or SECURE_SSL_REDIRECT = False, so a deployment that loads that module serves plain HTTP or never tells the browser to stay on HTTPS. The rule reports the line that carries the unsafe value in the file that writes it; it does not resolve the include chain to the value that finally loads.",
+      "evidence_predicates": [
+        "a reviewed rule matched SECURE_HSTS_SECONDS = 0 or SECURE_SSL_REDIRECT = False in a settings-shaped file",
+        "the finding names the file that carries the unsafe value and the line it starts on"
+      ],
+      "family": "configuration",
+      "id": "WK-057",
+      "limitations": [
+        "The rule reads each file on its own. SECURE_HSTS_SECONDS = 0 and SECURE_SSL_REDIRECT = False are reported where they are written, and the include chain is not resolved, so a base module that sets 0 and a later module that turns the value back on is reported at the base module. The pair in positive/settings/override_back_on_base.py with positive/settings/override_back_on_production.py is a known false positive, recorded here and nowhere else: this check is implemented, so it carries no proof_scan record, and this limitation and that labelled fixture pair are the only record of it.",
+        "A value computed at runtime, a value read from the environment, and a value assembled in a module the scan does not see are not evaluated. A commented-out assignment is not read, and neither is a value set through a dictionary update.",
+        "Dev and test settings modules that set SECURE_HSTS_SECONDS = 0 on purpose, so that a local browser is not pinned to HSTS, are reported like any other module. The rule cannot tell a local settings module from a deployed one, and the finding says which file it read."
+      ],
+      "name": "Transport security turned off in a settings module",
+      "remediation": "Set SECURE_HSTS_SECONDS to a positive value and SECURE_SSL_REDIRECT to True in every module that writes either setting, including the production module that overrides a base module. Where a dev or test module sets 0 on purpose, keep it out of the deployed settings chain and expect this check to report it until it is.",
+      "rule_refs": [
+        "tracex.wk-057.transport-security-off"
+      ],
+      "source_version": "python-config-1"
+    },
+    "WK-058": {
+      "capability_refs": [
+        "CAP-WK-058-password-hasher-md5-or-sha1"
+      ],
+      "cwe": [
+        "CWE-522"
+      ],
+      "description": "PASSWORD_HASHERS lists Django's MD5PasswordHasher or SHA1PasswordHasher first, so new passwords are stored under a hash that is fast to compute and long broken.",
+      "evidence_predicates": [
+        "a reviewed rule matched a PASSWORD_HASHERS list whose first entry is MD5PasswordHasher or SHA1PasswordHasher",
+        "the finding names the settings file and the line the assignment starts on"
+      ],
+      "family": "configuration",
+      "id": "WK-058",
+      "limitations": [
+        "PASSWORD_HASHERS is read as a list literal whose first entry is a quoted dotted path, in single or double quotes, whether the list holds one entry or more. A list assembled by concatenation, a list read from the environment, a tuple, and a hasher named by a variable are not evaluated.",
+        "Only the first entry decides the finding, because that is the hasher Django uses for new passwords. A weak hasher later in the list is not reported and is the near-miss tree, and a list that holds only a weak hasher is reported, because that entry is also the first.",
+        "Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so."
+      ],
+      "name": "Password hasher set to MD5 or SHA1",
+      "remediation": "Keep a strong hasher first: PBKDF2PasswordHasher (Django's default), Argon2PasswordHasher or BCryptSHA256PasswordHasher. A weak hasher later in the list is only reached for hashes that already use it.",
+      "rule_refs": [
+        "tracex.wk-058.password-hasher-md5-or-sha1"
+      ],
+      "source_version": "python-config-1"
+    },
+    "WK-059": {
+      "capability_refs": [
+        "CAP-WK-059-password-validation-off"
+      ],
+      "cwe": [
+        "CWE-522"
+      ],
+      "description": "AUTH_PASSWORD_VALIDATORS is an empty list, so Django accepts any password a user chooses and the project's registration and password-change forms enforce nothing.",
+      "evidence_predicates": [
+        "a reviewed rule matched an AUTH_PASSWORD_VALIDATORS assignment whose value is an empty list",
+        "the finding names the settings file and the line the assignment starts on"
+      ],
+      "family": "configuration",
+      "id": "WK-059",
+      "limitations": [
+        "AUTH_PASSWORD_VALIDATORS is read as an empty list literal. A list emptied at runtime, a list built from a constant defined elsewhere, and a project that assigns the setting to a variable are not evaluated.",
+        "A list holding one weak validator is not reported and is the near-miss tree: the concept is that no validation runs, not that the validation is thin.",
+        "Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so."
+      ],
+      "name": "Password validation turned off",
+      "remediation": "Configure the validators the project needs. MinimumLengthValidator, CommonPasswordValidator, NumericPasswordValidator and UserAttributeSimilarityValidator are the four Django ships configured in a new project.",
+      "rule_refs": [
+        "tracex.wk-059.password-validation-off"
+      ],
+      "source_version": "python-config-1"
+    },
+    "WK-060": {
+      "capability_refs": [
+        "CAP-WK-060-drf-view-drops-authentication"
+      ],
+      "cwe": [
+        "CWE-306"
+      ],
+      "description": "A Django REST framework APIView or ViewSet subclass sets authentication_classes to an empty list, so the view runs with no authentication at all and every request is anonymous unless the view checks a permission class itself.",
+      "evidence_predicates": [
+        "a reviewed rule matched an authentication_classes = [] class attribute in a Python source file",
+        "the finding names the file and the line the assignment is on"
+      ],
+      "family": "configuration",
+      "id": "WK-060",
+      "limitations": [
+        "authentication_classes = [] is read as an empty list literal inside a class whose own base list names one of the Django REST Framework view bases the rule lists: APIView, GenericAPIView, ViewSet, GenericViewSet, ModelViewSet, ReadOnlyModelViewSet, ListAPIView, CreateAPIView, RetrieveAPIView, UpdateAPIView, DestroyAPIView, ListCreateAPIView, RetrieveUpdateAPIView, RetrieveUpdateDestroyAPIView. The base is read in the first or the last position of the base list, so a class with three or more bases that puts the view base in the middle is not read.",
+        "A view that inherits the attribute from a project base class is not reported, because that base is not read; the clean tree holds a plain class with the same attribute to show the rule does not fire outside a view class.",
+        "A list emptied at runtime, an empty list handed in through a mixin or a base class, and a subclass that overrides the attribute in another module are not evaluated.",
+        "permission_classes = [AllowAny] with the default authentication in place is a different concept and is the near-miss tree; it is not reported here."
+      ],
+      "name": "A view that drops authentication",
+      "remediation": "Leave authentication_classes unset so the project's DEFAULT_AUTHENTICATION_CLASSES apply, and express what a view allows with permission_classes. A view that must be public belongs in a permission class, not in an empty authentication list.",
+      "rule_refs": [
+        "tracex.wk-060.drf-view-drops-authentication"
+      ],
+      "source_version": "python-config-1"
+    },
+    "WK-061": {
+      "capability_refs": [
+        "CAP-WK-061-authentication-middleware-missing"
+      ],
+      "cwe": [
+        "CWE-306"
+      ],
+      "description": "MIDDLEWARE lists the session middleware and no authentication middleware, so request.user is never populated: every login_required view rejects an authenticated user and every permission check reads an anonymous one.",
+      "evidence_predicates": [
+        "a reviewed rule matched a MIDDLEWARE assignment that lists SessionMiddleware and no AuthenticationMiddleware",
+        "the finding names the settings file and the line the MIDDLEWARE assignment starts on"
+      ],
+      "family": "configuration",
+      "id": "WK-061",
+      "limitations": [
+        "MIDDLEWARE is read as a list literal and the list is searched as text, so a comment inside the list that names AuthenticationMiddleware silences a finding, and a comment that names SessionMiddleware with no real entry creates one. The two shapes are disclosed rather than matched apart: the rule cannot tell a quoted entry from a quoted word in a comment. A list built by concatenation, extended in another module, or assembled at runtime is not evaluated.",
+        "A subclass of AuthenticationMiddleware is recognised by its name, so a project that lists accounts.middleware.CustomAuthenticationMiddleware is not reported, which is the near-miss tree. A subclass whose own name does not end in AuthenticationMiddleware is reported as missing, because the rule reads the dotted strings and cannot follow the class.",
+        "A project that lists no session middleware at all is not reported and is the clean tree: without the session middleware the concept does not apply.",
+        "Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so."
+      ],
+      "name": "The project loads without the authentication middleware",
+      "remediation": "List django.contrib.auth.middleware.AuthenticationMiddleware after the session middleware, or list a subclass of it under the project's own dotted path.",
+      "rule_refs": [
+        "tracex.wk-061.authentication-middleware-missing"
+      ],
+      "source_version": "python-config-1"
+    },
+    "WK-085": {
+      "capability_refs": [
+        "CAP-WK-085-route-without-auth-guard"
+      ],
+      "cwe": [
+        "CWE-306"
+      ],
+      "description": "A route accepts POST, PUT, PATCH or DELETE, so a request to it changes state, and the handler proves nothing about who is calling: no sign-in decorator, no authentication call in the body, and no refusal of an anonymous request. Anyone who can reach the route can perform the change. The check reads the guard from the handler itself, in its decorators, in the calls and attribute reads in its body, and in the denial it raises.",
+      "evidence_predicates": [
+        "a Python route in the extracted source was read by the route-guard check and its handler accepts a state-changing method",
+        "the check reported the route, with the line its handler is written on, because the handler carries no authentication guard"
+      ],
+      "family": "rule",
+      "id": "WK-085",
+      "limitations": [
+        "The scan hands the check one file at a time, so a guard applied outside the handler's own file is invisible: a blueprint or router that carries the guard for every route on it, a middleware list that authenticates before the view runs, and a decorator defined in another module all leave the handler looking unguarded, and the route is reported.",
+        "A guard is read as a decorator whose chain ends in one of the names the concept lists, a call in the handler's body to one of them, a read of is_authenticated or is_anonymous, or a denial that raises 401 or 403. A guard written another way - a base class whose dispatch method authenticates, a framework-level dependency, a token verified in a before_request hook - is not read.",
+        "A route whose handler name contains one of the words the concept lists as public - login, signin, signup, register, reset, verify, webhook, callback, health, public - is not reported, because such a route's job is to serve a caller who is not signed in yet. The list is a convention this rule reads, not a proof it makes: a handler named check_login that serves an authenticated change is missed, and a handler named transfer that should be public is reported.",
+        "A route is state-changing when its decorator names a method in a methods list or as the decorator itself, or when the handler compares the request's method against one. A handler that accepts a write without ever naming or testing the method is read as read-only and is not reported.",
+        "A route is recognised by its route decorator, or by one of the method decorators the concept lists. A view registered by a router object, a URL table, or a class-based view's method is not a handler this rule reads.",
+        "The fixtures, one at a time: positive/app.py reports a POST route with no guard, fixed/app.py is the same route with the sign-in decorator added, and this rule reports nothing: the caller is authenticated and their right to move funds is still unchecked, which is WK-086's finding and not this one's, clean/app.py reports nothing because its route carries both guards, and the two near misses - public_login.py and guarded_route.py - each report nothing for the reason their own case states."
+      ],
+      "name": "State-changing route whose handler carries no authentication guard",
+      "remediation": "Put an authentication guard on the handler: the framework's sign-in decorator, or the call at the top of the body that refuses an unauthenticated request. Where the route is meant to be reachable without a session, name it as one and say in the code why.",
+      "rule_refs": [
+        "fc.python.route-without-auth-guard"
+      ],
+      "source_version": "tracex-flow-checks-1"
+    },
+    "WK-086": {
+      "capability_refs": [
+        "CAP-WK-086-route-without-authz-check"
+      ],
+      "cwe": [
+        "CWE-862"
+      ],
+      "description": "A route accepts POST, PUT, PATCH or DELETE and its handler proves the caller is signed in, then performs the change without asking whether this caller may make it: no permission, role or ownership check, and no refusal of a caller who lacks the right. Any signed-in account can perform the change, which is the escalation a missing authorization check gives an ordinary user. The check reads the authorization guard the same way it reads the authentication guard, and it stays disjoint from WK-085 by reporting only handlers that authenticate.",
+      "evidence_predicates": [
+        "a Python route in the extracted source was read by the route-guard check, its handler accepts a state-changing method, and it carries an authentication guard",
+        "the check reported the route, with the line its handler is written on, because the handler carries no authorization guard"
+      ],
+      "family": "rule",
+      "id": "WK-086",
+      "limitations": [
+        "The scan hands the check one file at a time, so an authorization decision made outside the handler's own file is invisible: a permission class on a view set, a policy object consulted by a base class, a filter that scopes every query to the caller, and a decorator defined in another module all leave the handler looking unauthorized, and the route is reported.",
+        "A guard is read as a decorator whose chain ends in one of the names the concept lists, a call in the handler's body to one of them, a read of is_admin, is_staff, is_superuser, has_permission or is_owner, or a denial that raises 403. A handler that scopes its work instead of testing a right - loading the record with owner_id=current_user.id, so another caller's record is not found - is reported, because the check reads the guard and not the query.",
+        "A route with no authentication guard at all is WK-085's and is not reported here: the pair is disjoint so that one route is one finding with one reason.",
+        "A route whose handler name contains one of the words the concept lists as public is not reported, for the same reason WK-085 does not report it, and with the same weakness: the list is a convention, not a proof.",
+        "A route is state-changing when its decorator names a method in a methods list or as the decorator itself, or when the handler compares the request's method against one. A handler that accepts a write without ever naming or testing the method is read as read-only and is not reported.",
+        "The fixtures, one at a time: positive/app.py reports a signed-in POST route with no authorization check, fixed/app.py is the same route with a permission decorator added and reports nothing, clean/app.py reports nothing because its route carries a permission and an ownership test, and the two near misses - ownership_check.py and unauthenticated.py - each report nothing for the reason their own case states."
+      ],
+      "name": "State-changing route that authenticates the caller and checks no authorization",
+      "remediation": "Decide in the handler that this caller may make this change: a permission or role decorator, an ownership test against the record being changed, or the call that refuses a caller without the right. Authenticating the caller answers who they are, not what they may do.",
+      "rule_refs": [
+        "fc.python.route-without-authz-check"
       ],
       "source_version": "tracex-flow-checks-1"
     }
