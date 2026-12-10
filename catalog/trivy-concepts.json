@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "comment": "The eight Trivy misconfiguration concepts of phase 5 step 1.3, and the Trivy check ids each one ships. The ids are not written here by hand: they are read from the register the pinned Trivy bundle generates, and every id in this file has to be one that register holds. The register lives at catalog/advisories/trivy-checks/<version>.json, carries its own provenance (version, digest, date and the command that produced it), and the loader refuses an id the register does not hold, a concept with no id, a concept without all four fixture lines, and a register that is missing, empty, of another version or without provenance.",
+  "tool_id": "trivy",
+  "tool_version": "0.77.0",
+  "concepts": [
+    {
+      "concept": "IMG-UNPINNED-BASE",
+      "weakness_id": "WK-027",
+      "cwe": "CWE-1104",
+      "format": "dockerfile",
+      "sees": "a base image with no tag, or the tag latest",
+      "trivy_family": "DS",
+      "fixtures": {
+        "positive": "FROM node",
+        "clean": "FROM node:20.11.1",
+        "fixed": "FROM node",
+        "near_miss": "FROM node:20"
+      },
+      "checks": []
+    },
+    {
+      "concept": "IMG-ADD-REMOTE",
+      "weakness_id": "WK-028",
+      "cwe": "CWE-829",
+      "format": "dockerfile",
+      "sees": "ADD with a URL, or an archive extracted into the image instead of COPY",
+      "trivy_family": "DS",
+      "fixtures": {
+        "positive": "ADD https://example.com/x.sh /x.sh",
+        "clean": "COPY x.sh /x.sh",
+        "fixed": "ADD https://example.com/x.sh /x.sh",
+        "near_miss": "ADD ./local.tar.gz /opt/"
+      },
+      "checks": []
+    },
+    {
+      "concept": "IMG-FETCH-EXECUTE",
+      "weakness_id": "WK-029",
+      "cwe": "CWE-494",
+      "format": "dockerfile",
+      "sees": "a RUN that downloads and executes in one step",
+      "trivy_family": "DS",
+      "fixtures": {
+        "positive": "RUN curl -sSL https://get.example.com | sh",
+        "clean": "COPY install.sh /install.sh",
+        "fixed": "RUN curl -sSL https://get.example.com | sh",
+        "near_miss": "RUN curl -sSLo /tmp/pgp.key https://example.com/key"
+      },
+      "checks": []
+    },
+    {
+      "concept": "IMG-SECRET-ENV",
+      "weakness_id": "WK-030",
+      "cwe": "CWE-798",
+      "format": "dockerfile",
+      "sees": "a secret-shaped value in ENV or ARG",
+      "trivy_family": "DS",
+      "fixtures": {
+        "positive": "ENV API_TOKEN=abcd1234",
+        "clean": "ENV LOG_LEVEL=info",
+        "fixed": "ENV API_TOKEN=abcd1234",
+        "near_miss": "ENV TOKEN_PATH=/run/secrets/token"
+      },
+      "checks": []
+    },
+    {
+      "concept": "TF-OPEN-INGRESS",
+      "weakness_id": "WK-031",
+      "cwe": "CWE-284",
+      "format": "terraform",
+      "sees": "a security group or firewall rule open to 0.0.0.0/0 on an administrative port",
+      "trivy_family": "AVS",
+      "fixtures": {
+        "positive": "a rule with cidr_blocks = [\"0.0.0.0/0\"] on port 22",
+        "clean": "the same rule on 443 from a corporate range",
+        "fixed": "a rule with cidr_blocks = [\"0.0.0.0/0\"] on port 22",
+        "near_miss": "0.0.0.0/0 on 443 of a deliberately public load balancer"
+      },
+      "checks": []
+    },
+    {
+      "concept": "TF-UNENCRYPTED-STORAGE",
+      "weakness_id": "WK-032",
+      "cwe": "CWE-312",
+      "format": "terraform",
+      "sees": "a storage bucket with no default encryption, or a public ACL",
+      "trivy_family": "AVS",
+      "fixtures": {
+        "positive": "a bucket with no server_side_encryption_configuration",
+        "clean": "the bucket with AES256",
+        "fixed": "a bucket with no server_side_encryption_configuration",
+        "near_miss": "a bucket encrypted with a customer key"
+      },
+      "checks": [],
+      "cwe_note": "CWE-312, not CWE-311: MITRE marks CWE-311 vulnerability mapping DISCOURAGED, so the catalogue refuses it as a mapping and names the specific weakness instead."
+    },
+    {
+      "concept": "K8S-PRIVILEGED",
+      "weakness_id": "WK-033",
+      "cwe": "CWE-250",
+      "format": "yaml",
+      "sees": "privileged: true, hostNetwork, hostPID, or a hostPath mount",
+      "trivy_family": "KSV",
+      "fixtures": {
+        "positive": "securityContext: {privileged: true}",
+        "clean": "runAsNonRoot: true with no privileged flag",
+        "fixed": "securityContext: {privileged: true}",
+        "near_miss": "allowPrivilegeEscalation: false"
+      },
+      "checks": []
+    },
+    {
+      "concept": "K8S-TOKEN-AUTOMOUNT",
+      "weakness_id": "WK-034",
+      "cwe": "CWE-522",
+      "format": "yaml",
+      "sees": "a pod or service account that mounts its token when it does not need it",
+      "trivy_family": "KSV",
+      "fixtures": {
+        "positive": "automountServiceAccountToken: true on a workload that makes no API calls",
+        "clean": "the same workload with it absent",
+        "fixed": "automountServiceAccountToken: true on a workload that makes no API calls",
+        "near_miss": "a workload that does call the API and mounts the token deliberately"
+      },
+      "checks": []
+    }
+  ]
+}
