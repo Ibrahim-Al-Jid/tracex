@@ -1,0 +1,26 @@
+{
+  "id": "WK-042",
+  "name": "code evaluated from a value",
+  "cwe": [
+    "CWE-95"
+  ],
+  "family": "injection",
+  "description": "A route handler evaluates code built out of a value, so the value decides what runs. The predicate proves request data reaches the evaluation call inside one function.",
+  "evidence_predicates": [
+    "a Python route handler in the extracted source was read by the request-to-sink flow checks",
+    "the flow check reported the call the request data reached, with the line it is on"
+  ],
+  "rule_refs": [
+    "fc.python.code-evaluated-from-value"
+  ],
+  "capability_refs": [
+    "CAP-WK-042-code-evaluated-from-value"
+  ],
+  "remediation": "Do not evaluate a string built from request data. Parse it with a format that cannot execute, such as a JSON document or ast.literal_eval, or select from a fixed table of operations keyed by an allow-listed value.",
+  "limitations": [
+    "A code object built by compile() and executed later in the same function is not followed, because the value reaches the second call as a call's result.",
+    "A value that reaches eval through a helper the handler calls, a return value, a closure, a module-level name, a class field or another file is not followed.",
+    "A call whose bare name is eval or exec is a sink whatever object it belongs to, so a method of either name on an unrelated object is reported too."
+  ],
+  "source_version": "tracex-flow-checks-1"
+}

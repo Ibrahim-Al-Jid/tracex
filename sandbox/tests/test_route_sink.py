@@ -393,6 +393,67 @@ def test_source_that_does_not_parse_raises_rather_than_guessing() -> None:
         reach("def handler(:\n", CONCEPT)
 
 
+SQL = Concept(
+    id="test.sql-statement",
+    weakness_id="WK-903",
+    sink_calls=frozenset({"cursor.execute"}),
+    source_properties=frozenset({"args"}),
+    sink_argument=0,
+)
+
+
+def _sql(source: str) -> list[tuple[str, str, int]]:
+    return [(r.function, r.sink, r.line) for r in reach(source, SQL)]
+
+
+def test_a_statement_argument_carrying_request_data_is_one_flow() -> None:
+    """The dangerous position is the statement text, and request data concatenated into it is the flow."""
+    source = """
+@app.route("/q")
+def handler():
+    cursor.execute("SELECT * FROM t WHERE name = '" + request.args["name"] + "'")
+"""
+    assert _sql(source) == [("handler", "cursor.execute", 4)]
+
+
+def test_the_same_value_as_a_bound_positional_parameter_is_not_a_flow() -> None:
+    """A value passed as a bound parameter is not the statement, and binding is the safe form."""
+    source = """
+@app.route("/q")
+def handler():
+    cursor.execute("SELECT * FROM t WHERE name = %s", (request.args["name"],))
+"""
+    assert _sql(source) == []
+
+
+def test_the_same_value_as_a_bound_keyword_parameter_is_not_a_flow() -> None:
+    source = """
+@app.route("/q")
+def handler():
+    cursor.execute("SELECT * FROM t WHERE name = %s", params=(request.args["name"],))
+"""
+    assert _sql(source) == []
+
+
+def test_a_constant_statement_is_not_a_flow() -> None:
+    source = """
+@app.route("/q")
+def handler():
+    cursor.execute("SELECT * FROM t WHERE name = 'fixed'")
+"""
+    assert _sql(source) == []
+
+
+def test_a_concept_that_names_no_argument_still_checks_every_argument() -> None:
+    """Naming an argument is opt-in: a concept without one behaves exactly as every concept did before it existed."""
+    source = """
+@app.route("/q")
+def handler():
+    cursor.execute("SELECT * FROM t WHERE name = %s", (request.args["name"],))
+"""
+    assert _reaches(source) == [("handler", "execute", 4)]
+
+
 def test_a_parsed_tree_gives_the_same_flows_as_the_source_string() -> None:
     """The checker parses each file once and runs every concept over that tree, so both entry points must agree."""
     source = """

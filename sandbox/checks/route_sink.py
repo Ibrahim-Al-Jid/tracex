@@ -12,7 +12,8 @@ claim a flow that leaves the function it started in.
 Sources are only these, and only inside the handler's own body: the handler's parameters, a read of a request object's
 property named by the concept (``request.args["x"]`` or ``request.args.get("x")``), and a local name assigned from either
 of those. Sinks are a closed list the concept
-declares. Sanitisers are a closed list the concept declares. Adding a source, a sink or a sanitiser is a change to the
+declares, and a concept may name which argument of a sink call carries the dangerous value; every other concept checks
+every argument. Sanitisers are a closed list the concept declares. Adding a source, a sink or a sanitiser is a change to the
 concept record, which is reviewed as a catalogue change, not a change to a rule.
 
 A name is matched by what it resolves to, not by how it was written: this file's imports are read first, so
@@ -47,6 +48,11 @@ class Concept:
     sink_calls: frozenset[str]
     source_properties: frozenset[str]
     sanitisers: frozenset[str] = field(default_factory=frozenset)
+    #: Which argument of the sink call can carry the dangerous value, counted from zero over the call's positional
+    #: arguments. ``None`` checks every argument, which is what a concept needs when the value is dangerous wherever it
+    #: goes. A concept sets it when one argument is the dangerous one and the others are not: for a SQL statement the
+    #: value is only a flow when it is the statement text, and passing it as a bound parameter is the safe form.
+    sink_argument: int | None = None
 
 
 @dataclass(frozen=True)
@@ -252,6 +258,10 @@ def reach_in_tree(tree: ast.Module, concept: Concept, *, filename: str = "<sourc
                 continue
             if isinstance(node, ast.Call) and (_call_names(node, imports) & concept.sink_calls):
                 args = list(node.args) + [kw.value for kw in node.keywords]
+                if concept.sink_argument is not None:
+                    # Only the argument the concept names can carry the value. Everything else in the call is the
+                    # caller's own data or a bound parameter, and a bound parameter is the safe form.
+                    args = list(node.args)[concept.sink_argument:concept.sink_argument + 1]
                 if any(_is_tainted(arg, tainted, concept, imports) for arg in args):
                     names = _call_names(node, imports)
                     sink = min(names & concept.sink_calls)

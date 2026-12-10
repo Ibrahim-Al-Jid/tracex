@@ -47,6 +47,13 @@
       "abstraction": "Base"
     },
     {
+      "id": "CWE-95",
+      "name": "Improper Neutralization of Directives in Dynamically Evaluated Code",
+      "status": "Incomplete",
+      "abstraction": "Variant",
+      "note": "MITRE allows this entry to map a real-world vulnerability (vulnerability mapping ALLOWED), so no restriction is recorded here. Read from https://cwe.mitre.org/data/definitions/95.html on 2026-12-10."
+    },
+    {
       "id": "CWE-120",
       "name": "Buffer Copy without Checking Size of Input",
       "status": "Incomplete",

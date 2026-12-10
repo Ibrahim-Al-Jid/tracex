@@ -44,6 +44,36 @@ CONCEPTS: tuple[Concept, ...] = (
         # it percent-encodes for a URL and quotes nothing for a shell.
         sanitisers=frozenset({"shlex.quote", "shlex_quote", "pipes.quote"}),
     ),
+    Concept(
+        id="fc.python.code-evaluated-from-value",
+        weakness_id="WK-042",
+        sink_calls=frozenset({"eval", "exec"}),
+        source_properties=REQUEST_PROPERTIES,
+        # Nothing applied to a string makes eval safe: the fix is to stop evaluating it, which is what the fixed fixture
+        # does, so this concept names no sanitiser. ``compile`` is deliberately absent: the predicate matches a bare
+        # name, so naming it would report re.compile too.
+        sanitisers=frozenset(),
+    ),
+    Concept(
+        id="fc.python.sql-statement-built-strings",
+        weakness_id="WK-043",
+        sink_calls=frozenset({"cursor.execute", "cursor.executemany"}),
+        source_properties=REQUEST_PROPERTIES,
+        sanitisers=frozenset(),
+        # The statement is the dangerous argument, and a value passed beside it is a bound parameter, which is the safe
+        # form for SQL rather than a flow. Dotted sinks only: a bare ``execute`` would match any object that happens to
+        # have that method.
+        sink_argument=0,
+    ),
+    Concept(
+        id="fc.python.html-response-unencoded",
+        weakness_id="WK-044",
+        sink_calls=frozenset({"HttpResponse", "Response", "make_response"}),
+        source_properties=REQUEST_PROPERTIES,
+        # The escapers that encode a value for HTML text. A value that went through one of these has been encoded for the
+        # context it lands in, so it is not a flow; a JSON response is not a sink here, because the value is data there.
+        sanitisers=frozenset({"escape", "markupsafe.escape", "html.escape", "clean", "bleach.clean"}),
+    ),
 )
 
 
