@@ -30,6 +30,16 @@ ROOT = repo_root()
 #: The states that claim the check is written and proved by its fixtures, so both fixture kinds must be on disk.
 PROVEN_STATES = frozenset({"implemented", "integrated", "functionally_verified", "supported"})
 
+#: The states that claim a person proved the check rather than only wrote it. `implemented` is not one of them: a
+#: capability can be implemented on the strength of its rules and the two fixtures that show they fire and stay quiet.
+#: Above that the claim is that the check was run against a real scan and that its silence means something, which takes
+#: the fix and the near miss as well (phase 5, step 0.6).
+EARNED_STATES = frozenset({"integrated", "functionally_verified", "supported"})
+
+#: What an earned state has to be able to show: the tree it reports on, the tree it must stay quiet on, the same tree
+#: with the problem fixed, and a tree that only looks like the problem.
+REQUIRED_KINDS = ("positive", "clean", "fixed", "near_miss")
+
 
 def _fixture_files(capability: dict, kind: str) -> list[Path]:
     """The files under one fixture directory, named by the record's own path rather than by a convention."""
@@ -100,3 +110,41 @@ def test_every_record_names_a_state_on_the_ladder() -> None:
         if capability["support_state"] not in SUPPORT_STATES
     ]
     assert not unknown, f"support states outside {SUPPORT_STATES}: {unknown}"
+
+
+def _scan_record(capability: dict) -> bool:
+    """The scan a state rests on: a record under `docs/records/` that names this capability and exists on disk."""
+    proof = capability.get("proof_scan")
+    if not isinstance(proof, str) or not proof.startswith("docs/records/"):
+        return False
+    path = ROOT / proof
+    if not path.is_file():
+        return False
+    return capability["id"] in path.read_text(encoding="utf-8")
+
+
+def test_the_fixture_kinds_the_bar_needs_are_declared() -> None:
+    """The bar cannot be met by a fixture kind the registry refuses: the two kinds have to exist to be required."""
+    from tracex.deterministic.catalog import FIXTURE_KINDS
+
+    assert {"fixed", "near_miss"} <= set(FIXTURE_KINDS)
+
+
+def test_an_earned_state_needs_a_scan_a_fix_and_a_near_miss() -> None:
+    """The gate for every state above `implemented`: a real scan, a fixed fixture and a near-miss fixture.
+
+    A state is raised by evidence or not at all. `implemented` says the rules exist and fire; `integrated`,
+    `functionally_verified` and `supported` say a person ran the check and saw what it did, so the record has to name the
+    scan and carry the two fixture kinds that make the claim checkable - the positive tree with the problem corrected,
+    which the check must leave alone, and a tree that looks like the problem and is not, which it must also leave alone.
+    """
+    earned = [c for c in REGISTRY.capabilities.values() if c["support_state"] in EARNED_STATES]
+    assert earned, "no record claims an earned state, so there is nothing here to check"
+    missing = [(c["id"], kind) for c in earned for kind in REQUIRED_KINDS if not _fixture_files(c, kind)]
+    assert not missing, "records claiming an earned state without the fixtures behind it:\n" + "\n".join(
+        f"  {cap_id} ({REGISTRY.capabilities[cap_id]['support_state']}) has no {kind} fixture"
+        for cap_id, kind in missing)
+    unproved = [(c["id"], c.get("proof_scan")) for c in earned if not _scan_record(c)]
+    assert not unproved, "records claiming an earned state with no scan record behind it:\n" + "\n".join(
+        f"  {cap_id} names {proof!r}, which is not a record under docs/records/ naming that capability"
+        for cap_id, proof in unproved)

@@ -27,8 +27,7 @@ from typing import Any
 
 from tracex.core.limits import repo_root
 from tracex.deterministic.catalog import ANY_LANGUAGE, Registry
-from tracex.deterministic.vocabulary import ecosystems
-from tracex.modules.ingestion.languages import languages
+from tracex.deterministic.vocabulary import ecosystems, languages
 from tracex.modules.ingestion.snapshot import SnapshotFile
 
 MAX_READ_BYTES = 2 * 1024 * 1024  # a larger source file is still analysed; it is just not read for import detection

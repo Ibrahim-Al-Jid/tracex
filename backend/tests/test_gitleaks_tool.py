@@ -38,7 +38,8 @@ def test_the_definition_is_what_the_registry_reads() -> None:
 
 
 def test_a_finding_carries_a_path_a_rule_and_a_line_and_never_the_secret() -> None:
-    observations, scanned = NORMALIZERS["gitleaks"](RAW, load_registry(ROOT).tools["gitleaks"])
+    _adapted = NORMALIZERS["gitleaks"](RAW, load_registry(ROOT).tools["gitleaks"])
+    observations, scanned = _adapted.observations, _adapted.scanned
     assert len(observations) == 1
     found = observations[0]
     assert found["kind"] == "secret_match" and found["rule_id"] == "gitleaks.aws-access-token"
@@ -55,7 +56,8 @@ def test_every_rule_it_reports_is_a_rule_the_registry_knows() -> None:
     """The id has to be the id a capability declares: an unprefixed one is unregistered, so the finding is dropped."""
     reg = load_registry(ROOT)
     raw = [dict(RAW[0]), dict(RAW[0], RuleID="generic-api-key", File="/work/src/app/.env", StartLine=2, EndLine=2)]
-    observations, _ = NORMALIZERS["gitleaks"](raw, reg.tools["gitleaks"])
+    _adapted = NORMALIZERS["gitleaks"](raw, reg.tools["gitleaks"])
+    observations, _ = _adapted.observations, _adapted.scanned
     reported = {o["rule_id"] for o in observations}
     assert reported == {"gitleaks.aws-access-token", "gitleaks.generic-api-key"}
     assert reported <= set(reg.rules), f"unregistered rule ids: {reported - set(reg.rules)}"

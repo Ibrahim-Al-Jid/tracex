@@ -1,0 +1,4 @@
+# The fix for a vulnerable dependency is to stop depending on it. A version bump cannot be shown against the pinned
+# snapshot: every Django version it carries reports advisories, current releases included, so what this fixture proves
+# is the removal, not the upgrade. The capability's limitation records that.
+example-tracex-fixture==1.0.0

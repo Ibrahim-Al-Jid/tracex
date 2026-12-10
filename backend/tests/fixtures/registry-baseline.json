@@ -67,6 +67,12 @@
           "app.js": "1b9d6ed45e6413fd70b9e84f6aa85709a866a5d8b323dbb91dc6453c2fdfa40d",
           "variable.js": "563ee3d0b99f585f6bfe27f9d4518085e94ac24469e837594fc333a1b53632d1"
         },
+        "fixed": {
+          "app.js": "1b9d6ed45e6413fd70b9e84f6aa85709a866a5d8b323dbb91dc6453c2fdfa40d"
+        },
+        "near_miss": {
+          "app.js": "fc187b8c599e7fbb7c7cf60e65cdf3ae53e0f385899e1678dac630254b853f47"
+        },
         "positive": {
           "app.js": "a8a8ba4d981361e26c3bf2a1e7019c324595ac5c95154ac212d69a80e4c84eab",
           "variable.js": "78a57cb2bedb63a59651eb10787743de231185f0064023648717c160dda10b5a"
@@ -190,6 +196,12 @@
       "fixtures": {
         "clean": {
           "requirements.txt": "c0a5fc037b2b9b23c124317794d8cb7e5d4133e4f9763364f6a3951b8c86c9c7"
+        },
+        "fixed": {
+          "requirements.txt": "25b77a59eb88bb6d01a374ff72a4a5d0b377694d952d372f246928da1b85328d"
+        },
+        "near_miss": {
+          "requirements.txt": "3232efd4e516f6690722270b9d5ae887ad3387ce08b631feb6ea49537d980f5e"
         },
         "positive": {
           "requirements.txt": "fa971efb0a976023f1baee1c05083f42be4249c8bfa3e778ac74d5ccd9a6c1ab"
@@ -572,6 +584,12 @@
           "app.js": "a68e3254e69506f0b8bdb6851448f0e4af8eff8b8364acb62a23c04ed9682cf5",
           "variable.js": "e3823de31455f537df191a0f3d6f80b44b09fa2e9d8064d18e80440e3cfb1d48"
         },
+        "fixed": {
+          "app.js": "7d970008211cd5f5d4e98c2cb92b463e7a619826732f97b18c76a5152c8229fd"
+        },
+        "near_miss": {
+          "app.js": "f1e81a8aede04f19ee0574949c9ca97470798151f53967db96b2622d18299a67"
+        },
         "positive": {
           "app.js": "78c0c07c0d79510595fc82624ae46438c8ce2ac2a226cf8e3eae1dcbe8b30abc",
           "server.ts": "d33e702fe9d20be014abe3da61712f91be65860d498329ad035b533141f05875",
@@ -804,6 +822,12 @@
       "fixtures": {
         "clean": {
           "package.json": "e7f52c8b91c8b95d8856f31138135da1f21d16c6730219667df4f5a5bd81c99c"
+        },
+        "fixed": {
+          "package.json": "7ca8099bbf88cd108162d90498eb0476813379e4b6f310b743856849ccccff24"
+        },
+        "near_miss": {
+          "package.json": "4f20eaeeca08377d174248c6067325c19cea20c0f9f4ca103fba96c91da96ce2"
         },
         "positive": {
           "package.json": "e15ae2bdc1f4b0c072d27fb4bf9c9ab7284217dd089eb1e0ac2f18818c91c19d"
@@ -1108,6 +1132,12 @@
           "package-lock.json": "a1ee6052b853cb97797fb6258f89a853d384490609d2e96a800965563bd3bdb1",
           "package.json": "65739876167034e9f89909ba522b3235a3b9716c86200730062b7893711ea9c1",
           "settings.py": "101103b69e3222c1ca614cee97078fc91a45280e1b82e6e0e4782efab84aae14"
+        },
+        "fixed": {
+          "settings.py": "91a1b81a9b05ab9fff2183050e7000c4f0970780dc516306e0671f8ef827135a"
+        },
+        "near_miss": {
+          "settings.py": "3b1aec104fcc5aa95abbcbafb0ad004b4f46a7bb5ac16f1e971bb9ccfbff9521"
         },
         "partial": {
           "package-lock.json": "11a6fa7561a9d42e883842eb82ff6626dab4e87dde9a4be2305534891c1b51ef",

@@ -6,9 +6,10 @@ from typing import Any
 
 from tracex.deterministic.dispatch.failure import ToolFailure
 from tracex.deterministic.dispatch.normalizers.common import _strip_src
+from tracex.deterministic.dispatch.normalizers.contract import Exclusion, ToolOutput
 
 
-def _trivy(data: Any, tool: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
+def _trivy(data: Any, tool: dict[str, Any]) -> ToolOutput:
     """One observation per failing misconfiguration, with the file and the lines the check read.
 
     Trivy's report carries the check id, a title, a severity and the cause metadata, and it can carry the lines it read.
@@ -20,12 +21,18 @@ def _trivy(data: Any, tool: dict[str, Any]) -> tuple[list[dict[str, Any]], list[
     if not isinstance(data, dict):
         raise ToolFailure("tool_reported_unexpected_output", "trivy output is not an object", tool="trivy")
     observations: list[dict[str, Any]] = []
+    passing = 0
     for result in data.get("Results") or []:
         if not isinstance(result, dict):
             raise ToolFailure("tool_reported_unexpected_output", "trivy result is not an object", tool="trivy")
         target = _strip_src(str(result.get("Target", "")))
         for found in result.get("Misconfigurations") or []:
-            if not isinstance(found, dict) or found.get("Status") != "FAIL":
+            if not isinstance(found, dict):
+                raise ToolFailure("tool_reported_unexpected_output", "trivy finding is not an object", tool="trivy")
+            if found.get("Status") != "FAIL":
+                # a check that passed is a result the tool evaluated and had nothing to report on. It is counted as an
+                # exclusion rather than dropped, so the arithmetic below is about results and not about every check.
+                passing += 1
                 continue
             check = found.get("ID")
             if not isinstance(check, str) or not check or not target:
@@ -40,6 +47,9 @@ def _trivy(data: Any, tool: dict[str, Any]) -> tuple[list[dict[str, Any]], list[
             })
     observations.sort(key=lambda o: (o["locator"]["path"], str(o["locator"]["start_line"]), o["rule_id"]))
     # Trivy lists the files it found something in, not the files it read, so the scanned list stays empty.
-    return observations, []
+    return ToolOutput(observations=observations, scanned=[],
+                      reported=len(observations) + passing,
+                      exclusions=[Exclusion("check_passed", passing,
+                                            "checks the tool evaluated and passed")] if passing else [])
 
 

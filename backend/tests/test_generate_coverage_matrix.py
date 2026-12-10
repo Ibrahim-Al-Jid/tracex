@@ -71,7 +71,8 @@ def test_the_summary_counts_what_the_rows_carry() -> None:
 
 def test_a_row_carries_the_record_it_was_built_from() -> None:
     page = matrix.render(_registry())
-    assert "| CAP-WK-001-z | WK-001 | python | npm | semgrep 1.187.0 | supported | yes | file_and_line_locator |" in page
+    assert ("| CAP-WK-001-z | WK-001 | - | python | npm | semgrep 1.187.0 | supported | yes | "
+            "file_and_line_locator |") in page
     assert "- Only the literal setting is read." in page
     assert "No limitation is recorded for this check." in page
 
@@ -92,7 +93,7 @@ def test_a_row_says_whether_it_can_produce_a_validated_finding() -> None:
     assert rows
     for row in rows:
         cells = [cell.strip() for cell in row.strip("|").split("|")]
-        state, validates = cells[5], cells[6]
+        state, validates = cells[6], cells[7]
         assert validates == ("yes" if state == "supported" else "no"), row
 
 

@@ -5,11 +5,14 @@ from __future__ import annotations
 from typing import Any
 
 from tracex.deterministic.dispatch.normalizers.common import _strip_src
+from tracex.deterministic.dispatch.normalizers.contract import ToolOutput
 
 
-def _semgrep(data: dict[str, Any], tool: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
-    return ([_normalize_semgrep(r) for r in data.get("results", [])],
-            [_strip_src(p) for p in data.get("paths", {}).get("scanned", [])])
+def _semgrep(data: dict[str, Any], tool: dict[str, Any]) -> ToolOutput:
+    results = data.get("results", [])
+    return ToolOutput(observations=[_normalize_semgrep(r) for r in results],
+                      scanned=[_strip_src(p) for p in data.get("paths", {}).get("scanned", [])],
+                      reported=len(results))
 
 
 def _normalize_semgrep(result: dict[str, Any]) -> dict[str, Any]:

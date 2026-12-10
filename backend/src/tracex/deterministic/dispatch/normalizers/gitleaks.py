@@ -6,9 +6,10 @@ from typing import Any
 
 from tracex.deterministic.dispatch.failure import ToolFailure
 from tracex.deterministic.dispatch.normalizers.common import _strip_src
+from tracex.deterministic.dispatch.normalizers.contract import ToolOutput
 
 
-def _gitleaks(data: Any, tool: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
+def _gitleaks(data: Any, tool: dict[str, Any]) -> ToolOutput:
     """One observation per reported secret, carrying where it is and which rule found it, and never the secret.
 
     Gitleaks reports a list rather than an object, and each entry carries the matched text, the secret and often the
@@ -39,6 +40,6 @@ def _gitleaks(data: Any, tool: dict[str, Any]) -> tuple[list[dict[str, Any]], li
         })
     observations.sort(key=lambda o: (o["locator"]["path"], str(o["locator"]["start_line"]), o["rule_id"]))
     # Gitleaks reports what it found, not what it read, so the scanned list is empty rather than guessed.
-    return observations, []
+    return ToolOutput(observations=observations, scanned=[], reported=len(data))
 
 

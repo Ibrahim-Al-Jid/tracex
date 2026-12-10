@@ -32,7 +32,7 @@ from tracex.modules.model_connections import selection as connection_selection
 from tracex.modules.projects import service as projects
 from tracex.modules.reviews import projection, report, runs
 from tracex.modules.reviews import stages as stage_rows
-from tracex.modules.reviews.coverage import compute_coverage
+from tracex.modules.reviews.coverage import compute_coverage, coverage_rows
 from tracex.modules.reviews.snippets import attach_snippets
 from tracex.modules.risk import overrides as risk_overrides
 from tracex.modules.risk import signals as risk_signals
@@ -240,11 +240,16 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
             # so the report says what was not looked at
             coverage_states.append((rec.check_id, rec.reason if rec.state in ("failed", "skipped", "unsupported")
                                     and not rec.declared else None))
+        # One row per check per target, in the record's own six-state vocabulary: the target is what the check was
+        # pointed at, so a lockfile reader that read two of three lockfiles writes three rows and says which
+        # (phase 5, step 0.3). The report itself reads the records above, one per check.
+        for row in coverage_rows(reg.capabilities, snap.files, records, tool_scanned, reg.tools):
             c.execute(
-                text("INSERT INTO coverage_records(project_id,run_id,scope_id,check_id,state,reason,"
-                     "eligible_count,reviewed_count,config_path) VALUES (:p,:r,:s,:k,:st,:re,:e,:rv,:cp)"),
-                {"p": p, "r": r, "s": scope, "k": rec.check_id, "st": rec.state, "re": rec.reason,
-                 "e": rec.eligible, "rv": rec.reviewed, "cp": rec.config_path})
+                text("INSERT INTO coverage_records(project_id,run_id,scope_id,check_id,target,state,reason,"
+                     "eligible_count,reviewed_count,config_path) VALUES (:p,:r,:s,:k,:t,:st,:re,:e,:rv,:cp)"),
+                {"p": p, "r": r, "s": scope, "k": row["check_id"], "t": row["target"], "st": row["state"],
+                 "re": row["reason"], "e": row["eligible_count"], "rv": row["reviewed_count"],
+                 "cp": row["config_path"]})
         # The report merges the capability records with the agents' own so its coverage says exactly what
         # ran, model work included.
         for ag in analysis.agents:  # (D5) specialists and the reviewer appear in coverage like any check (TRX-05)

@@ -65,7 +65,8 @@ def test_registry_declares_the_misconfiguration_check_consistently() -> None:
 
 
 def test_a_failing_check_is_a_finding_and_a_passing_one_is_not() -> None:
-    observations, scanned = NORMALIZERS["trivy"](RAW, TOOL)
+    _adapted = NORMALIZERS["trivy"](RAW, TOOL)
+    observations, scanned = _adapted.observations, _adapted.scanned
     assert len(observations) == 1
     found = observations[0]
     assert found["rule_id"] == "trivy.dockerfile-root-user" and found["kind"] == "misconfiguration"
@@ -75,7 +76,8 @@ def test_a_failing_check_is_a_finding_and_a_passing_one_is_not() -> None:
 
 
 def test_the_lines_the_check_read_never_reach_the_observation() -> None:
-    observations, _ = NORMALIZERS["trivy"](RAW, TOOL)
+    _adapted = NORMALIZERS["trivy"](RAW, TOOL)
+    observations, _ = _adapted.observations, _adapted.scanned
     blob = json.dumps(observations)
     assert "USER root" not in blob and "Specify at least 1 USER" not in blob
 
@@ -84,7 +86,8 @@ def test_a_check_with_no_capability_keeps_its_own_id_and_is_not_published() -> N
     raw = {"Results": [{"Target": "Dockerfile", "Misconfigurations": [
         {"ID": "DS-0001", "Title": "Image tag is not pinned", "Severity": "HIGH", "Status": "FAIL",
          "CauseMetadata": {"StartLine": 2}}]}]}
-    observations, _ = NORMALIZERS["trivy"](raw, TOOL)
+    _adapted = NORMALIZERS["trivy"](raw, TOOL)
+    observations, _ = _adapted.observations, _adapted.scanned
     assert observations[0]["rule_id"] == "trivy.ds-0001"  # unregistered: the pipeline drops it, never a finding
     reg = load_registry(REPO)
     assert "trivy.ds-0001" not in reg.rules
@@ -144,7 +147,8 @@ def test_findings_outside_registered_capabilities_are_disclosed_by_count_and_che
         {"ID": "DS-0031", "Title": "Secrets passed via envs", "Severity": "CRITICAL", "Status": "FAIL",
          "CauseMetadata": {"StartLine": 4}},
     ]}]}
-    observations, _ = NORMALIZERS["trivy"](raw, TOOL)
+    _adapted = NORMALIZERS["trivy"](raw, TOOL)
+    observations, _ = _adapted.observations, _adapted.scanned
     lines = _unmapped_findings([_result(observations)], reg)
     assert lines == ["trivy reported 2 finding(s) outside registered capabilities (DS-0029, DS-0031); "
                      "they are not published, and nothing about them is reviewed"]
@@ -154,7 +158,8 @@ def test_findings_outside_registered_capabilities_are_disclosed_by_count_and_che
 
 def test_a_run_where_every_finding_is_registered_says_nothing_extra() -> None:
     reg = load_registry(REPO)
-    observations, _ = NORMALIZERS["trivy"](RAW, TOOL)  # DS-0002 only, which a capability ships
+    _adapted = NORMALIZERS["trivy"](RAW, TOOL)  # DS-0002 only, which a capability ships
+    observations, _ = _adapted.observations, _adapted.scanned
     assert _unmapped_findings([_result(observations)], reg) == []
 
 

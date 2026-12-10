@@ -132,3 +132,58 @@ def compute_coverage(capabilities: dict[str, dict[str, Any]], files: list[Snapsh
                    else rec for rec in records]
     records.extend(framework_records(capabilities, modules or set()))
     return records
+
+#: The four states a coverage row may hold, and the only ones the table accepts.
+def coverage_rows(capabilities: dict[str, dict[str, Any]], files: list[SnapshotFile],
+                  records: list[CoverageRecord], tool_scanned: dict[str, list[str]] | None = None,
+                  tools: dict[str, dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+    """The ``coverage_records`` rows a run writes: one per check, and one per target when a target went unread.
+
+    A target is what the check was pointed at, not every file it opened. A tree scanner is pointed at the snapshot and
+    writes one row for it, carrying the record's own counts. So does a check that did not execute: its verdict is the
+    row's verdict, and it is one row because there is one thing to say.
+
+    A tool that reads named files - a lockfile reader - splits into one row per target only when it left one unread.
+    That is the case the target column exists for: a run that read two of three lockfiles says which one it did not
+    open, with the state ``skipped`` and a reason naming it, instead of leaving an absence that reads as clean. When it
+    read every target, the single row against the snapshot says the same thing with fewer rows.
+
+    Nothing here invents a state. The row carries the state the record computed, from the same six values, and only the
+    unread target narrows it.
+    """
+    tools = tools or {}
+    scanned_by_tool = {tool: set(paths) for tool, paths in (tool_scanned or {}).items()}
+    rows: list[dict[str, Any]] = []
+    for record in records:
+        cap = capabilities.get(record.check_id)
+        tool = tools.get((cap or {}).get("tool_id") or "", {})
+        tool_id = (cap or {}).get("tool_id")
+        targets = coverage_targets(cap, files, record, tool, scanned_by_tool)
+        unread = [path for path, read in targets if not read]
+        if record.state != "executed" or not unread:
+            # one row: the record's verdict, and the record's counts, which are the check's numbers
+            rows.append({"check_id": record.check_id, "target": ".", "state": record.state, "reason": record.reason,
+                         "eligible_count": record.eligible, "reviewed_count": record.reviewed,
+                         "config_path": record.config_path})
+            continue
+        for target, read in targets:
+            if read:
+                rows.append({"check_id": record.check_id, "target": target, "state": "executed", "reason": None,
+                             "eligible_count": 1, "reviewed_count": 1, "config_path": record.config_path})
+            else:
+                rows.append({"check_id": record.check_id, "target": target, "state": "skipped",
+                             "reason": f"{tool_id} did not read {target}", "eligible_count": 1, "reviewed_count": 0,
+                             "config_path": record.config_path})
+    return rows
+
+
+def coverage_targets(cap: dict[str, Any] | None, files: list[SnapshotFile], record: CoverageRecord,
+                     tool: dict[str, Any], scanned_by_tool: dict[str, set[str]]) -> list[tuple[str, bool]]:
+    """What this record's check was pointed at, and whether it read it. ``.`` is the snapshot itself."""
+    if cap is None or tool.get("mode") == "source_tree":  # a framework record, an agent record, or a tree scanner
+        return [(".", record.state == "executed")]
+    eligible = sorted(file.path for file in eligible_files(cap, files))
+    if not eligible:  # nothing of this kind in the tree: the snapshot is the target that was looked at and found empty
+        return [(".", record.state == "executed")]
+    read = scanned_by_tool.get(cap.get("tool_id") or "", set())
+    return [(path, path in read) for path in eligible]

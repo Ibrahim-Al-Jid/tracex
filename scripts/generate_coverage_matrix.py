@@ -44,6 +44,7 @@ CLOSE_MARKER = f"<!-- /generated: {SECTION} -->"
 sys.path.insert(0, str(ROOT / "backend" / "src"))
 try:
     from tracex.deterministic.catalog import Registry, load_registry
+    from tracex.deterministic.taxonomy import taxonomies
 except ModuleNotFoundError as error:  # pragma: no cover - the message is the point
     raise SystemExit(f"cannot import the registry ({error}). Install the backend first: pip install --no-deps -e backend") from error
 
@@ -87,6 +88,13 @@ def _ecosystem_of(check: dict) -> str:
     return "unmapped"
 
 
+def _cwe_cell(registry: Registry, known: object, check: dict) -> str:
+    """The CWEs the check's weakness names, each with its published rank when the Top 25 has one."""
+    cwe_ids = registry.weaknesses.get(check["weakness_id"], {}).get("cwe", [])
+    return _cells([f"{cwe_id} (#{known.top25_rank(cwe_id)})" if known.top25_rank(cwe_id) else cwe_id
+                   for cwe_id in cwe_ids])
+
+
 def render(registry: Registry) -> str:
     """The section body, as text, without the markers. Deterministic: same registry, same bytes."""
     checks = sorted(registry.capabilities.values(), key=lambda c: (c["weakness_id"], c["id"]))
@@ -116,19 +124,32 @@ def render(registry: Registry) -> str:
         line += f", and {unmapped} not tied to one ecosystem"
     lines.append(line + ".")
     lines.append(f"- Tools: {_cells([f'{tool} {count}' for tool, count in sorted(tools.items())])}.")
+    proved = sorted(check["id"] for check in checks if check.get("proof_scan"))
+    if proved:
+        lines.append(f"- Re-proved against a scan record, with a positive, a clean, a fixed and a near-miss fixture: "
+                     f"{_cells(proved)}.")
+    known = taxonomies()
+    ranked = sum(1 for weakness in weaknesses
+                 if any(known.top25_rank(cwe_id) for cwe_id in registry.weaknesses.get(weakness, {}).get("cwe", [])))
+    lines.append(f"- Taxonomies, read from catalog/taxonomies/: {_count(len(known.cwe), 'CWE', 'CWEs')} named, "
+                 f"{ranked} of {_count(len(weaknesses), 'concept', 'concepts')} in the CWE Top 25 2025, plus the OWASP "
+                 f"Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.")
     missing = sorted(set(registry.weaknesses) - weaknesses)
     if missing:
         lines.append(f"- Weaknesses with no check: {_cells(missing)}.")
     lines.append("")
     lines.append("### Checks")
     lines.append("")
-    lines.append("| Check | Weakness | Languages | Frameworks | Tool | Support state | Can validate | Evidence required |")
-    lines.append("|---|---|---|---|---|---|---|---|")
+    lines.append("| Check | Weakness | CWE | Languages | Frameworks | Tool | Support state | Can validate | "
+                 "Evidence required |")
+    lines.append("|---|---|---|---|---|---|---|---|---|")
     for check in checks:
         tool = registry.tools.get(check["tool_id"], {})
         version = check.get("tool_version") or tool.get("version") or ""
-        lines.append("| {id} | {weakness} | {languages} | {frameworks} | {tool} | {state} | {validates} | {evidence} |".format(
-            id=check["id"], weakness=check["weakness_id"], languages=_cells(check["languages"]),
+        lines.append("| {id} | {weakness} | {cwe} | {languages} | {frameworks} | {tool} | {state} | {validates} | "
+                     "{evidence} |".format(
+            id=check["id"], weakness=check["weakness_id"], cwe=_cwe_cell(registry, known, check),
+            languages=_cells(check["languages"]),
             frameworks=_cells(check.get("frameworks", [])), tool=f"{check['tool_id']} {version}".strip(),
             state=check["support_state"], validates="yes" if check["support_state"] == "supported" else "no",
             evidence=_cells(check.get("evidence_requirements", []))))

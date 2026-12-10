@@ -1,0 +1,54 @@
+"""What a normaliser hands back, and the arithmetic that has to hold before it can.
+
+An adapter's job is to turn one engine's raw output into observations, and the way it goes wrong is not by failing
+loudly: it is by dropping a result quietly, so a run that read forty findings publishes thirty and says nothing. The
+guard is arithmetic the tool itself supplies. Each engine says how many things it found - Semgrep's ``results`` list,
+Gitleaks' array, Trivy's failing checks, OSV's advisory groups, internal-checks' own results - and that number has to
+equal the observations built plus every result the adapter decided to leave out, each with the reason it was left out. A
+normaliser that drops a result without declaring it fails to build (phase 5, step 0.2).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+
+
+class AccountingBroken(RuntimeError):
+    """A tool's own count and the observations plus declared exclusions disagree. The run does not continue."""
+
+
+@dataclass(frozen=True)
+class Exclusion:
+    """Results the adapter left out, and why. One entry per reason, with the number it covers."""
+
+    reason: str
+    count: int
+    detail: str
+
+    def __post_init__(self) -> None:
+        if not self.reason or not self.detail:
+            raise AccountingBroken("an exclusion needs a reason code and a sentence saying what it covers")
+        if self.count < 1:
+            raise AccountingBroken(f"{self.reason}: an exclusion with no results is not an exclusion")
+
+
+@dataclass(frozen=True)
+class ToolOutput:
+    """One tool's output, adapted: what it found, what was left out, and the count that has to add up."""
+
+    observations: list[dict[str, Any]]
+    scanned: list[str]
+    reported: int
+    exclusions: list[Exclusion] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        excluded = sum(exclusion.count for exclusion in self.exclusions)
+        if self.reported != len(self.observations) + excluded:
+            raise AccountingBroken(
+                f"{self.reported} result(s) reported, {len(self.observations)} observation(s) built and {excluded} "
+                f"excluded: {self.reported - len(self.observations) - excluded} result(s) unaccounted for")
+
+    @property
+    def excluded(self) -> int:
+        return sum(exclusion.count for exclusion in self.exclusions)

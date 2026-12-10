@@ -152,8 +152,6 @@ COUNT_B: dict[tuple[str, str, str], tuple[str, str]] = {
         ("the tool runner reads lockfiles", "lockfile reading below the deterministic side"),
     ("deterministic->modules", "tracex.deterministic.plan", "tracex.modules.ingestion.snapshot"):
         ("the plan reads the snapshot", "a snapshot type in core"),
-    ("deterministic->modules", "tracex.deterministic.plan", "tracex.modules.ingestion.languages"):
-        ("the plan asks the ingestion package which languages a file is", "a language table in the deterministic side"),
 }
 
 #: Pinned sizes, one per rule, so an exception cannot be added by editing a set: the number is what review reads.
@@ -162,7 +160,7 @@ COUNT_B: dict[tuple[str, str, str], tuple[str, str]] = {
 #: model types moved was 18; the ten names in `tracex.core.model_contracts` took two of those pairs with them, because
 #: `engine/state.py` and `engine/stages/specialist.py` read `StaticFallback` from the agent side and read it from core
 #: now. A number the instrument reproduces beats a number the plan wrote, so the pin follows the walk.
-COUNT_B_SIZE = {"engine->agents": 16, "modules->agents": 5, "agents->modules": 5, "deterministic->modules": 3}
+COUNT_B_SIZE = {"engine->agents": 16, "modules->agents": 5, "agents->modules": 5, "deterministic->modules": 2}
 
 #: A resolver that silently stops resolving would make every rule pass, so the graph is checked for size as well.
 MINIMUM_MODULES = 150

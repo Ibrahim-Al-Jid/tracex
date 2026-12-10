@@ -1,0 +1,59 @@
+{
+  "taxonomy": "OWASP Top 10",
+  "version": "2025",
+  "source": "https://owasp.org/Top10/2025/",
+  "retrieved": "2026-12-10",
+  "note": "The ten categories and their order. A category page lists the CWEs it calls notable, but the edition publishes no complete category-to-CWE mapping, so this file does not carry one: the join to a capability runs through CWE, and an OWASP category is cited where a person has decided it applies.",
+  "entries": [
+    {
+      "id": "A01:2025",
+      "rank": 1,
+      "name": "Broken Access Control"
+    },
+    {
+      "id": "A02:2025",
+      "rank": 2,
+      "name": "Security Misconfiguration"
+    },
+    {
+      "id": "A03:2025",
+      "rank": 3,
+      "name": "Software Supply Chain Failures"
+    },
+    {
+      "id": "A04:2025",
+      "rank": 4,
+      "name": "Cryptographic Failures"
+    },
+    {
+      "id": "A05:2025",
+      "rank": 5,
+      "name": "Injection"
+    },
+    {
+      "id": "A06:2025",
+      "rank": 6,
+      "name": "Insecure Design"
+    },
+    {
+      "id": "A07:2025",
+      "rank": 7,
+      "name": "Authentication Failures"
+    },
+    {
+      "id": "A08:2025",
+      "rank": 8,
+      "name": "Software or Data Integrity Failures"
+    },
+    {
+      "id": "A09:2025",
+      "rank": 9,
+      "name": "Security Logging and Alerting Failures"
+    },
+    {
+      "id": "A10:2025",
+      "rank": 10,
+      "name": "Mishandling of Exceptional Conditions"
+    }
+  ]
+}

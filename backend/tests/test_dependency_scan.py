@@ -95,7 +95,9 @@ def test_osv_normalizer_groups_aliases_and_skips_vendored_lockfiles():
            "groups": [{"ids": ["GHSA-b", "GHSA-a"], "aliases": ["CVE-1", "GHSA-a", "GHSA-b"], "max_severity": "7.2"}]}
     data = {"results": [{"source": {"path": "/work/src/package-lock.json"}, "packages": [pkg]},
                         {"source": {"path": "/work/src/node_modules/x/package-lock.json"}, "packages": [pkg]}]}
-    obs, scanned = normalizers.NORMALIZERS["osv-scanner"](data, load_registry().tools["osv-scanner"])
+    _adapted = normalizers.NORMALIZERS["osv-scanner"](data, load_registry().tools["osv-scanner"])
+    obs, scanned = _adapted.observations, _adapted.scanned
+    assert [(e.reason, e.count) for e in _adapted.exclusions] == [("vendored_copy", 1)]
     assert scanned == ["package-lock.json"] and len(obs) == 1
     assert obs[0]["locator"] == {"path": "package-lock.json", "package": "lodash", "version": "4.17.20",
                                  "ecosystem": "npm", "advisory_id": "GHSA-a"}
