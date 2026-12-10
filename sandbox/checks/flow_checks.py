@@ -24,6 +24,7 @@ from authz_role import AuthzConcept, decisions
 from csrf_policy import CsrfConcept, exempted_routes
 from entry_guard import ArchiveConcept, unguarded_extractions
 from exception_leak import ExceptionConcept, leaked_details
+from fail_open import FailOpenConcept, open_failures
 from file_read import FileReadConcept, unguarded_reads
 from object_loader import LoaderConcept, untrusted_loads
 from route_sink import Concept, reach_in_tree
@@ -242,6 +243,28 @@ EXCEPTION_CONCEPTS: tuple[ExceptionConcept, ...] = (
 )
 
 
+#: The fail-open concepts, answered by their own predicate: an authorisation check whose failure branch does not deny and
+#: lets the path continue into the work the check protects. Nothing flows to a sink, so the flow predicate cannot answer it.
+FAIL_OPEN_CONCEPTS: tuple[FailOpenConcept, ...] = (
+    FailOpenConcept(
+        id="fc.python.failure-path-fails-open",
+        weakness_id="WK-048",
+        authz_calls=frozenset({"authorize", "authorise", "check_permission", "check_access", "require_permission",
+                               "require_role", "require_auth", "has_permission", "is_authorized", "is_authorised",
+                               "can_access", "verify_token", "permission_required", "login_required"}),
+        deny_calls=frozenset({"abort", "redirect", "send_error", "forbid", "forbidden", "deny", "raise_for_status"}),
+        # The work an authorisation check is there to protect: a change of state, or the answer that carries one.
+        action_calls=frozenset({"create", "delete", "remove", "update", "insert", "save", "write", "commit", "transfer",
+                                "grant", "revoke", "publish", "approve", "set_role", "delete_user", "delete_record",
+                                "update_user", "create_user", "grant_role", "revoke_role"}),
+        sink_calls=frozenset({"authorize", "authorise", "check_permission", "check_access", "require_permission",
+                              "require_role", "require_auth", "has_permission", "is_authorized", "is_authorised",
+                              "can_access", "verify_token", "permission_required", "login_required", "abort", "redirect",
+                              "send_error", "forbid", "forbidden", "deny"}),
+    ),
+)
+
+
 def scan(src: Path, concepts: tuple[Concept, ...] = CONCEPTS,
          archive_concepts: tuple[ArchiveConcept, ...] = ARCHIVE_CONCEPTS,
          upload_concepts: tuple[UploadConcept, ...] = UPLOAD_CONCEPTS,
@@ -249,7 +272,8 @@ def scan(src: Path, concepts: tuple[Concept, ...] = CONCEPTS,
          loader_concepts: tuple[LoaderConcept, ...] = OBJECT_LOADER_CONCEPTS,
          authz_concepts: tuple[AuthzConcept, ...] = AUTHZ_CONCEPTS,
          csrf_concepts: tuple[CsrfConcept, ...] = CSRF_CONCEPTS,
-         exception_concepts: tuple[ExceptionConcept, ...] = EXCEPTION_CONCEPTS) -> dict:
+         exception_concepts: tuple[ExceptionConcept, ...] = EXCEPTION_CONCEPTS,
+         fail_open_concepts: tuple[FailOpenConcept, ...] = FAIL_OPEN_CONCEPTS) -> dict:
     """Every flow the concepts claim, over every Python file under ``src``."""
     results: list[dict] = []
     scanned: list[str] = []
@@ -300,6 +324,10 @@ def scan(src: Path, concepts: tuple[Concept, ...] = CONCEPTS,
             leaks = leaked_details(tree, exception_concept, filename=rel.as_posix())
             results += [{"check_id": exception_concept.id, "path": rel.as_posix(), "start": r.line, "end": r.line,
                          "function": r.function} for r in leaks]
+        for fail_open_concept in fail_open_concepts:
+            failures = open_failures(tree, fail_open_concept, filename=rel.as_posix())
+            results += [{"check_id": fail_open_concept.id, "path": rel.as_posix(), "start": r.line, "end": r.line,
+                         "function": r.function} for r in failures]
     unread = sorted(set(bad))
     # One record per parse failure, and it is the runner's channel: that entry is what the policy turns into a coverage
     # limitation, so a second list of the same paths beside it was a copy nobody read and could drift.

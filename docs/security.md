@@ -159,14 +159,14 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 36 concepts, 61 capabilities, 5 supported capabilities.
-- 61 checks over 36 weaknesses, using 6 tools.
-- Support states: implemented 56, supported 5.
-- Languages: any 7, dockerfile 3, javascript 7, json 7, python 20, terraform 5, text 6, toml 2, typescript 7, yaml 6.
-- Ecosystems: npm 6, pnpm 1, pypi 6, yarn 1, and 47 not tied to one ecosystem.
-- Tools: flow-checks 12, gitleaks 7, internal-checks 10, osv-scanner 5, semgrep 15, trivy 12.
+- 37 concepts, 62 capabilities, 5 supported capabilities.
+- 62 checks over 37 weaknesses, using 6 tools.
+- Support states: implemented 57, supported 5.
+- Languages: any 7, dockerfile 3, javascript 7, json 7, python 21, terraform 5, text 6, toml 2, typescript 7, yaml 6.
+- Ecosystems: npm 6, pnpm 1, pypi 6, yarn 1, and 48 not tied to one ecosystem.
+- Tools: flow-checks 13, gitleaks 7, internal-checks 10, osv-scanner 5, semgrep 15, trivy 12.
 - Re-proved against a scan record, with a positive, a clean, a fixed and a near-miss fixture: CAP-WK-001-express-session, CAP-WK-002-pypi-lockfile, CAP-WK-016-cors-any-origin-credentials, CAP-WK-017-npm-non-registry-dependency, CAP-WK-025-aws-access-token.
-- Taxonomies, read from catalog/taxonomies/: 44 CWEs named, 11 of 36 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
+- Taxonomies, read from catalog/taxonomies/: 44 CWEs named, 11 of 37 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
 
 ### Checks
 
@@ -228,6 +228,7 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-045-archive-extract-entry-paths | WK-045 | CWE-22 (#6) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-046-upload-served-scriptable-ext | WK-046 | CWE-434 (#12) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-047-exception-detail-to-client | WK-047 | CWE-209 | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-048-failure-path-fails-open | WK-048 | CWE-636 | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-049-request-path-built-filename | WK-049 | CWE-22 (#6) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-050-unsafe-object-loader-untrusted | WK-050 | CWE-502 (#15) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-051-authz-from-client-role | WK-051 | CWE-863 (#17) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
@@ -546,6 +547,16 @@ One entry per check, as its record states it. A limitation is what the check can
 - A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A view registered another way, such as a Django view in a URL table or a DRF @api_view, is not a handler this rule reads, so a detail it returns is not reported.
 - A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
 - Two near-miss fixtures are that rule's evidence, named for it: near_miss/re_raised.py catches the failure and raises it on, leaving the response to the framework, and the fixed fixture logs the detail and returns the handler's own message, and the check reports nothing on either.
+
+#### CAP-WK-048-failure-path-fails-open
+
+- The check reports a pair the source shows: an authorisation call inside a try, a failure branch that does not deny, and a statement after the try that answers the request or changes state. It does not follow the exception, and it does not claim a value reaches anything - the claim is that the failure of the check permits the work.
+- The failure branch is read as denying when it leaves the block (raise, return, continue, break), calls a deny (abort, redirect, send_error and the names the concept lists), or sets a name that the statement after the try gates on with a branch that leaves the block. A branch that denies some other way - a decorator, a flag read in a later function, a framework handler - is not read, and the failure is reported.
+- One statement after the try is read. Where the permitted work comes later in the handler, or after an if the source does not settle, the failure is not reported. That is a false negative on a real shape, chosen so the finding is never a guess.
+- A try whose body holds no authorisation call the concept names is not this shape. An authorisation decision written as a comparison rather than a call, such as a role compared inline, is not read.
+- A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A view registered another way, such as a Django view in a URL table or a DRF @api_view, is not a handler this rule reads.
+- A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
+- Two near-miss fixtures are that rule's evidence, named for it: near_miss/flag_gate.py denies through a flag the next statement refuses on, and near_miss/unrelated_try.py wraps a parse rather than an authorisation check, and the check reports nothing on either.
 
 #### CAP-WK-049-request-path-built-filename
 

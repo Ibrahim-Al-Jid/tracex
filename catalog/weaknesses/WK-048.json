@@ -1,0 +1,28 @@
+{
+  "id": "WK-048",
+  "name": "failure path fails open in an authorization check",
+  "cwe": [
+    "CWE-636"
+  ],
+  "family": "access-control",
+  "description": "A route handler wraps an authorisation check in a try, and the branch that runs when the check fails does not deny the request, so a failing check reads as permission and the caller reaches the work the check was there to protect. The check reports the authorisation call when its failure branch does not deny and the path continues into the protected work.",
+  "evidence_predicates": [
+    "a Python route handler in the extracted source was read by the fail-open check",
+    "the check reported the authorisation call whose failure branch does not deny, with the line it is on"
+  ],
+  "rule_refs": [
+    "fc.python.failure-path-fails-open"
+  ],
+  "capability_refs": [
+    "CAP-WK-048-failure-path-fails-open"
+  ],
+  "remediation": "Deny by default: make the branch that runs when the check fails refuse the request, by raising, aborting with a refusal, or setting a flag the next statement refuses on, so a failure of the check can never read as permission.",
+  "limitations": [
+    "The claim is about the branch, not about a value: the check reports the authorisation call when the failure branch does not deny and the statement after the try answers the request or changes state.",
+    "A failure branch that denies some other way than raising, returning, calling a deny or setting a flag the next statement gates on is not read as denying, and the failure is reported.",
+    "One statement after the try is read, so permitted work that comes later in the handler is a false negative.",
+    "An authorisation decision written as a comparison rather than a call the concept names is not read.",
+    "A view registered outside the route-decorator list is not a handler this rule reads."
+  ],
+  "source_version": "tracex-flow-checks-1"
+}
