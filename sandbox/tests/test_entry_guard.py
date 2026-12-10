@@ -36,6 +36,7 @@ CONCEPT = ArchiveConcept(
     normalisers=frozenset({"realpath", "os.path.realpath", "abspath", "os.path.abspath", "resolve", "normpath",
                            "os.path.normpath"}),
     containment_checks=frozenset({"commonpath", "os.path.commonpath", "is_relative_to"}),
+    archive_classes=frozenset({"ZipFile", "zipfile.ZipFile", "TarFile", "tarfile.TarFile", "tarfile.open"}),
 )
 
 
@@ -232,9 +233,10 @@ def test_extractall_with_no_member_names_writes_the_whole_archive() -> None:
     source = """
 @app.route("/unpack")
 def unpack():
+    archive = zipfile.ZipFile(payload)
     archive.extractall(UPLOADS)
 """
-    assert _findings(source) == [("unpack", "extractall", 4)]
+    assert _findings(source) == [("unpack", "extractall", 5)]
 
 
 def test_a_function_that_is_not_a_handler_is_not_reported() -> None:
@@ -266,6 +268,7 @@ def test_the_finding_says_what_it_found() -> None:
     found = unguarded_extractions(ast.parse("""
 @app.route("/unpack")
 def unpack():
+    archive = zipfile.ZipFile(payload)
     archive.extractall(UPLOADS)
 """), CONCEPT)
     assert [item.message for item in found] == [
@@ -273,11 +276,25 @@ def unpack():
 
 
 # Case 13, the receiver case: an object that is not an archive, with no listing call made on it.
-def test_case_13_a_non_archive_object_with_no_listing_is_reported_before_narrowing() -> None:
-    """The rule as it stands reports any object's extractall, so a handler that never listed anything is reported."""
+def test_case_13_a_non_archive_object_with_no_listing_is_not_reported() -> None:
+    """The receiver has to be the archive: an object nothing was listed from is not one, and is not reported.
+
+    Measured at 1 before the receiver rule and 0 after it, which is what the rule is for.
+    """
     source = """
 @app.route("/store")
 def store():
     upload.extractall(DEST)
 """
-    assert _findings(source) == [("store", "extractall", 4)]
+    assert _findings(source) == []
+
+
+# Case 14, the price of the receiver rule: an archive handed to the handler as a parameter is not tied to an archive.
+def test_case_14_an_archive_parameter_extracted_without_a_listing_is_not_reported() -> None:
+    """The stated false negative, pinned: nothing in the source says the parameter is an archive."""
+    source = """
+@app.route("/unpack")
+def unpack(archive):
+    archive.extractall(DEST)
+"""
+    assert _findings(source) == []

@@ -10,6 +10,10 @@ It is separate on purpose. Every other concept is answered by ``route_sink`` exa
 no listing calls never reaches this file. What it borrows from ``route_sink`` is only the rules for what a handler is and
 what a call is named: those are the same rules, so they are read from the one place that defines them.
 
+The receiver has to be the archive: an extraction is read when it is called on the object a listing call was made on, or
+on one built from an archive class the concept names. A handler that receives an archive as a parameter and extracts it
+without listing it is therefore not reported, and the record says so.
+
 A check counts only when all four hold, and each is a case in the tests:
 
 - it is a containment test on the entry's own path: ``commonpath([destination, target]) == destination`` or
@@ -46,6 +50,9 @@ class ArchiveConcept:
     listing_calls: frozenset[str]
     #: The sinks that write every entry the archive holds when the call names no member of its own.
     all_entries_sinks: frozenset[str] = field(default_factory=frozenset)
+    #: The classes an archive object is constructed from. An extraction counts when its receiver is an object a listing
+    #: call was made on, or one of these: the receiver has to be the archive, not any object with a method of that name.
+    archive_classes: frozenset[str] = field(default_factory=frozenset)
     #: Calls that normalise a path without checking it. The predicate looks through them, so a normalised entry path is
     #: still that entry's path, and they never make an extraction safe on their own.
     normalisers: frozenset[str] = field(default_factory=frozenset)
@@ -312,6 +319,35 @@ def _protected(statements: list[ast.stmt], derived: set[str], concept: ArchiveCo
             _protected(block, derived, concept, imports, helpers, spans, destination, bound)
 
 
+def _receiver(node: ast.AST) -> str | None:
+    """The dotted name an extraction or listing is called on: ``archive`` for ``archive.extractall(...)``."""
+    if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
+        return None
+    parts: list[str] = []
+    target: ast.AST = node.func.value
+    while isinstance(target, ast.Attribute):
+        parts.append(target.attr)
+        target = target.value
+    if not isinstance(target, ast.Name):
+        return None
+    parts.append(target.id)
+    return ".".join(reversed(parts))
+
+
+def _archive_receivers(handler: ast.AST, concept: ArchiveConcept, imports: dict[str, str]) -> set[str]:
+    """The objects in this handler that are archives: one a listing call was made on, or one built from an archive class."""
+    receivers: set[str] = set()
+    for node in _walk_body(handler):
+        if isinstance(node, ast.Call) and (_call_names(node, imports) & concept.listing_calls):
+            name = _receiver(node)
+            if name is not None:
+                receivers.add(name)
+        elif isinstance(node, ast.Assign) and isinstance(node.value, ast.Call) \
+                and (_call_names(node.value, imports) & concept.archive_classes):
+            receivers |= {target.id for target in node.targets if isinstance(target, ast.Name)}
+    return receivers
+
+
 def unguarded_extractions(tree: ast.Module, concept: ArchiveConcept, *, filename: str = "<source>") -> list[Extraction]:
     """Every extraction of the archive's own entries in a handler that no containment check gates, in source order."""
     imports = _imports(tree)
@@ -319,12 +355,18 @@ def unguarded_extractions(tree: ast.Module, concept: ArchiveConcept, *, filename
     found: list[Extraction] = []
     for handler in _handlers(tree):
         members = _member_names(handler, concept, imports)
+        receivers = _archive_receivers(handler, concept, imports)
         derived = _path_names(handler, members, concept, imports)
         bound = _bindings(handler)
         for node in sorted((child for child in _walk_body(handler) if isinstance(child, ast.Call)),
                            key=lambda child: (child.lineno, child.col_offset)):
             names = _call_names(node, imports) & concept.sink_calls
             if not names:
+                continue
+            receiver = _receiver(node)
+            if receiver is None or receiver not in receivers:
+                # The receiver is not the archive: no listing call was made on it and it is not built from an archive
+                # class, so what is extracted here is not the archive's own entries.
                 continue
             arguments = list(node.args) + [keyword.value for keyword in node.keywords]
             supplied = any(_is_member(argument, members, concept, imports) for argument in arguments)

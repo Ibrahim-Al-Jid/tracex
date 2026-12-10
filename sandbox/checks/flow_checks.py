@@ -173,6 +173,7 @@ ARCHIVE_CONCEPTS: tuple[ArchiveConcept, ...] = (
         normalisers=frozenset({"realpath", "os.path.realpath", "abspath", "os.path.abspath", "resolve", "normpath",
                                "os.path.normpath"}),
         containment_checks=frozenset({"commonpath", "os.path.commonpath", "is_relative_to"}),
+        archive_classes=frozenset({"ZipFile", "zipfile.ZipFile", "TarFile", "tarfile.TarFile", "tarfile.open"}),
     ),
 )
 
