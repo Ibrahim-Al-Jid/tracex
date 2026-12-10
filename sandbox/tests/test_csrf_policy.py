@@ -231,6 +231,32 @@ def transfer():
         ("transfer", 3)]
 
 
+# Case 17: the protection switched on by assigning the extension to a name, and a state-changing route exempted through
+# that name. This is the shape the review found missing: the assignment and the exemption are the defect.
+def test_case_17_an_assigned_protection_with_an_exemption_is_reported() -> None:
+    source = """
+csrf = CSRFProtect(app)
+
+@app.route("/transfer", methods=["POST"])
+@csrf.exempt
+def transfer():
+    return move_funds()
+"""
+    assert _findings(source, protection="") == [("transfer", 5)]
+
+
+# Case 18: the same assignment with the exemption removed is quiet, which is the fixed form.
+def test_case_18_an_assigned_protection_without_an_exemption_is_quiet() -> None:
+    source = """
+csrf = CSRFProtect(app)
+
+@app.route("/transfer", methods=["POST"])
+def transfer():
+    return move_funds()
+"""
+    assert _findings(source, protection="") == []
+
+
 def test_the_finding_says_what_it_found() -> None:
     found = exempted_routes(ast.parse("""
 @app.route("/transfer", methods=["POST"])

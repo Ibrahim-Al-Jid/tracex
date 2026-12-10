@@ -173,9 +173,9 @@ def _protection(tree: ast.Module, concept: CsrfConcept) -> bool:
     """Whether this file shows the application's CSRF protection switched on.
 
     The claim is a conjunction, and this is the first half of it: the file has to say the protection is on before a route
-    in it can be exempted from it. Three shapes say so, and they are the ones the frameworks use - a ``CSRFProtect(app)``
-    call, a settings or app-config assignment to one of the protection settings, and a middleware list naming the CSRF
-    middleware. A setting switched off outright wins over any of them.
+    in it can be exempted from it. Four shapes say so, and they are the ones the frameworks use - a ``CSRFProtect(app)``
+    call, the same call assigned to a name so the extension can be used, a settings or app-config assignment to one of the
+    protection settings, and a middleware list naming the CSRF middleware. A setting switched off outright wins over any of them.
 
     What it cannot see, and the record states: a configuration in another file. The scan reads one file at a time, so a
     Django settings module beside a views module is not read as the protection, and an exemption there is not reported.
@@ -186,6 +186,12 @@ def _protection(tree: ast.Module, concept: CsrfConcept) -> bool:
     for statement in tree.body:
         if isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Call) \
                 and (_call_names(statement.value, imports) & concept.protection_calls):
+            enabled = True
+            continue
+        if isinstance(statement, ast.Assign) and isinstance(statement.value, ast.Call) \
+                and (_call_names(statement.value, imports) & concept.protection_calls):
+            # ``csrf = CSRFProtect(app)``: the extension is switched on and its handle kept, which is the same act as the
+            # bare call and is how every application that exempts a route writes it.
             enabled = True
             continue
         if not isinstance(statement, ast.Assign):

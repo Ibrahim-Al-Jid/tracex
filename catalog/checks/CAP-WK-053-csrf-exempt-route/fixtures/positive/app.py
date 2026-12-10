@@ -1,8 +1,8 @@
-"""A money-moving route exempted from the protection this module switches on.
+"""A money-moving route exempted from the protection this module switches on and keeps a handle to.
 
-Both halves of the claim are in this file: the protection is switched on, and the route is exempted from it. The exemption
-is inert: ``csrf`` here is a local stand-in that records the view it was handed and changes nothing, so nothing is
-registered anywhere. Nothing here answers a real request or opens a port.
+Both halves of the claim are in this file: ``csrf = CSRFProtect(app)`` switches the protection on, and the route is exempted
+through that handle. Everything is inert - ``CSRFProtect`` returns a local stand-in that records the view it was handed and
+exempts nothing - so nothing is registered anywhere and nothing answers a real request.
 """
 
 
@@ -16,11 +16,14 @@ class _InertCsrf:
         self.calls.append(view)
 
 
-csrf = _InertCsrf()
+app = type("_App", (), {})()
 
-app = _InertCsrf()
-app.config = {}
-app.config["WTF_CSRF_ENABLED"] = True
+
+def CSRFProtect(application):
+    return _InertCsrf()
+
+
+csrf = CSRFProtect(app)
 
 
 def route(path, methods=None):
