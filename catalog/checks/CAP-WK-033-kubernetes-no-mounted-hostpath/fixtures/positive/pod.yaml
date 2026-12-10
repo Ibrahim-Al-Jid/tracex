@@ -3,10 +3,18 @@ kind: Pod
 metadata:
   name: hostpath
 spec:
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    seccompProfile:
+      type: RuntimeDefault
   automountServiceAccountToken: false
   containers:
     - name: app
       image: node:20.11.1
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
       volumeMounts:
         - name: docker-sock
           mountPath: /var/run/docker.sock

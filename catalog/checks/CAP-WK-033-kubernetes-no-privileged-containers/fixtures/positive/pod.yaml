@@ -3,9 +3,18 @@ kind: Pod
 metadata:
   name: privileged
 spec:
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    seccompProfile:
+      type: RuntimeDefault
   automountServiceAccountToken: false
   containers:
     - name: app
       image: node:20.11.1
       securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
         privileged: true
+        capabilities:
+          drop: ["ALL"]

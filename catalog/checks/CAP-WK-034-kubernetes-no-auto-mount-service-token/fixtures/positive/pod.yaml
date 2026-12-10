@@ -3,7 +3,15 @@ kind: Pod
 metadata:
   name: automount
 spec:
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    seccompProfile:
+      type: RuntimeDefault
   automountServiceAccountToken: true
   containers:
     - name: app
       image: node:20.11.1
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
