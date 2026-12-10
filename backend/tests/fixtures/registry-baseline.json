@@ -2321,6 +2321,53 @@
       "tool_version": "1",
       "version": "1",
       "weakness_id": "WK-044"
+    },
+    "CAP-WK-046-upload-served-scriptable-ext": {
+      "applicability": {
+        "not_applicable_reason": "no Python source in the snapshot",
+        "requires_languages": [
+          "python"
+        ]
+      },
+      "evidence_requirements": [
+        "file_and_line_locator"
+      ],
+      "fixtures": {
+        "clean": {
+          "app.py": "e5866de84967f080eb0482c502ace3f2ada67aa5614aa9dd477a288b10a4c684"
+        },
+        "fixed": {
+          "app.py": "2d49ebb35473be73e5a6bfcfd35d66ca5a80408b7712399dc3d8a375f7e28426"
+        },
+        "near_miss": {
+          "harmless_extension.py": "b14966227a79e292a1527f4fd7d033ce7ae2c5127d12f0959b3021563cbad293",
+          "not_served.py": "a2dcaab3e46ca1e6ba5f4c672c4724db436b0e863d30bab08afec3fc1d81b098"
+        },
+        "positive": {
+          "app.py": "0d6860008f45351dfe6e89b5774bb1c14c064cb481cefed4e3f5e6ac2a528408"
+        }
+      },
+      "frameworks": [],
+      "id": "CAP-WK-046-upload-served-scriptable-ext",
+      "languages": [
+        "python"
+      ],
+      "limitations": [
+        "The check reads a destination as served when it names one of the directory names the concept lists, as an identifier or as a segment of a string literal. A served directory named some other way is not recognised, and a directory in the list that this application does not serve is read as served, so the finding says the shape is there rather than that the directory is reachable.",
+        "The check does not know whether the server executes the extension. The list is the concept's, and an extension a particular server would not run is still reported.",
+        "An extension check is recognised when it compares the saved name's extension against an allow-list, by a membership test or an endswith test over literal extensions, and that check has to gate the save. A check written another way, or made by a validator the framework runs before the handler, is not seen, so an upload that is checked elsewhere is still reported.",
+        "A check that only logs, or that runs after the save, does not count.",
+        "The save is recognised by the call names the concept lists; a write through a library this rule does not name is not seen.",
+        "A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.",
+        "A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A handler registered by a table, a router object or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/not_served.py saves under the request's name into a directory that is not served, and near_miss/harmless_extension.py writes a name the handler chose with an extension a server does not execute, and the check reports nothing on either."
+      ],
+      "rule_files": {},
+      "rule_id": "fc.python.upload-served-scriptable-ext",
+      "support_state": "implemented",
+      "tool_id": "flow-checks",
+      "tool_version": "1",
+      "version": "1",
+      "weakness_id": "WK-046"
     }
   },
   "rules": {
@@ -2359,6 +2406,15 @@
       "rule_pack": "builtin:flow-checks",
       "rule_version": "1",
       "weakness_id": "WK-043"
+    },
+    "fc.python.upload-served-scriptable-ext": {
+      "builtin": true,
+      "cwe": [
+        "CWE-434"
+      ],
+      "rule_pack": "builtin:flow-checks",
+      "rule_version": "1",
+      "weakness_id": "WK-046"
     },
     "gitleaks.aws-access-token": {
       "builtin": true,
@@ -2795,12 +2851,13 @@
         "fc.python.code-evaluated-from-value": "WK-042",
         "fc.python.html-response-unencoded": "WK-044",
         "fc.python.shell-command-built-string": "WK-041",
-        "fc.python.sql-statement-built-strings": "WK-043"
+        "fc.python.sql-statement-built-strings": "WK-043",
+        "fc.python.upload-served-scriptable-ext": "WK-046"
       },
       "id": "flow-checks",
       "license": "TraceX-authored",
       "name": "TraceX request-to-sink flow checks (TOOL-010)",
-      "notes": "Deterministic, standard-library-only reads of Python source. The rule is code, not a pattern: the route_sink predicate proves request data reaches a sink inside one function, and refuses every neighbouring claim (across a call, a return value, a closure, a module-level name, a class field or another file). Never executes anything from the scanned source. Version 1 carries WK-041 to WK-044; the other flow concepts are added one at a time, each with its own fixtures.",
+      "notes": "Deterministic, standard-library-only reads of Python source. The rule is code, not a pattern: the route_sink predicate proves request data reaches a sink inside one function, and refuses every neighbouring claim (across a call, a return value, a closure, a module-level name, a class field or another file). Never executes anything from the scanned source. Version 1 carries WK-041 to WK-044 and WK-046; the other flow concepts are added one at a time, each with its own fixtures.",
       "ok_exit_codes": [
         0
       ],
@@ -3788,6 +3845,34 @@
       "remediation": "Encode the value for the context it is placed in before it goes into the response: escape it as HTML text with the framework's escaper, or render it through a template that escapes it. Never build an HTML response by joining request data.",
       "rule_refs": [
         "fc.python.html-response-unencoded"
+      ],
+      "source_version": "tracex-flow-checks-1"
+    },
+    "WK-046": {
+      "capability_refs": [
+        "CAP-WK-046-upload-served-scriptable-ext"
+      ],
+      "cwe": [
+        "CWE-434"
+      ],
+      "description": "A route handler saves an upload into a directory the application serves, under a name that ends in an extension a server would execute or an extension the request chose, and no extension check gates the save. The check reports the save when its destination names a served directory and its name carries such an extension, in a handler that carries no extension check on that name.",
+      "evidence_predicates": [
+        "a Python route handler in the extracted source was read by the upload-path checks",
+        "the check reported the save call whose destination is a served directory under a scriptable name, with the line it is on"
+      ],
+      "family": "injection",
+      "id": "WK-046",
+      "limitations": [
+        "The check reads a destination as served when it names one of the directory names the concept lists, as an identifier or as a segment of a string literal. A served directory named some other way is not recognised, and a directory in the list that this application does not serve is read as served, so the finding says the shape is there rather than that the directory is reachable.",
+        "The check does not know whether the server executes the extension. The list is the concept's, and an extension a particular server would not run is still reported.",
+        "An extension check is recognised when it compares the saved name's extension against an allow-list, by a membership test or an endswith test over literal extensions, and that check has to gate the save. A check written another way, or made by a validator the framework runs before the handler, is not seen, so an upload that is checked elsewhere is still reported.",
+        "A check that only logs, or that runs after the save, does not count.",
+        "The save is recognised by the call names the concept lists; a write through a library this rule does not name is not seen."
+      ],
+      "name": "upload stored under the web root with a scriptable extension",
+      "remediation": "Save uploads outside any directory the application serves, under a name the handler generates, and check the extension against an allow-list before the save if the file has to be served at all.",
+      "rule_refs": [
+        "fc.python.upload-served-scriptable-ext"
       ],
       "source_version": "tracex-flow-checks-1"
     }

@@ -57,6 +57,7 @@ POSITIVE_FIXTURE_EXECUTED_EXEMPT = {
     "CAP-WK-042-code-evaluated-from-value": "not applicable: this tree has no Python source",
     "CAP-WK-043-sql-statement-built-strings": "not applicable: this tree has no Python source",
     "CAP-WK-044-html-response-unencoded": "not applicable: this tree has no Python source",
+    "CAP-WK-046-upload-served-scriptable-ext": "not applicable: this tree has no Python source",
     "CAP-WK-002-pnpm-lockfile": "documented skip: the lockfile it needs is not in this tree",
     "CAP-WK-002-poetry-lockfile": "documented skip: the lockfile it needs is not in this tree",
     "CAP-WK-002-pypi-lockfile": "not applicable: no file of its type and no import of its framework in this tree",
