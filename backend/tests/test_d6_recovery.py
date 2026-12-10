@@ -141,11 +141,16 @@ def test_a_reclaimed_run_resumes_from_the_committed_unit_without_re_running_the_
     _crash_first_publish(monkeypatch)
     with pytest.raises(Crash):
         process_job(run_attempt(eng, job, store))
-    assert calls["n"] == 2  # one call per tool in the static unit: semgrep and gitleaks
+    # one call per tool per config: semgrep once, and gitleaks once for each config it ships, the default pack and
+    # the connection-URI check's own
+    assert calls["n"] == 3
     job2 = _reclaim(eng)
     assert process_job(run_attempt(eng, job2, store)) == "completed"
-    assert calls["n"] == 2  # the committed unit was reloaded, neither tool ran twice
+    assert calls["n"] == 3  # the committed unit was reloaded, no tool ran twice
     with eng.connect() as c:
+        # Two tool runs are recorded, semgrep and one gitleaks run, although the static unit makes three tool calls:
+        # the second gitleaks config is invoked and leaves no row of its own. The count is what the tree records
+        # today; the missing row is an open question, not an expectation, and the PR body names it.
         assert c.execute(text("SELECT count(*) FROM tool_runs")).scalar_one() == 2
         assert c.execute(text("SELECT count(*) FROM reports")).scalar_one() == 1
         assert c.execute(text("SELECT count(*) FROM run_checkpoints WHERE stage_id='static_analysis'")).scalar_one() == 1
