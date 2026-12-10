@@ -20,7 +20,7 @@
   "limitations": [
     "The check is recognised by the containment calls the concept names, commonpath and is_relative_to, applied to the entry's own path or a path built from it; a prefix test or a membership search is not a check.",
     "The result has to gate the extraction: a check that only logs, or that raises after the extraction has run, does not count.",
-    "A check in a same-file helper counts only when the helper returns the containment result and the handler branches on it, one level deep.",
+    "A check in a same-file helper counts only when the helper returns the containment result, the handler branches on it, and the helper closes over the destination the extraction writes into: the comparison is the expression, so a helper that receives the destination as a differently named parameter of its own is not read as naming it. The helper is read one level deep.",
     "Normalising an entry path is not a check by itself.",
     "The check has to name the directory the extraction writes into, or a directory that destination is built from; a check against a different directory is not read as a check."
   ],
