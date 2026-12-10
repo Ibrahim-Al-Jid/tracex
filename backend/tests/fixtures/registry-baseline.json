@@ -2157,9 +2157,9 @@
           "app.py": "5bdab6134f6771cada614371ef1e821c1227b8ef3781a512a0c17d0f991d91fb"
         },
         "near_miss": {
-          "app.py": "51a2266b6d793a17851cca2ee46e54ba0cc5e6e3ba6a64ada0fadbc2185048e0",
+          "app.py": "eb9a36ac012c7e3774330a7ab915436587a489d917ea2f9f0b40951d2fe8bef9",
           "undecorated_parameter.py": "299957a44ca51196d8a99dc4bba1bb1443fde26cfbf42a3a42e560dac0e254dc",
-          "undecorated_request_property.py": "1958ca30907f6af93cea7fcb2b1d00f4b65c6b616fb6065fa444ca978e4bf8ad"
+          "undecorated_request_property.py": "9dbb43ad3f67113204883ea95f9bdfa7afc337bc291700d47910b40ec56ac449"
         },
         "positive": {
           "app.py": "07caee3b7879eb3c61dbcd193f5f2d12ce6e8748ba6be29698e8c1d7f7a7021f"
@@ -2175,7 +2175,8 @@
         "Sources are the handler's own parameters, a read of a request property, and a local assigned from either in the same body. Data that arrives through a framework hook, a decorator, a thread or a queue is not seen.",
         "A command passed as an argument list with no shell is still a sink when request data reaches it: the check reports the flow, not the absence of shell=True, and quoting or allow-listing the value is what makes it safe.",
         "A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A handler registered by a table, a router object or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/undecorated_parameter.py takes the value as a plain parameter, and near_miss/undecorated_request_property.py reads a request property, both build the same command and call the same sink as the positive, and the check reports nothing on either.",
-        "A request property read through a method call, such as request.args.get(\"host\"), is not a source: the read has to be the property itself, as in request.args[\"host\"]. A value a helper call takes out of the request is not followed."
+        "A request property read through a method other than get is not a source, so request.args.getlist(\"x\") and request.args.to_dict()[\"x\"] are not followed; the property itself and its get call are.",
+        "A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file."
       ],
       "rule_files": {},
       "rule_id": "fc.python.shell-command-built-string",
@@ -3535,7 +3536,8 @@
         "Sources are the handler's own parameters, a read of a request property, and a local assigned from either. A value that reaches the handler through a framework hook, a decorator, a thread or a queue is not seen.",
         "The check reads Python source. A command assembled in a template, a configuration file or a shell script the Python calls is not seen.",
         "A handler is recognised by its route decorator. A handler registered by a table, a router object or a framework convention outside that list is not treated as a source. Two near-miss fixtures are that rule's evidence: a plain function taking a parameter and a plain function reading a request property, both building the same command at the same sink with no decorator, on neither of which the check reports anything.",
-        "A request property read through a method call, such as request.args.get(\"host\"), is not a source: the read has to be the property itself, as in request.args[\"host\"]. A value a helper call takes out of the request is not followed."
+        "A request property read through a method other than get is not a source, so request.args.getlist(\"x\") and request.args.to_dict()[\"x\"] are not followed; the property itself and its get call are.",
+        "A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file."
       ],
       "name": "Shell command built from request data",
       "remediation": "Do not build a command out of request data. Select from a fixed table of commands, or pass the value as one element of an argument list with no shell, and quote it for the shell only where a shell cannot be avoided.",
