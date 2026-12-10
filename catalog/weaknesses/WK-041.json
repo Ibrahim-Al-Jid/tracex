@@ -15,7 +15,7 @@
     "fc.python.shell-command-from-string"
   ],
   "capability_refs": [
-    "CAP-WK-041-shell-command-from-string"
+    "CAP-WK-041-shell-command-built-string"
   ],
   "remediation": "Do not build a command out of request data. Select from a fixed table of commands, or pass the value as one element of an argument list with no shell, and quote it for the shell only where a shell cannot be avoided.",
   "limitations": [

@@ -221,7 +221,7 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-037-private-key | WK-037 | CWE-321 | any | any | gitleaks 8.30.1 | implemented | no | secret_path_rule_and_line_never_the_value |
 | CAP-WK-039-aws-s3-block-public-acls | WK-039 | CWE-732 | terraform | terraform | trivy 0.77.0 | implemented | no | file_and_line_locator |
 | CAP-WK-039-aws-s3-no-public-access-with-acl | WK-039 | CWE-732 | terraform | terraform | trivy 0.77.0 | implemented | no | file_and_line_locator |
-| CAP-WK-041-shell-command-from-string | WK-041 | CWE-78 (#9) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-041-shell-command-built-string | WK-041 | CWE-78 (#9) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 
 ### Limitations
 
@@ -471,7 +471,7 @@ One entry per check, as its record states it. A limitation is what the check can
 - The check reads the bucket ACL as written. A bucket made public by a policy, or by an account-level setting outside the Terraform, is not seen by this check.
 - The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW misconfiguration never reaches the normaliser and is not counted.
 
-#### CAP-WK-041-shell-command-from-string
+#### CAP-WK-041-shell-command-built-string
 
 - The flow is proved inside one function body. Request data that reaches the command through a helper the handler calls, a return value, a closure, a module-level name, a class field or another file is not followed, and the check says nothing about it either way.
 - Sources are the handler's own parameters, a read of a request property, and a local assigned from either in the same body. Data that arrives through a framework hook, a decorator, a thread or a queue is not seen.

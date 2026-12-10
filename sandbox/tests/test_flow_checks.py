@@ -14,7 +14,7 @@ from pathlib import Path
 CHECKER = Path(__file__).resolve().parents[1] / "checks" / "flow_checks.py"
 TOOL = Path(__file__).resolve().parents[2] / "catalog" / "tools" / "flow-checks.json"
 CAPABILITY = (Path(__file__).resolve().parents[2] / "catalog" / "checks"
-              / "CAP-WK-041-shell-command-from-string")
+              / "CAP-WK-041-shell-command-built-string")
 
 
 def _load():

@@ -1,5 +1,5 @@
 {
-  "id": "CAP-WK-041-shell-command-from-string",
+  "id": "CAP-WK-041-shell-command-built-string",
   "version": "1",
   "weakness_id": "WK-041",
   "languages": [
