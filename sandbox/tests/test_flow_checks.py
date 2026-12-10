@@ -38,7 +38,7 @@ def test_the_positive_fixture_reports_one_flow_at_the_sink_call() -> None:
     out = _scan("positive")
     assert len(out["results"]) == 1, out["results"]
     result = out["results"][0]
-    assert result["check_id"] == "fc.python.shell-command-from-string"
+    assert result["check_id"] == "fc.python.shell-command-built-string"
     assert result["path"] == "app.py"
     assert result["function"] == "ping"
     source = (CAPABILITY / "fixtures" / "positive" / "app.py").read_text().splitlines()
@@ -89,7 +89,7 @@ def test_a_file_that_does_not_parse_is_recorded_rather_than_skipped(tmp_path: Pa
 def test_the_concepts_are_exactly_the_rules_the_tool_record_declares() -> None:
     declared = set(json.loads(TOOL.read_text())["builtin_rules"])
     assert {concept.id for concept in checker.CONCEPTS} == declared
-    assert json.loads(TOOL.read_text())["builtin_rules"]["fc.python.shell-command-from-string"] == "WK-041"
+    assert json.loads(TOOL.read_text())["builtin_rules"]["fc.python.shell-command-built-string"] == "WK-041"
 
 
 def test_every_concept_names_the_weakness_its_capability_record_names() -> None:

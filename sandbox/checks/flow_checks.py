@@ -25,7 +25,7 @@ REQUEST_PROPERTIES = frozenset({"args", "form", "json", "data", "values", "files
 
 CONCEPTS: tuple[Concept, ...] = (
     Concept(
-        id="fc.python.shell-command-from-string",
+        id="fc.python.shell-command-built-string",
         weakness_id="WK-041",
         sink_calls=frozenset({
             "subprocess.run", "subprocess.call", "subprocess.check_call", "subprocess.check_output",

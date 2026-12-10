@@ -26,7 +26,7 @@ OSV = {"results": [
     {"source": {"path": "node_modules/left-pad/package.json"}, "packages": [
         {"package": {"ecosystem": "npm", "name": "left-pad", "version": "1.0.0"}, "groups": [{"ids": ["CVE-2"]}]}]}]}
 INTERNAL = {"results": [{"check_id": "tracex.wk-003", "path": "a.py", "start": 1, "end": 1}], "scanned": ["a.py"]}
-FLOW = {"results": [{"check_id": "fc.python.shell-command-from-string", "path": "app.py", "start": 9, "end": 9}],
+FLOW = {"results": [{"check_id": "fc.python.shell-command-built-string", "path": "app.py", "start": 9, "end": 9}],
         "scanned": ["app.py"]}
 TOOLS = {"semgrep": SEMGREP, "gitleaks": GITLEAKS, "trivy": TRIVY, "osv-scanner": OSV, "internal-checks": INTERNAL,
          "flow-checks": FLOW}

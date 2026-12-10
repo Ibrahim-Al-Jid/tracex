@@ -8,7 +8,7 @@
   "frameworks": [],
   "tool_id": "flow-checks",
   "tool_version": "1",
-  "rule_id": "fc.python.shell-command-from-string",
+  "rule_id": "fc.python.shell-command-built-string",
   "applicability": {
     "requires_languages": [
       "python"

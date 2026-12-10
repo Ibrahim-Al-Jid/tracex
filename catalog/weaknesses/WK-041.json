@@ -12,7 +12,7 @@
     "the handler-only rule was proved by two undecorated near-misses, a plain parameter and a plain request-property read, on which the flow check reported nothing"
   ],
   "rule_refs": [
-    "fc.python.shell-command-from-string"
+    "fc.python.shell-command-built-string"
   ],
   "capability_refs": [
     "CAP-WK-041-shell-command-built-string"

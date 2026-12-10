@@ -25,7 +25,7 @@
     ]
   ],
   "builtin_rules": {
-    "fc.python.shell-command-from-string": "WK-041"
+    "fc.python.shell-command-built-string": "WK-041"
   },
   "notes": "Deterministic, standard-library-only reads of Python source. The rule is code, not a pattern: the route_sink predicate proves request data reaches a sink inside one function, and refuses every neighbouring claim (across a call, a return value, a closure, a module-level name, a class field or another file). Never executes anything from the scanned source. Version 1 carries WK-041 only; the other flow concepts are added one at a time, each with its own fixtures."
 }
