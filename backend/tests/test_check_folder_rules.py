@@ -163,3 +163,32 @@ def test_an_implemented_record_owes_no_bar(tmp_path: Path) -> None:
     """`implemented` owes none of the four: it claims a rule, not a proved finding."""
     reg = load_registry(_tree(tmp_path))
     assert not [e for e in reg.errors if "fixture" in e], reg.errors
+
+
+def _image_copies(dockerfile: Path) -> set[str]:
+    """Every source path a Dockerfile's COPY lines bring into the image."""
+    sources: set[str] = set()
+    for line in dockerfile.read_text(encoding="utf-8").splitlines():
+        if not line.startswith("COPY "):
+            continue
+        args = [a for a in line.split()[1:] if not a.startswith("--")]
+        sources.update(args[:-1])
+    return sources
+
+
+def test_the_worker_image_carries_every_scan_record_the_catalogue_cites() -> None:
+    """The worker refuses the registry on every job when a cited scan record is absent.
+
+    The pytest jobs run in a full checkout, where every record is present, so the bar passed there while the docker
+    job failed at runtime: the image copied `catalog` but not `docs`, and every `proof_scan` path lives under `docs`.
+    A record the image does not carry is a bar that only holds where the repository is.
+    """
+    root = Path(__file__).resolve().parents[2]
+    copied = _image_copies(root / "backend/Dockerfile.worker")
+    cited = {cap["proof_scan"] for cap in load_registry(root).capabilities.values() if cap.get("proof_scan")}
+    assert cited, "no capability cites a scan record"
+    missing = sorted(
+        path for path in cited
+        if not any(path == source or path.startswith(source.rstrip("/") + "/") for source in copied)
+    )
+    assert missing == [], f"the worker image does not copy {missing}"
