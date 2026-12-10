@@ -910,6 +910,9 @@ jobs:
           --health-retries 10
 
     env:
+      # The service container's password is not exported to steps, so the job names it here and the smoke step reads it
+      # by variable name rather than carrying a password inside a connection URI.
+      POSTGRES_PASSWORD: tracex
       TRACEX_DATABASE_URL: postgresql+psycopg://tracex:tracex@localhost:5432/tracex_rollback_test
 
     steps:

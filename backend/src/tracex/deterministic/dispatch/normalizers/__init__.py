@@ -10,10 +10,10 @@ from collections.abc import Callable
 from typing import Any
 
 from tracex.deterministic.dispatch.normalizers.common import _tool_error_notes as _tool_error_notes
-from tracex.deterministic.dispatch.normalizers.dockerfile_checks import _dockerfile_checks
 from tracex.deterministic.dispatch.normalizers.contract import AccountingBroken as AccountingBroken
 from tracex.deterministic.dispatch.normalizers.contract import Exclusion as Exclusion
 from tracex.deterministic.dispatch.normalizers.contract import ToolOutput as ToolOutput
+from tracex.deterministic.dispatch.normalizers.dockerfile_checks import _dockerfile_checks
 from tracex.deterministic.dispatch.normalizers.flow import _flow
 from tracex.deterministic.dispatch.normalizers.gitleaks import _gitleaks
 from tracex.deterministic.dispatch.normalizers.internal import _internal
