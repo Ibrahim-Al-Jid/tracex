@@ -148,6 +148,142 @@
       "version": "1",
       "weakness_id": "WK-001"
     },
+    "CAP-WK-002-cargo-lockfile": {
+      "applicability": {
+        "requires_any_file_named": [
+          "Cargo.lock"
+        ],
+        "when_missing": {
+          "reason": "no Cargo.lock found, so the dependency task was skipped",
+          "state": "skipped"
+        }
+      },
+      "evidence_requirements": [
+        "lockfile_path_package_version_advisory_id"
+      ],
+      "fixtures": {
+        "clean": {
+          "Cargo.lock": "8c123ad7d909a4db044f4e6a3b372d26f05f7618bf9fb6e31ba35cbf6e7d3c8b",
+          "Cargo.toml": "fc17ca3122ad666880d7c91e4fede7ebf2eae6a4c5533b35609d21c0acfa82e6"
+        },
+        "no_lockfile": {
+          "Cargo.toml": "76a0bf1f824e14883dbdb6dbf2c0a2980709cd117e386b343418d82dde0de6ae"
+        },
+        "positive": {
+          "Cargo.lock": "17429f0aec0ef4416c152e3fd47f649cc4d381e713c1003d1daac0615aeb7493",
+          "Cargo.toml": "4e0f2daca6303f590bef2e64ab87650058b3931d1aba45857c3ab9ee4b033b66"
+        }
+      },
+      "frameworks": [
+        "cargo"
+      ],
+      "id": "CAP-WK-002-cargo-lockfile",
+      "languages": [
+        "toml"
+      ],
+      "limitations": [
+        "Only the versions Cargo.lock resolves are read, so a requirement in Cargo.toml is not this check's question.",
+        "A path or git dependency carries no registry checksum, so it is read as the version Cargo.lock records and matched on that alone.",
+        "The advisory match is offline against the pinned OSV crates.io snapshot, which keeps the RustSec RUSTSEC- records beside the GHSA ones, so a crate the snapshot does not carry produces no finding rather than a network lookup."
+      ],
+      "rule_files": {},
+      "rule_id": "osv.crates.io.advisory-match",
+      "support_state": "implemented",
+      "tool_id": "osv-scanner",
+      "tool_version": "2.7.1",
+      "version": "1",
+      "weakness_id": "WK-002"
+    },
+    "CAP-WK-002-go-mod": {
+      "applicability": {
+        "requires_any_file_named": [
+          "go.mod"
+        ],
+        "when_missing": {
+          "reason": "no go.mod found, so the dependency task was skipped",
+          "state": "skipped"
+        }
+      },
+      "evidence_requirements": [
+        "lockfile_path_package_version_advisory_id"
+      ],
+      "fixtures": {
+        "clean": {
+          "go.mod": "b0cdc6b2e406887bdfc9abf24cd7136721e6a5bce0c5ae5fea89c3b09a1df1d7",
+          "go.sum": "9bc55208633c3d72ae3654b270e42bf0ca0a771cdc223b09cc93531adce3a217"
+        },
+        "no_lockfile": {
+          "go.mod": "02d6e3c88e3a39f0ee2f15f440330a7dc3895be5c1d1812549aecbfebed81623"
+        },
+        "positive": {
+          "go.mod": "9487f608cb055206b052247b0fb79201884eb9ccd36525102467b11414981887",
+          "go.sum": "b3c9733cb427577bf0c288bee454b5ec9fdf2f51f08767c85d29a1e1b959365c"
+        }
+      },
+      "frameworks": [
+        "go"
+      ],
+      "id": "CAP-WK-002-go-mod",
+      "languages": [
+        "text"
+      ],
+      "limitations": [
+        "The Go extractor reads go.mod as the package source and the versions from the go.sum beside it; go.sum on its own is not a package source the scanner accepts, so a module tree with no go.mod is not this check's finding.",
+        "A module replaced by a filesystem path or a git revision is read at the version go.mod and go.sum record, if they record one.",
+        "The advisory match is offline against the pinned OSV Go snapshot, so a module the snapshot does not carry produces no finding rather than a network lookup."
+      ],
+      "rule_files": {},
+      "rule_id": "osv.go.advisory-match",
+      "support_state": "implemented",
+      "tool_id": "osv-scanner",
+      "tool_version": "2.7.1",
+      "version": "1",
+      "weakness_id": "WK-002"
+    },
+    "CAP-WK-002-maven-pom": {
+      "applicability": {
+        "requires_any_file_named": [
+          "pom.xml"
+        ],
+        "when_missing": {
+          "reason": "no pom.xml found, so the dependency task was skipped",
+          "state": "skipped"
+        }
+      },
+      "evidence_requirements": [
+        "lockfile_path_package_version_advisory_id"
+      ],
+      "fixtures": {
+        "clean": {
+          "pom.xml": "93301a18bdc9eeb5326f3fe39199023909c5ef089ee6fc8b72707e6087c21624"
+        },
+        "no_lockfile": {
+          "pom.xml": "6427943fe5459e493e48b917ae0626a25c677430d979fb49f12c268b69d1c978"
+        },
+        "positive": {
+          "pom.xml": "80c895e5cd69963da352fe8fa8ea04a65f81250fa9daba148461c86ddee8da30"
+        }
+      },
+      "frameworks": [
+        "maven"
+      ],
+      "id": "CAP-WK-002-maven-pom",
+      "languages": [
+        "text"
+      ],
+      "limitations": [
+        "Maven resolves versions at build time and writes no lockfile, so the pom's own declarations are the set there is, and a version a parent pom or a property supplies is read only when the pom states it.",
+        "A dependency whose version comes from dependency management or a BOM without a local override is not this check's finding.",
+        "The advisory match is offline against the pinned OSV Maven snapshot, so a group and artifact the snapshot does not carry produces no finding rather than a network lookup."
+      ],
+      "rule_files": {},
+      "rule_id": "osv.maven.advisory-match",
+      "support_state": "implemented",
+      "tool_id": "osv-scanner",
+      "tool_version": "2.7.1",
+      "version": "1",
+      "weakness_id": "WK-002"
+    },
     "CAP-WK-002-npm-lockfile": {
       "applicability": {
         "requires_any_file_named": [
@@ -1356,10 +1492,16 @@
           "package.json": "65739876167034e9f89909ba522b3235a3b9716c86200730062b7893711ea9c1",
           "settings.py": "101103b69e3222c1ca614cee97078fc91a45280e1b82e6e0e4782efab84aae14"
         },
+        "fixed": {
+          "settings.py": "75ad47bd3a7f88d4bb7a9349a33d794430dec24d5c69b2bda0e4450ecbf89f51"
+        },
+        "near_miss": {
+          "settings.py": "04644aecca39700b216cbf21359ee9fa9d8359286a2d2679d6780b39b507e6c1"
+        },
         "positive": {
           "package-lock.json": "a1ee6052b853cb97797fb6258f89a853d384490609d2e96a800965563bd3bdb1",
           "package.json": "65739876167034e9f89909ba522b3235a3b9716c86200730062b7893711ea9c1",
-          "settings.py": "6271616918c7502c6563cfaefab78383e5693d4590cb9b032f7763bca74ceccf"
+          "settings.py": "2e0335b0fbaa6edf96a0f8e1ee5bda1a592bb1f7102a9e1c44c54ef3e6077c2c"
         }
       },
       "frameworks": [
@@ -3251,6 +3393,33 @@
       "rule_version": "3",
       "weakness_id": "WK-022"
     },
+    "osv.crates.io.advisory-match": {
+      "builtin": true,
+      "cwe": [
+        "CWE-1395"
+      ],
+      "rule_pack": "builtin:osv-scanner",
+      "rule_version": "2.7.1",
+      "weakness_id": "WK-002"
+    },
+    "osv.go.advisory-match": {
+      "builtin": true,
+      "cwe": [
+        "CWE-1395"
+      ],
+      "rule_pack": "builtin:osv-scanner",
+      "rule_version": "2.7.1",
+      "weakness_id": "WK-002"
+    },
+    "osv.maven.advisory-match": {
+      "builtin": true,
+      "cwe": [
+        "CWE-1395"
+      ],
+      "rule_pack": "builtin:osv-scanner",
+      "rule_version": "2.7.1",
+      "weakness_id": "WK-002"
+    },
     "osv.npm.advisory-match": {
       "builtin": true,
       "cwe": [
@@ -3655,7 +3824,10 @@
         "pnpm-lock.yaml",
         "requirements.txt",
         "poetry.lock",
-        "Pipfile.lock"
+        "Pipfile.lock",
+        "go.mod",
+        "Cargo.lock",
+        "pom.xml"
       ],
       "argv": [
         "{tool_root}/bin/osv-scanner",
@@ -3675,6 +3847,9 @@
         "{lockfiles}"
       ],
       "builtin_rules": {
+        "osv.crates.io.advisory-match": "WK-002",
+        "osv.go.advisory-match": "WK-002",
+        "osv.maven.advisory-match": "WK-002",
         "osv.npm.advisory-match": "WK-002",
         "osv.pypi.advisory-match": "WK-002"
       },
@@ -3685,7 +3860,7 @@
       "id": "osv-scanner",
       "license": "Apache-2.0",
       "name": "OSV-Scanner (offline lockfile matching)",
-      "notes": "Only declared targets are passed via --lockfile. Offline advisory matching uses pinned npm and PyPI data at /work/db with dependency resolution disabled.",
+      "notes": "Only declared targets are passed via --lockfile. Offline advisory matching uses the pinned snapshots at /work/db, one per ecosystem the scanner reports: npm, PyPI, Go, crates.io and Maven, each in its own osv-scalibr/<ecosystem>/all.zip, with dependency resolution disabled. go.sum is not a target the scanner accepts on its own (measured: 'No package sources found'), so a Go tree is scanned at go.mod and the versions come from the go.sum beside it. An ecosystem with no snapshot beside it produces no finding, so the snapshot a scan matched against is named in the scan notes.",
       "ok_exit_codes": [
         0,
         1
@@ -3829,12 +4004,15 @@
         "CAP-WK-002-pypi-lockfile",
         "CAP-WK-002-yarn-lockfile",
         "CAP-WK-002-pnpm-lockfile",
-        "CAP-WK-002-poetry-lockfile"
+        "CAP-WK-002-poetry-lockfile",
+        "CAP-WK-002-go-mod",
+        "CAP-WK-002-cargo-lockfile",
+        "CAP-WK-002-maven-pom"
       ],
       "cwe": [
         "CWE-1395"
       ],
-      "description": "A resolved npm package version in a lockfile matches a published advisory in the pinned offline advisory snapshot.",
+      "description": "A resolved package version in a lockfile, or a declared one in a build file that has no lockfile, matches a published advisory in the pinned offline advisory snapshot for its ecosystem.",
       "evidence_predicates": [
         "resolved package name and version read from a committed lockfile",
         "advisory record present in the pinned snapshot version used by the run"
@@ -3842,15 +4020,19 @@
       "family": "dependency",
       "id": "WK-002",
       "limitations": [
-        "Uses pinned reviewed npm and PyPI advisories. A match does not establish runtime reachability."
+        "Uses pinned reviewed advisories for npm, PyPI, Go, crates.io and Maven. A match does not establish runtime reachability.",
+        "An ecosystem with no snapshot beside the scanner produces no finding, so the snapshot a scan matched against is named in its notes."
       ],
       "name": "Vulnerable dependency",
       "remediation": "Upgrade to a version outside the affected range named by the advisory, then regenerate the lockfile.",
       "rule_refs": [
         "osv.npm.advisory-match",
-        "osv.pypi.advisory-match"
+        "osv.pypi.advisory-match",
+        "osv.go.advisory-match",
+        "osv.crates.io.advisory-match",
+        "osv.maven.advisory-match"
       ],
-      "source_version": "osv-snapshot-npm-pypi"
+      "source_version": "osv-snapshot-five-ecosystems"
     },
     "WK-003": {
       "capability_refs": [

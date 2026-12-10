@@ -1,0 +1,38 @@
+{
+  "id": "CAP-WK-002-cargo-lockfile",
+  "version": "1",
+  "weakness_id": "WK-002",
+  "languages": [
+    "toml"
+  ],
+  "frameworks": [
+    "cargo"
+  ],
+  "tool_id": "osv-scanner",
+  "tool_version": "2.7.1",
+  "rules": {},
+  "rule_id": "osv.crates.io.advisory-match",
+  "applicability": {
+    "requires_any_file_named": [
+      "Cargo.lock"
+    ],
+    "when_missing": {
+      "state": "skipped",
+      "reason": "no Cargo.lock found, so the dependency task was skipped"
+    }
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "lockfile_path_package_version_advisory_id"
+  ],
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean",
+    "no_lockfile": "fixtures/no_lockfile"
+  },
+  "limitations": [
+    "Only the versions Cargo.lock resolves are read, so a requirement in Cargo.toml is not this check's question.",
+    "A path or git dependency carries no registry checksum, so it is read as the version Cargo.lock records and matched on that alone.",
+    "The advisory match is offline against the pinned OSV crates.io snapshot, which keeps the RustSec RUSTSEC- records beside the GHSA ones, so a crate the snapshot does not carry produces no finding rather than a network lookup."
+  ]
+}

@@ -213,6 +213,9 @@ NO_JAVASCRIPT_EXPECTED: dict[str, str] = {
     "CAP-WK-045-archive-extract-entry-paths": "executed",
     "CAP-WK-002-pypi-lockfile": "not_applicable",  # no when_missing: nothing to run on is not applicable
     "CAP-WK-002-yarn-lockfile": "skipped",
+    "CAP-WK-002-go-mod": "skipped",
+    "CAP-WK-002-cargo-lockfile": "skipped",
+    "CAP-WK-002-maven-pom": "skipped",
     "CAP-WK-003-npm-lifecycle-script": "not_applicable",
     "CAP-WK-003-npm-unpinned-range": "not_applicable",
     "CAP-WK-017-npm-non-registry-dependency": "not_applicable",

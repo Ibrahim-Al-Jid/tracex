@@ -72,6 +72,10 @@ POSITIVE_FIXTURE_EXECUTED_EXEMPT = {
     "CAP-WK-002-poetry-lockfile": "documented skip: the lockfile it needs is not in this tree",
     "CAP-WK-002-pypi-lockfile": "not applicable: no file of its type and no import of its framework in this tree",
     "CAP-WK-002-yarn-lockfile": "documented skip: the lockfile it needs is not in this tree",
+    # the three ecosystems 2.3 added: no Go module, Cargo or Maven build in this tree either
+    "CAP-WK-002-go-mod": "documented skip: the lockfile it needs is not in this tree",
+    "CAP-WK-002-cargo-lockfile": "documented skip: the lockfile it needs is not in this tree",
+    "CAP-WK-002-maven-pom": "documented skip: the lockfile it needs is not in this tree",
     "CAP-WK-003-npm-lifecycle-script": "not applicable: no file of its type and no import of its framework in this tree",
     "CAP-WK-003-npm-unpinned-range": "not applicable: no file of its type and no import of its framework in this tree",
     "CAP-WK-014-django-cookie-httponly": "not applicable: no file of its type and no import of its framework in this tree",

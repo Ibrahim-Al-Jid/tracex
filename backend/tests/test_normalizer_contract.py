@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import pytest
 
+from tracex.deterministic.catalog import load_registry
 from tracex.deterministic.dispatch.normalizers import NORMALIZERS
 from tracex.deterministic.dispatch.normalizers.contract import AccountingBroken, Exclusion, ToolOutput
 
@@ -37,7 +38,14 @@ TOOLS = {"semgrep": SEMGREP, "gitleaks": GITLEAKS, "trivy": TRIVY, "osv-scanner"
 
 
 def normalise(tool_id: str, data: object) -> ToolOutput:
-    return NORMALIZERS[tool_id](data, {"id": tool_id, "check_ids": {}})
+    """Normalise with the tool's own record, because the record is what names the rules an output is mapped to.
+
+    The OSV normaliser reads the ecosystems it maps from ``builtin_rules``, so a stub without them would report every
+    advisory as an unsupported ecosystem and this module would be testing the stub instead of the engine.
+    """
+    tool = dict(load_registry().tools[tool_id])
+    tool["check_ids"] = {}
+    return NORMALIZERS[tool_id](data, tool)
 
 
 def test_every_registered_engine_has_a_normalizer() -> None:

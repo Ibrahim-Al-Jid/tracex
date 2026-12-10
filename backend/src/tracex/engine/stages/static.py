@@ -181,20 +181,33 @@ def _inventory_note(snap) -> str | None:  # type: ignore[no-untyped-def]
     return note + (f"; {bad} lockfile(s) could not be parsed" if bad else "")
 
 def _advisory_snapshot_notes(plan: ScanPlan, scanned_paths: list[str]) -> list[str]:
+    """One line per ecosystem a scan actually matched against, naming the snapshot and its digest.
+
+    The manifests are found by reading the snapshot directory rather than from a list here, and the ecosystems come
+    from the scanner's own record, so an ecosystem added to either side is covered without editing this function.
+    """
     root = repo_root() / "catalog" / "advisories" / "osv-snapshot"
-    manifests = {"CAP-WK-002-npm-lockfile": "SNAPSHOT.json", "CAP-WK-002-pypi-lockfile": "SNAPSHOT-PyPI.json"}
+    manifests: dict[str, dict[str, Any]] = {}
+    for path in sorted(root.glob("SNAPSHOT*.json")):
+        try:
+            manifest = json.loads(path.read_text(encoding="utf-8"))
+            manifests[str(manifest["ecosystem"]).lower()] = manifest
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
     scanned = set(scanned_paths)
     notes = []
-    for check_id, filename in manifests.items():
-        check = plan.capabilities.get(check_id)
-        if check is None or not scanned.intersection(check.eligible):
+    for check_id, check in sorted(plan.capabilities.items()):
+        rule_id = getattr(check, "rule_id", "") or ""
+        if not (rule_id.startswith("osv.") and rule_id.endswith(".advisory-match")):
             continue
-        try:
-            manifest = json.loads((root / filename).read_text(encoding="utf-8"))
-            notes.append(f"{manifest['ecosystem']} advisory snapshot: {manifest['version']} "
-                         f"(OSV export last modified {manifest['export_last_modified']}; SHA-256 {manifest['zip_sha256']})")
-        except (OSError, ValueError, KeyError, TypeError):
+        if not scanned.intersection(check.eligible):
+            continue
+        manifest = manifests.get(rule_id[len("osv."):-len(".advisory-match")])
+        if manifest is None:
             notes.append(f"{check_id}: advisory snapshot metadata was unavailable.")
+            continue
+        notes.append(f"{manifest['ecosystem']} advisory snapshot: {manifest['version']} "
+                     f"(OSV export last modified {manifest['export_last_modified']}; SHA-256 {manifest['zip_sha256']})")
     return notes
 
 def _no_applicable_files(reg: Registry, snap: Any, scanned: set[str], plan: ScanPlan, index: CodeIndex) -> bool:

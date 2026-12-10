@@ -159,12 +159,12 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 40 concepts, 65 capabilities, 20 supported capabilities.
-- 65 checks over 40 weaknesses, using 7 tools.
-- Support states: implemented 45, supported 20.
-- Languages: any 8, dockerfile 5, javascript 7, json 7, python 21, terraform 5, text 6, toml 2, typescript 7, yaml 6.
-- Ecosystems: npm 6, pnpm 1, pypi 6, yarn 1, and 51 not tied to one ecosystem.
-- Tools: dockerfile-checks 2, flow-checks 13, gitleaks 8, internal-checks 10, osv-scanner 5, semgrep 15, trivy 12.
+- 40 concepts, 68 capabilities, 20 supported capabilities.
+- 68 checks over 40 weaknesses, using 7 tools.
+- Support states: implemented 48, supported 20.
+- Languages: any 8, dockerfile 5, javascript 7, json 7, python 21, terraform 5, text 8, toml 3, typescript 7, yaml 6.
+- Ecosystems: cargo 1, go 1, maven 1, npm 6, pnpm 1, pypi 6, yarn 1, and 51 not tied to one ecosystem.
+- Tools: dockerfile-checks 2, flow-checks 13, gitleaks 8, internal-checks 10, osv-scanner 8, semgrep 15, trivy 12.
 - Re-proved against a scan record, with a positive, a clean, a fixed and a near-miss fixture: CAP-WK-001-express-session, CAP-WK-002-pypi-lockfile, CAP-WK-014-django-cookie-httponly, CAP-WK-014-flask-cookie-httponly, CAP-WK-015-django-debug, CAP-WK-015-flask-debug, CAP-WK-016-cors-any-origin-credentials, CAP-WK-017-npm-non-registry-dependency, CAP-WK-025-aws-access-token, CAP-WK-027-kubernetes-use-specific-tags, CAP-WK-033-kubernetes-no-mounted-hostpath, CAP-WK-033-kubernetes-no-privileged-containers, CAP-WK-034-kubernetes-no-auto-mount-service-token, CAP-WK-035-gcp-api-key, CAP-WK-036-github-fine-grained-pat, CAP-WK-036-github-pat, CAP-WK-036-gitlab-pat, CAP-WK-037-private-key, CAP-WK-038-connection-uri-password, CAP-WK-039-aws-s3-block-public-acls.
 - Taxonomies, read from catalog/taxonomies/: 44 CWEs named, 11 of 40 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
 
@@ -175,6 +175,9 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-001-django-cookie-secure | WK-001 | CWE-614 | python | django | semgrep 1.187.0 | implemented | no | file_and_line_locator |
 | CAP-WK-001-express-session | WK-001 | CWE-614 | javascript, typescript | express | semgrep 1.187.0 | supported | yes | file_and_line_locator |
 | CAP-WK-001-flask-cookie-secure | WK-001 | CWE-614 | python | flask | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-002-cargo-lockfile | WK-002 | CWE-1395 | toml | cargo | osv-scanner 2.7.1 | implemented | no | lockfile_path_package_version_advisory_id |
+| CAP-WK-002-go-mod | WK-002 | CWE-1395 | text | go | osv-scanner 2.7.1 | implemented | no | lockfile_path_package_version_advisory_id |
+| CAP-WK-002-maven-pom | WK-002 | CWE-1395 | text | maven | osv-scanner 2.7.1 | implemented | no | lockfile_path_package_version_advisory_id |
 | CAP-WK-002-npm-lockfile | WK-002 | CWE-1395 | json | npm | osv-scanner 2.7.1 | implemented | no | lockfile_path_package_version_advisory_id |
 | CAP-WK-002-pnpm-lockfile | WK-002 | CWE-1395 | yaml | pnpm | osv-scanner 2.7.1 | implemented | no | lockfile_path_package_version_advisory_id |
 | CAP-WK-002-poetry-lockfile | WK-002 | CWE-1395 | toml | poetry | osv-scanner 2.7.1 | implemented | no | lockfile_path_package_version_advisory_id |
@@ -254,6 +257,24 @@ One entry per check, as its record states it. A limitation is what the check can
 #### CAP-WK-001-flask-cookie-secure
 
 - Flask SESSION_COOKIE_SECURE is explicitly False on an app constructed in the same file. Computed settings are outside this check.
+
+#### CAP-WK-002-cargo-lockfile
+
+- Only the versions Cargo.lock resolves are read, so a requirement in Cargo.toml is not this check's question.
+- A path or git dependency carries no registry checksum, so it is read as the version Cargo.lock records and matched on that alone.
+- The advisory match is offline against the pinned OSV crates.io snapshot, which keeps the RustSec RUSTSEC- records beside the GHSA ones, so a crate the snapshot does not carry produces no finding rather than a network lookup.
+
+#### CAP-WK-002-go-mod
+
+- The Go extractor reads go.mod as the package source and the versions from the go.sum beside it; go.sum on its own is not a package source the scanner accepts, so a module tree with no go.mod is not this check's finding.
+- A module replaced by a filesystem path or a git revision is read at the version go.mod and go.sum record, if they record one.
+- The advisory match is offline against the pinned OSV Go snapshot, so a module the snapshot does not carry produces no finding rather than a network lookup.
+
+#### CAP-WK-002-maven-pom
+
+- Maven resolves versions at build time and writes no lockfile, so the pom's own declarations are the set there is, and a version a parent pom or a property supplies is read only when the pom states it.
+- A dependency whose version comes from dependency management or a BOM without a local override is not this check's finding.
+- The advisory match is offline against the pinned OSV Maven snapshot, so a group and artifact the snapshot does not carry produces no finding rather than a network lookup.
 
 #### CAP-WK-002-npm-lockfile
 

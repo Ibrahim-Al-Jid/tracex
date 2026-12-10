@@ -39,7 +39,10 @@
   ],
   "builtin_rules": {
     "osv.npm.advisory-match": "WK-002",
-    "osv.pypi.advisory-match": "WK-002"
+    "osv.pypi.advisory-match": "WK-002",
+    "osv.go.advisory-match": "WK-002",
+    "osv.crates.io.advisory-match": "WK-002",
+    "osv.maven.advisory-match": "WK-002"
   },
   "accepted_lockfiles": [
     "package-lock.json",
@@ -48,7 +51,10 @@
     "pnpm-lock.yaml",
     "requirements.txt",
     "poetry.lock",
-    "Pipfile.lock"
+    "Pipfile.lock",
+    "go.mod",
+    "Cargo.lock",
+    "pom.xml"
   ],
-  "notes": "Only declared targets are passed via --lockfile. Offline advisory matching uses pinned npm and PyPI data at /work/db with dependency resolution disabled."
+  "notes": "Only declared targets are passed via --lockfile. Offline advisory matching uses the pinned snapshots at /work/db, one per ecosystem the scanner reports: npm, PyPI, Go, crates.io, Maven, each in its own osv-scalibr/<ecosystem>/all.zip, with dependency resolution disabled. An ecosystem with no snapshot beside it produces no finding, so the snapshot a scan matched against is named in the scan notes. go.sum is not a target the scanner accepts on its own (measured: 'No package sources found'), so a Go tree is scanned at go.mod and the versions come from the go.sum beside it."
 }
