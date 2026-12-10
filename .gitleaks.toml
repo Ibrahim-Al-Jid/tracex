@@ -19,6 +19,10 @@ regexes = [
   # that rule name, so the working tree is clean; this entry covers the one commit that did, which the history
   # scan reads as it was.
   '''^observation_id=$''',
+  # A fixture's own synthetic token: the near-miss Dockerfile in CAP-WK-030-dockerfile-do-not-pass-secrets sets
+  # API_TOKEN to a monotone alphabet run, which is a test value by construction and not a credential shape.
+  # Anchored, so this entry covers that exact value and nothing that merely contains it.
+  '''^abcd1234efgh5678$''',
 ]
 paths = [
   # Redaction tests: made-up AWS, JWT, PEM and API-key shapes that the redactor must catch.
