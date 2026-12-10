@@ -174,3 +174,36 @@ def test_a_config_that_does_not_hash_to_the_register_does_not_load(tmp_path: Pat
     (register / CONFIG.name).write_text("title = \"gitleaks config\"\n", encoding="utf-8")
     with pytest.raises(GitleaksConfigUnavailable, match="does not hash to the digest"):
         read_config(VERSION, tmp_path)
+
+
+def _allowlist_paths() -> list[str]:
+    """The path exceptions the repository's own secret scan carries, read from the config the scan runs with."""
+    import tomllib
+
+    document = tomllib.loads((ROOT / ".gitleaks.toml").read_text(encoding="utf-8"))
+    return list(document.get("allowlist", {}).get("paths", []))
+
+
+def test_the_only_path_exception_for_the_generated_config_is_that_one_file() -> None:
+    """The config carries rule regexes, so the secret scan reports one of them as a key shape. The exception that covers
+    it is the exact file, never a directory: a glob would exempt every future file in that directory, and the file is
+    excluded only because it is a generated rule set whose bytes the regeneration test compares."""
+    import re
+
+    relative = CONFIG.relative_to(ROOT).as_posix()
+    matching = [entry for entry in _allowlist_paths() if re.search(entry, relative)]
+    expected = "^" + relative.replace(".", r"\.") + "$"
+    assert matching == [expected], matching
+    assert matching[0].startswith("^") and matching[0].endswith("$"), matching[0]
+
+
+def test_the_regeneration_compares_the_exact_file_the_scan_excludes() -> None:
+    """The excluded path and the compared path are the same file: the regeneration writes a fresh copy from the pinned
+    binary and compares it byte for byte against the committed file at that path."""
+    import re
+
+    relative = CONFIG.relative_to(ROOT).as_posix()
+    assert any(re.search(entry, relative) for entry in _allowlist_paths()), relative
+    assert CONFIG == ROOT / "catalog" / "advisories" / "gitleaks-config" / "8.30.1.toml"
+    source = (ROOT / "backend" / "tests" / "test_gitleaks_config.py").read_text(encoding="utf-8")
+    assert "out.read_bytes() == CONFIG.read_bytes()" in source
