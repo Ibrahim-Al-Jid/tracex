@@ -1,13 +1,13 @@
 [[package]]
 name = "django"
-version = "5.0.7"
+version = "6.0.8"
 description = "A high-level Python web framework"
 optional = false
-python-versions = ">=3.8"
-files = [{file = "Django-5.0.7-py3-none-any.whl", hash = "sha256:1111111111111111111111111111111111111111111111111111111111111111"}]
+python-versions = ">=3.12"
+files = [{file = "Django-6.0.8-py3-none-any.whl", hash = "sha256:1111111111111111111111111111111111111111111111111111111111111111"}]
 
 [package.dependencies]
-asgiref = ">=3.6.0"
+asgiref = ">=3.8.1"
 
 [package.dependencies.sqlparse]
 version = ">=0.4.1"
