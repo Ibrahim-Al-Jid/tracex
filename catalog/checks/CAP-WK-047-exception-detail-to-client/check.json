@@ -1,0 +1,38 @@
+{
+  "id": "CAP-WK-047-exception-detail-to-client",
+  "version": "1",
+  "weakness_id": "WK-047",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [],
+  "tool_id": "flow-checks",
+  "tool_version": "1",
+  "rule_id": "fc.python.exception-detail-to-client",
+  "applicability": {
+    "requires_languages": [
+      "python"
+    ],
+    "not_applicable_reason": "no Python source in the snapshot"
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "rules": {},
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
+  },
+  "limitations": [
+    "The detail is read from two places: the name an except clause binds, and the calls that format a traceback or an exception - traceback.format_exc, format_exception, format_exception_only, format_tb, format_stack and sys.exc_info. A detail the handler receives another way, such as an error object returned by a call, is not followed.",
+    "The value has to reach what the handler returns, directly or through the response calls the concept names. A detail passed through a call the rule does not name, such as a template renderer or a helper, ends the flow there and is not reported.",
+    "A detail written to a log, or re-raised for the framework to handle, is not a leak and is not reported. That is the safe form the fixed and near-miss fixtures pin.",
+    "The check does not read the framework's own error handling: a handler that lets the exception escape, and an application that returns debug pages because of a configuration flag, are outside what this rule reads.",
+    "A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A view registered another way, such as a Django view in a URL table or a DRF @api_view, is not a handler this rule reads, so a detail it returns is not reported.",
+    "A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.",
+    "Two near-miss fixtures are that rule's evidence, named for it: near_miss/re_raised.py catches the failure and raises it on, leaving the response to the framework, and the fixed fixture logs the detail and returns the handler's own message, and the check reports nothing on either."
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "id": "CAP-WK-052-request-url-outbound",
+  "version": "1",
+  "weakness_id": "WK-052",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [],
+  "tool_id": "flow-checks",
+  "tool_version": "1",
+  "rule_id": "fc.python.request-url-outbound",
+  "applicability": {
+    "requires_languages": [
+      "python"
+    ],
+    "not_applicable_reason": "no Python source in the snapshot"
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "rules": {},
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
+  },
+  "limitations": [
+    "The check reads the URL argument and only that: the first positional argument of the outbound call. A request value passed beside the URL - a query parameter, a body, a header - is not a flow, because the request does not choose where the call goes.",
+    "A host allow-list gates the call and the finding is not reported. The gate is the one the upload-path concept reads, applied to the host: a membership test against an allow-list, by a name that says allow-list or by a collection of literal hosts, and the branch that fails has to leave the block before the call, or the call has to sit inside the branch that passed. The check also has to be made on the host of the URL this call is handed: what each side is read from is followed through the handler's assignments and through a call's arguments, so the host taken off a URL counts as the URL, and the call is gated only when the tested host and the call's URL are read from the same place.",
+    "A check on a different value gates nothing, and the call is reported. A handler that allow-lists one request value's host and then calls out with a different request value is reported, because the check never looked at the destination; so is a handler whose allow-list is tested against a constant while the call uses a request value. A scheme check, a path check and a length check are the same case: they test something other than the destination's host, and the suite pins the other-value case beside the scheme case.",
+    "An allow-list check the rule cannot tie to the call is not read: a validator the framework runs before the handler, a decorator, or a check made in another function does not gate anything here, so a URL checked that way is still reported.",
+    "The outbound calls are the ones the concept names: the requests and httpx verb functions, urllib.request.urlopen, urllib.request.Request and urlretrieve. A call issued through a session object, session.get(...), is not read, because a bare get would match any object that happens to have that method; and requests.request(method, url) is not read, because its URL is the second argument rather than the first.",
+    "A URL built by a call this rule does not name is not followed, so a destination assembled by an unlisted helper is not reported.",
+    "The check does not know whether the destination is internal. A URL taken from the request that passes no host check is reported whether it points inside the network or at a public service.",
+    "A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.",
+    "The fixtures, one at a time: positive/app.py fetches the URL the request named and reports; positive/scheme_only.py checks the URL's scheme only and reports; clean/app.py answers from a value it holds, makes no outbound call, and reports nothing; fixed/app.py is positive/app.py with the host of that same URL checked against an allow-list before the call, and reports nothing; near_miss/table.py lets the request pick a key out of a fixed table and calls out to the URL the table holds, and reports nothing.",
+    "positive/scheme_only.py sits beside the positive rather than in the near-miss set, and that is a conflict with this catalogue's convention worth stating: a near-miss fixture is a shape the check must stay quiet on, and a scheme check is a shape it must report, so there is no honest near-miss slot for it. It is pinned as a reporting case instead, in the slot the catalogue does support."
+  ]
+}

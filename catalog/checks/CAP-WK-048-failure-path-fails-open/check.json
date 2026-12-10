@@ -1,0 +1,38 @@
+{
+  "id": "CAP-WK-048-failure-path-fails-open",
+  "version": "1",
+  "weakness_id": "WK-048",
+  "languages": [
+    "python"
+  ],
+  "frameworks": [],
+  "tool_id": "flow-checks",
+  "tool_version": "1",
+  "rule_id": "fc.python.failure-path-fails-open",
+  "applicability": {
+    "requires_languages": [
+      "python"
+    ],
+    "not_applicable_reason": "no Python source in the snapshot"
+  },
+  "support_state": "implemented",
+  "evidence_requirements": [
+    "file_and_line_locator"
+  ],
+  "rules": {},
+  "fixtures": {
+    "positive": "fixtures/positive",
+    "clean": "fixtures/clean",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
+  },
+  "limitations": [
+    "The check reports a pair the source shows: an authorisation call inside a try, a failure branch that does not deny, and a statement after the try that answers the request or changes state. It does not follow the exception, and it does not claim a value reaches anything - the claim is that the failure of the check permits the work.",
+    "The failure branch is read as denying when it leaves the block (raise, return, continue, break), calls a deny (abort, redirect, send_error and the names the concept lists), or sets a name that the statement after the try gates on with a branch that leaves the block. A branch that denies some other way - a decorator, a flag read in a later function, a framework handler - is not read, and the failure is reported.",
+    "One statement after the try is read. Where the permitted work comes later in the handler, or after an if the source does not settle, the failure is not reported. That is a false negative on a real shape, chosen so the finding is never a guess.",
+    "A try whose body holds no authorisation call the concept names is not this shape. An authorisation decision written as a comparison rather than a call, such as a role compared inline, is not read.",
+    "A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A view registered another way, such as a Django view in a URL table or a DRF @api_view, is not a handler this rule reads.",
+    "A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.",
+    "Two near-miss fixtures are that rule's evidence, named for it: near_miss/flag_gate.py denies through a flag the next statement refuses on, and near_miss/unrelated_try.py wraps a parse rather than an authorisation check, and the check reports nothing on either."
+  ]
+}

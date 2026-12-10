@@ -175,11 +175,21 @@ def _blocks(node: ast.AST):
             yield [value]
 
 
-def _protected(statements: list[ast.stmt], concept: UploadConcept, spans: list[tuple[int, int]]) -> None:
-    """The line spans that run only when the saved name passed an extension check."""
+def _protected(statements: list[ast.stmt], concept, spans: list[tuple[int, int]],
+               polarity_of=_extension_polarity, on_gate=None) -> None:
+    """The line spans that run only when the check this block makes passed.
+
+    The gate itself is one rule: a branch that fails leaves the block, so what follows runs only when the condition held, or
+    the call sits inside the branch that passed. Which condition counts is the concept's - an extension allow-list here, a
+    host allow-list in the outbound-URL concept - so the condition is passed in rather than written twice.
+
+    ``on_gate`` is how a concept that needs to know more than the span learns it: it is called with the condition and the
+    span every time one is recorded, and the outbound-URL concept uses it to tie the check to the value the call uses. A
+    concept that passes nothing gets the spans and nothing else, so the upload-path answer is the one it always was.
+    """
     for index, statement in enumerate(statements):
         if isinstance(statement, ast.If):
-            polarity = _extension_polarity(statement.test, concept)
+            polarity = polarity_of(statement.test, concept)
             span = None
             if polarity < 0 and _terminates(statement.body):
                 # ``if extension not in ALLOWED: raise``: what follows runs only for a name that passed the check.
@@ -189,8 +199,10 @@ def _protected(statements: list[ast.stmt], concept: UploadConcept, spans: list[t
                 span = _span(statement.body)
             if span:
                 spans.append(span)
+                if on_gate is not None:
+                    on_gate(statement.test, span)
         for block in _blocks(statement):
-            _protected(block, concept, spans)
+            _protected(block, concept, spans, polarity_of, on_gate)
 
 
 def unguarded_saves(tree: ast.Module, concept: UploadConcept, *, filename: str = "<source>") -> list[Upload]:

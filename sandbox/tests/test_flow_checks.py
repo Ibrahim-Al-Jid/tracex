@@ -117,7 +117,7 @@ def test_a_tree_that_parses_reports_no_errors(tmp_path: Path) -> None:
 
 def test_the_concepts_are_exactly_the_rules_the_tool_record_declares() -> None:
     declared = set(json.loads(TOOL.read_text())["builtin_rules"])
-    assert {concept.id for concept in (*checker.CONCEPTS, *checker.UPLOAD_CONCEPTS, *checker.FILE_READ_CONCEPTS, *checker.OBJECT_LOADER_CONCEPTS, *checker.AUTHZ_CONCEPTS, *checker.ARCHIVE_CONCEPTS)} == declared
+    assert {concept.id for concept in (*checker.CONCEPTS, *checker.UPLOAD_CONCEPTS, *checker.FILE_READ_CONCEPTS, *checker.OBJECT_LOADER_CONCEPTS, *checker.AUTHZ_CONCEPTS, *checker.ARCHIVE_CONCEPTS, *checker.CSRF_CONCEPTS, *checker.EXCEPTION_CONCEPTS, *checker.FAIL_OPEN_CONCEPTS, *checker.URL_CONCEPTS)} == declared
     assert json.loads(TOOL.read_text())["builtin_rules"]["fc.python.shell-command-built-string"] == "WK-041"
 
 
@@ -128,8 +128,8 @@ def test_every_concept_names_the_weakness_its_capability_record_names() -> None:
         record = json.loads((CHECKS / cap_id / "check.json").read_text())
         assert record["tool_id"] == "flow-checks" and record["tool_version"] == "1"
         records[record["rule_id"]] = record
-    assert {concept.id for concept in (*checker.CONCEPTS, *checker.UPLOAD_CONCEPTS, *checker.FILE_READ_CONCEPTS, *checker.OBJECT_LOADER_CONCEPTS, *checker.AUTHZ_CONCEPTS, *checker.ARCHIVE_CONCEPTS)} == set(records)
-    for concept in (*checker.CONCEPTS, *checker.UPLOAD_CONCEPTS, *checker.FILE_READ_CONCEPTS, *checker.OBJECT_LOADER_CONCEPTS, *checker.AUTHZ_CONCEPTS, *checker.ARCHIVE_CONCEPTS):
+    assert {concept.id for concept in (*checker.CONCEPTS, *checker.UPLOAD_CONCEPTS, *checker.FILE_READ_CONCEPTS, *checker.OBJECT_LOADER_CONCEPTS, *checker.AUTHZ_CONCEPTS, *checker.ARCHIVE_CONCEPTS, *checker.CSRF_CONCEPTS, *checker.EXCEPTION_CONCEPTS, *checker.FAIL_OPEN_CONCEPTS, *checker.URL_CONCEPTS)} == set(records)
+    for concept in (*checker.CONCEPTS, *checker.UPLOAD_CONCEPTS, *checker.FILE_READ_CONCEPTS, *checker.OBJECT_LOADER_CONCEPTS, *checker.AUTHZ_CONCEPTS, *checker.ARCHIVE_CONCEPTS, *checker.CSRF_CONCEPTS, *checker.EXCEPTION_CONCEPTS, *checker.FAIL_OPEN_CONCEPTS, *checker.URL_CONCEPTS):
         record = records[concept.id]
         assert concept.weakness_id == record["weakness_id"], concept.id
         weakness = json.loads((Path(__file__).resolve().parents[2] / "catalog" / "weaknesses"
@@ -315,10 +315,15 @@ def _inertly_bound_names(tree: ast.Module) -> set[str]:
 
 @pytest.mark.parametrize("cap_id", FLOW_CAPABILITIES)
 def test_each_flow_capability_reports_exactly_the_flows_it_claims(cap_id: str) -> None:
-    """One finding on the positive, none on the fixed, the near-miss or the clean tree, for every concept."""
+    """One finding on each file of the positive tree, none on the fixed, the near-miss or the clean tree, per concept.
+
+    The positive tree may hold more than one file, because a concept can have more than one shape that reports - the
+    outbound-URL concept has the unchecked URL and the scheme-only check beside it - and every one of them has to report.
+    """
     fixtures = CHECKS / cap_id / "fixtures"
     positive = checker.scan(fixtures / "positive")
-    assert len(positive["results"]) == 1, (cap_id, positive["results"])
+    assert sorted(result["path"] for result in positive["results"]) == \
+        sorted(path.name for path in (fixtures / "positive").glob("*.py")), (cap_id, positive["results"])
     assert positive["errors"] == []
     assert checker.scan(fixtures / "fixed")["results"] == [], cap_id
     assert checker.scan(fixtures / "near_miss")["results"] == [], cap_id
@@ -330,7 +335,7 @@ def test_every_flow_fixture_is_static_and_cannot_execute(cap_id: str) -> None:
     """No fixture imports what could run or open something, and every sink it calls is a locally bound inert object."""
     fixtures = CHECKS / cap_id / "fixtures"
     rule = json.loads((CHECKS / cap_id / "check.json").read_text())["rule_id"]
-    concept = next(c for c in (*checker.CONCEPTS, *checker.UPLOAD_CONCEPTS, *checker.FILE_READ_CONCEPTS, *checker.OBJECT_LOADER_CONCEPTS, *checker.AUTHZ_CONCEPTS, *checker.ARCHIVE_CONCEPTS) if c.id == rule)
+    concept = next(c for c in (*checker.CONCEPTS, *checker.UPLOAD_CONCEPTS, *checker.FILE_READ_CONCEPTS, *checker.OBJECT_LOADER_CONCEPTS, *checker.AUTHZ_CONCEPTS, *checker.ARCHIVE_CONCEPTS, *checker.CSRF_CONCEPTS, *checker.EXCEPTION_CONCEPTS, *checker.FAIL_OPEN_CONCEPTS, *checker.URL_CONCEPTS) if c.id == rule)
     sink_roots = {name.split(".")[0]
                   for name in (*getattr(concept, "sink_calls", ()), *getattr(concept, "save_calls", ()),
                          *getattr(concept, "read_calls", ()), *getattr(concept, "load_calls", ()),

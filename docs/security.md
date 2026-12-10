@@ -159,14 +159,14 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 33 concepts, 58 capabilities, 5 supported capabilities.
-- 58 checks over 33 weaknesses, using 6 tools.
-- Support states: implemented 53, supported 5.
-- Languages: any 7, dockerfile 3, javascript 7, json 7, python 17, terraform 5, text 6, toml 2, typescript 7, yaml 6.
-- Ecosystems: npm 6, pnpm 1, pypi 6, yarn 1, and 44 not tied to one ecosystem.
-- Tools: flow-checks 9, gitleaks 7, internal-checks 10, osv-scanner 5, semgrep 15, trivy 12.
+- 37 concepts, 62 capabilities, 5 supported capabilities.
+- 62 checks over 37 weaknesses, using 6 tools.
+- Support states: implemented 57, supported 5.
+- Languages: any 7, dockerfile 3, javascript 7, json 7, python 21, terraform 5, text 6, toml 2, typescript 7, yaml 6.
+- Ecosystems: npm 6, pnpm 1, pypi 6, yarn 1, and 48 not tied to one ecosystem.
+- Tools: flow-checks 13, gitleaks 7, internal-checks 10, osv-scanner 5, semgrep 15, trivy 12.
 - Re-proved against a scan record, with a positive, a clean, a fixed and a near-miss fixture: CAP-WK-001-express-session, CAP-WK-002-pypi-lockfile, CAP-WK-016-cors-any-origin-credentials, CAP-WK-017-npm-non-registry-dependency, CAP-WK-025-aws-access-token.
-- Taxonomies, read from catalog/taxonomies/: 42 CWEs named, 9 of 33 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
+- Taxonomies, read from catalog/taxonomies/: 44 CWEs named, 11 of 37 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
 
 ### Checks
 
@@ -227,9 +227,13 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-044-html-response-unencoded | WK-044 | CWE-79 (#1) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-045-archive-extract-entry-paths | WK-045 | CWE-22 (#6) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-046-upload-served-scriptable-ext | WK-046 | CWE-434 (#12) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-047-exception-detail-to-client | WK-047 | CWE-209 | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-048-failure-path-fails-open | WK-048 | CWE-636 | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-049-request-path-built-filename | WK-049 | CWE-22 (#6) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-050-unsafe-object-loader-untrusted | WK-050 | CWE-502 (#15) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-051-authz-from-client-role | WK-051 | CWE-863 (#17) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-052-request-url-outbound | WK-052 | CWE-918 (#22) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-053-csrf-exempt-route | WK-053 | CWE-352 (#3) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
 
 ### Limitations
 
@@ -517,9 +521,9 @@ One entry per check, as its record states it. A limitation is what the check can
 
 - The check is recognised by the containment calls the concept names, commonpath and is_relative_to, applied to the entry's own path or a path built from it. A check written without one of those calls, such as a prefix test or a search for a parent-directory segment, is not read as a check and the extraction is still reported.
 - The result has to gate the extraction: the branch that fails must leave the block before the extraction runs, or the extraction must sit inside the branch that passed. A check that only logs, or that raises after the extraction has run, does not count.
-- A check in a same-file helper counts only when the helper returns the containment result and the handler branches on that result, and the helper is read one level deep. A helper that calls another helper, or one in another file, is not followed and the extraction it guards is reported.
+- A check in a same-file helper counts only when the helper returns the containment result, the handler branches on that result, and the helper closes over the destination the extraction writes into: the comparison is the expression, so a helper that receives the destination as a differently named parameter of its own is not read as naming it, and the extraction that helper guards is reported. The helper is read one level deep, so a helper that calls another helper, or one in another file, is not followed and the extraction it guards is reported. The comparison is textual, so a helper whose parameter carries the same name as the destination expression is read as naming the destination and the extraction stays quiet: that is a coincidence of names rather than a link the predicate understands.
 - Normalising an entry path is not a check by itself: realpath, resolve, abspath and normpath are looked through and never silence the finding.
-- The check has to name the directory the extraction writes into, or a directory that destination is built from. A check against a different directory is not read as a check and the extraction is reported.
+- The check has to name the directory the extraction writes into, compared as the expression: a name is read as what the handler assigned it to, so the destination written as a name in one place and as the expression it holds in another is one directory and counts. A check against a different directory is not read as a check and the extraction is reported, and so is a check against a directory the destination path is built from: a guard on BASE where the extraction writes into os.path.join(BASE, "uploads") is reported, because containment in a directory above the destination does not keep an entry inside the destination.
 - The receiver has to be the archive. An extraction counts when it is called on the object a listing call was made on, or on one built from an archive class this record names - ZipFile, zipfile.ZipFile, TarFile, tarfile.TarFile and tarfile.open. The construction is followed whether it is assigned to a name, bound by a with statement, or used inline as the receiver of the extraction or of a listing. The price of that rule, stated plainly: a handler that receives an archive as a parameter and extracts it without ever listing it, def unpack(archive): archive.extractall(dest), is not reported, because the source does not say the parameter is an archive. That is a false negative on a real shape, accepted in exchange for not reporting every object's extract or extractall.
 - A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
 - A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A handler registered by a table, a router object or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/undecorated_parameter.py writes the archive's entries from a plain function, and near_miss/constant_member.py extracts a member it names itself, and the check reports nothing on either.
@@ -533,6 +537,26 @@ One entry per check, as its record states it. A limitation is what the check can
 - The save is recognised by the call names the concept lists; a write through a library this rule does not name is not seen.
 - A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
 - A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A handler registered by a table, a router object or a framework convention outside that list is not a source, so nothing it does is reported. Two near-miss fixtures are that rule's evidence, named for it: near_miss/not_served.py saves under the request's name into a directory that is not served, and near_miss/harmless_extension.py writes a name the handler chose with an extension a server does not execute, and the check reports nothing on either.
+
+#### CAP-WK-047-exception-detail-to-client
+
+- The detail is read from two places: the name an except clause binds, and the calls that format a traceback or an exception - traceback.format_exc, format_exception, format_exception_only, format_tb, format_stack and sys.exc_info. A detail the handler receives another way, such as an error object returned by a call, is not followed.
+- The value has to reach what the handler returns, directly or through the response calls the concept names. A detail passed through a call the rule does not name, such as a template renderer or a helper, ends the flow there and is not reported.
+- A detail written to a log, or re-raised for the framework to handle, is not a leak and is not reported. That is the safe form the fixed and near-miss fixtures pin.
+- The check does not read the framework's own error handling: a handler that lets the exception escape, and an application that returns debug pages because of a configuration flag, are outside what this rule reads.
+- A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A view registered another way, such as a Django view in a URL table or a DRF @api_view, is not a handler this rule reads, so a detail it returns is not reported.
+- A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
+- Two near-miss fixtures are that rule's evidence, named for it: near_miss/re_raised.py catches the failure and raises it on, leaving the response to the framework, and the fixed fixture logs the detail and returns the handler's own message, and the check reports nothing on either.
+
+#### CAP-WK-048-failure-path-fails-open
+
+- The check reports a pair the source shows: an authorisation call inside a try, a failure branch that does not deny, and a statement after the try that answers the request or changes state. It does not follow the exception, and it does not claim a value reaches anything - the claim is that the failure of the check permits the work.
+- The failure branch is read as denying when it leaves the block (raise, return, continue, break), calls a deny (abort, redirect, send_error and the names the concept lists), or sets a name that the statement after the try gates on with a branch that leaves the block. A branch that denies some other way - a decorator, a flag read in a later function, a framework handler - is not read, and the failure is reported.
+- One statement after the try is read. Where the permitted work comes later in the handler, or after an if the source does not settle, the failure is not reported. That is a false negative on a real shape, chosen so the finding is never a guess.
+- A try whose body holds no authorisation call the concept names is not this shape. An authorisation decision written as a comparison rather than a call, such as a role compared inline, is not read.
+- A handler is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route). A view registered another way, such as a Django view in a URL table or a DRF @api_view, is not a handler this rule reads.
+- A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
+- Two near-miss fixtures are that rule's evidence, named for it: near_miss/flag_gate.py denies through a flag the next statement refuses on, and near_miss/unrelated_try.py wraps a parse rather than an authorisation check, and the check reports nothing on either.
 
 #### CAP-WK-049-request-path-built-filename
 
@@ -563,6 +587,31 @@ One entry per check, as its record states it. A limitation is what the check can
 - The test has to speak of a role, a permission or a privilege, by a name or a string literal that says so. A request-supplied value compared against a constant under a name that does not say so is not reported.
 - A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
 - Two near-miss fixtures are the evidence for the narrowing, named for it: near_miss/renders.py compares a request role in a branch that only renders a page, and near_miss/not_a_role.py compares a request value that is a sort order, and the check reports nothing on either.
+
+#### CAP-WK-052-request-url-outbound
+
+- The check reads the URL argument and only that: the first positional argument of the outbound call. A request value passed beside the URL - a query parameter, a body, a header - is not a flow, because the request does not choose where the call goes.
+- A host allow-list gates the call and the finding is not reported. The gate is the one the upload-path concept reads, applied to the host: a membership test against an allow-list, by a name that says allow-list or by a collection of literal hosts, and the branch that fails has to leave the block before the call, or the call has to sit inside the branch that passed. The check also has to be made on the host of the URL this call is handed: what each side is read from is followed through the handler's assignments and through a call's arguments, so the host taken off a URL counts as the URL, and the call is gated only when the tested host and the call's URL are read from the same place.
+- A check on a different value gates nothing, and the call is reported. A handler that allow-lists one request value's host and then calls out with a different request value is reported, because the check never looked at the destination; so is a handler whose allow-list is tested against a constant while the call uses a request value. A scheme check, a path check and a length check are the same case: they test something other than the destination's host, and the suite pins the other-value case beside the scheme case.
+- An allow-list check the rule cannot tie to the call is not read: a validator the framework runs before the handler, a decorator, or a check made in another function does not gate anything here, so a URL checked that way is still reported.
+- The outbound calls are the ones the concept names: the requests and httpx verb functions, urllib.request.urlopen, urllib.request.Request and urlretrieve. A call issued through a session object, session.get(...), is not read, because a bare get would match any object that happens to have that method; and requests.request(method, url) is not read, because its URL is the second argument rather than the first.
+- A URL built by a call this rule does not name is not followed, so a destination assembled by an unlisted helper is not reported.
+- The check does not know whether the destination is internal. A URL taken from the request that passes no host check is reported whether it points inside the network or at a public service.
+- A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
+- The fixtures, one at a time: positive/app.py fetches the URL the request named and reports; positive/scheme_only.py checks the URL's scheme only and reports; clean/app.py answers from a value it holds, makes no outbound call, and reports nothing; fixed/app.py is positive/app.py with the host of that same URL checked against an allow-list before the call, and reports nothing; near_miss/table.py lets the request pick a key out of a fixed table and calls out to the URL the table holds, and reports nothing.
+- positive/scheme_only.py sits beside the positive rather than in the near-miss set, and that is a conflict with this catalogue's convention worth stating: a near-miss fixture is a shape the check must stay quiet on, and a scheme check is a shape it must report, so there is no honest near-miss slot for it. It is pinned as a reporting case instead, in the slot the catalogue does support.
+
+#### CAP-WK-053-csrf-exempt-route
+
+- The claim is a conjunction, and both halves are read from the same file: the file has to show the CSRF protection switched on, and it has to show a state-changing route exempted from it. The scan hands this check one file at a time, so an application that declares its middleware in settings.py and its views in another module is not reported. That is a false negative on the common Django shape, not a possibility.
+- The protection is read from module-level statements in four shapes: a CSRFProtect(app) call, the same call assigned to a name so the extension can be used - csrf = CSRFProtect(app), which is the form every application that exempts a route through the handle writes - an assignment to one of the settings the concept names, WTF_CSRF_ENABLED or CSRF_ENABLED, as a name or as an app config key, and a middleware list naming django.middleware.csrf.CsrfViewMiddleware. A setting assigned inside a function is not read, and a protection switched on by a framework default with nothing in the file to say so is not read either, so those applications are reported as nothing rather than as protected.
+- A setting switched off outright wins over any of the four shapes: a file that assigns False to one of the protection settings is read as unprotected whatever else it contains, and a route exempted there is not reported, because there is no protection for the route to be exempted from.
+- An exemption is read in two forms: a decorator on the route whose name chain names csrf and ends in exempt, and the module-level call that registers the route by name. An exemption written as a middleware exclusion list, a settings entry, a URL-table option or a call made in another module is not read. A bare exempt decorator is not read either, because any decorator could carry that name.
+- The check does not verify whether an exempted route is protected another way. An exempt webhook that verifies a shared secret, and an exempt API endpoint that authenticates a bearer token, are both reported: the rule reads the exemption, not the protections around it.
+- A route is state-changing when its decorator names a method in a methods list or as the decorator itself, or when the handler compares the request's method against one. A route that does neither is read as read-only and is not reported, which is a false negative on a view that accepts a write without ever testing the method.
+- A route is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route), or by carrying the exemption itself, which is the only marker a Django view has. A view registered by a router object, a URL table or a DRF @api_view is not read, so an exemption on one is not reported.
+- A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.
+- The fixtures, one at a time: positive/app.py switches the protection on with csrf = CSRFProtect(app) and exempts a POST route through that handle, and reports; fixed/app.py is the same module with the exemption decorator removed and nothing else changed, and reports nothing; clean/app.py never switches the protection on and exempts nothing, and reports nothing; near_miss/read_only.py exempts a route that accepts no state-changing method, and reports nothing; near_miss/disabled_globally.py exempts a state-changing route in a file that switches the protection off, and reports nothing; near_miss/split_configuration.py exempts a state-changing route in a file that never mentions the protection, which is the split-configuration false negative stated above, and reports nothing.
 
 <!-- /generated: coverage-matrix -->
 

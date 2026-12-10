@@ -1,0 +1,28 @@
+{
+  "id": "WK-047",
+  "name": "exception detail or stack trace returned to the client",
+  "cwe": [
+    "CWE-209"
+  ],
+  "family": "configuration",
+  "description": "A route handler returns the message of an exception it caught, or a formatted traceback, to the client, so the response carries internal detail about the failure - a query, a path, a library version - that helps an attacker shape the next request. The check reports the response that carries a caught exception or a formatted traceback.",
+  "evidence_predicates": [
+    "a Python route handler in the extracted source was read by the exception-detail check",
+    "the check reported the response carrying the exception detail, with the line the handler returns it on"
+  ],
+  "rule_refs": [
+    "fc.python.exception-detail-to-client"
+  ],
+  "capability_refs": [
+    "CAP-WK-047-exception-detail-to-client"
+  ],
+  "remediation": "Return a message the handler writes itself and log the detail server-side. Where an error reference is needed, return an identifier the log also carries, so the operator can find the detail without the client seeing it.",
+  "limitations": [
+    "The detail is followed from the name an except clause binds and from the traceback formatters the concept names, and only through the response calls it names.",
+    "A detail passed through a call the rule does not name is not followed, so an error rendered by a template helper is not reported.",
+    "A detail written to a log, or re-raised for the framework, is not a leak and is not reported.",
+    "The check does not read the framework's own error handling, so a handler that lets the exception escape is outside it.",
+    "A view registered outside the route-decorator list, such as a Django view in a URL table, is not a handler this rule reads."
+  ],
+  "source_version": "tracex-flow-checks-1"
+}
