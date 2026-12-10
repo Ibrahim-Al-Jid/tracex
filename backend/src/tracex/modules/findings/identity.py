@@ -24,6 +24,14 @@ ANCHOR_KINDS = {"function", "method", "route", "middleware", "class", "router"}
 
 @dataclass
 class Cluster:
+    """One finding's observations. ``start_line`` and ``end_line`` are zero when the tool reported no span at all.
+
+    A check that is not about one line - a Dockerfile's image user, a Pod's missing security context - reports the file
+    and nothing else, and its locator carries no line keys. Zero is the span for that finding, as it already is for a
+    dependency advisory: the report names the file and no line, and no reader has to invent a place the tool never
+    pointed at.
+    """
+
     weakness_id: str
     path: str
     start_line: int
@@ -87,17 +95,19 @@ def cluster_observations(observations: list[dict[str, Any]], index: CodeIndex | 
     # at zero, while a secret or a misconfiguration carries the range a reader needs to open the file.
     keyed = [o for o in observations if o.get("identity")]
     observations = [o for o in observations if not o.get("identity")]
-    ordered = sorted(observations, key=lambda o: (o["weakness_id"], o["locator"]["path"], o["locator"]["start_line"],
-                                                  o["locator"]["end_line"], o.get("rule_id", "")))
+    ordered = sorted(observations, key=lambda o: (o["weakness_id"], o["locator"]["path"],
+                                                  o["locator"].get("start_line") or 0,
+                                                  o["locator"].get("end_line") or 0, o.get("rule_id", "")))
     clusters: list[Cluster] = []
     for o in ordered:
         loc = o["locator"]
+        start, end = loc.get("start_line") or 0, loc.get("end_line") or 0
         last = clusters[-1] if clusters else None
-        if last and last.weakness_id == o["weakness_id"] and last.path == loc["path"] and loc["start_line"] <= last.end_line:
+        if last and last.weakness_id == o["weakness_id"] and last.path == loc["path"] and start <= last.end_line:
             last.observations.append(o)
-            last.end_line = max(last.end_line, loc["end_line"])
+            last.end_line = max(last.end_line, end)
             continue
-        clusters.append(Cluster(o["weakness_id"], loc["path"], loc["start_line"], loc["end_line"], [o]))
+        clusters.append(Cluster(o["weakness_id"], loc["path"], start, end, [o]))
     seen: dict[tuple[str, str, str], int] = {}
     # The four rules of the merge, in the order they apply (phase 5, step 0.4): an alias collapses into the one name
     # the group shares, an exact tuple is one observation reported twice, two engines on the same weakness and code

@@ -86,9 +86,16 @@ def _resolves(subject: Subject) -> Predicate:
         path = str(loc["path"])
         if path not in subject.line_counts:
             bad.append(f"{path}: not in the snapshot")
-        elif "start_line" in loc and not 1 <= int(loc["start_line"]) <= int(loc["end_line"]) <= subject.line_counts[path]:
-            bad.append(f"{path}: lines {loc['start_line']}-{loc['end_line']} are outside the file")
-    detail = "; ".join(sorted(set(bad))[:3]) or "every locator resolves to a file and span"
+            continue
+        start, end = loc.get("start_line"), loc.get("end_line")
+        if start is None or end is None:
+            # A finding the tool reported without a span - a Dockerfile's image user, a Pod's missing security context -
+            # resolves to its file and nothing more. There is no line to convert and no span to compare, and inventing
+            # one would name a place the tool never pointed at.
+            continue
+        if not 1 <= int(start) <= int(end) <= subject.line_counts[path]:
+            bad.append(f"{path}: lines {start}-{end} are outside the file")
+    detail = "; ".join(sorted(set(bad))[:3]) or "every locator resolves to a file and, where the tool gave one, a span"
     return Predicate("locator_resolves", "fail" if bad else "pass", detail)
 
 
