@@ -1,5 +1,7 @@
-# The shared clean tree for Terraform: a bucket encrypted with AES256 and closed to the public, and a security group that
-# takes HTTPS from the corporate range only, so every Terraform check must find nothing.
+# The shared clean tree for Terraform: a bucket encrypted with a customer-managed KMS key and closed to the public, and a
+# security group that takes HTTPS from the corporate range only, so every Terraform check must find nothing. The key is
+# customer-managed rather than the AES256 default because Trivy's AVD-AWS-0132 fires on the default at HIGH, and a clean
+# tree that trips a check no capability is registered for turns a completed run into a partial one.
 
 variable "vpc_id" {
   description = "The VPC the fixture's security group belongs to."
@@ -20,12 +22,24 @@ resource "aws_s3_bucket" "assets" {
   bucket = "tracex-clean-fixture-assets"
 }
 
+resource "aws_kms_key" "assets" {
+  description             = "The key the fixture's bucket is encrypted with."
+  deletion_window_in_days = 7
+  enable_key_rotation     = true
+}
+
+resource "aws_kms_alias" "assets" {
+  name          = "alias/tracex-clean-fixture-assets"
+  target_key_id = aws_kms_key.assets.key_id
+}
+
 resource "aws_s3_bucket_server_side_encryption_configuration" "assets" {
   bucket = aws_s3_bucket.assets.id
 
   rule {
     apply_server_side_encryption_by_default {
-      sse_algorithm = "AES256"
+      sse_algorithm     = "aws:kms"
+      kms_master_key_id = aws_kms_key.assets.arn
     }
   }
 }
