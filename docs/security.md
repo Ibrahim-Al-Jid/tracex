@@ -159,12 +159,13 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 17 concepts, 32 capabilities, 5 supported capabilities.
-- 32 checks over 17 weaknesses, using 5 tools.
-- Support states: implemented 27, supported 5.
-- Languages: any 4, dockerfile 1, javascript 7, json 7, python 8, text 6, toml 1, typescript 7.
-- Ecosystems: npm 6, pypi 6, and 20 not tied to one ecosystem.
-- Tools: gitleaks 2, internal-checks 10, osv-scanner 2, semgrep 15, trivy 3.
+- 15 concepts, 30 capabilities, 5 supported capabilities.
+- 30 checks over 15 weaknesses, using 5 tools.
+- Support states: implemented 25, supported 5.
+- Languages: any 2, dockerfile 1, javascript 7, json 7, python 8, text 6, toml 1, typescript 7.
+- Ecosystems: npm 6, pypi 6, and 18 not tied to one ecosystem.
+- Tools: gitleaks 2, internal-checks 10, osv-scanner 2, semgrep 15, trivy 1.
+- Weaknesses with no check: WK-027, WK-028.
 
 ### Checks
 
@@ -200,8 +201,6 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-025-aws-access-token | WK-025 | any | any | gitleaks 8.30.1 | supported | yes | secret_path_rule_and_line_never_the_value |
 | CAP-WK-025-generic-api-key | WK-025 | any | any | gitleaks 8.30.1 | implemented | no | secret_path_rule_and_line_never_the_value |
 | CAP-WK-026-dockerfile-root-user | WK-026 | dockerfile | docker | trivy 0.77.0 | implemented | no | file_and_line_locator |
-| CAP-WK-027-terraform-unrestricted-admin-port | WK-027 | any | terraform | trivy 0.77.0 | implemented | no | file_and_line_locator |
-| CAP-WK-028-s3-public-acl | WK-028 | any | terraform | trivy 0.77.0 | implemented | no | file_and_line_locator |
 
 ### Limitations
 
@@ -337,18 +336,6 @@ One entry per check, as its record states it. A limitation is what the check can
 
 - The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW Dockerfile misconfiguration never reaches the normaliser and is not counted.
 - The check applies only when the snapshot holds a file named exactly Dockerfile. A Dockerfile under another name (a Containerfile, a Dockerfile.prod) is not checked: the check reports not applicable and trivy does not run, so a root user in such a file is neither reported nor counted.
-
-#### CAP-WK-027-terraform-unrestricted-admin-port
-
-- The check fires on unrestricted SSH or RDP ingress, so an administrative port opened to any address on a protocol it does not read is not counted.
-- The check applies only when the snapshot holds a file ending in .tf. A configuration generated outside the snapshot is not checked.
-- The scan reports HIGH and CRITICAL findings only. AWS-0107 is HIGH as read from the 0.77.0 binary over a Terraform fixture, so it survives the filter.
-
-#### CAP-WK-028-s3-public-acl
-
-- The check fires on a public-read S3 ACL. A bucket made public by a bucket policy or by an account-level setting is not counted.
-- The check applies only when the snapshot holds a file ending in .tf. A configuration generated outside the snapshot is not checked.
-- The scan reports HIGH and CRITICAL findings only. AWS-0092 is HIGH as read from the 0.77.0 binary over a Terraform fixture, so it survives the filter.
 
 <!-- /generated: coverage-matrix -->
 

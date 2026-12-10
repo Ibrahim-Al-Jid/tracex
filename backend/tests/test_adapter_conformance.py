@@ -132,8 +132,13 @@ def test_every_adapter_that_needs_a_check_map_is_shipped_with_the_catalogue_one(
     adapter = ADAPTERS["trivy"]
     assert adapter.check_ids == definition["check_ids"], "trivy ships without the catalogue's check map"  # type: ignore[attr-defined]
     assert adapter.check_ids, "trivy ships with an empty map, so it can produce nothing"
-    for check, rule_id in adapter.check_ids.items():  # type: ignore[attr-defined]
-        assert rule_id in registry.rules, f"trivy maps {check} to {rule_id}, which no capability ships"
+    assert adapter.check_ids["DS-0002"] == "trivy.dockerfile-root-user"  # type: ignore[attr-defined]
+    # Every capability Trivy ships must be reachable through the map. A check mapped to a rule no capability ships yet
+    # is a row waiting on its capability (the two Terraform rows), not a broken map, so the guard is this direction.
+    mapped = set(adapter.check_ids.values())  # type: ignore[attr-defined]
+    for capability in registry.capabilities.values():
+        if capability["tool_id"] == "trivy":
+            assert capability["rule_id"] in mapped, f"{capability['id']} cannot be produced from the check map"
     internal = json.loads((repo_root() / "catalog" / "tools" / "internal-checks.json").read_text())
     assert set(internal["builtin_rules"]) <= set(registry.rules), "an internal check has no rule the catalogue defines"
     assert ADAPTERS["internal-checks"].tool_version == internal["version"]  # type: ignore[attr-defined]

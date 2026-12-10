@@ -10,12 +10,8 @@
     "a Terraform file in the extracted source was read by the bundled misconfiguration checks",
     "the check reported a failing security group rule with the lines it was read from"
   ],
-  "rule_refs": [
-    "trivy.terraform-unrestricted-admin-port"
-  ],
-  "capability_refs": [
-    "CAP-WK-027-terraform-unrestricted-admin-port"
-  ],
+  "rule_refs": [],
+  "capability_refs": [],
   "remediation": "Restrict the ingress rule to the addresses that need administrative access, or reach the host through a bastion or a private network instead of an open port.",
   "limitations": [
     "The check proves unrestricted ingress to SSH or RDP from any address. It does not prove that any other administrative port is open, and this record is narrowed to what the check reads.",

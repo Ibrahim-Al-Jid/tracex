@@ -52,9 +52,7 @@
     "reason": "Apache-2.0, the same terms as OSV-Scanner. The checks are bundled in the binary and are not fetched at run time.",
     "confirmed_on": "2026-12-10",
     "provides": [
-      "trivy.dockerfile-root-user",
-      "trivy.terraform-unrestricted-admin-port",
-      "trivy.s3-public-acl"
+      "trivy.dockerfile-root-user"
     ]
   },
   {

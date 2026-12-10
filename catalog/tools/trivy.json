@@ -32,9 +32,7 @@
   "target_mode": "source_tree",
   "config_file": ".trivyignore",
   "builtin_rules": {
-    "trivy.dockerfile-root-user": "WK-026",
-    "trivy.terraform-unrestricted-admin-port": "WK-027",
-    "trivy.s3-public-acl": "WK-028"
+    "trivy.dockerfile-root-user": "WK-026"
   },
   "binary": {
     "url": "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz",
