@@ -102,9 +102,13 @@ def npm_packages() -> dict[str, dict[str, str]]:
 def ci_tool_pins() -> dict[str, str]:
     text = CI.read_text()
     pins = {m.group(1): m.group(2) for m in re.finditer(r"pip install ([A-Za-z0-9_-]+)==([0-9][^\s]*)", text)}
-    # binary tools fetched from a GitHub release (checksummed in CI): osv-scanner
-    for m in re.finditer(r"google/osv-scanner/releases/download/v([0-9][0-9.]*)/", text):
-        pins["osv-scanner"] = m.group(1)
+    # Binary tools fetched from a GitHub release and checksummed in CI. Every one of them is read here, so the
+    # manifest carries the version of every engine the catalogue runs, not the two it happened to name.
+    for tool, repo in (("osv-scanner", "google/osv-scanner"), ("gitleaks", "gitleaks/gitleaks"),
+                       ("trivy", "aquasecurity/trivy")):
+        m = re.search(rf"{repo}/releases/download/v([0-9][0-9.]*)/", text)
+        if m:
+            pins[tool] = m.group(1)
     return pins
 
 
