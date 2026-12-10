@@ -41,6 +41,11 @@ def _tree(root: Path) -> Path:
     """One check folder holding a YAML rule and a TOML config, and the records it needs to validate."""
     (root / "catalog" / "weaknesses").mkdir(parents=True)
     (root / "catalog" / "tools").mkdir(parents=True)
+    # The registry refuses a language token the vocabulary does not name, so the tree carries the vocabulary its record
+    # is written against (phase 5, step 0.7).
+    (root / "catalog" / "languages.json").write_text(json.dumps({"version": 2, "languages": {
+        "javascript": {"extensions": [".js"], "model_visible": True, "analysed": True},
+        "any": {"sentinel": True, "model_visible": False, "analysed": False}}}), encoding="utf-8")
     (root / "catalog" / "weaknesses" / "WK-001.json").write_text(json.dumps({
         "id": "WK-001", "source_version": "test-1", "capability_refs": ["CAP-WK-001-test"],
         "rule_refs": ["tracex.wk-001.test-rule"], "cwe": ["CWE-614"]}), encoding="utf-8")

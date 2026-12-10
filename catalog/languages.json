@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "note": "The languages TraceX reads, the extensions each one owns, and whether a model request may contain it. The extensions are the ones the code already maps to a language, so a language with no entry here does not exist for the scanner or for the model. The parser a language is read with is part of the language step and is not named in this file yet. model_visible is the whole of the model scope: true means a model request may contain that language, false means it may not, and a language that records no flag while other languages record one is refused as well, so the file cannot widen the scope by leaving a flag out. analysed is the scanner side: true means the language is analysed as source and its files are planned into a scan, false means it is inventoried and handed to the deterministic tools but not analysed as source. A language that records no analysed flag while other languages record one is refused as well.",
+  "version": 2,
+  "note": "The languages and formats TraceX reads, the extensions each one owns, and whether a model request may contain it. The extensions are the ones the code maps to a language, so a token with no entry here does not exist for the scanner, the registry or the model. model_visible is the whole of the model scope: true means a model request may contain that language, false means it may not, and a token that records no flag while other tokens record one is refused as well, so the file cannot widen the scope by leaving a flag out. analysed is the scanner side: true means the language is analysed as source and its files are planned into a scan, false means it is inventoried and handed to the deterministic tools but not analysed as source. A sentinel (sentinel: true) names a routing rule rather than a language, claims no extension and is never analysed: 'any' means every file, which is how a secrets or misconfiguration scanner is routed. A check record may only declare tokens this file names, which the registry enforces.",
   "languages": {
     "javascript": {
       "extensions": [
@@ -31,6 +31,32 @@
       "extensions": [
         ".json"
       ],
+      "model_visible": false,
+      "analysed": false
+    },
+    "toml": {
+      "extensions": [
+        ".toml"
+      ],
+      "model_visible": false,
+      "analysed": false
+    },
+    "text": {
+      "extensions": [
+        ".txt"
+      ],
+      "model_visible": false,
+      "analysed": false
+    },
+    "dockerfile": {
+      "extensions": [
+        ".dockerfile"
+      ],
+      "model_visible": false,
+      "analysed": false
+    },
+    "any": {
+      "sentinel": true,
       "model_visible": false,
       "analysed": false
     }

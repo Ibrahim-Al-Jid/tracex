@@ -23,6 +23,7 @@ from typing import Any
 import yaml
 
 from tracex.core.limits import repo_root
+from tracex.deterministic.vocabulary import LANGUAGES_FILE, LanguagesUnavailable, languages
 
 ENGINE_DIR = "catalog"
 CHECK_RECORD = "check.json"
@@ -207,10 +208,10 @@ CAPABILITY_FIELDS = ("id", "version", "weakness_id", "languages", "tool_id", "to
 
 #: The language list of a check that reads every file: a secrets or misconfiguration scanner. It is a sentinel, not a
 #: language name, so it is declared here - where a capability record's shape is defined - and resolved in exactly one
-#: place (``applicability.file_matches``). A vocabulary of real language names lands with ``catalog/languages.json``
-#: (#248), and the token has to appear there as a named entry with its meaning (#272); until then the checks below are
-#: what keep it from being a free string that happens to match everything: it cannot be empty, it cannot be mixed with
-#: names, and it cannot be anything but a string.
+#: place (``applicability.file_matches``). It is named in ``catalog/languages.json`` as a sentinel entry with its
+#: meaning (#272), and the registry refuses a token the vocabulary does not name (phase 5, step 0.7), so it is not a
+#: free string that happens to match everything: it cannot be empty, it cannot be mixed with names, and it cannot be
+#: anything but a string.
 ANY_LANGUAGE = "any"
 
 
@@ -311,8 +312,31 @@ def _validate_check_folder(reg: Registry, root: Path, cap: dict[str, Any]) -> No
         reg.errors.append(f"{cap['id']}: rule_id {rule_id} is not defined by the rules in its folder")
 
 
+def _validate_language_tokens(reg: Registry, root: Path) -> None:
+    """Every language token a record declares is one the vocabulary names (phase 5, step 0.7).
+
+    Seven records declared ``text``, ``toml`` or ``dockerfile`` and the registry accepted them, so a token nothing
+    recognises was a record pointing at nothing: none of them was dead only because each routes by
+    ``requires_any_file_named``, and the hole opens the moment routing changes. The vocabulary is the only place a
+    token can be defined, and a tree without a readable one cannot answer the question at all, which is an error rather
+    than a pass: a catalogue nobody can check is not a validated catalogue.
+    """
+    try:
+        vocabulary = languages(root)
+    except LanguagesUnavailable as exc:
+        reg.errors.append(f"{LANGUAGES_FILE.as_posix()}: the language vocabulary cannot be read, so no record's "
+                          f"languages can be validated ({exc})")
+        return
+    for cap in reg.capabilities.values():
+        for token in cap.get("languages") or []:
+            if isinstance(token, str) and not vocabulary.is_declared(token):
+                reg.errors.append(f"{cap['id']}: declares language {token!r}, which {LANGUAGES_FILE.as_posix()} "
+                                  f"does not name")
+
+
 def validate_catalog(reg: Registry, root: Path) -> None:
     """Check-folder integrity, capability shape, and the cross-references the per-record checks cannot see."""
+    _validate_language_tokens(reg, root)
     for cid, cap in reg.capabilities.items():
         if (engine_root(root) / "checks" / cid / CHECK_RECORD).is_file():
             _validate_check_folder(reg, root, cap)
