@@ -201,6 +201,11 @@ def test_repository_without_javascript_runs_only_the_tree_tool_and_the_rest_is_n
         "CAP-WK-015-errorhandler-unconditional": "not_applicable",
         "CAP-WK-016-cors-any-origin-credentials": "not_applicable",
         "CAP-WK-002-npm-lockfile": "skipped",
+        # the lockfile capabilities 1.5 and 1.5b added: no lockfile of theirs in this tree, so a documented skip
+        "CAP-WK-002-pnpm-lockfile": "skipped",
+        "CAP-WK-002-poetry-lockfile": "skipped",
+        "CAP-WK-002-pypi-lockfile": "skipped",
+        "CAP-WK-002-yarn-lockfile": "skipped",
         "CAP-WK-003-npm-lifecycle-script": "not_applicable",
         "CAP-WK-003-npm-unpinned-range": "not_applicable",
         "CAP-WK-017-npm-non-registry-dependency": "not_applicable",
