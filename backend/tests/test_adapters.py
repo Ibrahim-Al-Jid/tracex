@@ -33,7 +33,10 @@ TOOLS = {"semgrep": SEMGREP, "gitleaks": GITLEAKS, "trivy": TRIVY, "osv-scanner"
 
 
 def test_every_registered_engine_has_an_adapter() -> None:
-    assert set(ADAPTERS) == {"semgrep", "osv-scanner", "internal-checks", "gitleaks", "trivy", "flow-checks"}
+    # dockerfile-checks joined the engines in batch 4: the ADD and RUN readers are ours, and their results are
+    # accounted for through the same adapter contract as every tool that came before them.
+    assert set(ADAPTERS) == {"semgrep", "osv-scanner", "internal-checks", "gitleaks", "trivy", "flow-checks",
+                            "dockerfile-checks"}
 
 
 @pytest.mark.parametrize("tool_id", sorted(TOOLS))

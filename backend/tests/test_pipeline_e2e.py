@@ -70,7 +70,11 @@ def _setup(fresh_db_url, tmp_path, fixture: str | Path):
 
 
 def _plain_world(fresh_db_url, tmp_path):
-    """A run whose zip holds no supported source: no tool runs, so no semgrep or bubblewrap is needed.
+    """A run whose zip holds no supported source, with `tool_root` an empty directory: nothing can be executed.
+
+    The whole-tree secrets checks still apply to the one text file in it, so those checks are recorded as failed
+    rather than as never applicable, and the run is `partial`; what no tool running buys is that semgrep and
+    bubblewrap are not needed to exercise the stage bookkeeping.
 
     It lived in ``test_d6_recovery.py`` until phase 4 deleted the model-unit tests from it; the stage-row tests in
     ``test_r15_proofs.py`` need the same empty world and not the unit path.

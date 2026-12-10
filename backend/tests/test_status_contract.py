@@ -211,8 +211,16 @@ def test_clean_run_skips_static_analysis_with_a_reason_or_completes(env):  # noq
     assert run() in ("completed", "partial")
     st = _status(a, pid, sid)
     sa = {s["stage"]: s for s in st["stages"]}["static_analysis"]
-    assert sa["state"] == "skipped" and sa["reason_code"] == "no_applicable_files" and sa["message"]
+    # The point is that a run over a tree with nothing to analyse never reports a stage that did nothing without
+    # saying so. A documentation-only tree still has files, and the secrets checks read every file in the snapshot,
+    # so the stage runs; what the report has to carry is the checks that had nothing to read. A snapshot with no
+    # files at all is the case that skips, and it says `no_applicable_files` when it does.
+    if sa["state"] == "skipped":
+        assert sa["reason_code"] == "no_applicable_files" and sa["message"]
+    else:
+        assert sa["state"] == "completed", sa
     assert st["coverage"]["counts"].get("not_applicable")
+    assert st["coverage"]["counts"].get("executed")
 
 
 def test_export_is_a_pure_function_of_the_stored_report():

@@ -60,11 +60,18 @@ def test_a_read_only_format_the_check_does_not_name_is_not_eligible(tmp_path: Pa
     assert plan.capabilities["CAP-TEST-yaml"].eligible == ("ci/pipeline.yaml",)
 
 
-def test_the_any_sentinel_still_plans_only_the_analysed_source(tmp_path: Path) -> None:
+def test_the_any_sentinel_plans_the_whole_snapshot(tmp_path: Path) -> None:
+    """`any` is the token a check that reads every file uses, so it is planned against the snapshot itself.
+
+    This used to plan only the analysed sources, and the cost was measured: a tree whose only file was `.env` was
+    skipped as having nothing eligible, so the secrets check that does read the whole tree never saw the file a
+    leaked credential actually lives in. The read-only formats named by a record (`terraform`, `yaml`) and this
+    token are different claims: one says "these files", the other says "all of them".
+    """
     capability = _capability("CAP-TEST-any", [ANY_LANGUAGE])
-    files = [_file("app/main.py", "python"), _file("infra/main.tf", "terraform")]
+    files = [_file("app/main.py", "python"), _file("infra/main.tf", "terraform"), _file(".env", None)]
     plan = _plan(tmp_path, capability, files)
-    assert plan.capabilities["CAP-TEST-any"].eligible == ("app/main.py",)
+    assert plan.capabilities["CAP-TEST-any"].eligible == ("app/main.py", "infra/main.tf", ".env")
 
 
 def test_a_named_file_route_still_wins_over_the_language(tmp_path: Path) -> None:
