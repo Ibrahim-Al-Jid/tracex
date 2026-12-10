@@ -159,14 +159,14 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 38 concepts, 63 capabilities, 5 supported capabilities.
-- 63 checks over 38 weaknesses, using 7 tools.
-- Support states: implemented 58, supported 5.
-- Languages: any 7, dockerfile 4, javascript 7, json 7, python 21, terraform 5, text 6, toml 2, typescript 7, yaml 6.
-- Ecosystems: npm 6, pnpm 1, pypi 6, yarn 1, and 49 not tied to one ecosystem.
-- Tools: dockerfile-checks 1, flow-checks 13, gitleaks 7, internal-checks 10, osv-scanner 5, semgrep 15, trivy 12.
+- 39 concepts, 64 capabilities, 5 supported capabilities.
+- 64 checks over 39 weaknesses, using 7 tools.
+- Support states: implemented 59, supported 5.
+- Languages: any 7, dockerfile 5, javascript 7, json 7, python 21, terraform 5, text 6, toml 2, typescript 7, yaml 6.
+- Ecosystems: npm 6, pnpm 1, pypi 6, yarn 1, and 50 not tied to one ecosystem.
+- Tools: dockerfile-checks 2, flow-checks 13, gitleaks 7, internal-checks 10, osv-scanner 5, semgrep 15, trivy 12.
 - Re-proved against a scan record, with a positive, a clean, a fixed and a near-miss fixture: CAP-WK-001-express-session, CAP-WK-002-pypi-lockfile, CAP-WK-016-cors-any-origin-credentials, CAP-WK-017-npm-non-registry-dependency, CAP-WK-025-aws-access-token.
-- Taxonomies, read from catalog/taxonomies/: 44 CWEs named, 11 of 38 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
+- Taxonomies, read from catalog/taxonomies/: 44 CWEs named, 11 of 39 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
 
 ### Checks
 
@@ -208,6 +208,7 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-027-dockerfile-use-specific-tags | WK-027 | CWE-1104 | dockerfile | docker | trivy 0.77.0 | implemented | no | file_and_line_locator |
 | CAP-WK-027-kubernetes-use-specific-tags | WK-027 | CWE-1104 | yaml | kubernetes | trivy 0.77.0 | implemented | no | file_and_line_locator |
 | CAP-WK-028-dockerfile-remote-add | WK-028 | CWE-829 | dockerfile | docker | dockerfile-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-029-dockerfile-download-execute | WK-029 | CWE-494 | dockerfile | docker | dockerfile-checks 1 | implemented | no | file_and_line_locator |
 | CAP-WK-030-aws-ecs-no-plaintext-secrets | WK-030 | CWE-798 | terraform | terraform | trivy 0.77.0 | implemented | no | file_and_line_locator |
 | CAP-WK-030-dockerfile-do-not-pass-secrets | WK-030 | CWE-798 | dockerfile | docker | trivy 0.77.0 | implemented | no | file_and_line_locator |
 | CAP-WK-031-aws-ec2-no-public-ingress-acl | WK-031 | CWE-284 (#19) | terraform | terraform | trivy 0.77.0 | implemented | no | file_and_line_locator |
@@ -410,6 +411,19 @@ One entry per check, as its record states it. A limitation is what the check can
 - A finding says the instruction fetches from a remote source. It does not say the fetched content is malicious, that the build ran, or that the source is reachable.
 - The fixtures are inert by construction, not merely unreachable: each of the three fixture Dockerfiles builds FROM a pinned tag as a non-root user, and its first failing instruction is a COPY of a path the fixture does not contain, so a build stops on a filesystem error before any instruction that could fetch or run anything; that is a property of the file and its build context, not an expectation about a shell or the network. Every host in the fixtures is in the reserved .invalid TLD (RFC 2606), which cannot resolve. The FROM, the USER line and that COPY are instructions the check reads and does not report: none of them carries an ADD source or a download.
 - One finding per instruction, at the line the instruction starts on. Two remote sources in one ADD are one finding, and a remote source that also appears in a RUN is not this check's finding.
+- Nothing in this package runs the tool end to end: the dockerfile-checks tool has no normalizer under dispatch/normalizers, which the run side owns, so a run that plans this check fails with no_normalizer rather than reporting coverage it does not have. What this record's evidence proves is unit level, the reader over these fixtures, and the registry validating the record.
+
+#### CAP-WK-029-dockerfile-download-execute
+
+- Only a file named exactly Dockerfile is read. A Containerfile or a Dockerfile under another name is not read, so a download-and-run in one is neither reported nor counted.
+- The clean fixture is the shared Dockerfile tree every Dockerfile check is proved clean against, not a copy of this check's own: clean is the format's claim, and a copy per check would drift from it. The check folder ships no clean tree.
+- The flow is read inside one RUN instruction. A download in one instruction and an execution in a later one are not connected, and neither is a file downloaded in a RUN and run by the image's entrypoint.
+- Three shapes are read: a download piped into an interpreter, a download inside a command substitution or a process substitution handed to an interpreter, and a download to a file that the same instruction then runs. A download piped into anything the reader does not name as an interpreter - tee, xargs, a build tool, a package manager - is not reported, and neither is a file written by a shell redirect rather than by the downloader's own output flag.
+- The interpreters are the shells (sh, bash, dash, zsh, ash, ksh) and python, python2, python3, node, nodejs, perl, ruby and php. A download executed by anything else, or by a program the instruction builds first, is not reported.
+- The checksum gate is read only inside the same chain and before the execution, and only when the verification names the file that is run: sha256sum, sha1sum, sha512sum, md5sum, shasum and openssl dgst with a check flag, covering the file as an argument or as a path in the text piped into them. A verification made in an earlier instruction, by a script, or against a file that is then renamed does not gate anything here, and a verification that runs after the execution gates nothing either.
+- The JSON array form of RUN is not read, and neither is a heredoc. A download whose command is assembled at build time, for example through a build argument, is not recognised as a download.
+- A finding says one instruction downloads and runs in the same step. It does not say the downloaded content is malicious, that the download succeeded, or that the build ran.
+- The fixtures are inert by construction, not merely unreachable: each of the three fixture Dockerfiles builds FROM a pinned tag as a non-root user, and its first failing instruction is a COPY of a path the fixture does not contain, so a build stops on a filesystem error before any instruction that could fetch or run anything; that is a property of the file and its build context, not an expectation about a shell or the network. Every host in the fixtures is in the reserved .invalid TLD (RFC 2606), which cannot resolve. The FROM, the USER line and that COPY are instructions the check reads and does not report: none of them carries an ADD source or a download.
 - Nothing in this package runs the tool end to end: the dockerfile-checks tool has no normalizer under dispatch/normalizers, which the run side owns, so a run that plans this check fails with no_normalizer rather than reporting coverage it does not have. What this record's evidence proves is unit level, the reader over these fixtures, and the registry validating the record.
 
 #### CAP-WK-030-aws-ecs-no-plaintext-secrets

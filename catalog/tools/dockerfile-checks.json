@@ -15,8 +15,9 @@
   ],
   "output_file": "dockerfile-checks.json",
   "builtin_rules": {
+    "df.dockerfile.fetch-and-execute": "WK-029",
     "df.dockerfile.remote-add": "WK-028"
   },
-  "notes": "Deterministic, standard-library-only reads of a file named exactly Dockerfile. Nothing is built and nothing is fetched: the instruction text is the whole input, and a finding names a path, a rule and a line. The report is the shape the other reviewed checks use: {\"results\": [{check_id, path, start, end}], \"scanned\": [...], \"parse_errors\": [...]}. Version 1 carries WK-028; further Dockerfile concepts are added one at a time, each with its own fixtures. The tool has no normalizer under dispatch/normalizers yet, which is the run side's to add, so a run that plans this tool fails with no_normalizer until that lands.",
+  "notes": "Deterministic, standard-library-only reads of a file named exactly Dockerfile. Nothing is built and nothing is fetched: the instruction text is the whole input, and a finding names a path, a rule and a line. The report is the shape the other reviewed checks use: {\"results\": [{check_id, path, start, end}], \"scanned\": [...], \"parse_errors\": [...]}. Version 1 carries WK-028 and WK-029; further Dockerfile concepts are added one at a time, each with its own fixtures. The tool has no normalizer under dispatch/normalizers yet, which is the run side's to add, so a run that plans this tool fails with no_normalizer until that lands.",
   "derive_ro_binds": "sandbox/checks/dockerfile_checks.py"
 }

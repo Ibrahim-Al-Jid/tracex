@@ -1,7 +1,7 @@
-"""The Dockerfile reader and its first check (WK-028), dockerfile-checks tool version 1.
+"""The Dockerfile reader and its two checks (WK-028, WK-029), dockerfile-checks tool version 1.
 
 The reader is standard-library Python that runs in the sandbox, so it is tested here directly, and every fixture tree the
-record declares is read through it, so the records and the code are compared rather than described.
+two records declare is read through it, so the records and the code are compared rather than described.
 
 What these cases cannot show is the tool running through the pipeline: the tool has no normalizer under
 dispatch/normalizers, which the run side owns, so a run that plans it fails with no_normalizer. Everything here is unit
@@ -33,6 +33,10 @@ SHARED_CLEAN = REPO / "catalog/fixtures/clean/dockerfile/Dockerfile"
 
 def _lines(text: str) -> list[int]:
     return [hit["start"] for hit in dc.check_dockerfile_add("Dockerfile", text)]
+
+
+def _run_lines(text: str) -> list[int]:
+    return [hit["start"] for hit in dc.check_dockerfile_run("Dockerfile", text)]
 
 
 # --- WK-028: a remote ADD ------------------------------------------------------------------------------------------
@@ -111,18 +115,99 @@ def test_the_near_miss_and_fixed_fixtures_are_quiet() -> None:
         assert _lines((FIXTURES_028 / kind / "Dockerfile").read_text(encoding="utf-8")) == [], kind
 
 
+# --- WK-029: a build step that downloads and executes --------------------------------------------------------------
+
+@pytest.mark.parametrize("command", [
+    "curl -fsSL https://example.com/install.sh | bash",
+    "curl -sSfL https://example.com/install.sh | sh",
+    "wget -qO- https://example.com/setup.py | python3",
+    "curl -fsSL https://example.com/x.js | node",
+    'sh -c "$(curl -fsSL https://example.com/install.sh)"',
+    'bash -c "$(wget -qO- https://example.com/install.sh)"',
+    "bash <(curl -fsSL https://example.com/install.sh)",
+    "curl -fsSL -o /tmp/install.sh https://example.com/install.sh && chmod +x /tmp/install.sh && /tmp/install.sh",
+    "wget -q -O /tmp/install.sh https://example.com/install.sh && sh /tmp/install.sh",
+])
+def test_a_download_that_is_executed_is_reported(command: str) -> None:
+    assert _run_lines(f"FROM python:3.12-slim\nRUN {command}\n") == [2]
+
+
+@pytest.mark.parametrize("command", [
+    "curl -fsSL -o /tmp/app.tar.gz https://example.com/app.tar.gz",
+    "wget -q -O /tmp/note.txt https://example.com/note.txt",
+    "curl -fsSL https://example.com/app.tar.gz | tar -xz -C /opt",
+    "curl -fsSL https://example.com/app.tar.gz | unzip -d /opt -",
+    "curl -fsSL https://example.com/app.tar.gz | sha256sum -c -",
+    "curl -fsSL -o /tmp/app.tar.gz https://example.com/app.tar.gz && tar -xzf /tmp/app.tar.gz -C /opt",
+    "curl -fsSL -o /tmp/note.txt https://example.com/note.txt && cat /tmp/note.txt",
+    "echo https://example.com/install.sh",
+])
+def test_a_download_that_is_not_executed_is_quiet(command: str) -> None:
+    assert _run_lines(f"FROM python:3.12-slim\nRUN {command}\n") == []
+
+
+def test_a_checksum_verification_of_the_file_gates_the_execution() -> None:
+    command = ('curl -fsSL -o /tmp/install.sh https://example.com/install.sh '
+               '&& echo "' + "9f" * 32 + '  /tmp/install.sh" | sha256sum -c - '
+               '&& chmod +x /tmp/install.sh && /tmp/install.sh')
+    assert _run_lines(f"FROM python:3.12-slim\nRUN {command}\n") == []
+
+
+def test_a_verification_that_runs_after_the_execution_gates_nothing() -> None:
+    command = ('curl -fsSL -o /tmp/install.sh https://example.com/install.sh '
+               '&& chmod +x /tmp/install.sh && /tmp/install.sh '
+               '&& echo "' + "9f" * 32 + '  /tmp/install.sh" | sha256sum -c -')
+    assert _run_lines(f"FROM python:3.12-slim\nRUN {command}\n") == [2]
+
+
+def test_a_checksum_of_another_file_gates_nothing() -> None:
+    command = ('curl -fsSL -o /tmp/install.sh https://example.com/install.sh '
+               '&& echo "' + "9f" * 32 + '  /tmp/other.sh" | sha256sum -c - '
+               '&& chmod +x /tmp/install.sh && /tmp/install.sh')
+    assert _run_lines(f"FROM python:3.12-slim\nRUN {command}\n") == [2]
+
+
+def test_a_download_and_an_execution_in_separate_instructions_are_not_connected() -> None:
+    text = ("FROM python:3.12-slim\n"
+            "RUN curl -fsSL -o /tmp/install.sh https://example.com/install.sh\n"
+            "RUN chmod +x /tmp/install.sh && /tmp/install.sh\n")
+    assert _run_lines(text) == []
+
+
+def test_a_continuation_is_one_instruction_reported_at_its_first_line_for_run() -> None:
+    text = ("FROM python:3.12-slim\n"
+            "RUN curl -fsSL -o /tmp/install.sh https://example.com/install.sh \\\n"
+            "    && chmod +x /tmp/install.sh \\\n"
+            "    && /tmp/install.sh\n")
+    assert _run_lines(text) == [2]
+
+
+def test_the_rule_id_is_the_one_the_tool_record_declares_for_run() -> None:
+    found = dc.check_dockerfile_run("Dockerfile", "FROM x\nRUN curl -fsSL https://example.com/i.sh | sh\n")
+    assert [hit["check_id"] for hit in found] == ["df.dockerfile.fetch-and-execute"]
+
+
+def test_the_029_fixtures_are_what_the_record_says() -> None:
+    assert _run_lines((FIXTURES_029 / "positive/Dockerfile").read_text(encoding="utf-8")) == [9, 12, 15]
+    for kind in ("near_miss", "fixed"):
+        assert _run_lines((FIXTURES_029 / kind / "Dockerfile").read_text(encoding="utf-8")) == [], kind
+
+
 # --- the shared clean tree, and the record ------------------------------------------------------------------------
 
-def test_the_shared_clean_dockerfile_is_quiet() -> None:
-    """The clean fixture the record points at: no copy in the check folder, and the rule does not fire on it."""
-    assert _lines(SHARED_CLEAN.read_text(encoding="utf-8")) == []
+def test_the_shared_clean_dockerfile_is_quiet_for_both_checks() -> None:
+    """The clean fixture both records point at: no copy in either folder, and neither rule fires on it."""
+    text = SHARED_CLEAN.read_text(encoding="utf-8")
+    assert _lines(text) == []
+    assert _run_lines(text) == []
 
 
 def test_the_tool_runs_as_a_script_and_writes_the_documented_shape(tmp_path: Path) -> None:
     (tmp_path / "src").mkdir()
     (tmp_path / "src" / "Dockerfile").write_text(
         "FROM python:3.12-slim\n"
-        "ADD https://example.com/app.tar.gz /app/\n", encoding="utf-8")
+        "ADD https://example.com/app.tar.gz /app/\n"
+        "RUN curl -fsSL https://example.com/install.sh | sh\n", encoding="utf-8")
     (tmp_path / "src" / "notes.txt").write_text("ADD https://example.com/not-read /app/\n", encoding="utf-8")
     dest = tmp_path / "out.json"
     assert subprocess.run([sys.executable, str(MODULE), str(tmp_path / "src"), str(dest)]).returncode == 0
@@ -131,6 +216,7 @@ def test_the_tool_runs_as_a_script_and_writes_the_documented_shape(tmp_path: Pat
     assert report["scanned"] == ["Dockerfile"]
     assert [(r["check_id"], r["path"], r["start"], r["end"]) for r in report["results"]] == [
         ("df.dockerfile.remote-add", "Dockerfile", 2, 2),
+        ("df.dockerfile.fetch-and-execute", "Dockerfile", 3, 3),
     ]
     assert report["parse_errors"] == []
 
@@ -140,7 +226,8 @@ def test_the_tool_record_declares_the_module_and_both_rules() -> None:
     assert reg.errors == [], reg.errors
     tool = reg.tools["dockerfile-checks"]
     assert tool["version"] == "1"
-    assert tool["builtin_rules"] == {"df.dockerfile.remote-add": "WK-028"}
+    assert tool["builtin_rules"] == {"df.dockerfile.remote-add": "WK-028",
+                                     "df.dockerfile.fetch-and-execute": "WK-029"}
     assert tool["derive_ro_binds"] == "sandbox/checks/dockerfile_checks.py"
     assert tool["extra_ro_binds"] == [["sandbox/checks/dockerfile_checks.py", "/work/checks/dockerfile_checks.py"]]
     assert tool["output_file"] == "dockerfile-checks.json"
@@ -149,6 +236,7 @@ def test_the_tool_record_declares_the_module_and_both_rules() -> None:
 
 @pytest.mark.parametrize("cap_id,wid,rule", [
     ("CAP-WK-028-dockerfile-remote-add", "WK-028", "df.dockerfile.remote-add"),
+    ("CAP-WK-029-dockerfile-download-execute", "WK-029", "df.dockerfile.fetch-and-execute"),
 ])
 def test_the_two_records_match_the_tool_and_the_schema(cap_id: str, wid: str, rule: str) -> None:
     reg = load_registry(REPO)
