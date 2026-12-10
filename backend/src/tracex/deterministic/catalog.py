@@ -193,7 +193,20 @@ def validate(reg: Registry, root: Path) -> None:
         elif config_file:
             reg.errors.append(f"tool {tool['id']}: config_file {config_file} is declared but argv never uses {{config}}")
     validate_taxonomy_refs(reg, root)
+    validate_licences(reg, root)
     validate_catalog(reg, root)
+
+
+def validate_licences(reg: Registry, root: Path) -> None:
+    """Every rule file has a licence row, and no row ships terms the catalogue does not accept (phase 5, step 1.2).
+
+    Imported here rather than at the top because the register's reader reads the rule-file layout from this module: the
+    import is one-way at load time and stays that way.
+    """
+    from tracex.deterministic.licence import read_register
+
+    _rows, errors = read_register(root)
+    reg.errors.extend(errors)
 
 
 def validate_taxonomy_refs(reg: Registry, root: Path) -> None:
