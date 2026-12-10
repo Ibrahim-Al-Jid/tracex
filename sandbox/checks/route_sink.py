@@ -225,9 +225,14 @@ def reach(source: str, concept: Concept, *, filename: str = "<source>") -> list[
     """Every flow from request data to a sink inside one handler body, in source order.
 
     A file that does not parse raises ``SyntaxError``; the caller decides whether that is a parse error it records or a
-    file it skips. Nothing is guessed from a partial parse.
+    file it skips. Nothing is guessed from a partial parse. A caller with more than one concept to run parses once and
+    calls :func:`reach_in_tree`, so a file is parsed once however many concepts read it.
     """
-    tree = ast.parse(source, filename=filename)
+    return reach_in_tree(ast.parse(source, filename=filename), concept, filename=filename)
+
+
+def reach_in_tree(tree: ast.Module, concept: Concept, *, filename: str = "<source>") -> list[Reach]:
+    """Every flow the concept claims in an already-parsed module, in source order."""
     imports = _imports(tree)
     found: list[Reach] = []
     for handler in _handlers(tree):

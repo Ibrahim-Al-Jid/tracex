@@ -7,6 +7,7 @@ than the predicate does would be wrong in the direction that matters.
 
 from __future__ import annotations
 
+import ast
 import importlib.util
 import sys
 from pathlib import Path
@@ -30,6 +31,7 @@ def _load():
 _module = _load()
 Concept = _module.Concept
 reach = _module.reach
+reach_in_tree = _module.reach_in_tree
 
 CONCEPT = Concept(
     id="test.command-injection",
@@ -389,3 +391,19 @@ def handler():
 def test_source_that_does_not_parse_raises_rather_than_guessing() -> None:
     with pytest.raises(SyntaxError):
         reach("def handler(:\n", CONCEPT)
+
+
+def test_a_parsed_tree_gives_the_same_flows_as_the_source_string() -> None:
+    """The checker parses each file once and runs every concept over that tree, so both entry points must agree."""
+    source = """
+@app.route("/a")
+def first(x):
+    subprocess.run(x, shell=True)
+
+@app.route("/b")
+def second():
+    command = "ls " + request.args["dir"]
+    subprocess.run(command, shell=True)
+"""
+    assert reach_in_tree(ast.parse(source), CONCEPT) == reach(source, CONCEPT)
+    assert [(r.function, r.line) for r in reach(source, CONCEPT)] == [("first", 4), ("second", 9)]

@@ -239,3 +239,24 @@ def test_nothing_in_this_suite_imports_or_runs_a_fixture_module() -> None:
     for node in found:
         assert not any("fixtures" in ast.unparse(arg) or "CAP-WK" in ast.unparse(arg) for arg in node.args), node
     assert not [name for name in sys.modules if name.startswith(("fixture", "tracex_fixture"))]
+
+
+def test_two_concepts_read_one_tree_and_each_reports_its_own_flows(tmp_path: Path) -> None:
+    """The concepts are independent: parsing once and running both over that tree changes no result for either."""
+    (tmp_path / "app.py").write_text(
+        "import os\n\n"
+        "@app.route(\"/a\")\n"
+        "def handler():\n"
+        "    os.system(request.form[\"cmd\"])\n"
+        "    subprocess.run(\"ping \" + request.args[\"host\"], shell=True)\n")
+    shell = checker.CONCEPTS[0]
+    other = checker.Concept(id="fc.python.other-sink", weakness_id="WK-900",
+                            sink_calls=frozenset({"os.system"}),
+                            source_properties=frozenset({"form"}))
+    both = checker.scan(tmp_path, (shell, other))
+    # Both concepts read the same tree: the shell concept names os.system as a sink too, so line 5 is each concept's.
+    assert sorted((r["check_id"], r["start"]) for r in both["results"]) == [
+        ("fc.python.other-sink", 5), ("fc.python.shell-command-built-string", 5),
+        ("fc.python.shell-command-built-string", 6)]
+    assert checker.scan(tmp_path, (shell,))["results"] == [r for r in both["results"]
+                                                          if r["check_id"] == shell.id]

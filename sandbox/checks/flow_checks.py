@@ -20,7 +20,7 @@ import json
 import sys
 from pathlib import Path
 
-from route_sink import Concept, reach
+from route_sink import Concept, reach_in_tree
 
 #: Where the sandbox mounts the tree it reads, so a parse error names the path the report's other tools name.
 SRC_ROOT = "/work/src"
@@ -58,15 +58,16 @@ def scan(src: Path, concepts: tuple[Concept, ...] = CONCEPTS) -> dict:
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
         # Read before counting: a file this check cannot parse is not a file it read, so it is not scanned, and the
-        # report says so through ``errors`` rather than letting it pass as reviewed with nothing in it.
+        # report says so through ``errors`` rather than letting it pass as reviewed with nothing in it. Parsed once, and
+        # every concept reads that one tree: the concepts are independent, so re-parsing per concept bought nothing.
         try:
-            ast.parse(text, filename=rel.as_posix())
+            tree = ast.parse(text, filename=rel.as_posix())
         except SyntaxError:
             bad.append(rel.as_posix())
             continue
         scanned.append(rel.as_posix())
         for concept in concepts:
-            found = reach(text, concept, filename=rel.as_posix())
+            found = reach_in_tree(tree, concept, filename=rel.as_posix())
             results += [{"check_id": concept.id, "path": rel.as_posix(), "start": r.line, "end": r.line,
                          "function": r.function} for r in found]
     unread = sorted(set(bad))
