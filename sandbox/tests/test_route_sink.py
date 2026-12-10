@@ -188,6 +188,80 @@ def handler():
     assert _reaches(lookalike) == [("handler", "run", 6)]
 
 
+def test_a_from_imported_sanitiser_is_the_sanitiser_it_names() -> None:
+    """``from shlex import quote`` then ``quote(value)`` cleans the value exactly as ``shlex.quote`` does.
+
+    Written the other way round this was a false positive: the bare name is not the concept's sanitiser, so a value that
+    had been quoted for the shell was reported as a flow.
+    """
+    source = """
+from shlex import quote
+
+@app.route("/run")
+def handler():
+    subprocess.run("ping " + quote(request.args["host"]), shell=True)
+"""
+    assert _reaches(source) == []
+
+
+def test_a_from_imported_sink_is_the_sink_it_names() -> None:
+    """``from subprocess import run`` then ``run(command)`` is ``subprocess.run``, not an unknown call.
+
+    Written the other way round this was a false negative: the sink was never a sink, so the flow was never reported.
+    """
+    source = """
+from subprocess import run
+
+@app.route("/run")
+def handler():
+    command = "ping -c 1 " + request.args["host"]
+    run(command, shell=True)
+"""
+    assert _reaches(source) == [("handler", "run", 7)]
+
+
+def test_an_import_alias_resolves_to_the_name_it_stands_for() -> None:
+    """``as`` changes the local name, not the meaning: both the aliased sink and the aliased sanitiser behave."""
+    aliased_sink = """
+import subprocess as sp
+
+@app.route("/run")
+def handler():
+    sp.run(request.args["cmd"], shell=True)
+"""
+    assert _reaches(aliased_sink) == [("handler", "run", 6)]
+    aliased_sanitiser = """
+from shlex import quote as shell_quote
+
+@app.route("/run")
+def handler():
+    subprocess.run("ping " + shell_quote(request.args["host"]), shell=True)
+"""
+    assert _reaches(aliased_sanitiser) == []
+
+
+def test_a_from_imported_lookalike_is_not_a_sanitiser() -> None:
+    """Resolving a name is not matching loosely: ``urllib.parse.quote`` is still not a shell sanitiser."""
+    source = """
+from urllib.parse import quote
+
+@app.route("/run")
+def handler():
+    subprocess.run("ping " + quote(request.args["host"]), shell=True)
+"""
+    assert _reaches(source) == [("handler", "run", 6)]
+
+
+def test_a_name_the_file_does_not_import_is_not_resolved_by_guesswork() -> None:
+    """``quote`` with no import at all is not ``shlex.quote``: the predicate reads this file, not the standard library."""
+    source = """
+@app.route("/run")
+def handler():
+    subprocess.run("ping " + quote(request.args["host"]), shell=True)
+"""
+    assert _reaches(source) == [("handler", "run", 4)]
+
+
 def test_a_concept_that_names_a_dotted_sink_ignores_another_calls_bare_name() -> None:
     concept = Concept(
         id="test.dotted-sink",

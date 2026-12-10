@@ -13,6 +13,11 @@ Sources are only these, and only inside the handler's own body: the handler's pa
 property named by the concept, and a local name assigned from either of those. Sinks are a closed list the concept
 declares. Sanitisers are a closed list the concept declares. Adding a source, a sink or a sanitiser is a change to the
 concept record, which is reviewed as a catalogue change, not a change to a rule.
+
+A name is matched by what it resolves to, not by how it was written: this file's imports are read first, so
+``from shlex import quote`` followed by ``quote(value)`` is the sanitiser ``shlex.quote``, and ``from subprocess import
+run`` followed by ``run(command)`` is the sink ``subprocess.run``, exactly as the dotted spellings are. An import alias
+resolves the same way, and an import the file does not make resolves to nothing.
 """
 
 from __future__ import annotations
@@ -78,10 +83,50 @@ def _handler_parameters(node: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str
     return names - {"self", "cls"}
 
 
-def _request_property(node: ast.AST, concept: Concept) -> bool:
+def _request_property(node: ast.AST, concept: Concept, imports: dict[str, str]) -> bool:
     """A read of a request object's property the concept names, e.g. ``request.args``."""
-    return (isinstance(node, ast.Attribute) and node.attr in concept.source_properties
-            and isinstance(node.value, ast.Name) and node.value.id in REQUEST_OBJECTS)
+    if not (isinstance(node, ast.Attribute) and node.attr in concept.source_properties):
+        return False
+    if not isinstance(node.value, ast.Name):
+        return False
+    return _is_request_object(node.value.id, imports)
+
+
+def _is_request_object(name: str, imports: dict[str, str]) -> bool:
+    """``request``, and any local name a from-import bound to a request object, such as ``request as req``."""
+    if name in REQUEST_OBJECTS:
+        return True
+    resolved = _resolve(name, imports)
+    return resolved != name and resolved.rsplit(".", 1)[-1] in REQUEST_OBJECTS
+
+
+def _imports(tree: ast.AST) -> dict[str, str]:
+    """The dotted name each local name in this file stands for, from the file's own imports.
+
+    ``from shlex import quote`` binds ``quote`` to ``shlex.quote``; ``from subprocess import run as spawn`` binds
+    ``spawn`` to ``subprocess.run``; ``import subprocess as sp`` binds ``sp`` to ``subprocess``. A name the file does not
+    import is not in the map, so nothing is resolved by guesswork.
+    """
+    bound: dict[str, str] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                root = alias.name.split(".")[0]
+                bound[alias.asname or root] = alias.name if alias.asname else root
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            for alias in node.names:
+                if alias.name != "*":
+                    bound[alias.asname or alias.name] = f"{node.module}.{alias.name}"
+    return bound
+
+
+def _resolve(dotted: str, imports: dict[str, str]) -> str:
+    """``shlex.quote`` for ``quote`` where the file imported it that way, and the name unchanged otherwise."""
+    root, _, rest = dotted.partition(".")
+    target = imports.get(root)
+    if target is None:
+        return dotted
+    return f"{target}.{rest}" if rest else target
 
 
 def _dotted(node: ast.AST) -> str | None:
@@ -96,7 +141,7 @@ def _dotted(node: ast.AST) -> str | None:
     return ".".join(reversed(parts))
 
 
-def _call_names(node: ast.Call) -> set[str]:
+def _call_names(node: ast.Call, imports: dict[str, str]) -> set[str]:
     """The names a call answers to: its bare name and, where it is written that way, its dotted name.
 
     A concept lists the form it means. ``shlex.quote`` and ``urllib.parse.quote`` share the bare name ``quote``, so a
@@ -108,41 +153,43 @@ def _call_names(node: ast.Call) -> set[str]:
     names: set[str] = set()
     if isinstance(func, ast.Name):
         names.add(func.id)
+        names.add(_resolve(func.id, imports))
     elif isinstance(func, ast.Attribute):
         names.add(func.attr)
         dotted = _dotted(func)
         if dotted is not None:
             names.add(dotted)
+            names.add(_resolve(dotted, imports))
     return names
 
 
-def _is_tainted(node: ast.AST, tainted: set[str], concept: Concept) -> bool:
+def _is_tainted(node: ast.AST, tainted: set[str], concept: Concept, imports: dict[str, str]) -> bool:
     """A value that is a source, or built only from sources, by concatenation, formatting or interpolation."""
     if isinstance(node, ast.Name):
         return node.id in tainted
-    if _request_property(node, concept):
+    if _request_property(node, concept, imports):
         return True
     if isinstance(node, (ast.List, ast.Tuple, ast.Set)):
         # A value put into a container is still that value: ``run(["ping", host])`` carries the request data too.
-        return any(_is_tainted(element, tainted, concept) for element in node.elts)
+        return any(_is_tainted(element, tainted, concept, imports) for element in node.elts)
     if isinstance(node, ast.Dict):
-        return any(_is_tainted(v, tainted, concept) for v in node.values if v is not None)
+        return any(_is_tainted(v, tainted, concept, imports) for v in node.values if v is not None)
     if isinstance(node, ast.Subscript):
         # ``request.args["cmd"]`` and ``request.json["path"]``: reading into a request property is still the request.
-        return _is_tainted(node.value, tainted, concept)
+        return _is_tainted(node.value, tainted, concept, imports)
     if isinstance(node, ast.BinOp):
-        return _is_tainted(node.left, tainted, concept) or _is_tainted(node.right, tainted, concept)
+        return _is_tainted(node.left, tainted, concept, imports) or _is_tainted(node.right, tainted, concept, imports)
     if isinstance(node, ast.JoinedStr):
-        return any(_is_tainted(value, tainted, concept) for value in node.values)
+        return any(_is_tainted(value, tainted, concept, imports) for value in node.values)
     if isinstance(node, ast.FormattedValue):
-        return _is_tainted(node.value, tainted, concept)
+        return _is_tainted(node.value, tainted, concept, imports)
     if isinstance(node, ast.Call):
-        names = _call_names(node)
+        names = _call_names(node, imports)
         if names & concept.sanitisers:
             return False
         if names & BUILDERS or not names:
             args = list(node.args) + [kw.value for kw in node.keywords]
-            return any(_is_tainted(arg, tainted, concept) for arg in args)
+            return any(_is_tainted(arg, tainted, concept, imports) for arg in args)
     return False
 
 
@@ -170,6 +217,7 @@ def reach(source: str, concept: Concept, *, filename: str = "<source>") -> list[
     file it skips. Nothing is guessed from a partial parse.
     """
     tree = ast.parse(source, filename=filename)
+    imports = _imports(tree)
     found: list[Reach] = []
     for handler in _handlers(tree):
         tainted = _handler_parameters(handler)
@@ -177,19 +225,19 @@ def reach(source: str, concept: Concept, *, filename: str = "<source>") -> list[
         statements = sorted((n for n in _walk_body(handler) if hasattr(n, "lineno")), key=lambda n: (n.lineno, n.col_offset))
         for node in statements:
             if isinstance(node, ast.Assign):
-                if _is_tainted(node.value, tainted, concept):
+                if _is_tainted(node.value, tainted, concept, imports):
                     for target in node.targets:
                         if isinstance(target, ast.Name):
                             tainted.add(target.id)
                 continue
             if isinstance(node, ast.AnnAssign) and node.value is not None:
-                if _is_tainted(node.value, tainted, concept) and isinstance(node.target, ast.Name):
+                if _is_tainted(node.value, tainted, concept, imports) and isinstance(node.target, ast.Name):
                     tainted.add(node.target.id)
                 continue
-            if isinstance(node, ast.Call) and (_call_names(node) & concept.sink_calls):
+            if isinstance(node, ast.Call) and (_call_names(node, imports) & concept.sink_calls):
                 args = list(node.args) + [kw.value for kw in node.keywords]
-                if any(_is_tainted(arg, tainted, concept) for arg in args):
-                    names = _call_names(node)
+                if any(_is_tainted(arg, tainted, concept, imports) for arg in args):
+                    names = _call_names(node, imports)
                     sink = min(names & concept.sink_calls)
                     found.append(Reach(function=handler.name, sink=sink, line=node.lineno, column=node.col_offset))
     found.sort(key=lambda r: (r.line, r.column))
