@@ -216,6 +216,10 @@ def validate_taxonomy_refs(reg: Registry, root: Path) -> None:
     dangling capability reference: a name in a report that no published list backs. A tree with no readable taxonomy
     fails for the same reason a tree with no readable language vocabulary does, rather than passing on the strength of
     the CWEs it happens not to check.
+
+    Being in the file is not enough where the publisher says the entry must not be used that way: an entry MITRE marks
+    vulnerability mapping DISCOURAGED is refused as a weakness's CWE, because a report that maps a finding to a class the
+    publisher discourages is a classification the publisher would not stand behind.
     """
     try:
         known = taxonomies(root)
@@ -226,6 +230,11 @@ def validate_taxonomy_refs(reg: Registry, root: Path) -> None:
         for cwe_id in wk.get("cwe", []):
             if not known.is_known_cwe(cwe_id):
                 reg.errors.append(f"{wk['id']}: CWE {cwe_id} is not in {CWE_FILE}")
+                continue
+            if known.mapping_of(cwe_id) == "discouraged":
+                reg.errors.append(
+                    f"{wk['id']}: CWE {cwe_id} is marked vulnerability mapping DISCOURAGED by MITRE, so it cannot map a "
+                    f"weakness record; name the specific weakness it stands for")
 
 
 class RegistryError(Exception):
