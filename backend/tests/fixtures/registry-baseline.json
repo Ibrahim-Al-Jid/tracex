@@ -3507,17 +3507,17 @@
       ],
       "fixtures": {
         "clean": {
-          "app.py": "40c23f7c9f621bbff06382d5e0d28ac791b61af670d1164baafb5d3a11beeca0"
+          "app.py": "3c9e3bf10261f32e1fcde4864bcbc1dcd50a253c6ef24c74a0305f642bde0c26"
         },
         "fixed": {
-          "app.py": "0d1970ee069aee306dff5a28a562693d816552d3e080e182a7e6808a7091f93a"
+          "app.py": "a8793938d74f36b79ed9402a30b1238a0081522b046d1a66c9080a97b85b0460"
         },
         "near_miss": {
-          "guarded_route.py": "7badaf94e09030a21a37077a72d1edcad3bcea161f406670696561b90444d7c0",
-          "public_login.py": "0c5e49331417d614aa64e968e59accf3e0b87690f37d1506d876587df2483643"
+          "guarded_route.py": "d19db7b5231eb6141be60a502743a7d66389e29bf913b344cb87722df9c483d9",
+          "public_login.py": "2dc2775aeccacc7e39822c70c7179fb4b0aff7f2c769eefc95836bfdd147c350"
         },
         "positive": {
-          "app.py": "32cbc02c3ca255708a2ce9134bcf2fc4dde5236a8c70ed86cfcb26c84efaba38"
+          "app.py": "903ec91856649f5dddb3ad6d6ee650c7d3b556da50ffe33a8c4e495025823d4e"
         }
       },
       "frameworks": [],
@@ -3532,8 +3532,7 @@
         "A route is state-changing when its decorator names a method in a methods list or as the decorator itself, or when the handler compares the request's method against one. A handler that accepts a write without ever naming or testing the method is read as read-only and is not reported.",
         "A route is recognised by its route decorator, or by one of the method decorators the concept lists. A view registered by a router object, a URL table, or a class-based view's method is not a handler this rule reads.",
         "A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report.",
-        "The fixtures, one at a time: positive/app.py reports a POST route that moves funds with no guard; fixed/app.py is the same route with the sign-in decorator added, and this rule reports nothing: the caller is authenticated and their right to move funds is still unchecked, which is WK-086's finding and not this one's; clean/app.py carries the sign-in decorator and a permission, and reports nothing; near_miss/public_login.py is the sign-in route itself, a write that is meant to be reachable without a session, and reports nothing; near_miss/guarded_route.py authenticates in the body with require_login() instead of a decorator, and reports nothing.",
-        "The near-miss corpus records this check reporting a route in six other concepts' near-miss trees (WK-046, WK-048, WK-050, WK-051, WK-052, WK-053). Those trees are small applications whose state-changing routes carry no guard in the handler's own file, so the report is the limitation above and not a separate defect: the corpus keeps the numbers so a change in how many trees it reports shows up as a moved number."
+        "The fixtures, one at a time: positive/app.py reports a POST route that moves funds with no guard; fixed/app.py is the same route with the sign-in decorator and the permission check added, and this rule reports nothing because the caller is authenticated; clean/app.py carries the sign-in decorator and a permission, and reports nothing; near_miss/public_login.py is the sign-in route itself, a write that is meant to be reachable without a session, and reports nothing; near_miss/guarded_route.py authenticates with require_login() and checks the permission with check_permission() in the body instead of a decorator, and reports nothing."
       ],
       "rule_files": {},
       "rule_id": "fc.python.route-without-auth-guard",
@@ -3555,17 +3554,17 @@
       ],
       "fixtures": {
         "clean": {
-          "app.py": "492a8e11e58abb71e19b599e6f05b5d94fa1a5de9f0d42dd2da1dd2565b6bb5c"
+          "app.py": "4adfdec2d01c55143d712c0104d867fc5efe13a0ebadb929acd5e8ecdfbeb102"
         },
         "fixed": {
-          "app.py": "32295169b2e9a49796d497549c98fa4d5b48b1e61aed05db799ac802f000d552"
+          "app.py": "fe6504c9fefaa9e4619528dbb26b504e656f645a254bc82fd2213d25368dec1f"
         },
         "near_miss": {
-          "ownership_check.py": "dbc036cd028bcb125a79dc96fb4288167f177d0ab607572c6c01112da6d30e64",
-          "unauthenticated.py": "02aa94033585ecc6ecc6b759656f9feff383f2b54da8debe1fd1a0903a9d9548"
+          "ownership_check.py": "2713ae83a38707a5f4ab07e9f2d8fbf649f8ce8167a0363b85b37dc1362850f9",
+          "read_only.py": "e20a28fc136ab55d0198c94585efa8f83d3d433f537c5e744a003ba53e94688d"
         },
         "positive": {
-          "app.py": "4b3c221e1c5738f48e56b1b778fde1cae630fd92c0c72150c7fa1e1951a5a139"
+          "app.py": "32a1908aa01509035e0dca64941a1bc21453fe33c9d9b0af28bb905c87179bc7"
         }
       },
       "frameworks": [],
@@ -3581,8 +3580,7 @@
         "A route is state-changing when its decorator names a method in a methods list or as the decorator itself, or when the handler compares the request's method against one. A handler that accepts a write without ever naming or testing the method is read as read-only and is not reported.",
         "A route is recognised by its route decorator, or by one of the method decorators the concept lists. A view registered by a router object, a URL table, or a class-based view's method is not a handler this rule reads.",
         "A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report.",
-        "The fixtures, one at a time: positive/app.py reports a signed-in POST route that writes the order it was handed with no authorization check; fixed/app.py is the same route with a permission decorator added, and reports nothing; clean/app.py carries a permission and an ownership test, and reports nothing; near_miss/ownership_check.py decides ownership in the body with is_owner and a 403, and reports nothing; near_miss/unauthenticated.py has no guard at all, which is WK-085's finding, and reports nothing here.",
-        "The near-miss corpus records this check reporting a route in six other concepts' near-miss trees (WK-046, WK-048, WK-050, WK-051, WK-052, WK-053). Those trees are small applications whose state-changing routes carry no authorization check in the handler's own file, so the report is the limitation above and not a separate defect: the corpus keeps the numbers so a change in how many trees it reports shows up as a moved number."
+        "The fixtures, one at a time: positive/app.py reports a signed-in POST route that writes the order it was handed with no authorization check; fixed/app.py is the same route with a permission decorator added, and reports nothing; clean/app.py carries a permission and an ownership test, and reports nothing; near_miss/ownership_check.py decides ownership in the body with is_owner and a 403, and reports nothing; near_miss/read_only.py authenticates the caller and reads a list, so there is no write to authorize and it reports nothing."
       ],
       "rule_files": {},
       "rule_id": "fc.python.route-without-authz-check",

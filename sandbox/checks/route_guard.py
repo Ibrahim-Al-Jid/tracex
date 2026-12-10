@@ -54,6 +54,11 @@ class RouteGuardConcept:
     #: Handler names that say the write is meant to be public, so a guard on them is not owed.
     public_names: frozenset[str]
 
+    @property
+    def sink_calls(self) -> frozenset[str]:
+        """The calls this concept reads: a guard named in the handler's own body is the thing it looks for."""
+        return self.auth_calls | self.authorization_calls
+
 
 @dataclass(frozen=True)
 class Unguarded:
@@ -150,16 +155,18 @@ def _public(handler: ast.FunctionDef | ast.AsyncFunctionDef, concept: RouteGuard
     return any(word in handler.name.lower() for word in concept.public_names)
 
 
-def _registered_on_an_object(handler: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
-    """Whether a decorator on this handler reaches through an object, as ``@app.route`` and ``@router.post`` do.
+def _registered_on_an_object(handler: ast.FunctionDef | ast.AsyncFunctionDef, concept: "RouteGuardConcept") -> bool:
+    """Whether the decorator that registers this handler reaches through an object, as ``@app.route`` does.
 
-    A bare ``@route`` is not read. Flask, FastAPI and Django all register a route through the application or the router
-    they were built with, so the receiver is what says the decorator is a framework route rather than a helper a fixture
-    or a project defines for itself - and a handler decorated that way is not a route this rule can claim.
+    The receiver is what says the decorator is a framework route rather than a helper the file defines for itself, so a
+    bare ``@route`` is not read. Only a decorator whose own last name is a route name counts: another decorator on the
+    handler that happens to be an attribute - ``@csrf.exempt`` beside a bare ``@route`` - does not make the route one.
     """
+    names = {"route", "get", *concept.method_decorators}
     for decorator in handler.decorator_list:
         target = decorator.func if isinstance(decorator, ast.Call) else decorator
-        if len(_chain(target)) >= 2:
+        parts = _chain(target)
+        if len(parts) >= 2 and parts[-1] in names:
             return True
     return False
 
@@ -169,7 +176,7 @@ def unguarded_routes(tree: ast.Module, concept: RouteGuardConcept, *, filename: 
     imports = _imports(tree)
     found: list[Unguarded] = []
     for handler in _handlers(tree):
-        if not _registered_on_an_object(handler):
+        if not _registered_on_an_object(handler, concept):
             continue
         methods = _methods(handler, concept) | _body_methods(handler)
         if not (methods & concept.state_changing_methods):

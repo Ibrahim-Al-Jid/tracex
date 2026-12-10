@@ -91,6 +91,17 @@ def test_dispatcher_does_not_scan_the_tree_when_nothing_is_eligible(tmp_path: Pa
 
 # ---- every capability's fixtures, run through the real tool ----------------------------------------------------
 
+#: A positive tree whose defect only exists in an include chain carries the safe half of that chain as well: the module
+#: that sets the safe value, and the module that turns the value back on. Those files are expected to report nothing while
+#: every other file in the tree reports. Each entry names the files and why they are quiet, so a file that stops
+#: reporting, or one that starts, still fails here.
+POSITIVE_TREE_QUIET_FILES: dict[str, dict[str, str]] = {
+    "CAP-WK-057-transport-security-off": {
+        "settings/base.py": "the base module of the chain sets HSTS and the redirect, which is the safe value",
+        "settings/override_back_on_production.py": "the module that turns HSTS back on is the safe half of the labelled pair",
+    },
+}
+
 @needs_tool
 # Only the Semgrep capabilities: this test runs a capability's fixtures through Semgrep with its own rule pack, and
 # the dependency capabilities' rules are built into other tools (their fixtures run through the whole pipeline in
@@ -109,7 +120,9 @@ def test_capability_positive_fixture_fires_only_its_rule_and_clean_fixture_is_si
         hit = run_registered_tool(reg, "semgrep", pos, TOOL_ROOT, load_limits(),
                                   targets=_all_files(pos), rules_dir=rules)
         assert {o["rule_id"] for o in hit.observations} == {cap["rule_id"]}
-        assert {o["locator"]["path"] for o in hit.observations} == {p for p in _all_files(pos) if p.endswith((".js", ".ts", ".py"))}
+        quiet = set(POSITIVE_TREE_QUIET_FILES.get(cap_id, {}))
+        expected = {p for p in _all_files(pos) if p.endswith((".js", ".ts", ".py"))} - quiet
+        assert {o["locator"]["path"] for o in hit.observations} == expected
         assert {o["weakness_id"] for o in hit.observations} == {cap["weakness_id"]}
         none = run_registered_tool(reg, "semgrep", clean, TOOL_ROOT, load_limits(),
                                    targets=_all_files(clean), rules_dir=rules)
@@ -252,3 +265,14 @@ def test_repository_without_javascript_runs_only_the_tree_tool_and_the_rest_is_n
     assert cov["CAP-WK-001-express-session"][1] == "no files in a supported language"
     assert cov["CAP-WK-003-npm-lifecycle-script"][1] == "no package.json in the snapshot"
     assert "lockfile" in cov["CAP-WK-002-npm-lockfile"][1]
+
+
+def test_every_quiet_file_is_a_file_the_positive_tree_actually_has() -> None:
+    """An entry naming a file the tree does not carry, or a capability that is not one, hides a file that stopped firing."""
+    reg = load_registry()
+    for cap_id, files in POSITIVE_TREE_QUIET_FILES.items():
+        assert cap_id in reg.capabilities, cap_id
+        tree = repo_root() / reg.capabilities[cap_id]["fixtures"]["positive"]
+        for rel, why in files.items():
+            assert (tree / rel).is_file(), (cap_id, rel)
+            assert why.strip(), (cap_id, rel)

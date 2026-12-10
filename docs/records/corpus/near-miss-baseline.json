@@ -186,9 +186,7 @@
       "state": "completed"
     },
     "CAP-WK-046-upload-served-scriptable-ext": {
-      "other_findings": [
-        "WK-085"
-      ],
+      "other_findings": [],
       "own_weakness": 0,
       "state": "completed"
     },
@@ -198,9 +196,7 @@
       "state": "completed"
     },
     "CAP-WK-048-failure-path-fails-open": {
-      "other_findings": [
-        "WK-085"
-      ],
+      "other_findings": [],
       "own_weakness": 0,
       "state": "completed"
     },
@@ -210,30 +206,22 @@
       "state": "completed"
     },
     "CAP-WK-050-unsafe-object-loader-untrusted": {
-      "other_findings": [
-        "WK-085"
-      ],
+      "other_findings": [],
       "own_weakness": 0,
       "state": "completed"
     },
     "CAP-WK-051-authz-from-client-role": {
-      "other_findings": [
-        "WK-085"
-      ],
+      "other_findings": [],
       "own_weakness": 0,
       "state": "completed"
     },
     "CAP-WK-052-request-url-outbound": {
-      "other_findings": [
-        "WK-085"
-      ],
+      "other_findings": [],
       "own_weakness": 0,
       "state": "completed"
     },
     "CAP-WK-053-csrf-exempt-route": {
-      "other_findings": [
-        "WK-085"
-      ],
+      "other_findings": [],
       "own_weakness": 0,
       "state": "completed"
     },
@@ -278,16 +266,12 @@
       "state": "completed"
     },
     "CAP-WK-085-route-without-auth-guard": {
-      "other_findings": [
-        "WK-086"
-      ],
+      "other_findings": [],
       "own_weakness": 0,
       "state": "completed"
     },
     "CAP-WK-086-route-without-authz-check": {
-      "other_findings": [
-        "WK-085"
-      ],
+      "other_findings": [],
       "own_weakness": 0,
       "state": "completed"
     }
