@@ -150,7 +150,7 @@ def test_scan_idempotency_and_cancel(env):
     with eng.connect() as c:
         assert c.execute(text("SELECT count(*) FROM jobs")).scalar_one() == 1
     sid = r1.json()["scan_id"]
-    assert cl.get(f"/v1/projects/{pid}/scans/{sid}").json()["state"] == "queued"
+    assert cl.get(f"/v1/projects/{pid}/scans/{sid}/status").json()["state"] == "queued"
     assert cl.post(f"/v1/projects/{pid}/scans/{sid}/cancel", headers=h).status_code == 202
     assert cl.post(f"/v1/projects/{pid}/scans/{sid}/cancel", headers=h).status_code == 409  # terminal
     assert cl.get(f"/v1/projects/{pid}/scans/{sid}/report").status_code == 409
@@ -182,7 +182,7 @@ def test_full_flow_through_api_worker_and_back(env):
                            tool_root=Path("/tmp/sg"),
                            now=NOW,
                        )) == "completed"
-    assert cl.get(f"/v1/projects/{pid}/scans/{sid}").json()["state"] == "completed"
+    assert cl.get(f"/v1/projects/{pid}/scans/{sid}/status").json()["state"] == "completed"
     rep = cl.get(f"/v1/projects/{pid}/scans/{sid}/report").json()
     assert [f["weakness_id"] for f in rep["findings"]] == ["WK-001"]
 

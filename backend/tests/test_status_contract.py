@@ -58,7 +58,7 @@ def _status(a, pid, sid):
 def _consistent(a, pid, sid, state):
     """The scan, the list, the status and the findings page all say the same state."""
     st = _status(a, pid, sid)
-    assert a.get(f"/v1/projects/{pid}/scans/{sid}").json()["state"] == state == st["state"]
+    assert st["state"] == state
     assert [i["state"] for i in a.get(f"/v1/projects/{pid}/scans").json()["items"]] == [state]
     assert a.get(f"/v1/projects/{pid}/scans/{sid}/findings").json()["scan_state"] == state
     return st
@@ -115,7 +115,9 @@ def test_failure_has_a_safe_message_and_marks_later_stages(env, monkeypatch):  #
     assert states["report"]["state"] == "skipped"
     assert states["specialist_analysis"]["state"] == states["validation"]["state"] == "skipped"
     assert st["failure"] == {"stage": "ingest", "code": "internal_error", "message": pub.REASON_MESSAGES["internal_error"]}
-    blob = a.get(f"/v1/projects/{pid}/scans/{sid}/status").text + a.get(f"/v1/projects/{pid}/scans/{sid}").text
+    # The single-scan route is gone and its three fields were a subset of this one, so the status body is the whole of
+    # what a client can read about the run here.
+    blob = a.get(f"/v1/projects/{pid}/scans/{sid}/status").text
     assert "shadow" not in blob and "TOKEN-123" not in blob and "RuntimeError" not in blob and "Traceback" not in blob
     with eng.connect() as c:  # the raw text is not stored in the stage row either
         assert "shadow" not in str(c.execute(text("SELECT reason FROM stage_runs")).all())
@@ -427,7 +429,7 @@ def test_a_publish_that_loses_the_ordinal_race_fails_with_its_own_code(env):  # 
             tx.rollback()
         racer.close()
     st = _status(a, pid, sid)
-    assert st["state"] == "failed" and a.get(f"/v1/projects/{pid}/scans/{sid}").json()["state"] == "failed"
+    assert st["state"] == "failed" and a.get(f"/v1/projects/{pid}/scans/{sid}/status").json()["state"] == "failed"
     assert st["failure"]["code"] == "ordinal_conflict" and st["failure"]["stage"] == "validation"
     # the words the user reads stay the generic ones: the collision is our fault and there is nothing for them to act on
     assert st["failure"]["message"] == pub.REASON_MESSAGES["internal_error"]

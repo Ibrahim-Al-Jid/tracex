@@ -232,7 +232,7 @@ def test_worker_entrypoint_run_once(env):  # noqa: F811
     pid, aid, _, _ = setup_project(cl, h, fixture_zip("positive"))
     sid = cl.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid}, headers={**h, "Idempotency-Key": "key-wk-0001"}).json()["scan_id"]
     assert run_once(eng, settings, load_limits(), store, "w1", lambda: NOW) == "completed"
-    assert cl.get(f"/v1/projects/{pid}/scans/{sid}").json()["state"] == "completed"
+    assert cl.get(f"/v1/projects/{pid}/scans/{sid}/status").json()["state"] == "completed"
     with pytest.raises(RuntimeError):
         run_once(eng, Settings(session_secret=SecretStr("y" * 40)), load_limits(), store, "w1", lambda: NOW)
 
