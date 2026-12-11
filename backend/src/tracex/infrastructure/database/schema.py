@@ -495,14 +495,26 @@ check(validation_decisions, "status", _in("status", VALIDATION_STATES))
 
 findings = table(
     "findings", c("fingerprint_version", sa.Integer), c("fingerprint", sa.Text), c("weakness_id", sa.Text),
-    c("remediation_state", sa.Text, default="'open'"), mutable=True,
 )
 # The CWE, the declared severity and the remediation are not columns here. All three are the weakness record's, read
 # through ``weakness_id``, and the per-run assessed severity is ``risk_assessments.severity``: a copy on the finding
 # would be a second answer to a question the catalogue and the assessment already answer (phase 5, step 0.1).
 findings.append_constraint(sa.UniqueConstraint("project_id", "fingerprint_version", "fingerprint"))
-check(findings, "remediation_state", _in("remediation_state", ("open",)))  # R4 adds dispositions
 check(findings, "fingerprint_version_positive", "fingerprint_version >= 1")
+
+# What the owner decided about a finding: false positive, accepted risk, fixed, or open again. Append-only, so every
+# change keeps its actor, its reason and its time; the newest row is the one in force. `expires_at` is only meaningful
+# for accepted risk, and an accepted risk whose expiry has passed reads as open without anyone writing a row for it.
+# `cause` separates the owner's decision from the run that found the finding again after it was marked fixed.
+finding_dispositions = table(
+    "finding_dispositions", c("finding_id", UUID), c("state", sa.Text), c("reason", sa.Text),
+    c("expires_at", TS, nullable=True), account_fk("actor_id", nullable=True), c("cause", sa.Text, default="'owner'"),
+)
+project_fk(finding_dispositions, "finding_id", "findings")
+check(finding_dispositions, "state", _in("state", ("open", "false_positive", "accepted_risk", "fixed")))
+check(finding_dispositions, "cause", _in("cause", ("owner", "regressed")))
+check(finding_dispositions, "reason_len", "length(reason) BETWEEN 3 AND 500")
+check(finding_dispositions, "expiry_only_for_accepted_risk", "expires_at IS NULL OR state = 'accepted_risk'")
 
 # Owner override of one finding's priority (R1.2 C5, risk-policy-2). Append-only: a change or a removal is a new row, the
 # newest row wins, and a NULL priority means "override removed". The reason is required, the actor is an account.

@@ -26,7 +26,7 @@ from tracex.infrastructure.jobs import leases
 from tracex.modules.assets import service as assets
 from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.code_intelligence.persist import persist_files
-from tracex.modules.findings import lifecycle, service
+from tracex.modules.findings import dispositions, lifecycle, service
 from tracex.modules.inventory import service as inventory
 from tracex.modules.model_connections import selection as connection_selection
 from tracex.modules.projects import service as projects
@@ -136,6 +136,7 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
         # re-inserted here, so a resumed run publishes exactly what a fresh run would.
         occurrences: list[dict[str, Any]] = []
         rejected_claims = 0
+        regressed = 0
         # The asset declaration the risk policy reads (ADR-036). It is read once, in this transaction, so every finding of
         # the run is assessed against the same declaration, and it is written onto each assessment beside the result.
         declared = assets.declaration(c, project_id=p, asset_id=ctx.asset_id)
@@ -205,6 +206,10 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
                                                        fingerprint=fp, validation_state=status, evidence_ids=ev_ids,
                                                        finding_id=finding_ids[fp])
             fid, occ, stored = stored_finding.finding_id, stored_finding.occurrence_id, stored_finding.evidence_count
+            # A finding the owner marked fixed that this run observed again is recorded as regressed, in the run's own
+            # row, so the report says it came back instead of the state quietly changing under the owner.
+            if dispositions.record_regression(c, p, fid, now):
+                regressed += 1
             aliases = sorted({a for o in cluster.observations for a in o.get("payload", {}).get("aliases", [])}
                              | {o["locator"].get("advisory_id", "") for o in cluster.observations})
             risk = assess(reg.weaknesses.get(wk), status, stored, risk_signals.lookup(aliases),
@@ -310,6 +315,9 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
             "the owner makes because nothing in a repository proves internet reachability",
             "exploit signals: CISA KEV (CC0 1.0) and FIRST EPSS (published free of charge, attribution requested; "
             "no formal licence text exists as of 2026-12-02) from pinned snapshots"] + list(analysis.limitations)
+        if regressed:
+            limitations.append(f"{regressed} finding(s) the owner had marked fixed were observed again and are recorded "
+                               "as regressed")
         if rejected_claims:
             limitations.append(f"{rejected_claims} model-only claim(s) were rejected by validation and are not published as findings; "
                                "they remain in the validation record")
