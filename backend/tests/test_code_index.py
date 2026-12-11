@@ -13,7 +13,7 @@ from tests.helpers import make_world
 from tracex.modules.code_intelligence.indexer import index_snapshot, resolve_relative
 from tracex.modules.code_intelligence.lexer import tokenize
 from tracex.modules.code_intelligence.model import CodeIndex
-from tracex.modules.code_intelligence.persist import persist_index
+from tracex.modules.code_intelligence.persist import persist_files
 from tracex.modules.ingestion.snapshot import LANGUAGES, Snapshot, SnapshotFile, snapshot_digest
 
 FIXTURE = Path(__file__).parent / "fixtures" / "code_index" / "express_app"
@@ -161,7 +161,7 @@ def test_relative_resolution_is_confined_to_the_snapshot():
     assert resolve_relative("a/main.js", "../../etc/passwd", known) is None
 
 
-def test_index_is_persisted_and_scoped_to_the_snapshot(fresh_db_url, index):
+def test_the_files_are_persisted_and_the_symbols_stay_in_memory(fresh_db_url, index):
     command.upgrade(alembic_config(fresh_db_url), "head")
     eng = create_engine(fresh_db_url)
     w = make_world(eng)
@@ -172,15 +172,15 @@ def test_index_is_persisted_and_scoped_to_the_snapshot(fresh_db_url, index):
                             "VALUES (:p,:a,'k','v',:dg,1) RETURNING id"), {"p": w["project_id"], "a": art, "dg": "0" * 64}).scalar_one()
         snap = c.execute(text("INSERT INTO source_snapshots(project_id,artifact_version_id,normalized_digest) "
                               "VALUES (:p,:a,'1' || repeat('0', 63)) RETURNING id"), {"p": w["project_id"], "a": av}).scalar_one()
-        persist_index(c, w["project_id"], snap, index)
+        persist_files(c, w["project_id"], snap, index)
     with eng.connect() as c:
         assert c.execute(text("SELECT count(*) FROM indexed_files")).scalar_one() == len(index.files)
-        assert c.execute(text("SELECT count(*) FROM indexed_symbols")).scalar_one() == len(index.symbols)
-        assert c.execute(text("SELECT count(*) FROM code_edges")).scalar_one() == len(index.edges)
-        bad = text("SELECT count(*) FROM code_edges WHERE resolution_state='unresolved' AND target_id IS NOT NULL")
-        assert c.execute(bad).scalar_one() == 0
         states = dict(c.execute(text("SELECT path, parse_state FROM indexed_files")).all())
         assert states["broken.js"] == "failed"
+        # The symbols and edges are the index object the run reads, not rows: nothing ever selected them back out.
+        assert index.symbols and index.edges
+        for dropped in ("indexed_symbols", "code_edges"):
+            assert c.execute(text("SELECT to_regclass(:t) IS NULL"), {"t": dropped}).scalar_one(), dropped
 def test_an_empty_index_persists_without_error(fresh_db_url):
     """A snapshot with nothing to index must not fail the run.
 
@@ -197,7 +197,6 @@ def test_an_empty_index_persists_without_error(fresh_db_url):
                             "VALUES (:p,:a,'k','v',:dg,1) RETURNING id"), {"p": w["project_id"], "a": art, "dg": "0" * 64}).scalar_one()
         snap = c.execute(text("INSERT INTO source_snapshots(project_id,artifact_version_id,normalized_digest) "
                               "VALUES (:p,:a,'2' || repeat('0', 63)) RETURNING id"), {"p": w["project_id"], "a": av}).scalar_one()
-        persist_index(c, w["project_id"], snap, CodeIndex())
+        persist_files(c, w["project_id"], snap, CodeIndex())
     with eng.connect() as c:
         assert c.execute(text("SELECT count(*) FROM indexed_files")).scalar_one() == 0
-        assert c.execute(text("SELECT count(*) FROM indexed_symbols")).scalar_one() == 0

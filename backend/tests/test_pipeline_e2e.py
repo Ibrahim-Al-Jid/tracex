@@ -147,7 +147,6 @@ def test_positive_fixture_produces_finding_and_report(fresh_db_url, tmp_path):
         assert "snippet" not in json.dumps(ev.locator) and len(ev.content_digest) == 64
         # the code index is stored for the snapshot and summarised in the report (TRX-24)
         assert c.execute(text("SELECT count(*) FROM indexed_files WHERE parse_state='parsed'")).scalar_one() == 1
-        assert c.execute(text("SELECT count(*) FROM indexed_symbols WHERE kind='module'")).scalar_one() == 1
         assert rep["code_index"]["files_by_state"] == {"parsed": 1}
 
 

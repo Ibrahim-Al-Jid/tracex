@@ -43,8 +43,6 @@ PROJECT_TABLES_IN_PURGE_ORDER: tuple[str, ...] = (
     # Idempotency-Key records name the project with ON DELETE RESTRICT, so they go before the project row;
     # a purged project takes its keyed replays with it.
     "idempotency_records",
-    "code_edges",
-    "indexed_symbols",
     "indexed_files",
     "model_usage",
     "model_requests",

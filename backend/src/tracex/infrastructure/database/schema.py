@@ -665,19 +665,5 @@ project_fk(indexed_files, "snapshot_id", "source_snapshots")
 indexed_files.append_constraint(sa.UniqueConstraint("snapshot_id", "path"))
 check(indexed_files, "parse_state", _in("parse_state", ("pending", "parsed", "failed", "unsupported")))
 
-indexed_symbols = table(
-    "indexed_symbols", c("snapshot_id", UUID), c("file_id", UUID), c("name", sa.Text), c("kind", sa.Text), c("span", JSONB),
-    snapshot_scoped_parent=True,
-)
-snapshot_fk(indexed_symbols, "file_id", "indexed_files")
-
-code_edges = table(
-    "code_edges", c("snapshot_id", UUID), c("source_id", UUID), c("target_id", UUID, nullable=True), c("relation", sa.Text),
-    c("resolution_state", sa.Text, default="'resolved'"),
-)
-snapshot_fk(code_edges, "source_id", "indexed_symbols")
-snapshot_fk(code_edges, "target_id", "indexed_symbols")
-check(code_edges, "resolution_state", _in("resolution_state", ("resolved", "unresolved")))
-check(code_edges, "unresolved_has_no_target", "(resolution_state = 'resolved') = (target_id IS NOT NULL)")
 
 _index_foreign_keys()

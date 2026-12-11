@@ -25,7 +25,7 @@ from tracex.infrastructure.database.session import PUBLISH_STATEMENT_TIMEOUT_MS,
 from tracex.infrastructure.jobs import leases
 from tracex.modules.assets import service as assets
 from tracex.modules.code_intelligence.model import CodeIndex
-from tracex.modules.code_intelligence.persist import persist_index
+from tracex.modules.code_intelligence.persist import persist_files
 from tracex.modules.findings import lifecycle, service
 from tracex.modules.inventory import service as inventory
 from tracex.modules.model_connections import selection as connection_selection
@@ -128,7 +128,7 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
         snapshot_id = inventory.record_snapshot(
             c, project_id=p, artifact_version_id=ctx.av_id, normalized_digest=snap.normalized_digest,
             exclusions=plan.exclusions + list(snap.exclusions))
-        persist_index(c, p, snapshot_id, index)
+        persist_files(c, p, snapshot_id, index)
         runs.attach_snapshot(c, p, r, scope, snapshot_id)
         files = {f.path: f for f in snap.files}
         # Clusters and decisions come from the analysis stage (D5), computed over the committed static-analysis

@@ -2,8 +2,10 @@
 
 `security_events` was created, protected, kept across a purge, repartitioned and pruned by the maintenance pass, and no
 INSERT named it: refusals and integrity failures go to `audit_events` and the log. `project_memory` declared facts with
-provenance, an expiry and a trust state and no feature wrote one. A schema that declares a stream and a memory nobody
-writes misleads the next reader into planning on them, which is what this test keeps from coming back quietly.
+provenance, an expiry and a trust state and no feature wrote one. `indexed_symbols` and `code_edges` were written on
+every review and never read back: the index lives in memory for the run. A schema that declares a stream, a memory and a
+queryable index nobody reads misleads the next reader into planning on them, which is what this test keeps from coming
+back quietly.
 """
 
 from __future__ import annotations
@@ -12,7 +14,7 @@ from sqlalchemy import text
 
 from tracex.infrastructure.database import schema
 
-DROPPED = ("security_events", "project_memory")
+DROPPED = ("security_events", "project_memory", "indexed_symbols", "code_edges")
 
 
 def test_the_schema_declares_neither_table() -> None:
