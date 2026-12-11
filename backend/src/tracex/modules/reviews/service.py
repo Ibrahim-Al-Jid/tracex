@@ -137,10 +137,14 @@ def create(conn: Connection, *, account_id: Any, project_id: Any, asset_id: Any,
              "('completed','partial','failed','cancelled')"), {"a": account_id}).scalar_one()
     if active >= limits.active_reviews_per_account:
         raise QuotaExceeded("Too many active scans.")
-    has_artifact = conn.execute(
-        text("SELECT 1 FROM artifacts a JOIN artifact_versions av ON av.artifact_id=a.id AND av.project_id=a.project_id "
-             "WHERE a.asset_id=:a AND a.project_id=:p LIMIT 1"), {"a": asset_id, "p": project_id}).first()
-    if has_artifact is None:
+    # The artifact version is chosen here, once, and recorded against the scope. A worker that claims the job later
+    # must analyse the version this request named, not whichever upload happens to be newest by then: an upload between
+    # the request and the claim would otherwise change what the report describes, and nothing afterwards could say so.
+    version = conn.execute(
+        text("SELECT av.id FROM artifacts a JOIN artifact_versions av ON av.artifact_id=a.id AND av.project_id=a.project_id "
+             "WHERE a.asset_id=:a AND a.project_id=:p ORDER BY av.created_at DESC, av.id DESC LIMIT 1"),
+        {"a": asset_id, "p": project_id}).scalar()
+    if version is None:
         raise Unprocessable("The asset has no uploaded artifact.")
     # Checked before anything is written, so a refused connection leaves no review behind.
     pinned = selection.pin_for_scan(conn, account_id, model_connection_id)
@@ -166,8 +170,13 @@ def create(conn: Connection, *, account_id: Any, project_id: Any, asset_id: Any,
          "d": hashlib.sha256(limits.model_dump_json().encode()).hexdigest()}).scalar_one()
     conn.execute(text("UPDATE review_runs SET manifest_id=:m WHERE id=:r AND project_id=:p"),
                  {"m": manifest_id, "r": run, "p": project_id})
-    conn.execute(text("INSERT INTO run_scopes(project_id,run_id,asset_id) VALUES (:p,:r,:a)"),
-                 {"p": project_id, "r": run, "a": asset_id})
+    scope = conn.execute(
+        text("INSERT INTO run_scopes(project_id,run_id,asset_id) VALUES (:p,:r,:a) RETURNING id"),
+        {"p": project_id, "r": run, "a": asset_id}).scalar_one()
+    conn.execute(
+        text("INSERT INTO scope_artifacts(project_id,run_id,scope_id,artifact_version_id,role) "
+             "VALUES (:p,:r,:s,:v,'source')"),
+        {"p": project_id, "r": run, "s": scope, "v": version})
     stage_rows.queue(conn, project_id, run)  # every stage is visible as queued from the moment the scan exists
     # The id of the request that created the job, so the worker's log can name it (the default "-" means no request).
     origin = request_id_var.get()
