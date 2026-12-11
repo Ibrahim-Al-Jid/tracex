@@ -51,7 +51,7 @@ from tracex.modules.reviews import stages as stage_rows
 from tracex.seam import SpecialistSeam
 
 log = logging.getLogger(__name__)
-POLICY_VERSION = "foundation-0"
+
 
 class WallClockExceeded(Exception):
     """The review used its whole wall clock (``review_wall_seconds``), so it stops before starting more work.

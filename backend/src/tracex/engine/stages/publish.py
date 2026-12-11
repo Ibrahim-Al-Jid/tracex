@@ -37,7 +37,6 @@ from tracex.modules.reviews.snippets import attach_snippets
 from tracex.modules.risk import overrides as risk_overrides
 from tracex.modules.risk import signals as risk_signals
 
-POLICY_VERSION = "foundation-0"
 REPORT_SCHEMA = projection.REPORT_SCHEMA  # the body itself is built in projection.py; this names it here
 
 #: The two writes only the driver makes, handed in so this module needs no import of the driver it runs under: moving a
