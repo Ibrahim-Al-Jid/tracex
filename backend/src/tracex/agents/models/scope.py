@@ -31,13 +31,12 @@ import hashlib
 import json
 import os
 import stat
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Final
 
-from tracex.core.limits import Limits, repo_root
-from tracex.core.model_contracts import GenerationRequest, Message
+from tracex.core.limits import repo_root
 from tracex.core.snapshot import Snapshot, SnapshotFile
 from tracex.infrastructure.observability.redaction import redact_shapes
 from tracex.modules.code_intelligence.indexer import GENERATED_MARKERS
@@ -108,8 +107,6 @@ GENERATED_OR_VENDORED: Final = "generated_or_vendored"
 FILE_TOO_LARGE: Final = "file_too_large"
 
 #: Message.content allows 2 MiB of characters. The context is refused before the request model would do it.
-MAX_CONTEXT_CHARS: Final = 2_097_152
-
 
 class ScopeViolation(Exception):  # noqa: N818 - a refusal, named for what it is
     """A model request would have gone beyond its scope. ``code`` is the whole message."""
@@ -149,13 +146,6 @@ class ModelFile:
 
     def __repr__(self) -> str:
         return f"ModelFile(path={self.path!r}, size={self.size}, redactions={self.redactions})"
-
-
-def plan_model_files(
-    files: Iterable[SnapshotFile], limits: Limits, *, share_code: bool, requested: Collection[str] | None = None,
-) -> ModelFilePlan:
-    """``plan_files`` with the cap taken from the limits."""
-    return plan_files(files, limits.model_eligible_file_bytes, share_code=share_code, requested=requested)
 
 
 def plan_files(
@@ -270,43 +260,3 @@ def read_model_file(snapshot: Snapshot, plan: ModelFilePlan, path: str) -> Model
         raise ScopeViolation("not_utf8") from exc
     redacted, count = redact_text(text)
     return ModelFile(path=path, digest=entry.digest, size=len(data), text=redacted, redactions=count)
-
-
-def render_files(files: Sequence[ModelFile]) -> str:
-    """The text block for a prompt: each file under its snapshot path, in the order given.
-
-    A file's text is fenced with a marker that does not occur in it, so a file cannot close its own block
-    and pass the rest of its content off as a later file.
-    """
-    parts: list[str] = []
-    for f in files:
-        marker = "-----END-OF-FILE"
-        while marker in f.text:
-            marker += "-"
-        shown = f.path if f.path.isprintable() and "\u2028" not in f.path and "\u2029" not in f.path \
-            else f.path.encode("unicode_escape").decode("ascii")
-        parts.append(f"-----FILE {shown} sha256:{f.digest}\n{f.text}\n{marker}")
-    return "\n".join(parts)
-
-
-def build_scoped_request(
-    *, provider: str, model: str | None, instructions: str, files: Sequence[ModelFile], max_output_tokens: int | None = None,
-    timeout_seconds: float | None = None,
-) -> GenerationRequest:
-    """The only way this module builds a request: a system instruction and the files, nothing else.
-
-    No metadata is attached, so no path or digest rides along outside the rendered text. The total is
-    checked here, so an oversize context is a ``ScopeViolation`` and not a validation error that carries
-    input.
-    """
-    if not instructions.strip():
-        raise ScopeViolation("instructions_missing")
-    body = render_files(files)
-    if not body:
-        raise ScopeViolation("no_files")
-    if len(body) > MAX_CONTEXT_CHARS:
-        raise ScopeViolation("context_too_large")
-    return GenerationRequest(
-        provider=provider, model=model, max_output_tokens=max_output_tokens, timeout_seconds=timeout_seconds,
-        messages=(Message(role="system", content=instructions), Message(role="user", content=body)),
-    )
