@@ -4,7 +4,7 @@
   "cwe": [
     "CWE-829"
   ],
-  "family": "configuration",
+  "category": "configuration",
   "description": "setup.py defines a cmdclass hook, or pyproject.toml declares one, so code of the package's choosing runs at install time.",
   "evidence_predicates": [
     "exact cmdclass hook at a resolvable file and line"

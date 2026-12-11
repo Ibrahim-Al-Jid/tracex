@@ -5,7 +5,7 @@
     "CWE-295",
     "CWE-319"
   ],
-  "family": "configuration",
+  "category": "configuration",
   "description": "A pip configuration file or a requirements option names an http:// package index or trusts a host, so a download can be read or replaced on the network path.",
   "evidence_predicates": [
     "exact setting present at a resolvable file and line in a pip config or a requirements file"

@@ -5,7 +5,7 @@
     "CWE-295",
     "CWE-319"
   ],
-  "family": "configuration",
+  "category": "configuration",
   "description": "An .npmrc in the repository turns TLS certificate checking off (strict-ssl=false) or points the registry at an http:// URL.",
   "evidence_predicates": [
     "exact setting present at a resolvable file and line in .npmrc"

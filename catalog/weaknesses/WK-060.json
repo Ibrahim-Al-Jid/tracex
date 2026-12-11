@@ -4,7 +4,7 @@
   "cwe": [
     "CWE-306"
   ],
-  "family": "configuration",
+  "category": "configuration",
   "description": "A Django REST framework APIView or ViewSet subclass sets authentication_classes to an empty list, so the view runs with no authentication at all and every request is anonymous unless the view checks a permission class itself.",
   "evidence_predicates": [
     "a reviewed rule matched an authentication_classes = [] class attribute in a Python source file",

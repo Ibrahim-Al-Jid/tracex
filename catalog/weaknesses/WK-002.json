@@ -4,7 +4,7 @@
   "cwe": [
     "CWE-1395"
   ],
-  "family": "dependency",
+  "category": "dependency",
   "description": "A resolved package version in a lockfile, or a declared one in a build file that has no lockfile, matches a published advisory in the pinned offline advisory snapshot for its ecosystem.",
   "evidence_predicates": [
     "resolved package name and version read from a committed lockfile",

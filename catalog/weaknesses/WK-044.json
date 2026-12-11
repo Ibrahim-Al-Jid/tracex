@@ -4,7 +4,7 @@
   "cwe": [
     "CWE-79"
   ],
-  "family": "injection",
+  "category": "injection",
   "description": "A route handler builds an HTML response out of request data without encoding it for the context it lands in, so the request decides what the page contains. The predicate proves the value reaches the response construction inside one function.",
   "evidence_predicates": [
     "a Python route handler in the extracted source was read by the request-to-sink flow checks",

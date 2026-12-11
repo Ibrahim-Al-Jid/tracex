@@ -5,7 +5,7 @@
     "CWE-829",
     "CWE-1104"
   ],
-  "family": "configuration",
+  "category": "configuration",
   "description": "Reviewed package.json settings that weaken supply-chain control: install-time lifecycle scripts and unpinned dependency ranges.",
   "evidence_predicates": [
     "exact setting present at a resolvable file and line in package.json"

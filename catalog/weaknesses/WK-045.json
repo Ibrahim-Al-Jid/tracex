@@ -4,7 +4,7 @@
   "cwe": [
     "CWE-22"
   ],
-  "family": "injection",
+  "category": "injection",
   "description": "A route handler extracts the entries an archive supplies without checking that each entry path stays inside the destination, so an entry named with a parent-directory segment can be written outside it. The check reports an extraction whose members come from the archive's own listing, or every member when the call names none, in a handler that carries no containment check.",
   "evidence_predicates": [
     "a Python route handler in the extracted source was read by the request-to-sink flow checks",

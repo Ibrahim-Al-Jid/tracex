@@ -4,7 +4,7 @@
   "cwe": [
     "CWE-522"
   ],
-  "family": "configuration",
+  "category": "configuration",
   "description": "AUTH_PASSWORD_VALIDATORS is an empty list, so Django accepts any password a user chooses and the project's registration and password-change forms enforce nothing.",
   "evidence_predicates": [
     "a reviewed rule matched an AUTH_PASSWORD_VALIDATORS assignment whose value is an empty list",

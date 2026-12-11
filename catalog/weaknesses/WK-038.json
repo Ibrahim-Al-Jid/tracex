@@ -4,7 +4,7 @@
   "cwe": [
     "CWE-798"
   ],
-  "family": "secrets",
+  "category": "secrets",
   "description": "A file in the uploaded source holds a connection URI with a password written into its userinfo: postgres, mysql, mongodb, redis, amqp, mssql or oracle, in a .env file, a YAML or Compose file, a Python settings module or JSON. The finding names the path, the line and the rule, and never the value.",
   "evidence_predicates": [
     "a rule in the pinned gitleaks ruleset matched a file in the extracted source",

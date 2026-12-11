@@ -4,7 +4,7 @@
   "cwe": [
     "CWE-22"
   ],
-  "family": "injection",
+  "category": "injection",
   "description": "A route handler reads a file at a path built from request data - the request's own file name joined onto a directory, taken through realpath, abspath or a Path object - and nothing constrains the result before the read. The check reports the read when its path argument is request data or built only from request data, and no sanitiser or containment check gates it.",
   "evidence_predicates": [
     "a Python route handler in the extracted source was read by the file-read checks",

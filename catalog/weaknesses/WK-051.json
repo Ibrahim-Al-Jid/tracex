@@ -4,7 +4,7 @@
   "cwe": [
     "CWE-863"
   ],
-  "family": "access-control",
+  "category": "access-control",
   "description": "A route handler decides whether a privileged action may run from a role, permission or privilege value the request supplied, so the caller chooses the outcome. The check reports the comparison when a request-derived value is compared in a test that speaks of a role or a permission and the branch it opens performs a state-changing or privileged call.",
   "evidence_predicates": [
     "a Python route handler in the extracted source was read by the authorization checks",

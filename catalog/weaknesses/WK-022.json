@@ -4,7 +4,7 @@
   "cwe": [
     "CWE-1104"
   ],
-  "family": "configuration",
+  "category": "configuration",
   "description": "A requirement declares no version at all, so what is installed is whatever the index serves that day.",
   "evidence_predicates": [
     "exact requirement at a resolvable file and line with no version specifier"
