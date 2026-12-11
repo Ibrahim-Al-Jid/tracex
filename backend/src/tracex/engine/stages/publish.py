@@ -39,9 +39,6 @@ from tracex.modules.risk import signals as risk_signals
 
 POLICY_VERSION = "foundation-0"
 REPORT_SCHEMA = projection.REPORT_SCHEMA  # the body itself is built in projection.py; this names it here
-#: The stored row's numeric form of REPORT_SCHEMA. It moves with the string: the reports table says 2 when the body says
-#: report-2, so a reader can tell a body written before the names were recorded from one written after.
-REPORT_SCHEMA_VERSION = 3
 
 #: The two writes only the driver makes, handed in so this module needs no import of the driver it runs under: moving a
 #: stage row, and ending the run's own row.
@@ -406,7 +403,7 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
         # generated, and its number among that project's reports for that day. The project row is locked first so two
         # publishes for one project serialise instead of reading the same highest number; the unique index on
         # (project_id, report_date, ordinal) is the backstop. A publish that fails rolls back, so it consumes no number.
-        report.store(c, project_id=p, run_id=r, schema_version=REPORT_SCHEMA_VERSION, digest=digest, body=body,
+        report.store(c, project_id=p, run_id=r, schema_version=projection.schema_number(), digest=digest, body=body,
                      report_date=now.date())
         # manifest_id is left as it is: it is the record of the pinned limits and versions this run used.
         set_run(c, job, "partial" if partial else "completed", now, terminal=True)

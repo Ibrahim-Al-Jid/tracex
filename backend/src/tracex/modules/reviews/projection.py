@@ -23,6 +23,20 @@ from typing import Any
 REPORT_SCHEMA = "report-3"
 
 
+def schema_number(schema: str | None = None) -> int:
+    """The number the stored row carries for a schema string, so the two cannot drift.
+
+    The body names its schema as ``report-3`` and the ``reports`` row stores 3; the row's value is derived here rather
+    than written a second time in the publish step, because a row that disagrees with its own body is exactly what a
+    reader would use to decide the body is not the one that was published.
+    """
+    schema = REPORT_SCHEMA if schema is None else schema
+    try:
+        return int(schema.rsplit("-", 1)[1])
+    except (IndexError, ValueError) as exc:
+        raise ValueError(f"report schema {schema!r} carries no version number") from exc
+
+
 @dataclass(frozen=True)
 class ReportInputs:
     """Everything the stored body is built from, as values, so the projection cannot read anything else.
