@@ -17,12 +17,16 @@ from fastapi import Depends, FastAPI, Query, Response
 from pydantic import BaseModel, Field, SecretStr
 from sqlalchemy import Connection, text
 
-from tracex.agents.models.contracts import VerificationResult, verification_message
-from tracex.agents.models.gateway import ModelConnection, ModelGateway
+from tracex.agents.models.gateway import ModelGateway
 from tracex.api import idempotency
 from tracex.api.deps import Deps
 from tracex.core.errors import Unprocessable
 from tracex.core.ids import parse_id
+from tracex.core.model_connections import (
+    ModelConnection,
+    VerificationResult,
+    verification_message,
+)
 from tracex.core.pagination import decode_cursor, page_size, paginate, ts_key
 from tracex.infrastructure.secrets.store import SecretStore
 from tracex.modules.model_connections import service

@@ -4,15 +4,14 @@ from __future__ import annotations
 
 import asyncio
 from datetime import timedelta
-from typing import Any
+from typing import Any, Protocol
 from uuid import UUID, uuid4
 
 from sqlalchemy import Connection, Engine, Row, func, select, update
 
-from tracex.agents.models.contracts import VerificationResult
-from tracex.agents.models.gateway import ModelConnection, ModelGateway
 from tracex.core.errors import Conflict, NotFound
 from tracex.core.ids import parse_id
+from tracex.core.model_connections import ModelConnection, VerificationResult
 from tracex.infrastructure.database.schema import model_connection_verification_history as history
 from tracex.infrastructure.database.schema import model_connections as connections
 from tracex.security import audit
@@ -43,8 +42,20 @@ def is_current_ready(engine: Engine, connection: ModelConnection) -> bool:
         return conn.scalar(query) is not None
 
 
+class Verifier(Protocol):
+    """What this module needs from the model layer: one call, and the vocabulary it answers in.
+
+    Stated here rather than imported, so the module that owns the connection rows never imports the layer that talks
+    to providers. ``ModelGateway`` satisfies it without knowing this exists.
+    """
+
+    verification_timeout: float
+
+    async def verify(self, connection: ModelConnection) -> VerificationResult: ...
+
+
 class ConnectionVerificationService:
-    def __init__(self, engine: Engine, gateway: ModelGateway) -> None:
+    def __init__(self, engine: Engine, gateway: Verifier) -> None:
         self.engine = engine
         self.gateway = gateway
 

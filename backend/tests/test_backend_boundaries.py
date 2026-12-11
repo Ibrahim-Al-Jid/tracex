@@ -17,7 +17,8 @@ The layers, bottom to top, and the sentence each rule keeps true:
   is inside this layer by code rather than by folder, because the risk policy is the deterministic side's own arithmetic
   that happens to be filed under a feature package.
 * `modules` may use `core`, `seam`, `deterministic`, `security` and `infrastructure`. A feature may not import the agent
-  side (the model layer is reached through the seam) and may not import the engine (the driver drives features).
+  side (the model layer is reached through the seam) and may not import the engine (the driver drives features). This
+  rule holds with no exception.
 * `agents` may use `core`, `seam`, `deterministic`, `security` and `infrastructure`, and may not import the engine or a
   feature module. The agents return typed answers; the engine decides what is persisted.
 * `engine` may use every layer below it, and `agents` only through the seam. The edges it makes into the agent side
@@ -29,9 +30,10 @@ Count A is zero for `core`, `seam`, `security` and `infrastructure`: those rules
 rules have exceptions, and each one is a line in `COUNT_B` naming the importer, the imported module, why it is there and
 what removes it. `COUNT_B` is pinned by size per rule, so it may shrink and may not grow; a test fails if an entry names
 an edge that no longer exists, and another fails if the graph holds an edge no entry names. The numbers in it are the
-AST walk's, measured on this tree, not estimates: 16 pairs across 4 files for the engine's reach into the agents, 5 for
+AST walk's, measured on this tree, not estimates: 16 pairs across 4 files for the engine's reach into the agents, 0 for
 the features' reach into the agents, 5 for the agents' reach into the features, 3 for the deterministic side's reach
-into the features.
+into the features. The features' rule was five exceptions until the connection shapes moved to core; it holds with no
+exception now, and `test_no_feature_module_reaches_into_the_model_layer` keeps it that way.
 
 Nothing here reads the tree through git or a package index: the graph is the AST of `backend/src/tracex`, so it covers a
 module nobody has imported yet, which is exactly the module that would otherwise drift.
@@ -124,17 +126,6 @@ COUNT_B: dict[tuple[str, str, str], tuple[str, str]] = {
         ("the engine restores the budget it stored", "the budget behind the seam"),
     ("engine->agents", "tracex.engine.state", "tracex.agents.runtime"):
         ("the engine reads the agent run's outcome type", "the seam's own contract types"),
-    # The features' reach into the agent side: the connection routes and their services ask the model layer directly.
-    ("modules->agents", "tracex.modules.model_connections.selection", "tracex.agents.models.selector"):
-        ("connection selection picks a profile with the model layer's selector", "a selector type in the seam"),
-    ("modules->agents", "tracex.modules.model_connections.selection", "tracex.agents.models.gateway"):
-        ("connection selection builds the gateway", "a gateway factory in bootstrap"),
-    ("modules->agents", "tracex.modules.model_connections.usage", "tracex.agents.models.gateway"):
-        ("the usage writer names the gateway's record type", "the usage record in core"),
-    ("modules->agents", "tracex.modules.model_connections.verification", "tracex.agents.models.contracts"):
-        ("the verification service builds the model layer's result type", "the result type in core"),
-    ("modules->agents", "tracex.modules.model_connections.verification", "tracex.agents.models.gateway"):
-        ("the verification service asks the gateway to verify", "a gateway factory in bootstrap"),
     # The agents' reach into the features: the snapshot and index the agents read are built by feature packages.
     ("agents->modules", "tracex.agents.context", "tracex.modules.ingestion.snapshot"):
         ("the context builder reads the snapshot", "a snapshot type in core"),
@@ -160,7 +151,7 @@ COUNT_B: dict[tuple[str, str, str], tuple[str, str]] = {
 #: model types moved was 18; the ten names in `tracex.core.model_contracts` took two of those pairs with them, because
 #: `engine/state.py` and `engine/stages/specialist.py` read `StaticFallback` from the agent side and read it from core
 #: now. A number the instrument reproduces beats a number the plan wrote, so the pin follows the walk.
-COUNT_B_SIZE = {"engine->agents": 16, "modules->agents": 5, "agents->modules": 5, "deterministic->modules": 2}
+COUNT_B_SIZE = {"engine->agents": 16, "modules->agents": 0, "agents->modules": 5, "deterministic->modules": 2}
 
 #: A resolver that silently stops resolving would make every rule pass, so the graph is checked for size as well.
 MINIMUM_MODULES = 150
@@ -270,6 +261,18 @@ def test_no_count_b_entry_is_stale() -> None:
     stale = sorted(set(COUNT_B) - VIOLATIONS)
     assert not stale, "COUNT_B entries whose edge no longer exists, delete them:\n" + "\n".join(
         f"  {rule}: {src} -> {dst}" for rule, src, dst in stale)
+
+
+def test_no_feature_module_reaches_into_the_model_layer() -> None:
+    """A feature package imports no agent module, with no exceptions left: a COUNT_B edit cannot satisfy this one.
+
+    The five exceptions this rule used to carry were the model connection shapes - the connection, the usage record and
+    the verification result - read by the module that stores them and by the routes that show them. They are in
+    `tracex.core.model_connections` now, which is a leaf, so both sides reach them without reaching each other.
+    """
+    broke = sorted(edge for edge in VIOLATIONS if edge[0] == "modules->agents")
+    assert not broke, "a feature module imports the model layer:\n" + "\n".join(
+        f"  {src} -> {dst}" for _rule, src, dst in broke)
 
 
 def test_count_b_is_pinned_by_size_and_cannot_grow() -> None:

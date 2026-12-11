@@ -7,7 +7,7 @@ import logging
 import pytest
 
 from tracex.agents.models.catalogue import priced
-from tracex.agents.models.selector import ModelProfile
+from tracex.core.model_contracts import ModelProfile
 
 BASE = ModelProfile(max_output_tokens=1000, timeout_seconds=30, allow_temperature=False)
 LOGGER = "tracex.agents.models.catalogue"

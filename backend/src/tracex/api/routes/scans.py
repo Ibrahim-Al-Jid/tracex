@@ -14,10 +14,11 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import Connection
 
-from tracex.agents.models.gateway import ModelConnection, ModelGateway
+from tracex.agents.models.gateway import ModelGateway
 from tracex.api import idempotency
 from tracex.api.deps import Deps
 from tracex.core.errors import Unprocessable
+from tracex.core.model_connections import ModelConnection
 from tracex.core.pagination import page_size
 from tracex.modules.assets import service as assets
 from tracex.modules.model_connections.verification import owned_connection

@@ -37,12 +37,7 @@ from uuid import uuid4
 
 import pytest
 
-from tracex.agents.models.gateway import (
-    ModelConnection,
-    ModelGateway,
-    ModelUsageRecord,
-    create_gateway,
-)
+from tracex.agents.models.gateway import ModelGateway, create_gateway
 from tracex.agents.models.providers import (
     AnthropicProvider,
     GeminiProvider,
@@ -51,6 +46,7 @@ from tracex.agents.models.providers import (
 )
 from tracex.agents.models.selector import ModelSelector, ProviderProfile
 from tracex.core.limits import load_limits
+from tracex.core.model_connections import ModelConnection, ModelUsageRecord
 from tracex.core.model_contracts import GATEWAY_ERROR_MESSAGES, OUTAGE_CODES, GenerationRequest, GenerationResponse
 
 KEY_ENV = {
