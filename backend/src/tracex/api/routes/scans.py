@@ -110,6 +110,7 @@ class StatusOut(BaseModel):
     activity: list[ActivityOut]  # persisted model-unit activity of the run (D6, TRX-05); empty before specialist units exist
     coverage: CoverageOut | None  # null until a report is published
     report_available: bool
+    snapshot_digest: str | None  # the snapshot the run published against; null until it publishes
 
 
 class ScanCreatedOut(BaseModel):
@@ -190,7 +191,7 @@ def register(app: FastAPI, d: Deps, gateway: ModelGateway) -> None:
             agents=[AgentOut(**agent) for agent in s.agents],
             activity=[ActivityOut(**item) for item in s.activity],
             coverage=CoverageOut.model_validate(s.coverage) if s.coverage is not None else None,
-            report_available=s.report_available)
+            report_available=s.report_available, snapshot_digest=s.snapshot_digest)
 
     @app.get("/v1/projects/{project_id}/scans/{scan_id}/evidence/{evidence_id}", response_model=EvidenceOut)
     def get_evidence(project_id: str, scan_id: str, evidence_id: str, p: Principal = Depends(principal_dep),

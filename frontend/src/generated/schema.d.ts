@@ -1603,6 +1603,8 @@ export interface components {
             report_available: boolean;
             /** Scan Id */
             scan_id: string;
+            /** Snapshot Digest */
+            snapshot_digest: string | null;
             /** Stages */
             stages: components["schemas"]["StageOut"][];
             /** Started At */

@@ -66,6 +66,9 @@ class ScanStatus:
     activity: list[dict[str, Any]]
     coverage: dict[str, Any] | None
     report_available: bool
+    #: The snapshot the run published against, once it has published: the digest the report names, available without
+    #: reading the report body. Null while the review is still running.
+    snapshot_digest: str | None
 
 
 @dataclass(frozen=True)
@@ -220,9 +223,14 @@ def status(conn: Connection, *, project_id: Any, scan: Scan, audit_denied: Any, 
     for row in agent_rows:
         by_unit.setdefault(row.unit_id, []).append(row)
     activity = [pub.unit_view(unit, rows) for unit, rows in sorted(by_unit.items())]
+    snapshot_digest = conn.execute(
+        text("SELECT ss.normalized_digest FROM run_scopes s JOIN source_snapshots ss "
+             "ON ss.id=s.snapshot_id AND ss.project_id=s.project_id WHERE s.project_id=:p AND s.run_id=:r"),
+        {"p": project_id, "r": scan.run_id}).scalar()
     return ScanStatus(scan=scan, message=pub.run_message(scan.state), partial=scan.state == "partial",
                       failure=pub.failure_view(views) if scan.state == "failed" else None, stages=views,
-                      agents=agents, activity=activity, coverage=coverage, report_available=report_available)
+                      agents=agents, activity=activity, coverage=coverage, report_available=report_available,
+                      snapshot_digest=snapshot_digest)
 
 
 def find_evidence(conn: Connection, *, project_id: Any, scan: Scan, evidence_id: str) -> Evidence:

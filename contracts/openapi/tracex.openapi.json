@@ -2135,6 +2135,17 @@
             "title": "Scan Id",
             "type": "string"
           },
+          "snapshot_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Digest"
+          },
           "stages": {
             "items": {
               "$ref": "#/components/schemas/StageOut"
@@ -2170,7 +2181,8 @@
           "agents",
           "activity",
           "coverage",
-          "report_available"
+          "report_available",
+          "snapshot_digest"
         ],
         "title": "StatusOut",
         "type": "object"
