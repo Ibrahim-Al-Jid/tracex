@@ -28,6 +28,7 @@ from tracex.infrastructure.observability.logging import request_id_var
 from tracex.modules.model_connections import selection
 from tracex.modules.reviews import stages as stage_rows
 from tracex.modules.reviews import status as pub
+from tracex.modules.reviews.coverage import coverage_from_rows
 from tracex.modules.reviews.report import ReportIntegrity, load_report
 from tracex.security import audit
 
@@ -193,21 +194,26 @@ def create(conn: Connection, *, account_id: Any, project_id: Any, asset_id: Any,
 def status(conn: Connection, *, project_id: Any, scan: Scan, audit_denied: Any, actor_id: Any) -> ScanStatus:
     """The public activity projection: fixed vocabulary, allowlisted messages, no internal identifiers or raw output."""
     views = [pub.stage_view(r) for r in stage_rows.rows(conn, project_id, scan.run_id)]
-    # Coverage comes from the same digest-checked body the report and export routes serve, never from live tables,
-    # so status can never show numbers no other route would serve. load_report records the integrity denial.
-    coverage = None
     # report_available means "a report exists", not "a report could be served here". A row that is stored out of
     # line or fails its digest is still present, and answering false would tell a client the scan produced no
     # report while /report answers report_integrity for the same run: two different answers to the same question.
     report_available = conn.execute(text("SELECT 1 FROM reports WHERE run_id=:r AND project_id=:p"),
                                     {"r": scan.run_id, "p": project_id}).first() is not None
-    try:
-        body, _digest = load_report(conn, project_id, scan.run_id, scan.state, audit_denied=audit_denied,
-                                    actor_id=actor_id, target=str(scan.review_id))
-    except (Conflict, ReportIntegrity):
-        pass
-    else:
-        coverage = json.loads(body).get("coverage")
+    # Coverage is one indexed read of the rows the run wrote, not a parse of the whole report body on every poll. A
+    # report published before those rows were written has only its body, so the body is read then; a run whose body
+    # carries no coverage either answers null, which is the client's "coverage unknown" rather than a silent zero.
+    coverage_rows_ = conn.execute(
+        text("SELECT check_id, target, state, reason, eligible_count, reviewed_count, config_path FROM coverage_records "
+             "WHERE project_id=:p AND run_id=:r"), {"p": project_id, "r": scan.run_id}).all()
+    coverage = coverage_from_rows(coverage_rows_) if coverage_rows_ else None
+    if coverage is None:
+        try:
+            body, _digest = load_report(conn, project_id, scan.run_id, scan.state, audit_denied=audit_denied,
+                                        actor_id=actor_id, target=str(scan.review_id))
+        except (Conflict, ReportIntegrity):
+            pass
+        else:
+            coverage = json.loads(body).get("coverage")
     agents = [pub.agent_view(r) for r in conn.execute(
         text("SELECT agent_id,state,reason,started_at,ended_at,usage FROM ("
              "SELECT DISTINCT ON (unit_id) agent_id,state,reason,started_at,ended_at,usage,created_at FROM agent_runs "

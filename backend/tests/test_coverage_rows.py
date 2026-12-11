@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
-from tracex.modules.reviews.coverage import CoverageRecord, coverage_rows
+from tracex.modules.reviews.coverage import CoverageRecord, coverage_from_rows, coverage_rows
 
 
 class _File(NamedTuple):
@@ -99,3 +99,43 @@ def test_a_check_that_does_not_apply_is_not_executed_because_its_tool_read_the_f
                          {"osv-scanner": ["requirements.lock", "poetry.lock"]}, TOOLS)
     assert [(row["target"], row["state"], row["reason"]) for row in rows] == [
         (".", "not_applicable", "no dependency manager declared")]
+
+
+class _Row(NamedTuple):
+    check_id: str
+    target: str
+    state: str
+    reason: str | None
+    eligible_count: int
+    reviewed_count: int
+    config_path: str | None = None
+
+
+def test_a_whole_row_folds_back_to_the_record_it_came_from() -> None:
+    rows = [_Row("CAP-WK-001-express-session", ".", "executed", None, 4, 4)]
+    folded = coverage_from_rows(rows)
+    assert folded["records"] == [{"check_id": "CAP-WK-001-express-session", "state": "executed", "reason": None,
+                                  "eligible_count": 4, "reviewed_count": 4}]
+    assert folded["counts"] == {"executed": 1}
+
+
+def test_a_check_split_across_targets_folds_to_one_skipped_record() -> None:
+    """A lockfile reader that read two of three writes three rows; the check it came from is skipped, with its counts."""
+    rows = [_Row("CAP-WK-002-pypi-lockfile", "requirements.lock", "executed", None, 1, 1),
+            _Row("CAP-WK-002-pypi-lockfile", "poetry.lock", "executed", None, 1, 1),
+            _Row("CAP-WK-002-pypi-lockfile", "Pipfile.lock", "skipped", "osv-scanner did not read Pipfile.lock", 1, 0)]
+    record = coverage_from_rows(rows)["records"][0]
+    assert (record["state"], record["eligible_count"], record["reviewed_count"]) == ("skipped", 3, 2)
+    assert record["reason"] == "osv-scanner did not read Pipfile.lock"
+
+
+def test_the_counts_are_the_records_and_not_the_rows() -> None:
+    rows = [_Row("CAP-A", ".", "executed", None, 1, 1), _Row("CAP-B", ".", "not_applicable", "no files", 0, 0),
+            _Row("agent:AGT-001", ".", "executed", None, 2, 2)]
+    folded = coverage_from_rows(rows)
+    assert folded["counts"] == {"executed": 2, "not_applicable": 1}
+    assert [record["check_id"] for record in folded["records"]] == ["CAP-A", "CAP-B", "agent:AGT-001"]
+
+
+def test_no_rows_is_no_answer() -> None:
+    assert coverage_from_rows([]) == {"counts": {}, "records": []}
