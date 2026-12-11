@@ -33,7 +33,6 @@ from tracex.core.limits import Limits
 from tracex.core.stop import StopSignal
 from tracex.deterministic.adjudicate import validation
 from tracex.deterministic.catalog import Registry
-from tracex.deterministic.plan import ScanPlan
 from tracex.engine.stages.specialist import (
     R_CANCELLED,
     R_PARTIAL_REVIEW,
@@ -45,7 +44,6 @@ from tracex.engine.stages.specialist import (
     _watched_run,
     clamped_share,
     per_call,
-    run_specialists,
 )
 from tracex.engine.state import commit_outcome, load_committed, record_agent_run, record_skip
 from tracex.infrastructure.jobs import leases
@@ -114,18 +112,6 @@ def validate(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam | None
              for cl in clusters}
     return Analysis(clusters, final, first, agents, {k: v for k, v in notes.items() if v}, spec.stage_state,
                     spec.stage_reason, limitations, partial, cancelled)
-
-def analyse(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam | None, budget: ReviewBudget | None, limits: Limits,
-            *, reg: Registry, plan: ScanPlan, snap_root: Path, files: Mapping[str, SnapshotFile], index: CodeIndex | None,
-            known_obs: Sequence[dict[str, Any]], now: datetime, stop: StopSignal | None,
-            eligible_paths: frozenset[str], profiles: Mapping[str, AgentProfile] | None = None) -> Analysis:
-    """Both stages in one call, for callers that do not need a stage row between them."""
-    spec = run_specialists(engine, job, seam, budget, limits, reg=reg, plan=plan, snap_root=snap_root, files=files,
-                           index=index, known_obs=known_obs, now=now, stop=stop, profiles=profiles)
-    if spec.cancelled:
-        return Analysis([], {}, {}, spec.agents, {}, "completed", None, spec.limitations, spec.partial, cancelled=True)
-    return validate(engine, job, seam, budget, limits, spec, reg=reg, snap_root=snap_root, files=files, index=index,
-                    known_obs=known_obs, now=now, stop=stop, eligible_paths=eligible_paths, profiles=profiles)
 
 def _reviewer_coverage(eligible: int, reviewed: int, reasons: list[str]) -> tuple[str, str | None]:
     """The reviewer's coverage state and reason from what it actually reviewed (M5)."""
