@@ -18,7 +18,6 @@ from tracex.security.rate_limit import client_key
 from tracex.security.session_policy import COOKIE_NAME, csrf_for, origin_ok
 
 log = logging.getLogger("tracex.api")
-SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 BAD_CREDENTIALS = "Username, email or password is incorrect, or the account is temporarily locked."
 
 

@@ -19,7 +19,6 @@ from tracex.modules.projects import service
 from tracex.security.authorization import Principal
 
 log = logging.getLogger("tracex.api")
-SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 
 class ProjectIn(BaseModel):

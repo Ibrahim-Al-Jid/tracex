@@ -25,10 +25,9 @@ from tracex.modules.identity import sessions
 from tracex.modules.model_connections import service as model_connections
 from tracex.security import audit
 from tracex.security.authorization import Principal, require_project
+from tracex.security.authz_matrix import SAFE_METHODS
 from tracex.security.rate_limit import Limiter
 from tracex.security.session_policy import COOKIE_NAME, CSRF_HEADER, csrf_ok, origin_ok
-
-SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 
 @dataclass(frozen=True)
