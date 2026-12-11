@@ -92,9 +92,10 @@ def _plain_world(fresh_db_url, tmp_path):
     with eng.begin() as c:
         art = c.execute(text("INSERT INTO artifacts(project_id,asset_id,kind,label) VALUES (:p,:a,'zip','x') RETURNING id"),
                         {"p": w["project_id"], "a": w["asset_id"]}).scalar_one()
-        c.execute(text("INSERT INTO artifact_versions(project_id,artifact_id,object_key,object_version,digest,size_bytes) "
-                       "VALUES (:p,:a,:k,:v,:d,:s)"),
-                  {"p": w["project_id"], "a": art, "k": key, "v": so.version, "d": so.digest, "s": so.size})
+        version = c.execute(text("INSERT INTO artifact_versions(project_id,artifact_id,object_key,object_version,digest,size_bytes) "
+                                 "VALUES (:p,:a,:k,:v,:d,:s) RETURNING id"),
+                            {"p": w["project_id"], "a": art, "k": key, "v": so.version, "d": so.digest, "s": so.size}).scalar_one()
+        pin_scope(c, project_id=w["project_id"], run_id=w["run_id"], artifact_version_id=version)
         job = leases.claim_next(c, "w1", NOW, 60)
     return eng, w, store, job
 
