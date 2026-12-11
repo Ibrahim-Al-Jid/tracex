@@ -197,8 +197,10 @@ jobs:
       # a missing credential (live provider, GitHub App and AWS tests) are expected and only counted.
       - name: Run this shard
         env:
-          # One data file per shard, named by the matrix, so the four combine into one measurement afterwards.
-          COVERAGE_FILE: /tmp/coverage-data/.coverage.${{ matrix.shard }}
+          # One data file per shard, named by the matrix, so the four combine into one measurement afterwards. The name
+          # has no leading dot on purpose: an artifact uploader skips hidden files by default, and a coverage file that
+          # silently never reaches the job that reads it fails as "nothing to combine" rather than as a missing file.
+          COVERAGE_FILE: /tmp/coverage-data/coverage.${{ matrix.shard }}
         run: |
           set -o pipefail
           mkdir -p /tmp/coverage-data
@@ -217,10 +219,7 @@ jobs:
             /tmp/shard-ids.txt
             /tmp/collected-ids.txt
             /tmp/skipped.txt
-            /tmp/coverage-data/.coverage.*
-          # The coverage data file is named `.coverage.<shard>`, and the uploader skips dot-files by default: without
-          # this the artifact carried three files and no coverage, and the patch-coverage job found nothing to combine.
-          include-hidden-files: true
+            /tmp/coverage-data/coverage.*
           retention-days: 3
           if-no-files-found: error
   # A whole-repo percentage is a number a change can improve by deleting a test somewhere else, and it says nothing
@@ -243,10 +242,11 @@ jobs:
         run: |
           set -e
           mkdir -p /tmp/coverage-data
-          find /tmp/ids -name '.coverage.*' -exec cp {} /tmp/coverage-data/ \;
-          test -n "$(ls -A /tmp/coverage-data)"
+          find /tmp/ids -name 'coverage.*' -exec cp {} /tmp/coverage-data/ \;
+          # Four shards, four files: a count is the difference between measuring what ran and measuring what arrived.
+          test "$(ls /tmp/coverage-data | wc -l)" = 4
           cd backend
-          COVERAGE_FILE=/tmp/coverage-data/.coverage python -m coverage combine
+          COVERAGE_FILE=/tmp/coverage-data/.coverage python -m coverage combine /tmp/coverage-data/coverage.*
           COVERAGE_FILE=/tmp/coverage-data/.coverage python -m coverage json -o /tmp/coverage.json
           echo "measured files: $(python -c "import json;print(len(json.load(open('/tmp/coverage.json'))['files']))")"
       - name: Measure the lines this change adds
