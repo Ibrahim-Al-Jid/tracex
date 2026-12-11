@@ -14,7 +14,7 @@ import pytest
 from alembic import command
 from sqlalchemy import create_engine, text
 from tests.conftest import alembic_config, run_attempt
-from tests.helpers import make_world
+from tests.helpers import make_world, pin_scope
 from tests.test_pipeline_e2e import NOW, TOOL_ROOT
 from tests.tool_requirements import tool_reason
 
@@ -56,9 +56,10 @@ def _run_zip(fresh_db_url, tmp_path, files: dict[str, str]):  # type: ignore[no-
     with eng.begin() as c:
         art = c.execute(text("INSERT INTO artifacts(project_id,asset_id,kind,label) VALUES (:p,:a,'zip','x') RETURNING id"),
                         {"p": w["project_id"], "a": w["asset_id"]}).scalar_one()
-        c.execute(text("INSERT INTO artifact_versions(project_id,artifact_id,object_key,object_version,digest,size_bytes) "
-                       "VALUES (:p,:a,:k,:v,:d,:s)"),
-                  {"p": w["project_id"], "a": art, "k": key, "v": so.version, "d": so.digest, "s": so.size})
+        version = c.execute(text("INSERT INTO artifact_versions(project_id,artifact_id,object_key,object_version,digest,size_bytes) "
+                                 "VALUES (:p,:a,:k,:v,:d,:s) RETURNING id"),
+                            {"p": w["project_id"], "a": art, "k": key, "v": so.version, "d": so.digest, "s": so.size}).scalar_one()
+        pin_scope(c, project_id=w["project_id"], run_id=w["run_id"], artifact_version_id=version)
         job = leases.claim_next(c, "w1", NOW, 60)
     state = process_job(run_attempt(eng, job, store))
     with eng.connect() as c:
