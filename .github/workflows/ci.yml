@@ -44,7 +44,7 @@ jobs:
                                    capture_output=True, text=True, check=True).stdout
               files = [f for f in out.splitlines() if f]
           else:
-              files = None  # a push to main: the images and the secret scan, nothing else (see below)
+              files = None  # a push to main: no diff to read, so every area runs (see below)
 
           BACKEND = ("backend/", "catalog/", "contracts/", "sandbox/", "scripts/", "loadtest/")
           FRONTEND = ("frontend/",)
@@ -71,15 +71,11 @@ jobs:
               return "everything"
 
           if files is None:
-              # A push to main has already been through the whole pipeline on its pull request, and main must be green
-              # after every merge. What a merge cannot have proven is the stack the images build into, so that is what
-              # runs here, with the secret scan: the two things a commit landing on main can still break.
-              # `web-e2e-real` also runs on a push, on its own condition rather than through these areas, because it is
-              # the only job that proves upload to report against a real API and worker, and a merge that broke it stayed
-              # invisible on main until some later pull request happened to touch the frontend
-              # (docs/records/ci-failures/2026-12-09-web-e2e-real-upload-wait.md). The repository is public, so the
-              # hosted minutes it costs are free.
-              backend, frontend, infra, npm = False, False, True, False
+              # A push to main has no pull request to have run the pipeline: a merge commit is not the head that was
+              # tested, and a direct push was never tested at all. So main runs the backend and the frontend jobs itself,
+              # and `ci-required` gates main on them. The image build stays here too, because the stack the images build
+              # into is the one thing a pull request cannot prove, and the secret scan runs on every event.
+              backend, frontend, infra, npm = True, True, True, False
           else:
               kinds = {area(f) for f in files}
               backend = "everything" in kinds or "backend" in kinds or "infra" in kinds
