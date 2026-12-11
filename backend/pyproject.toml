@@ -42,12 +42,28 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# One configuration for the suite, and this is it. The repository root used to carry a second pytest.ini declaring the
+# markers and nothing else; because pytest reads the first configuration file it finds above the arguments, running the
+# suite from the root silently dropped the timeout and the warnings filter, and running it from backend/ did not.
+addopts = "--strict-markers"
 timeout = 120
 markers = [
   "isolation: needs bubblewrap on the host (analyzer isolation spike)",
   "semgrep: needs the pinned Semgrep tool installed",
 ]
-filterwarnings = ["error::DeprecationWarning:tracex.*"]
+# A warning is a failure. The two entries below are the whole of what is not: each names one message, and each says who
+# owns it.
+filterwarnings = [
+  "error",
+  # pgserver reads a runtime directory from platformdirs when it is imported, and a host without XDG_RUNTIME_DIR gets
+  # this from the dependency itself. Nothing here can set that variable, and the fallback it warns about is the one the
+  # embedded server works on.
+  "ignore:XDG_RUNTIME_DIR is not set:platformdirs.api.RuntimeDirWarning",
+  # The suite builds an engine per test module, and a test that drops the reference has it collected with its pooled
+  # connections still open, which psycopg reports from __del__. Shown, not fatal: the leak is the suite's to pay down
+  # module by module, and it stays visible in the warnings summary until it is.
+  "default:.*was deleted while still open:ResourceWarning",
+]
 
 [tool.ruff]
 line-length = 140
