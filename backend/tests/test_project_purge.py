@@ -248,8 +248,15 @@ def test_immutable_rows_can_only_be_deleted_by_the_purge(env) -> None:
     pid, _ = project_with_upload(client, headers, "immutable")
     with pytest.raises(DBAPIError), eng.begin() as c:
         c.execute(text("DELETE FROM artifact_versions WHERE project_id=:p"), {"p": pid})
+    # The hatch lifts the immutability trigger, not referential integrity: the run's pin names the version it analysed,
+    # so the version is still refused while the pin is there. The purge removes the pin first, which is the order this
+    # test now follows.
+    with pytest.raises(DBAPIError), eng.begin() as c:
+        c.execute(text("SELECT set_config('tracex.purge_project', :v, true)"), {"v": pid})
+        c.execute(text("DELETE FROM artifact_versions WHERE project_id=:p"), {"p": pid})
     with eng.begin() as c:
         c.execute(text("SELECT set_config('tracex.purge_project', :v, true)"), {"v": pid})
+        c.execute(text("DELETE FROM scope_artifacts WHERE project_id=:p"), {"p": pid})
         assert c.execute(text("DELETE FROM artifact_versions WHERE project_id=:p"), {"p": pid}).rowcount == 1
     # The escape hatch is scoped to one project: another project's rows stay immutable.
     assert client.delete(f"/v1/projects/{pid}", headers=headers).status_code == 202
