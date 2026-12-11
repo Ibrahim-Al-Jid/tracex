@@ -67,14 +67,19 @@ def register(app: FastAPI, d: Deps, gateway: ModelGateway) -> None:
         return _account(conn, p)
 
     @app.put("/v1/account/default-model", response_model=AccountOut)
-    def set_default_model(body: DefaultModelIn, p: Principal = Depends(principal_dep),
-                          conn: Connection = Depends(conn_dep, scope="function")) -> Any:
+    async def set_default_model(body: DefaultModelIn, p: Principal = Depends(principal_dep),
+                                conn: Connection = Depends(conn_dep, scope="function")) -> Any:
         preference = body.preference
         if preference is not None:
-            row = owned_connection(conn, p.account_id, preference.connection_id)
+            row = await asyncio.to_thread(lambda: owned_connection(conn, p.account_id, preference.connection_id))
             connection = ModelConnection(row.provider, row.secret_ref, row.status, id=row.id, account_id=p.account_id)
-            if preference.model_id not in asyncio.run(gateway.catalogue(connection)):
+            if preference.model_id not in await gateway.catalogue(connection):
                 raise Unprocessable("This model is no longer available for the connection.")
-        conn.execute(text("UPDATE accounts SET default_model=CAST(:pref AS jsonb) WHERE id=:a"),
-                     {"a": p.account_id, "pref": json.dumps(preference.model_dump()) if preference is not None else None})
-        return _account(conn, p)
+
+        def write() -> Any:
+            conn.execute(text("UPDATE accounts SET default_model=CAST(:pref AS jsonb) WHERE id=:a"),
+                         {"a": p.account_id,
+                          "pref": json.dumps(preference.model_dump()) if preference is not None else None})
+            return _account(conn, p)
+
+        return await asyncio.to_thread(write)
