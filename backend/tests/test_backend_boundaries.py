@@ -398,3 +398,29 @@ def test_the_tree_defines_the_plain_sha256_helper_once() -> None:
     assert helpers == {"tracex.infrastructure.storage.checksums"}, (
         f"plain sha256 helpers are defined in {sorted(helpers)}; there is one, in "
         "tracex.infrastructure.storage.checksums, and every caller imports it")
+
+
+# --- the connection rule: one engine factory, so every pooled connection carries the bounds -------------------------
+
+#: The one module that may build an engine. Every other caller gets its engine from ``make_engine``, which is what puts
+#: the statement and idle-in-transaction bounds on every connection (ADR-035).
+ENGINE_FACTORY = "tracex.infrastructure.database.session"
+
+
+def _engine_callers() -> set[str]:
+    """Every module that calls ``create_engine`` itself."""
+    callers: set[str] = set()
+    for name, path in MODULES.items():
+        source = path.read_text(encoding="utf-8")
+        for node in ast.walk(ast.parse(source, filename=str(path))):
+            if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "create_engine":
+                callers.add(name)
+    return callers
+
+
+def test_only_the_session_module_builds_an_engine() -> None:
+    """A second call site would open connections without the statement bound, and no other test would notice."""
+    callers = _engine_callers()
+    assert callers == {ENGINE_FACTORY}, (
+        f"engines are built in {sorted(callers)}; every engine comes from {ENGINE_FACTORY}.make_engine, "
+        "which is where the statement and idle-in-transaction bounds are applied")
