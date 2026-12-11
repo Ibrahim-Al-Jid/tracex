@@ -37,7 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from alembic import command  # noqa: E402
 from sqlalchemy import create_engine, text  # noqa: E402
 from tests.conftest import _swap_db, alembic_config, run_attempt  # noqa: E402
-from tests.helpers import make_world  # noqa: E402
+from tests.helpers import make_world, pin_scope  # noqa: E402
 
 from tracex.core.limits import repo_root  # noqa: E402
 from tracex.deterministic.catalog import load_registry  # noqa: E402
@@ -128,9 +128,11 @@ def scan_tree(db_url: str, workdir: Path, tree: Path) -> tuple[str, dict]:
     with eng.begin() as c:
         art = c.execute(text("INSERT INTO artifacts(project_id,asset_id,kind,label) VALUES (:p,:a,'zip','x') RETURNING id"),
                         {"p": w["project_id"], "a": w["asset_id"]}).scalar_one()
-        c.execute(text("INSERT INTO artifact_versions(project_id,artifact_id,object_key,object_version,digest,size_bytes) "
-                       "VALUES (:p,:a,:k,:v,:d,:s)"),
-                  {"p": w["project_id"], "a": art, "k": key, "v": so.version, "d": so.digest, "s": so.size})
+        version = c.execute(text("INSERT INTO artifact_versions(project_id,artifact_id,object_key,object_version,digest,size_bytes) "
+                                 "VALUES (:p,:a,:k,:v,:d,:s) RETURNING id"),
+                            {"p": w["project_id"], "a": art, "k": key, "v": so.version, "d": so.digest, "s": so.size}).scalar_one()
+        # The run analyses the version its request named, so the corpus world pins one the way the review service does.
+        pin_scope(c, project_id=w["project_id"], run_id=w["run_id"], artifact_version_id=version)
         job = leases.claim_next(c, "w1", datetime(2026, 1, 1, tzinfo=UTC), 60)
     state = process_job(run_attempt(eng, job, store))
     with eng.connect() as c:
