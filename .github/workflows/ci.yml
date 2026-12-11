@@ -140,7 +140,10 @@ jobs:
         shard: [1, 2, 3, 4]
     services:
       postgres:
-        image: postgres:16
+        # Pinned to the patch release the suite runs against, not a floating major: a tag that moves changes the
+        # server under the tests without a commit, and the digest this resolves to is
+        # sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a.
+        image: postgres:16.16
         env: {POSTGRES_PASSWORD: postgres}
         ports: ["5432:5432"]
         options: >-
@@ -334,7 +337,7 @@ jobs:
         part: [1, 2, 3]
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16.16
         env: {POSTGRES_PASSWORD: postgres}
         ports: ["5432:5432"]
         options: >-
@@ -461,7 +464,7 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16.16
         env: {POSTGRES_PASSWORD: postgres}
         ports: ["5432:5432"]
         options: >-
@@ -521,7 +524,7 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16.16
         env: {POSTGRES_PASSWORD: postgres}
         ports: ["5432:5432"]
         options: >-
@@ -741,7 +744,7 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16.16
         env: {POSTGRES_PASSWORD: postgres}
         ports: ["5432:5432"]
         options: >-
@@ -1090,7 +1093,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16.16
         env:
           POSTGRES_USER: tracex
           POSTGRES_PASSWORD: tracex

@@ -467,7 +467,7 @@ that day. These are the base images only: the images CI builds also hold our cod
 | Base image | Used by | Fixable HIGH/CRITICAL | Critical |
 |---|---|---|---|
 | `python:3.12-slim` | API, migrate, maintenance, alerts, worker | 7 | 0 |
-| `postgres:16` | database | 34 | 1 |
+| `postgres:16.16` | database | 34 | 1 |
 | `node:22-slim` | web build stage only (not in the final image) | 37 | 1 |
 | `nginx:1.30-alpine` | web | 13 | 0 |
 
