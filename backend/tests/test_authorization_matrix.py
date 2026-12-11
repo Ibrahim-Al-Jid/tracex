@@ -161,7 +161,8 @@ def _seed_project(c: Connection, account_id: Any, name: str, prefix: str) -> dic
     }
 
 
-def _seed(engine: Engine, model_secret_ref: str) -> tuple[dict[str, str], dict[str, str]]:
+def _seed(engine: Engine, model_secret_ref: str,
+          store: LocalObjectStore | None = None) -> tuple[dict[str, str], dict[str, str]]:
     with engine.begin() as c:
         c.execute(text("TRUNCATE TABLE accounts CASCADE"))
         a = c.execute(text("INSERT INTO accounts(email) VALUES ('owner@x.test') RETURNING id")).scalar_one()
@@ -185,6 +186,12 @@ def _seed(engine: Engine, model_secret_ref: str) -> tuple[dict[str, str], dict[s
             "expired": sessions.create_session(c, a, NOW - timedelta(seconds=7200), 3600),
             "revoked": revoked_token,
         }
+    # The tool-output route serves the bytes a run kept, so a world built here keeps some: a route exercised on its
+    # 404 alone would only prove that two 404s differ in their request id.
+    if store is not None:
+        with engine.begin() as c:
+            checkpoints.store_raw_output(c, store, project_id=ids["project"], run_id=ids["run"],
+                                         tool_run_id=ids["tool_run"], tool_id="semgrep", raw_output=TOOL_TEXT)
     return ids, tokens
 
 
@@ -219,12 +226,7 @@ def world(matrix_db_url: str, tmp_path: Path) -> Iterator[World]:
                      github=StubGitHubClient({"188919860": [Repository(1, "owner/repo", True, "main")]},
                                              commits={("owner/repo", "HEAD"): "b" * 40},
                                              archives={("owner/repo", "b" * 40): zip_bytes({"owner-repo-bbbbbbb/a.js": b"x = 1;\n"})}))
-    ids, tokens = _seed(engine, secrets.put("authz-test-key"))
-    # The tool-output route serves the bytes a run kept, so the world keeps some: a route exercised on its 404 alone
-    # would only prove that two 404s differ in their request id.
-    with engine.begin() as c:
-        checkpoints.store_raw_output(c, store, project_id=ids["project"], run_id=ids["run"],
-                                     tool_run_id=ids["tool_run"], tool_id="semgrep", raw_output=TOOL_TEXT)
+    ids, tokens = _seed(engine, secrets.put("authz-test-key"), store)
     try:
         yield World(engine=engine, app=app, ids=ids, tokens=tokens)
     finally:
