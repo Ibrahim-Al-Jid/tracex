@@ -872,6 +872,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project_id}/scans/{scan_id}/tools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Tools */
+        get: operations["list_tools_v1_projects__project_id__scans__scan_id__tools_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/scans/{scan_id}/tools/{tool_run_id}/output": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tool Output */
+        get: operations["tool_output_v1_projects__project_id__scans__scan_id__tools__tool_run_id__output_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project_id}/upload-intents": {
         parameters: {
             query?: never;
@@ -1611,6 +1645,26 @@ export interface components {
             started_at: string | null;
             /** State */
             state: string;
+        };
+        /** ToolRunListOut */
+        ToolRunListOut: {
+            /** Items */
+            items: components["schemas"]["ToolRunOut"][];
+        };
+        /** ToolRunOut */
+        ToolRunOut: {
+            /** Created At */
+            created_at: string;
+            /** Raw Available */
+            raw_available: boolean;
+            /** State */
+            state: string;
+            /** Tool Id */
+            tool_id: string;
+            /** Tool Run Id */
+            tool_run_id: string;
+            /** Tool Version */
+            tool_version: string;
         };
         /** UploadIntentOut */
         UploadIntentOut: {
@@ -3405,6 +3459,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_tools_v1_projects__project_id__scans__scan_id__tools_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolRunListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tool_output_v1_projects__project_id__scans__scan_id__tools__tool_run_id__output_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                scan_id: string;
+                tool_run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
