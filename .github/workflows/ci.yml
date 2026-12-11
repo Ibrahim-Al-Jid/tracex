@@ -897,6 +897,9 @@ jobs:
         run: |
           set -e
           podman --version
+          # The base image comes from a registry that answered 504 for a bearer token while this job was being written, so
+          # it is pulled with a backoff and the build then finds it in the local store.
+          scripts/pull_with_retry.sh podman debian:bookworm-slim
           podman build -t tracex-probe -f sandbox/tests/Containerfile.probe sandbox/tests
       - name: Podman backend, isolation tests
         env:
@@ -909,6 +912,7 @@ jobs:
           TRACEX_TEST_BACKEND: podman
         run: |
           set -e
+          scripts/pull_with_retry.sh docker python:3.12-slim
           docker build -f backend/Dockerfile.worker -t tracex-worker-tools .
           # Podman names a loaded Docker archive with its own registry prefix, so take the name it prints.
           docker save tracex-worker-tools | podman load | tee /tmp/podman-load.txt
@@ -930,7 +934,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: echo "TRACEX_SESSION_SECRET=ci-only-secret-0123456789012345678901234567890123" > .env
-      - run: docker compose build
+      - run: |
+          set -e
+          # Every image this stack builds starts from a registry base. Pull them with a backoff first, so a slow or
+          # failing registry answer does not fail the build halfway through.
+          scripts/pull_with_retry.sh docker python:3.12-slim node:26-slim nginx:1.31-alpine postgres:16.16
+          docker compose build
       # The image scan used to be its own job that built the same images a second time. It is report-only (see
       # scripts/image_scan.sh and docs/operations.md), so it belongs beside the build it needs, not on a runner of its own.
       - name: Scan the built images
