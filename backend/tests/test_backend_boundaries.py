@@ -357,3 +357,34 @@ def test_the_agents_write_only_the_model_accounting_and_the_seam_writes_nothing(
              if _layer_of(name) == "agents" for table in _written_tables(path)}
     assert found == AGENT_WRITES, (f"the agent side writes {sorted(found)}, pinned at {sorted(AGENT_WRITES)}")
     assert not _written_tables(MODULES["tracex.seam"]), "the seam issues a write"
+
+
+# --- the duplicate rule: one plain sha256 helper, not one per package ----------------------------------------------
+
+#: A plain-bytes sha256 helper: a single return of a hash of the argument, no salt, no encoding, no streaming. Two of
+#: these is a duplicate, and the cache and the object store each had one until they were made to share the store's.
+PLAIN_SHA = re.compile(r"^\s*return hashlib\.sha256\([a-z_][a-z0-9_]*\)\.hexdigest\(\)\s*$")
+
+
+def _plain_sha_helpers() -> set[str]:
+    """Every module that defines a plain-bytes sha256 helper."""
+    found: set[str] = set()
+    for name, path in MODULES.items():
+        source = path.read_text(encoding="utf-8")
+        for node in ast.walk(ast.parse(source, filename=str(path))):
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            if len(node.body) != 1 or not isinstance(node.body[0], ast.Return):
+                continue
+            segment = ast.get_source_segment(source, node.body[0])
+            if segment and PLAIN_SHA.match(segment):
+                found.add(name)
+    return found
+
+
+def test_the_tree_defines_the_plain_sha256_helper_once() -> None:
+    """One implementation of the plain-bytes digest, so the cache key and the stored object's digest cannot drift."""
+    helpers = _plain_sha_helpers()
+    assert helpers == {"tracex.infrastructure.storage.checksums"}, (
+        f"plain sha256 helpers are defined in {sorted(helpers)}; there is one, in "
+        "tracex.infrastructure.storage.checksums, and every caller imports it")

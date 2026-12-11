@@ -43,6 +43,7 @@ from tracex.core.limits import Limits, repo_root
 from tracex.deterministic.catalog import Registry, capability_digest
 from tracex.deterministic.dispatch.runner import ToolResult
 from tracex.deterministic.vocabulary import VocabularyError, ecosystems
+from tracex.infrastructure.storage.checksums import sha256_bytes
 from tracex.infrastructure.storage.objects import ObjectStore, ObjectStoreError
 
 log = logging.getLogger("tracex.tool_cache")
@@ -50,10 +51,6 @@ log = logging.getLogger("tracex.tool_cache")
 CACHE_FORMAT = 3
 TTL_SECONDS = 7 * 24 * 3600
 _LIMIT_FIELDS = ("analyzer_timeout_seconds", "analyzer_memory_bytes", "analyzer_max_processes", "analyzer_max_output_bytes")
-
-
-def _sha(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
 
 
 def _canon(doc: Any) -> bytes:
@@ -78,7 +75,7 @@ def _tree_digest(root: Path) -> str | None:
     for p in files:
         st = p.stat()
         parts.append([p.relative_to(root.parent).as_posix(), _file_digest(str(p), st.st_size, st.st_mtime_ns)])
-    return _sha(_canon(parts))
+    return sha256_bytes(_canon(parts))
 
 
 def _code_digest(repo: Path) -> str:
@@ -96,7 +93,7 @@ def _code_digest(repo: Path) -> str:
     """
     roots = (repo / "sandbox" / "runner", repo / "backend" / "src" / "tracex" / "deterministic")
     files = sorted(p for root in roots for p in root.rglob("*.py"))
-    return _sha(_canon([[p.relative_to(repo).as_posix(), _sha(p.read_bytes())] for p in files]))
+    return sha256_bytes(_canon([[p.relative_to(repo).as_posix(), sha256_bytes(p.read_bytes())] for p in files]))
 
 
 def inputs(reg: Registry, tool_id: str, *, project_id: Any, artifact_digest: str, limits: Limits,
@@ -122,16 +119,16 @@ def inputs(reg: Registry, tool_id: str, *, project_id: Any, artifact_digest: str
         return None
     return {
         "format": CACHE_FORMAT, "project_id": str(project_id), "artifact_digest": artifact_digest, "tool_id": tool_id,
-        "tool_definition": _sha(_canon(tool)),
+        "tool_definition": sha256_bytes(_canon(tool)),
         "checks": {cid: capability_digest(reg, cid, repo) for cid in check_ids},
         "knowledge": knowledge, "vocabularies": {"ecosystems": vocabulary}, "code": _code_digest(repo),
         "limits": {name: getattr(limits, name) for name in _LIMIT_FIELDS},
-        "targets": None if targets is None else _sha(_canon(sorted(targets))),
+        "targets": None if targets is None else sha256_bytes(_canon(sorted(targets))),
     }
 
 
 def key_digest(doc: dict[str, Any]) -> str:
-    return _sha(_canon(doc))
+    return sha256_bytes(_canon(doc))
 
 
 def _object_key(project_id: Any, digest: str) -> str:
@@ -149,7 +146,7 @@ def lookup(engine: Engine, store: ObjectStore, project_id: Any, doc: dict[str, A
         return None
     try:
         data = store.get(row.output_ref, row.versions["object_version"])
-        if _sha(data) != row.versions["object_sha256"]:
+        if sha256_bytes(data) != row.versions["object_sha256"]:
             return None
         body = json.loads(data)
         return ToolResult(**body)
@@ -167,7 +164,7 @@ def store_result(engine: Engine, store: ObjectStore, project_id: Any, doc: dict[
     data = _canon(asdict(result))
     key = _object_key(project_id, digest)
     stored = store.put(key, data)
-    versions = {**doc, "object_version": stored.version, "object_sha256": _sha(data)}
+    versions = {**doc, "object_version": stored.version, "object_sha256": sha256_bytes(data)}
     try:
         with engine.begin() as c:
             c.execute(
