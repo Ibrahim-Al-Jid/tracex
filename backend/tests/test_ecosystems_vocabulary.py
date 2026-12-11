@@ -12,8 +12,8 @@ from pathlib import Path
 import pytest
 
 from tracex.core.limits import repo_root
-from tracex.deterministic.vocabulary import ECOSYSTEMS_FILE, VocabularyError, ecosystems
-from tracex.modules.dependencies.lockfiles import PARSERS, is_lockfile
+from tracex.deterministic.vocabulary import ECOSYSTEMS_FILE, VocabularyError, ecosystems, is_lockfile
+from tracex.modules.dependencies.lockfiles import PARSERS
 
 DOCUMENT = {
     "schema": 1,

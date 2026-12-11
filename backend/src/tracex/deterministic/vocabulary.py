@@ -18,7 +18,7 @@ import hashlib
 import json
 from dataclasses import dataclass
 from functools import lru_cache
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from tracex.core.limits import repo_root
@@ -238,3 +238,17 @@ def languages(root: Path | None = None) -> Languages:
     except OSError as exc:
         raise LanguagesUnavailable(f"{LANGUAGES_FILE.as_posix()}: {exc}") from exc
     return _cached_languages(str(path), stat.st_size, stat.st_mtime_ns)
+
+
+def is_lockfile(path: str) -> bool:
+    """A lockfile the engine knows, outside a directory that holds installed copies.
+
+    The names and the directories come from ``catalog/ecosystems.json``: adding an ecosystem is an entry there, not a
+    change to the vocabulary, and not to this function.
+    """
+    vocabulary = ecosystems()
+    parts = PurePosixPath(path).parts
+    return (bool(parts) and parts[-1] in vocabulary.supported
+            and not vocabulary.dependency_dirs.intersection(parts[:-1]))
+
+

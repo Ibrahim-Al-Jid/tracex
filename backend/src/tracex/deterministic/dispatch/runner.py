@@ -28,8 +28,8 @@ from tracex.deterministic.dispatch.failure import (
     classify_failure,
 )
 from tracex.deterministic.dispatch.normalizers import NORMALIZERS, _tool_error_notes
+from tracex.deterministic.vocabulary import is_lockfile
 from tracex.infrastructure.observability.redaction import redact_shapes
-from tracex.modules.dependencies.lockfiles import is_lockfile
 
 # How often the running tool is asked whether its run was cancelled. A cancel is noticed within this, and the check is
 # one cheap read, so it is a second rather than a fraction of one.

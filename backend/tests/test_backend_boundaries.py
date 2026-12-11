@@ -31,7 +31,7 @@ rules have exceptions, and each one is a line in `COUNT_B` naming the importer, 
 what removes it. `COUNT_B` is pinned by size per rule, so it may shrink and may not grow; a test fails if an entry names
 an edge that no longer exists, and another fails if the graph holds an edge no entry names. The numbers in it are the
 AST walk's, measured on this tree, not estimates: 16 pairs across 4 files for the engine's reach into the agents, 0 for
-the features' reach into the agents, 3 for the agents' reach into the features, 1 for the deterministic side's reach
+the features' reach into the agents, 3 for the agents' reach into the features, 0 for the deterministic side's reach
 into the features. The features' rule was five exceptions until the connection shapes moved to core; it holds with no
 exception now, and `test_no_feature_module_reaches_into_the_model_layer` keeps it that way.
 
@@ -135,8 +135,6 @@ COUNT_B: dict[tuple[str, str, str], tuple[str, str]] = {
         ("the agent wiring verifies a connection", "a gateway factory in bootstrap"),
     # The deterministic side's reach into the features. `modules.risk.signals` is not one of these: it is the
     # deterministic layer's own arithmetic by code, and the allowlist above says so.
-    ("deterministic->modules", "tracex.deterministic.dispatch.runner", "tracex.modules.dependencies.lockfiles"):
-        ("the tool runner reads lockfiles", "lockfile reading below the deterministic side"),
 }
 
 #: Pinned sizes, one per rule, so an exception cannot be added by editing a set: the number is what review reads.
@@ -145,7 +143,7 @@ COUNT_B: dict[tuple[str, str, str], tuple[str, str]] = {
 #: model types moved was 18; the ten names in `tracex.core.model_contracts` took two of those pairs with them, because
 #: `engine/state.py` and `engine/stages/specialist.py` read `StaticFallback` from the agent side and read it from core
 #: now. A number the instrument reproduces beats a number the plan wrote, so the pin follows the walk.
-COUNT_B_SIZE = {"engine->agents": 16, "modules->agents": 0, "agents->modules": 3, "deterministic->modules": 1}
+COUNT_B_SIZE = {"engine->agents": 16, "modules->agents": 0, "agents->modules": 3, "deterministic->modules": 0}
 
 #: A resolver that silently stops resolving would make every rule pass, so the graph is checked for size as well.
 MINIMUM_MODULES = 150
@@ -255,6 +253,18 @@ def test_no_count_b_entry_is_stale() -> None:
     stale = sorted(set(COUNT_B) - VIOLATIONS)
     assert not stale, "COUNT_B entries whose edge no longer exists, delete them:\n" + "\n".join(
         f"  {rule}: {src} -> {dst}" for rule, src, dst in stale)
+
+
+def test_no_deterministic_module_reaches_into_a_feature() -> None:
+    """The deterministic side imports no feature package, with no exceptions left: the rule it states holds as written.
+
+    The one exception was `is_lockfile`, read by the tool runner out of `modules.dependencies.lockfiles`. The predicate
+    is arithmetic over the ecosystem vocabulary and that vocabulary is already below the deterministic side, so it lives
+    in `tracex.deterministic.vocabulary` now and the feature package imports it from there.
+    """
+    broke = sorted(edge for edge in VIOLATIONS if edge[0] == "deterministic->modules")
+    assert not broke, "a deterministic module imports a feature package:\n" + "\n".join(
+        f"  {src} -> {dst}" for _rule, src, dst in broke)
 
 
 def test_the_snapshot_shapes_are_reachable_without_a_feature_package() -> None:

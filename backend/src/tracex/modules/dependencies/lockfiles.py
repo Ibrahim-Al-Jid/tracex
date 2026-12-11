@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 from xml.etree import ElementTree
 
-from tracex.deterministic.vocabulary import ecosystems
+from tracex.deterministic.vocabulary import ecosystems, is_lockfile
 
 
 class LockfileError(ValueError):
@@ -31,18 +31,6 @@ class Inventory:
     path: str
     lockfile_version: int
     packages: tuple[tuple[str, str], ...]  # sorted, unique (name, version)
-
-
-def is_lockfile(path: str) -> bool:
-    """A lockfile the engine knows, outside a directory that holds installed copies.
-
-    The names and the directories come from ``catalog/ecosystems.json``: adding an ecosystem is an entry there, not a
-    change to this module.
-    """
-    vocabulary = ecosystems()
-    parts = PurePosixPath(path).parts
-    return (bool(parts) and parts[-1] in vocabulary.supported
-            and not vocabulary.dependency_dirs.intersection(parts[:-1]))
 
 
 def find_lockfiles(paths: list[str]) -> list[str]:
