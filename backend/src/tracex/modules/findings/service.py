@@ -130,6 +130,24 @@ def add_evidence(conn: Connection, *, project_id: Any, run_id: Any, scope_id: An
     ).scalar_one()
 
 
+#: What an evidence row's relation to the observation it was made from means: the tool said this, the evidence is that.
+PROVES_RELATION = "proves"
+
+
+def link_evidence(conn: Connection, *, project_id: Any, run_id: Any, observation_id: Any, evidence_id: Any,
+                  relation: str = PROVES_RELATION) -> None:
+    """Record which observation a piece of evidence was made from.
+
+    The report body carries the link for the review that produced it; this row is what makes it answerable across
+    reviews, which is what a disputed finding needs: given an observation, which published evidence came from it.
+    """
+    conn.execute(
+        text("INSERT INTO evidence_links(project_id,run_id,observation_id,evidence_id,relation) "
+             "VALUES (:p,:r,:o,:e,:rel) ON CONFLICT DO NOTHING"),
+        {"p": project_id, "r": run_id, "o": observation_id, "e": evidence_id, "rel": relation},
+    )
+
+
 def record_candidate(conn: Connection, *, project_id: Any, run_id: Any, scope_id: Any, weakness_id: str,
                      evidence_ids: list[Any], status: str, candidate_rationale: str, decision_rationale: str,
                      policy_version: str, origin: str = "rule", method: str = "deterministic_rule",

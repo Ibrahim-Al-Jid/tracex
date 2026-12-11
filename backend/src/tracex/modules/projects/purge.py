@@ -80,7 +80,6 @@ PROJECT_TABLES_IN_PURGE_ORDER: tuple[str, ...] = (
     "artifacts",
     "assets",
     "cache_entries",
-    "project_memory",
 )
 
 

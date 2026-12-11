@@ -1,6 +1,6 @@
 """Audit retention by partition drop (Ibrahim Hamdy's decision, 2026-12-05; ADR-027, ADR-034).
 
-`audit_events` and `security_events` are immutable by trigger: a row cannot be deleted, and that does not change. The
+`audit_events` is immutable by trigger: a row cannot be deleted, and that does not change. The
 window is honoured by dropping whole month partitions whose range has ended, which is a schema operation rather than a
 row delete. What is pinned here: an in-window row still cannot be deleted, an out-of-window partition disappears with
 its rows, a second pass drops nothing, a window below the floor drops nothing, and the pass keeps the months ahead
@@ -109,6 +109,5 @@ def test_the_pass_keeps_the_months_ahead_open(env) -> None:  # noqa: F811
     ensure_partitions(engine, NOW)
     for offset in (0, 1, 2):
         assert _partition_exists(engine, f"audit_events_{_month_start(NOW, offset):%Y_%m}")
-        assert _partition_exists(engine, f"security_events_{_month_start(NOW, offset):%Y_%m}")
     # Idempotent: everything it needs already exists, so a second call creates nothing.
     assert ensure_partitions(engine, NOW) == 0

@@ -573,12 +573,6 @@ cache_entries = table(
 )
 cache_entries.append_constraint(sa.UniqueConstraint("project_id", "key_digest"))
 
-project_memory = table(
-    "project_memory", c("fact_ref", sa.Text), c("provenance", JSONB), c("expiry", TS, nullable=True),
-    c("trust_state", sa.Text, default="'untrusted'"), mutable=True,
-)
-check(project_memory, "trust_state", _in("trust_state", ("untrusted", "verified", "quarantined")))
-
 reports = table(
     "reports", c("run_id", UUID), c("schema_version", sa.Integer), c("projection_digest", sa.Text), c("payload_ref", sa.Text),
     c("report_date", sa.Date), c("ordinal", sa.Integer),
@@ -661,13 +655,6 @@ audit_events = sa.Table(
     sa.CheckConstraint(_in("outcome", ("allowed", "denied", "error")), name="outcome"),
 )
 sa.Index("ix_audit_events_project_id_occurred_at", audit_events.c.project_id, audit_events.c.occurred_at)
-
-security_events = sa.Table(
-    "security_events", metadata,
-    _col_id(), sa.Column("project_id", UUID, sa.ForeignKey("projects.id", ondelete="SET NULL"), nullable=True),
-    c("type", sa.Text), c("safe_details", JSONB, default="'{}'::jsonb"), c("severity", sa.Text), _created(),
-    sa.CheckConstraint(_in("severity", ("info", "low", "medium", "high", "critical")), name="severity"),
-)
 
 # --- code index (R1) ------------------------------------------------------------------------------
 indexed_files = table(

@@ -180,6 +180,7 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
                     source_kind="agent_observation" if agent_obs else "tool_observation",
                     provenance={"tool_run_id": None if agent_obs else str(tool_run_id), "observation_id": str(obs_id),
                                 "rule_id": obs["rule_id"]})
+                service.link_evidence(c, project_id=p, run_id=r, observation_id=obs_id, evidence_id=ev_row)
                 ev_ids.append(ev_row)
                 ev_entries.append({"id": str(ev_row), "locator": loc, "content_digest": files[loc["path"]].digest,
                                    "source_kind": "agent_observation" if agent_obs else "tool_observation"})

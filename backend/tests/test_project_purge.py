@@ -121,7 +121,6 @@ def fill_run(eng, pid: str, scan_id: str) -> None:
         seed_report(c, pid, run, {"findings": [], "scan_id": scan_id})
         c.execute(text("INSERT INTO cache_entries(project_id,key_digest,output_ref,versions,expires_at) "
                        "VALUES (:p,:k,'projects/x','{}',:e)"), {"p": pid, "k": "a" * 64, "e": NOW + timedelta(days=1)})
-        c.execute(text("INSERT INTO project_memory(project_id,fact_ref,provenance) VALUES (:p,'fact','{}')"), {"p": pid})
 
 
 def count_rows(eng, table: str, pid: str) -> int:
@@ -132,8 +131,8 @@ def count_rows(eng, table: str, pid: str) -> int:
 
 def test_purge_table_order_covers_every_project_scoped_table() -> None:
     scoped = {name for name, t in schema.metadata.tables.items() if "project_id" in t.c}
-    # Audit and security events are kept on purpose: their project reference is cleared, not their rows.
-    scoped -= {"audit_events", "security_events"}
+    # Audit events are kept on purpose: their project reference is cleared, not their rows.
+    scoped -= {"audit_events"}
     assert set(PROJECT_TABLES_IN_PURGE_ORDER) == scoped
     assert len(PROJECT_TABLES_IN_PURGE_ORDER) == len(set(PROJECT_TABLES_IN_PURGE_ORDER))
 
