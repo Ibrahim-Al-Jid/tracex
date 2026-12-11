@@ -57,22 +57,30 @@ def added_lines(diff: str) -> dict[str, set[int]]:
     return files
 
 
-def _relative(path: str) -> str:
-    """A repository path as the coverage report names it: coverage runs from backend/, so it says src/..."""
-    return path.removeprefix("./").removeprefix("backend/")
+def _relative(path: str, root: str) -> str:
+    """A path as the diff names it, from either side: the report may name it absolutely.
+
+    Coverage runs from backend/, so a module it measured says src/...; a file a test imports from outside that tree by
+    path - scripts/dependency_audit.py is imported that way - it records absolutely, /home/runner/work/.../scripts/x.py.
+    Both are the same file, and a gate that cannot see that reports a covered file as unmeasured.
+    """
+    cleaned = path.removeprefix("./")
+    if cleaned.startswith("/"):
+        cleaned = cleaned.removeprefix(root.rstrip("/") + "/")
+    return cleaned.removeprefix("backend/")
 
 
 def measured(files: dict[str, set[int]]) -> dict[str, set[int]]:
     return {path: lines for path, lines in files.items() if path.startswith(MEASURED) and lines}
 
 
-def report(coverage: dict[str, Any], files: dict[str, set[int]]) -> tuple[list[str], int, int]:
+def report(coverage: dict[str, Any], files: dict[str, set[int]], root: str = "") -> tuple[list[str], int, int]:
     """(problems, covered, total) for the added lines that the coverage report knows as executable."""
-    known = {_relative(path): data for path, data in (coverage.get("files") or {}).items()}
+    known = {_relative(path, root): data for path, data in (coverage.get("files") or {}).items()}
     problems: list[str] = []
     covered = total = 0
     for path, lines in sorted(files.items()):
-        data = known.get(_relative(path))
+        data = known.get(_relative(path, root))
         if data is None:
             problems.append(f"{path}: {len(lines)} added line(s) but the coverage report does not mention the file")
             continue
@@ -96,8 +104,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     diff = subprocess.run(["git", "diff", "--unified=0", f"{args.base}...HEAD"], capture_output=True, text=True,
                           check=True).stdout
+    root = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True).stdout.strip()
     coverage = json.loads(args.coverage_json.read_text(encoding="utf-8"))
-    problems, covered, total = report(coverage, measured(added_lines(diff)))
+    problems, covered, total = report(coverage, measured(added_lines(diff)), root)
     for line in problems:
         print(f"::error title=patch-coverage::{line}")
     if not total:

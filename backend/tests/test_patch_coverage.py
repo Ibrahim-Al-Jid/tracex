@@ -71,6 +71,15 @@ def test_a_comment_or_a_blank_line_is_not_a_line_a_test_can_cover() -> None:
     assert (problems, covered, total) == ([], 1, 1)
 
 
+def test_a_file_the_report_names_absolutely_is_the_same_file() -> None:
+    """A file a test imports from outside backend/ is recorded by its absolute path, and it is still that file."""
+    report = {"files": {"/home/runner/work/tracex/tracex/scripts/demo.py": {"executed_lines": [11], "missing_lines": []}}}
+    files = {"scripts/demo.py": {11}}
+    assert patch.report(report, files, "/home/runner/work/tracex/tracex") == ([], 1, 1)
+    problems, covered, total = patch.report(report, files, "")
+    assert problems and (covered, total) == (0, 0)
+
+
 def test_a_file_the_report_does_not_mention_is_a_failure_not_a_zero() -> None:
     problems, _, _ = patch.report({"files": {}}, patch.measured(patch.added_lines(DIFF)))
     assert len(problems) == 1 and "does not mention" in problems[0]
