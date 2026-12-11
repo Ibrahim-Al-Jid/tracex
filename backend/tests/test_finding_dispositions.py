@@ -46,6 +46,8 @@ def test_a_decision_is_recorded_with_its_actor_reason_and_time(engine) -> None: 
 
 
 def test_the_newest_decision_is_the_one_in_force(engine) -> None:  # type: ignore[no-untyped-def]
+    """Both decisions are written in one transaction, so they share created_at: the order is what makes the second one
+    the one in force."""
     world = make_world(engine)
     finding = _finding(engine, world["project_id"])
     actor = _account(engine)

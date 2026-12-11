@@ -44,7 +44,7 @@ def current(conn: Connection, project_id: Any, finding_id: Any, now: datetime) -
     """The decision in force, with an accepted risk past its expiry read as open. None when nobody has decided."""
     row = conn.execute(
         text("SELECT state, reason, expires_at, cause, created_at FROM finding_dispositions "
-             "WHERE project_id=:p AND finding_id=:f ORDER BY created_at DESC, id DESC LIMIT 1"),
+             "WHERE project_id=:p AND finding_id=:f ORDER BY seq DESC LIMIT 1"),
         {"p": project_id, "f": finding_id}).first()
     if row is None:
         return None

@@ -92,7 +92,7 @@ def disposition_view(conn: Connection, project_id: Any, finding_ids: list[Any], 
     rows = conn.execute(
         text("SELECT DISTINCT ON (finding_id) finding_id, state, reason, expires_at, cause, created_at "
              "FROM finding_dispositions WHERE project_id=:p AND finding_id = ANY(CAST(:ids AS uuid[])) "
-             "ORDER BY finding_id, created_at DESC, id DESC"),
+             "ORDER BY finding_id, seq DESC"),
         {"p": project_id, "ids": [str(fid) for fid in finding_ids]}).all()
     out: dict[str, dict[str, Any]] = {}
     for row in rows:

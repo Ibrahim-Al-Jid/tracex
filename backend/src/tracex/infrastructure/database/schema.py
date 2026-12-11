@@ -507,8 +507,11 @@ check(findings, "fingerprint_version_positive", "fingerprint_version >= 1")
 # for accepted risk, and an accepted risk whose expiry has passed reads as open without anyone writing a row for it.
 # `cause` separates the owner's decision from the run that found the finding again after it was marked fixed.
 finding_dispositions = table(
+    # `seq` is what "the newest decision" means: two decisions written in one transaction share `created_at`, and an
+    # order that falls back to a random id would make which one is in force a coin flip.
     "finding_dispositions", c("finding_id", UUID), c("state", sa.Text), c("reason", sa.Text),
     c("expires_at", TS, nullable=True), account_fk("actor_id", nullable=True), c("cause", sa.Text, default="'owner'"),
+    sa.Column("seq", sa.BigInteger, sa.Identity(always=True), nullable=False),
 )
 project_fk(finding_dispositions, "finding_id", "findings")
 check(finding_dispositions, "state", _in("state", ("open", "false_positive", "accepted_risk", "fixed")))

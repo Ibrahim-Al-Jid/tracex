@@ -33,6 +33,9 @@ def upgrade() -> None:
         sa.Column("actor_id", sa.UUID(), nullable=True),
         sa.Column("cause", sa.Text(), server_default="'owner'", nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        # The order decisions are read in. Two rows written in one transaction share created_at, so the newest row has
+        # to be named by something that only moves forward.
+        sa.Column("seq", sa.BigInteger(), sa.Identity(always=True), nullable=False),
         sa.PrimaryKeyConstraint("id", name="pk_finding_dispositions"),
         sa.UniqueConstraint("project_id", "id", name="uq_finding_dispositions_project_id_id"),
         sa.ForeignKeyConstraint(["project_id"], ["projects.id"], name="fk_finding_dispositions_project_id_projects",
