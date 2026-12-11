@@ -11,13 +11,12 @@ from pathlib import Path
 import pytest
 from alembic import command
 from sqlalchemy import create_engine, text
-
-# The fixed clock and the installed tool root live in conftest now, beside the run setup that needs them.
-from helpers import pin_scope
 from tests.conftest import NOW, TOOL_ROOT, alembic_config, run_attempt  # noqa: E402
 from tests.helpers import make_world
 from tests.tool_requirements import tool_reason
 
+# The fixed clock and the installed tool root live in conftest now, beside the run setup that needs them.
+from helpers import pin_scope
 from tracex.core.limits import load_limits, repo_root
 from tracex.deterministic.catalog import load_registry
 from tracex.engine.run import process_job

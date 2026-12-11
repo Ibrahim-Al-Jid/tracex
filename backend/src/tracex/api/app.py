@@ -19,6 +19,7 @@ from tracex.api.deps import build_request_deps
 from tracex.api.routes import (
     account,
     auth,
+    diagnostics,
     evidence,
     findings,
     health,
@@ -64,5 +65,6 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
                                check_verify_rate=lambda p: services.limiter.check("model_connection", str(p.account_id)))
     findings.register(app, d)
     evidence.register(app, d)
+    diagnostics.register(app, d)
     reports.register(app, d)
     return app

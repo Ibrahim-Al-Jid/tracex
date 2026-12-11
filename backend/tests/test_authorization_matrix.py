@@ -145,10 +145,17 @@ def _seed_project(c: Connection, account_id: Any, name: str, prefix: str) -> dic
              "VALUES (:p,:s,:a,'zip',:k,:d,7,:e) RETURNING id"),
         {"p": p, "s": asset, "a": account_id, "k": f"projects/{p}/uploads/seed-{name}.zip", "d": "a" * 64,
          "e": NOW + timedelta(seconds=600)}).scalar_one()
+    stage = c.execute(
+        text("INSERT INTO stage_runs(project_id,run_id,stage_id,state) VALUES (:p,:r,'static_analysis','completed') "
+             "RETURNING id"), {"p": p, "r": run}).scalar_one()
+    tool_run = c.execute(
+        text("INSERT INTO tool_runs(project_id,run_id,stage_run_id,tool_id,tool_version,config_digest,state) "
+             "VALUES (:p,:r,:s,'semgrep','1','digest','completed') RETURNING id"),
+        {"p": p, "r": run, "s": stage}).scalar_one()
     return {
         f"{prefix}project": str(p), f"{prefix}asset": str(asset), f"{prefix}artifact_version": str(version),
         f"{prefix}scan": str(review), f"{prefix}evidence": str(evidence), f"{prefix}finding": str(finding),
-        f"{prefix}intent": str(intent),
+        f"{prefix}intent": str(intent), f"{prefix}tool_run": str(tool_run),
     }
 
 
@@ -228,6 +235,7 @@ def _path_values(world: World) -> dict[str, str]:
         "artifact_version_id": i["artifact_version"],
         "evidence_id": i["evidence"],
         "finding_id": i["finding"],
+        "tool_run_id": i["tool_run"],
         "intent_id": i["intent"],
         "connection_id": i["connection"],
         "github_connection_id": i["github_connection"],

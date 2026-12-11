@@ -9,13 +9,13 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import create_engine, text
-from helpers import pin_scope
 from tests.conftest import run_attempt
 from tests.helpers import make_world
 from tests.test_pipeline_e2e import TOOL_ROOT, _setup
 from tests.test_static_parallel_parity import _shape
 from tests.tool_requirements import tool_reason
 
+from helpers import pin_scope
 from tracex.core.limits import load_limits, repo_root
 from tracex.deterministic.catalog import load_registry
 from tracex.deterministic.dispatch import cache
