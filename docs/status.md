@@ -30,11 +30,10 @@ Migration head recorded at 0023; a local 0021→0020→0021 rollback was recorde
 ### Immediate defects
 1. Semgrep partial parsing and timeouts no longer fail the review (coverage limitation, valid results kept); unavailable OSV ecosystem data may still fail the entire review. A Semgrep exit 2 on CI runners still fails a run and its cause is unknown (see gaps.md and the measured rate in ci-failures/2026-12-05-semgrep-exit-2.md); E4 in Phase 2 carries the measurement and the decision it triggers. `ToolFailure` carries the tool id and its log line names it.
 2. A failed sandbox start is now retried once and then fails closed as `sandbox_unavailable` (Z2, `test_sandbox_start_retry.py`). Per-task resource limits on a real analyzer host are O2 in Phase 6.
-3. Duplicate code edges are pinned by `backend/tests/test_code_index_duplicate_edges.py`.
-4. One live journey now exists: a scan in which the source specialist completed and its claim was validated, with the report committed as evidence. The reviewer schema, the dependency specialist path, provider errors, cancellation and budget persistence are covered offline and have still not run together in one live run, which is E2 in Phase 2.
-5. Code and config alignment with the revised Blueprint landed with the project cleanup (#204): registry states, profile metadata, CI and Makefile.
+3. One live journey now exists: a scan in which the source specialist completed and its claim was validated, with the report committed as evidence. The reviewer schema, the dependency specialist path, provider errors, cancellation and budget persistence are covered offline and have still not run together in one live run, which is E2 in Phase 2.
+4. Code and config alignment with the revised Blueprint landed with the project cleanup (#204): registry states, profile metadata, CI and Makefile.
 
-Phase 2–6 remain planned. Phase 2 carries the four Phase 1 follow-ons above and the Blueprint's E1; Phase 6 carries O1–O4. See [roadmap](status.md).
+Phase 2–6 remain planned. Phase 2 carries the three Phase 1 follow-ons above and the Blueprint's E1; Phase 6 carries O1–O4. See [roadmap](status.md).
 
 ## Roadmap
 

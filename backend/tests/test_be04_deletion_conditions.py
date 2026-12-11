@@ -42,6 +42,15 @@ def _migration_0002_tables() -> tuple[str, ...]:
     return tuple(module.TABLES)
 
 
+#: Tables migration 0002 protects that a later migration drops, and which one. A trigger cannot outlive its table, so
+#: the enforcement these tests assert is the enforcement of the tables the tree still has.
+DROPPED_LATER = {"security_events": "0035"}
+
+
+def _live_tables() -> tuple[str, ...]:
+    return tuple(table for table in _migration_0002_tables() if table not in DROPPED_LATER)
+
+
 def _triggers(conn) -> dict[str, str]:  # type: ignore[no-untyped-def]
     rows = conn.execute(text(
         "SELECT c.relname, t.tgname, t.tgenabled FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid "
@@ -51,8 +60,8 @@ def _triggers(conn) -> dict[str, str]:  # type: ignore[no-untyped-def]
 
 
 def test_append_only_enforcement_holds_without_the_tuple(engine) -> None:  # type: ignore[no-untyped-def]
-    tables = _migration_0002_tables()
-    assert len(tables) == 12, f"migration 0002 covers {len(tables)} tables, expected 12: {tables}"
+    tables = _live_tables()
+    assert len(_migration_0002_tables()) == 12, f"migration 0002 covers {len(_migration_0002_tables())} tables, expected 12"
 
     with engine.connect() as conn:
         triggers = _triggers(conn)
@@ -70,7 +79,7 @@ def test_append_only_enforcement_holds_without_the_tuple(engine) -> None:  # typ
 
 def test_the_tuple_is_not_what_enforces_immutability(engine) -> None:  # type: ignore[no-untyped-def]
     """Whatever the tuple lists, the trigger set is the migration's: it is not read to build or check it."""
-    tables = set(_migration_0002_tables())
+    tables = set(_live_tables())
     with engine.connect() as conn:
         triggers = _triggers(conn)
     trigger_tables = {key.split(":")[0] for key in triggers if key.endswith("_immutable")}
@@ -117,12 +126,12 @@ def test_the_builder_holds_no_literal_copy_of_a_scope_code() -> None:
     assert offenders == [], f"the builder hardcodes a scope reason string: {offenders}"
 
 
-#: Every table the frozen tuple names. Migration 0002 protects the first twelve; 0007, 0013 and 0015 protect the last
+#: Every table the frozen tuple names. Migration 0002 protects the first eleven; 0007, 0013 and 0015 protect the last
 #: three under the same trigger name, which is why the tuple carries names 0002 never listed. Held as a literal here so
 #: the protection is asserted on its own, and keeps being asserted after the tuple is deleted.
 PROTECTED = (
     "artifact_versions", "run_manifests", "evidence", "validation_decisions", "reports", "audit_events",
-    "security_events", "model_usage", "finding_evidence", "evidence_links", "candidate_evidence", "scope_artifacts",
+    "model_usage", "finding_evidence", "evidence_links", "candidate_evidence", "scope_artifacts",
     "finding_overrides",              # migration 0007
     "model_connection_verification_history",  # migration 0013
     "run_checkpoints",                # migration 0015
@@ -135,4 +144,12 @@ def test_every_table_the_frozen_tuple_names_is_protected(engine) -> None:  # typ
         triggers = _triggers(conn)
     unprotected = [t for t in PROTECTED if triggers.get(f"{t}:trg_{t}_immutable") != "O"]
     assert unprotected == [], f"immutable by intent and by the schema, but no enabled trigger: {unprotected}"
-    assert set(_migration_0002_tables()) < set(PROTECTED), "the three later migrations are still the difference"
+    assert set(_live_tables()) < set(PROTECTED), "the three later migrations are still the difference"
+
+
+def test_a_table_a_later_migration_dropped_is_really_gone(engine) -> None:  # type: ignore[no-untyped-def]
+    """The exemption above names a table that is absent, so it cannot hide one that is still there."""
+    with engine.connect() as conn:
+        for table, migration in DROPPED_LATER.items():
+            present = conn.execute(text("SELECT to_regclass(:t) IS NOT NULL"), {"t": table}).scalar_one()
+            assert not present, f"{table} is exempted as dropped by {migration} but the database has it"

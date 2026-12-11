@@ -10,6 +10,7 @@ CHECK has no `not_executed` state). A capability may declare `applicability.when
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -202,6 +203,42 @@ def coverage_rows(capabilities: dict[str, dict[str, Any]], files: list[SnapshotF
                              "reason": f"{tool_id} did not read {target}", "eligible_count": 1, "reviewed_count": 0,
                              "config_path": record.config_path})
     return rows
+
+
+def coverage_from_rows(rows: Sequence[Any]) -> dict[str, Any]:
+    """The status view of a run's coverage, folded back from the rows the run wrote.
+
+    ``coverage_rows`` writes one row per check with the target ``.`` carrying the check's own verdict, and splits into
+    one row per target only when a tool left one unread. Folding is therefore the inverse: the whole row when there is
+    one, and otherwise the record the split came from - skipped if any target went unread, with the counts as rows. The
+    result has the shape the report body carries, so a client that reads the body and a client that reads status see
+    the same numbers.
+    """
+    by_check: dict[str, list[Any]] = {}
+    for row in rows:
+        by_check.setdefault(row.check_id, []).append(row)
+    records: list[dict[str, Any]] = []
+    for check_id in sorted(by_check):
+        group = by_check[check_id]
+        whole = [row for row in group if row.target == "."]
+        if whole:
+            row = whole[0]
+            state, reason = row.state, row.reason
+            eligible, reviewed = row.eligible_count, row.reviewed_count
+        else:
+            state = "skipped" if any(row.state == "skipped" for row in group) else "executed"
+            reason = next((row.reason for row in group if row.reason), None)
+            eligible, reviewed = len(group), sum(1 for row in group if row.state == "executed")
+        record: dict[str, Any] = {"check_id": check_id, "state": state, "reason": reason,
+                                  "eligible_count": eligible, "reviewed_count": reviewed}
+        config_path = next((row.config_path for row in group if row.config_path), None)
+        if config_path is not None:
+            record["config_path"] = config_path
+        records.append(record)
+    counts: dict[str, int] = {}
+    for record in records:
+        counts[record["state"]] = counts.get(record["state"], 0) + 1
+    return {"counts": dict(sorted(counts.items())), "records": records}
 
 
 def coverage_targets(cap: dict[str, Any] | None, files: list[SnapshotFile], record: CoverageRecord,

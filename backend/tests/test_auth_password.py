@@ -313,8 +313,7 @@ def test_token_and_password_never_logged_stored_or_audited(env, caplog):
     token = cap.sent[-1][1]
     confirm(cl, token, "a brand new password")
     with eng.connect() as c:
-        rows = [c.execute(text(q)).all() for q in ("SELECT * FROM audit_events", "SELECT * FROM password_reset_tokens",
-                                                    "SELECT * FROM security_events")]
+        rows = [c.execute(text(q)).all() for q in ("SELECT * FROM audit_events", "SELECT * FROM password_reset_tokens")]
         dump = str(rows)
     for secret in (token, PW, "a brand new password", "wrong password here"):
         assert secret not in caplog.text and secret not in dump

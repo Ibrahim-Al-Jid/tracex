@@ -204,6 +204,47 @@ def test_completed_run_report_coverage_and_export_agree(env):  # noqa: F811
     assert a.get(f"/v1/projects/{pid}/scans/{sid}/export").json()["report"] == report
 
 
+def _publish_rows(eng, pid, sid, coverage_rows_, body_coverage):
+    """A run that has published: coverage rows, a stored body, and the completed state the status route reads."""
+    with eng.begin() as c:
+        run = c.execute(text("SELECT id FROM review_runs WHERE review_id=:r"), {"r": sid}).scalar_one()
+        scope = c.execute(text("SELECT id FROM run_scopes WHERE run_id=:r"), {"r": run}).scalar_one()
+        for check_id, state, reason, eligible, reviewed in coverage_rows_:
+            c.execute(text("INSERT INTO coverage_records(project_id,run_id,scope_id,check_id,target,state,reason,"
+                           "eligible_count,reviewed_count) VALUES (:p,:r,:s,:k,'.',:st,:re,:e,:rv)"),
+                      {"p": pid, "r": run, "s": scope, "k": check_id, "st": state, "re": reason,
+                       "e": eligible, "rv": reviewed})
+        seed_report(c, pid, run, {"schema_version": "report-1", "coverage": body_coverage})
+        c.execute(text("UPDATE review_runs SET state='completed', ended_at=now() WHERE id=:r"), {"r": run})
+
+
+def test_status_serves_the_coverage_the_run_wrote_not_a_parse_of_the_body(env):  # noqa: F811
+    """Two answers exist for a published run: the rows it wrote and the body it stored. The rows are the cheap one and
+    the one status answers with, so the two can never drift in the direction of the body."""
+    eng, store, a, ha, pid, sid = _scan(env, zip_bytes({"app.js": b"x = 1\n"}), "key-cov-0001")
+    _publish_rows(eng, pid, sid,
+                  [("CAP-WK-001-express-session", "executed", None, 2, 2),
+                   ("CAP-WK-002-pypi-lockfile", "not_applicable", "no lockfile", 0, 0)],
+                  {"counts": {"executed": 9}, "records": []})
+    st = _status(a, pid, sid)
+    assert st["coverage"]["counts"] == {"executed": 1, "not_applicable": 1}
+    assert [r["check_id"] for r in st["coverage"]["records"]] == ["CAP-WK-001-express-session",
+                                                                  "CAP-WK-002-pypi-lockfile"]
+
+
+def test_a_report_published_before_the_rows_were_written_still_answers_with_its_coverage(env):  # noqa: F811
+    """History keeps its coverage: a run with no coverage rows has only its body, and the body is what status reads then.
+    Dropping it would tell a reader a review covered nothing."""
+    eng, store, a, ha, pid, sid = _scan(env, zip_bytes({"app.js": b"x = 1\n"}), "key-cov-0002")
+    _publish_rows(eng, pid, sid, [],
+                  {"counts": {"executed": 3},
+                   "records": [{"check_id": "CAP-OLD", "state": "executed", "reason": None,
+                                "eligible_count": 3, "reviewed_count": 3}]})
+    st = _status(a, pid, sid)
+    assert st["coverage"]["counts"] == {"executed": 3}
+    assert [record["check_id"] for record in st["coverage"]["records"]] == ["CAP-OLD"]
+
+
 @SEMGREP
 def test_clean_run_skips_static_analysis_with_a_reason_or_completes(env):  # noqa: F811
     eng, store, a, ha, pid, sid = _scan(env, zip_bytes({"README.md": b"# nothing to analyse\n"}), "key-st-0008")

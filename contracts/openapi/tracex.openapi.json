@@ -843,6 +843,83 @@
         "title": "DefaultModelIn",
         "type": "object"
       },
+      "DispositionIn": {
+        "properties": {
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "false_positive",
+              "accepted_risk",
+              "fixed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "reason"
+        ],
+        "title": "DispositionIn",
+        "type": "object"
+      },
+      "DispositionOut": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "cause": {
+            "title": "Cause",
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "reason",
+          "expires_at",
+          "cause",
+          "at"
+        ],
+        "title": "DispositionOut",
+        "type": "object"
+      },
       "EvidenceListOut": {
         "properties": {
           "items": {
@@ -1024,6 +1101,16 @@
             ],
             "title": "Confidence"
           },
+          "disposition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DispositionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "evidence": {
             "items": {
               "$ref": "#/components/schemas/EvidenceOut"
@@ -1081,7 +1168,8 @@
           "priority",
           "confidence",
           "score",
-          "evidence"
+          "evidence",
+          "disposition"
         ],
         "title": "FindingOut",
         "type": "object"
@@ -4235,6 +4323,78 @@
           }
         },
         "summary": "Declare Asset"
+      }
+    },
+    "/v1/projects/{project_id}/findings/{finding_id}/disposition": {
+      "put": {
+        "description": "The project owner says what one finding is: a false positive, an accepted risk, fixed, or open again.\n\nEvery decision is a row, with the actor, the reason and the time; nothing rewrites an earlier one. An accepted\nrisk may carry an expiry, after which the finding reads as open again on its own.",
+        "operationId": "disposition_finding_v1_projects__project_id__findings__finding_id__disposition_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "finding_id",
+            "required": true,
+            "schema": {
+              "title": "Finding Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+              "maxLength": 128,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DispositionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispositionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Disposition Finding"
       }
     },
     "/v1/projects/{project_id}/findings/{finding_id}/override": {

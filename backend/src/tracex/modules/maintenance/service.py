@@ -32,7 +32,7 @@ from tracex.modules.projects.purge import purge_due_projects
 log = logging.getLogger("tracex.maintenance")
 
 #: The partitioned tables and the column each is partitioned on.
-PARTITIONED: dict[str, str] = {"audit_events": "occurred_at", "security_events": "created_at"}
+PARTITIONED: dict[str, str] = {"audit_events": "occurred_at"}
 
 #: Months kept open ahead of now, so an insert never lands outside a partition.
 PARTITION_MONTHS_AHEAD = 2

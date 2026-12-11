@@ -71,12 +71,22 @@ def upsert_findings(conn: Connection, project_id: Any, wanted: dict[str, str]) -
             params[f"f{i}"] = fingerprint
             params[f"w{i}"] = weakness_id
         head = "INSERT INTO findings(project_id,fingerprint_version,fingerprint,weakness_id) VALUES "
-        tail = (" ON CONFLICT (project_id,fingerprint_version,fingerprint) DO UPDATE SET updated_at=now() "
+        # Nothing on the finding row changes when a later run sees it again: the state is the newest disposition and
+        # the run's own record is the occurrence. DO NOTHING returns only the rows this statement inserted, so the
+        # ones already there are read back in the same statement.
+        tail = (" ON CONFLICT (project_id,fingerprint_version,fingerprint) DO NOTHING "
                 "RETURNING id, fingerprint")
         # Only the generated placeholder names are interpolated; every value is a bind parameter.
         sql = head + values + tail  # noqa: S608 - placeholder-only SQL, every value is bound
         rows = conn.execute(text(sql), params).all()
         ids.update({row.fingerprint: row.id for row in rows})
+        missing = [fingerprint for fingerprint, _ in chunk if fingerprint not in ids]
+        if missing:
+            existing = conn.execute(
+                text("SELECT id, fingerprint FROM findings WHERE project_id=:p AND fingerprint_version=:v "
+                     "AND fingerprint = ANY(CAST(:f AS text[]))"),
+                {"p": project_id, "v": FP_VERSION, "f": missing}).all()
+            ids.update({row.fingerprint: row.id for row in existing})
     return ids
 
 
@@ -128,6 +138,24 @@ def add_evidence(conn: Connection, *, project_id: Any, run_id: Any, scope_id: An
         {"p": project_id, "r": run_id, "s": scope_id, "a": artifact_version_id, "loc": json.dumps(locator),
          "d": content_digest, "sk": source_kind, "pv": json.dumps(provenance)},
     ).scalar_one()
+
+
+#: What an evidence row's relation to the observation it was made from means: the tool said this, the evidence is that.
+PROVES_RELATION = "proves"
+
+
+def link_evidence(conn: Connection, *, project_id: Any, run_id: Any, observation_id: Any, evidence_id: Any,
+                  relation: str = PROVES_RELATION) -> None:
+    """Record which observation a piece of evidence was made from.
+
+    The report body carries the link for the review that produced it; this row is what makes it answerable across
+    reviews, which is what a disputed finding needs: given an observation, which published evidence came from it.
+    """
+    conn.execute(
+        text("INSERT INTO evidence_links(project_id,run_id,observation_id,evidence_id,relation) "
+             "VALUES (:p,:r,:o,:e,:rel) ON CONFLICT DO NOTHING"),
+        {"p": project_id, "r": run_id, "o": observation_id, "e": evidence_id, "rel": relation},
+    )
 
 
 def record_candidate(conn: Connection, *, project_id: Any, run_id: Any, scope_id: Any, weakness_id: str,

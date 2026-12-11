@@ -115,6 +115,9 @@ POLICY: tuple[RoutePolicy, ...] = (
     RoutePolicy("PUT", "/v1/projects/{project_id}/findings/{finding_id}/override", ACCOUNT, PROJECT_SCOPE,
                 "Set or remove the owner override of one finding's priority",
                 ownership="Project belongs to the caller and the finding belongs to that project (404 otherwise)"),
+    RoutePolicy("PUT", "/v1/projects/{project_id}/findings/{finding_id}/disposition", ACCOUNT, PROJECT_SCOPE,
+                "Record the owner's decision about one finding: false positive, accepted risk, fixed, or open again",
+                ownership="Project belongs to the caller and the finding belongs to that project (404 otherwise)"),
     # Assets, uploads and artifacts
     RoutePolicy("POST", "/v1/projects/{project_id}/assets", ACCOUNT, PROJECT_SCOPE, "Register a source asset"),
     RoutePolicy("PATCH", "/v1/projects/{project_id}/assets/{asset_id}", ACCOUNT, PROJECT_SCOPE,

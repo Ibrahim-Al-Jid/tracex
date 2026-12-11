@@ -614,6 +614,29 @@ export interface paths {
         patch: operations["declare_asset_v1_projects__project_id__assets__asset_id__patch"];
         trace?: never;
     };
+    "/v1/projects/{project_id}/findings/{finding_id}/disposition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Disposition Finding
+         * @description The project owner says what one finding is: a false positive, an accepted risk, fixed, or open again.
+         *
+         *     Every decision is a row, with the actor, the reason and the time; nothing rewrites an earlier one. An accepted
+         *     risk may carry an expiry, after which the finding reads as open again on its own.
+         */
+        put: operations["disposition_finding_v1_projects__project_id__findings__finding_id__disposition_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project_id}/findings/{finding_id}/override": {
         parameters: {
             query?: never;
@@ -1222,6 +1245,31 @@ export interface components {
         DefaultModelIn: {
             preference: components["schemas"]["AccountModel"] | null;
         };
+        /** DispositionIn */
+        DispositionIn: {
+            /** Expires At */
+            expires_at?: string | null;
+            /** Reason */
+            reason: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "false_positive" | "accepted_risk" | "fixed";
+        };
+        /** DispositionOut */
+        DispositionOut: {
+            /** At */
+            at: string;
+            /** Cause */
+            cause: string;
+            /** Expires At */
+            expires_at: string | null;
+            /** Reason */
+            reason: string;
+            /** State */
+            state: string;
+        };
         /** EvidenceListOut */
         EvidenceListOut: {
             /** Items */
@@ -1288,6 +1336,7 @@ export interface components {
         FindingOut: {
             /** Confidence */
             confidence: string | null;
+            disposition: components["schemas"]["DispositionOut"] | null;
             /** Evidence */
             evidence: components["schemas"]["EvidenceOut"][];
             /** Finding Id */
@@ -2945,6 +2994,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    disposition_finding_v1_projects__project_id__findings__finding_id__disposition_put: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                project_id: string;
+                finding_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DispositionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DispositionOut"];
                 };
             };
             /** @description Validation Error */

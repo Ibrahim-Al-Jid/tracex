@@ -495,14 +495,29 @@ check(validation_decisions, "status", _in("status", VALIDATION_STATES))
 
 findings = table(
     "findings", c("fingerprint_version", sa.Integer), c("fingerprint", sa.Text), c("weakness_id", sa.Text),
-    c("remediation_state", sa.Text, default="'open'"), mutable=True,
 )
 # The CWE, the declared severity and the remediation are not columns here. All three are the weakness record's, read
 # through ``weakness_id``, and the per-run assessed severity is ``risk_assessments.severity``: a copy on the finding
 # would be a second answer to a question the catalogue and the assessment already answer (phase 5, step 0.1).
 findings.append_constraint(sa.UniqueConstraint("project_id", "fingerprint_version", "fingerprint"))
-check(findings, "remediation_state", _in("remediation_state", ("open",)))  # R4 adds dispositions
 check(findings, "fingerprint_version_positive", "fingerprint_version >= 1")
+
+# What the owner decided about a finding: false positive, accepted risk, fixed, or open again. Append-only, so every
+# change keeps its actor, its reason and its time; the newest row is the one in force. `expires_at` is only meaningful
+# for accepted risk, and an accepted risk whose expiry has passed reads as open without anyone writing a row for it.
+# `cause` separates the owner's decision from the run that found the finding again after it was marked fixed.
+finding_dispositions = table(
+    # `seq` is what "the newest decision" means: two decisions written in one transaction share `created_at`, and an
+    # order that falls back to a random id would make which one is in force a coin flip.
+    "finding_dispositions", c("finding_id", UUID), c("state", sa.Text), c("reason", sa.Text),
+    c("expires_at", TS, nullable=True), account_fk("actor_id", nullable=True), c("cause", sa.Text, default="'owner'"),
+    sa.Column("seq", sa.BigInteger, sa.Identity(always=True), nullable=False),
+)
+project_fk(finding_dispositions, "finding_id", "findings")
+check(finding_dispositions, "state", _in("state", ("open", "false_positive", "accepted_risk", "fixed")))
+check(finding_dispositions, "cause", _in("cause", ("owner", "regressed")))
+check(finding_dispositions, "reason_len", "length(reason) BETWEEN 3 AND 500")
+check(finding_dispositions, "expiry_only_for_accepted_risk", "expires_at IS NULL OR state = 'accepted_risk'")
 
 # Owner override of one finding's priority (R1.2 C5, risk-policy-2). Append-only: a change or a removal is a new row, the
 # newest row wins, and a NULL priority means "override removed". The reason is required, the actor is an account.
@@ -572,12 +587,6 @@ cache_entries = table(
     "cache_entries", c("key_digest", sa.Text), c("output_ref", sa.Text), c("versions", JSONB), c("expires_at", TS),
 )
 cache_entries.append_constraint(sa.UniqueConstraint("project_id", "key_digest"))
-
-project_memory = table(
-    "project_memory", c("fact_ref", sa.Text), c("provenance", JSONB), c("expiry", TS, nullable=True),
-    c("trust_state", sa.Text, default="'untrusted'"), mutable=True,
-)
-check(project_memory, "trust_state", _in("trust_state", ("untrusted", "verified", "quarantined")))
 
 reports = table(
     "reports", c("run_id", UUID), c("schema_version", sa.Integer), c("projection_digest", sa.Text), c("payload_ref", sa.Text),
@@ -662,13 +671,6 @@ audit_events = sa.Table(
 )
 sa.Index("ix_audit_events_project_id_occurred_at", audit_events.c.project_id, audit_events.c.occurred_at)
 
-security_events = sa.Table(
-    "security_events", metadata,
-    _col_id(), sa.Column("project_id", UUID, sa.ForeignKey("projects.id", ondelete="SET NULL"), nullable=True),
-    c("type", sa.Text), c("safe_details", JSONB, default="'{}'::jsonb"), c("severity", sa.Text), _created(),
-    sa.CheckConstraint(_in("severity", ("info", "low", "medium", "high", "critical")), name="severity"),
-)
-
 # --- code index (R1) ------------------------------------------------------------------------------
 indexed_files = table(
     "indexed_files", c("snapshot_id", UUID), c("path", sa.Text), c("digest", sa.Text), c("language", sa.Text, nullable=True),
@@ -678,19 +680,5 @@ project_fk(indexed_files, "snapshot_id", "source_snapshots")
 indexed_files.append_constraint(sa.UniqueConstraint("snapshot_id", "path"))
 check(indexed_files, "parse_state", _in("parse_state", ("pending", "parsed", "failed", "unsupported")))
 
-indexed_symbols = table(
-    "indexed_symbols", c("snapshot_id", UUID), c("file_id", UUID), c("name", sa.Text), c("kind", sa.Text), c("span", JSONB),
-    snapshot_scoped_parent=True,
-)
-snapshot_fk(indexed_symbols, "file_id", "indexed_files")
-
-code_edges = table(
-    "code_edges", c("snapshot_id", UUID), c("source_id", UUID), c("target_id", UUID, nullable=True), c("relation", sa.Text),
-    c("resolution_state", sa.Text, default="'resolved'"),
-)
-snapshot_fk(code_edges, "source_id", "indexed_symbols")
-snapshot_fk(code_edges, "target_id", "indexed_symbols")
-check(code_edges, "resolution_state", _in("resolution_state", ("resolved", "unresolved")))
-check(code_edges, "unresolved_has_no_target", "(resolution_state = 'resolved') = (target_id IS NOT NULL)")
 
 _index_foreign_keys()

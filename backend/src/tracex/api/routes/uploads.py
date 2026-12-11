@@ -23,7 +23,6 @@ from tracex.modules.ingestion.spool import spool_body
 from tracex.security.authorization import Principal
 
 log = logging.getLogger("tracex.api")
-SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 
 class AssetIn(BaseModel):

@@ -270,6 +270,8 @@ def _body(world: World, policy: RoutePolicy) -> dict[str, Any] | None:
         ("POST", "/v1/projects/{project_id}/artifacts/finalize"): {"intent_id": i["intent"]},
         ("POST", "/v1/projects/{project_id}/scans"): {"asset_id": i["asset"]},
         ("PUT", "/v1/projects/{project_id}/findings/{finding_id}/override"): {"priority": "P3", "reason": "matrix override"},
+        ("PUT", "/v1/projects/{project_id}/findings/{finding_id}/disposition"):
+            {"state": "accepted_risk", "reason": "matrix disposition", "expires_at": "2027-01-01T00:00:00+00:00"},
         ("POST", "/v1/projects/{project_id}/github-intakes"): {
             "asset_id": i["asset"], "github_connection_id": i["github_connection"], "repository": "owner/repo"},
         ("PUT", "/v1/account/code-sharing"): {"share_code_with_models": True},

@@ -178,30 +178,32 @@ def test_configure_logging_puts_the_redacting_formatter_on_the_root_and_the_serv
     assert "TXCANARY" not in stream.getvalue() and json.loads(stream.getvalue())["logger"] == "uvicorn.error"
 
 
-def test_the_api_the_worker_and_the_purge_command_configure_logging_at_start(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
+def test_the_api_the_worker_and_the_maintenance_pass_configure_logging_at_start(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """Every process that can be started by hand configures logging before it can log: the API, the review worker and
+    the maintenance pass, which is the only entrypoint that purges."""
     from tracex.api import main as api_main
     from tracex.worker import main as worker_main
-    from tracex.worker import purge as purge_main
+    from tracex.worker import maintenance as maintenance_main
 
     seen: list[str] = []
-    for module in (api_main, worker_main, purge_main):
+    for module in (api_main, worker_main, maintenance_main):
         monkeypatch.setattr(module, "configure_logging", lambda level, _m=module.__name__: seen.append(_m))
     monkeypatch.setattr(api_main, "create_app", lambda *a, **k: "app")
     monkeypatch.setattr(worker_main, "run_once", Mock(side_effect=SystemExit))
-    monkeypatch.setattr(purge_main, "run_pass", lambda *a, **k: (0, 0, 0))
+    monkeypatch.setattr(maintenance_main, "run_pass", lambda *a, **k: maintenance_main.MaintenanceReport())
     monkeypatch.setenv("TRACEX_OBJECT_STORE_DIR", str(tmp_path))
     monkeypatch.setenv("TRACEX_SESSION_SECRET", "x" * 40)
-    monkeypatch.setattr(sys, "argv", ["purge"])
+    monkeypatch.setattr(sys, "argv", ["maintenance"])
     from tracex.core.settings import get_settings
     get_settings.cache_clear()
     try:
         assert api_main.create() == "app"
         with pytest.raises(SystemExit):
             worker_main.main()
-        purge_main.main()
+        maintenance_main.main()
     finally:
         get_settings.cache_clear()
-    assert seen == [api_main.__name__, worker_main.__name__, purge_main.__name__]
+    assert seen == [api_main.__name__, worker_main.__name__, maintenance_main.__name__]
 
 
 # ---- the gateway --------------------------------------------------------------------------------------------

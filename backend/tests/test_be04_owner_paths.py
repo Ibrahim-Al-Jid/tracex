@@ -100,6 +100,7 @@ EXPECTED: dict[tuple[str, str], int] = {
     ("GET", "/v1/projects/{project_id}/scans/{scan_id}/evidence/{evidence_id}"): 200,
     ("GET", "/v1/projects/{project_id}/scans/{scan_id}/findings"): 200,
     ("GET", "/v1/projects/{project_id}/scans/{scan_id}/findings/{finding_id}"): 200,
+    ("PUT", "/v1/projects/{project_id}/findings/{finding_id}/disposition"): 200,
     ("GET", "/v1/projects/{project_id}/scans/{scan_id}/tools"): 200,
     ("GET", "/v1/projects/{project_id}/scans/{scan_id}/tools/{tool_run_id}/output"): 200,
     # Model connections
@@ -255,6 +256,8 @@ def _run_walk(w: World) -> dict[tuple[str, str], int]:
     # An owner override on the seeded project's own finding, and a GitHub intake of the granted repository.
     send(owner, "PUT", "/v1/projects/{project_id}/findings/{finding_id}/override",
          body={"priority": "P3", "reason": "walk"})
+    send(owner, "PUT", "/v1/projects/{project_id}/findings/{finding_id}/disposition",
+         body={"state": "false_positive", "reason": "walk: the rule read a fixture, not a secret"})
     send(owner, "POST", "/v1/projects/{project_id}/github-intakes",
          body={"asset_id": ids["asset"], "github_connection_id": ids["github_connection"], "repository": "owner/repo"})
     # Account settings, then a connection's whole life, then the project's deletion and the sign-out, which ends
