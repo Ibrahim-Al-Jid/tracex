@@ -154,18 +154,6 @@ def run(engine: Engine, job: leases.ClaimedJob, store: ObjectStore, scope: Any, 
     return StaticStage(scanned, tool_notes, tool_scanned, tool_failures, tool_configs, advisory_notes, inventory_note,
                        no_files, unclaimed, unreported)
 
-def _known_observations(results, reg: Registry, plan: ScanPlan, files: dict[str, SnapshotFile]) -> list[dict[str, Any]]:  # type: ignore[no-untyped-def]
-    """Registered, planned observations only; an unknown rule or a file the check did not cover is never published."""
-    out: list[dict[str, Any]] = []
-    for res, obs in ((tr, o) for tr in results for o in tr.observations):
-        if obs["locator"]["path"] not in files:
-            continue
-        cap = checkpoints.capability_for(reg, plan, obs["rule_id"], res.tool_id, obs["locator"]["path"])
-        if cap is None:
-            continue
-        out.append({**obs, "weakness_id": cap["weakness_id"], "capability": cap, "tool_id": res.tool_id})
-    return out
-
 def _inventory_note(snap) -> str | None:  # type: ignore[no-untyped-def]
     """What the dependency task read, from our own parser: a count, no package contents in the report."""
     paths = find_lockfiles([f.path for f in snap.files])
