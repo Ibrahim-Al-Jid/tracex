@@ -218,6 +218,9 @@ jobs:
             /tmp/collected-ids.txt
             /tmp/skipped.txt
             /tmp/coverage-data/.coverage.*
+          # The coverage data file is named `.coverage.<shard>`, and the uploader skips dot-files by default: without
+          # this the artifact carried three files and no coverage, and the patch-coverage job found nothing to combine.
+          include-hidden-files: true
           retention-days: 3
           if-no-files-found: error
   # A whole-repo percentage is a number a change can improve by deleting a test somewhere else, and it says nothing
