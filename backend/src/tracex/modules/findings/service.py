@@ -71,12 +71,22 @@ def upsert_findings(conn: Connection, project_id: Any, wanted: dict[str, str]) -
             params[f"f{i}"] = fingerprint
             params[f"w{i}"] = weakness_id
         head = "INSERT INTO findings(project_id,fingerprint_version,fingerprint,weakness_id) VALUES "
-        tail = (" ON CONFLICT (project_id,fingerprint_version,fingerprint) DO UPDATE SET updated_at=now() "
+        # Nothing on the finding row changes when a later run sees it again: the state is the newest disposition and
+        # the run's own record is the occurrence. DO NOTHING returns only the rows this statement inserted, so the
+        # ones already there are read back in the same statement.
+        tail = (" ON CONFLICT (project_id,fingerprint_version,fingerprint) DO NOTHING "
                 "RETURNING id, fingerprint")
         # Only the generated placeholder names are interpolated; every value is a bind parameter.
         sql = head + values + tail  # noqa: S608 - placeholder-only SQL, every value is bound
         rows = conn.execute(text(sql), params).all()
         ids.update({row.fingerprint: row.id for row in rows})
+        missing = [fingerprint for fingerprint, _ in chunk if fingerprint not in ids]
+        if missing:
+            existing = conn.execute(
+                text("SELECT id, fingerprint FROM findings WHERE project_id=:p AND fingerprint_version=:v "
+                     "AND fingerprint = ANY(CAST(:f AS text[]))"),
+                {"p": project_id, "v": FP_VERSION, "f": missing}).all()
+            ids.update({row.fingerprint: row.id for row in existing})
     return ids
 
 
