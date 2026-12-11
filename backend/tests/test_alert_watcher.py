@@ -65,7 +65,10 @@ class _Receiver:
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
     def close(self) -> None:
+        # shutdown() stops the loop; server_close() releases the listening socket, and without it the interpreter reports
+        # the socket at collection as an unclosed resource, which the suite treats as a failure.
         self.server.shutdown()
+        self.server.server_close()
 
 
 def test_the_webhook_gets_the_event_and_a_text_line_and_a_failure_is_only_reported() -> None:
