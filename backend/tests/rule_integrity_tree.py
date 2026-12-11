@@ -63,6 +63,9 @@ def tree(root: Path, *, argv: list[str] | None = None, tool_extra: dict | None =
     (root / "catalog" / "tools").mkdir(parents=True)
     # The registry refuses a language token the vocabulary does not name, so a tree that carries check records carries
     # the vocabulary they are written against (phase 5, step 0.7).
+    # The adjudication family a weakness is judged by, in the file the policy reads it from.
+    (root / "catalog" / "families.json").write_text(json.dumps({"version": 1, "families": {"rule": {}},
+                                                               "weaknesses": {"WK-001": "rule"}}), encoding="utf-8")
     (root / "catalog" / "languages.json").write_text(json.dumps({"version": 2, "languages": {
         "javascript": {"extensions": [".js"], "model_visible": True, "analysed": True},
         "any": {"sentinel": True, "model_visible": False, "analysed": False}}}), encoding="utf-8")
@@ -77,7 +80,7 @@ def tree(root: Path, *, argv: list[str] | None = None, tool_extra: dict | None =
         "taxonomy": "CWE Top 25", "version": "2025", "source": "https://example.invalid/top25", "retrieved": "test",
         "entries": [{"rank": 1, "id": "CWE-614", "cwes_in_kev": 0}]}), encoding="utf-8")
     (root / "catalog" / "weaknesses" / "WK-001.json").write_text(json.dumps({
-        "id": "WK-001", "source_version": "test-1", "capability_refs": ["CAP-WK-001-test"],
+        "id": "WK-001", "category": "configuration", "source_version": "test-1", "capability_refs": ["CAP-WK-001-test"],
         "rule_refs": ["tracex.wk-001.test-rule"], "cwe": ["CWE-614"]}), encoding="utf-8")
     tool = {"id": "semgrep", "version": "1.187.0", "profile": "static-offline", "argv": argv or ["semgrep", "scan"]}
     tool.update(tool_extra or {})

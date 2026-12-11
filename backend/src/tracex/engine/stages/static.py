@@ -36,7 +36,7 @@ from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import ObjectStore
 from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.dependencies.lockfiles import LockfileError, find_lockfiles, parse_lockfile
-from tracex.modules.ingestion.snapshot import Snapshot, SnapshotFile
+from tracex.modules.ingestion.snapshot import Snapshot
 from tracex.modules.reviews import status as pub
 from tracex.modules.reviews.coverage import compute_coverage
 
@@ -143,7 +143,7 @@ def run(engine: Engine, job: leases.ClaimedJob, store: ObjectStore, scope: Any, 
         unreported = _unreported(results, reg)
         advisory_notes = _advisory_snapshot_notes(plan, tool_scanned.get("osv-scanner", []))
         checkpoints.commit(engine, job, reg, results, scanned, snap, plan, now, provenance, tool_notes,
-                           advisory_notes, unclaimed, unreported)
+                           advisory_notes, unclaimed, unreported, store=store)
     else:
         # A committed unit is never re-executed: reload what the committed attempt stored, verified
         # against the checkpoint's digest. The tools do not run again on this attempt.

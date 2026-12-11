@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import create_engine, text
+from helpers import pin_scope
 from tests.conftest import run_attempt
 from tests.helpers import make_world
 from tests.test_pipeline_e2e import TOOL_ROOT, _setup
@@ -259,6 +260,7 @@ def _second_run(eng, w, store):
                         {"p": w["project_id"], "r": review}).scalar_one()
         c.execute(text("INSERT INTO run_scopes(project_id,run_id,asset_id) VALUES (:p,:r,:a)"),
                   {"p": w["project_id"], "r": run, "a": w["asset_id"]})
+        pin_scope(c, project_id=w["project_id"], run_id=run)
         c.execute(text("INSERT INTO jobs(project_id,run_id,idempotency_key) VALUES (:p,:r,'job-key-2')"),
                   {"p": w["project_id"], "r": run})
         return leases.claim_next(c, "w2", NOW + timedelta(minutes=5), 60)

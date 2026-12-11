@@ -6,8 +6,6 @@ scanned had to fetch and parse the whole report body to find the digest the body
 
 from __future__ import annotations
 
-import uuid
-
 from sqlalchemy import text
 
 from helpers import make_world

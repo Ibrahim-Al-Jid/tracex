@@ -46,6 +46,8 @@ def _tree(root: Path) -> Path:
     (root / "catalog" / "tools").mkdir(parents=True)
     # The registry refuses a language token the vocabulary does not name, so the tree carries the vocabulary its record
     # is written against (phase 5, step 0.7).
+    (root / "catalog" / "families.json").write_text(json.dumps({"version": 1, "families": {"rule": {}},
+        "weaknesses": {"WK-001": "rule"}}), encoding="utf-8")
     (root / "catalog" / "languages.json").write_text(json.dumps({"version": 2, "languages": {
         "javascript": {"extensions": [".js"], "model_visible": True, "analysed": True},
         "any": {"sentinel": True, "model_visible": False, "analysed": False}}}), encoding="utf-8")
@@ -60,7 +62,8 @@ def _tree(root: Path) -> Path:
         "entries": [{"rank": 1, "id": "CWE-614", "cwes_in_kev": 0}]}), encoding="utf-8")
     (root / "catalog" / "weaknesses" / "WK-001.json").write_text(json.dumps({
         "id": "WK-001", "source_version": "test-1", "capability_refs": ["CAP-WK-001-test"],
-        "rule_refs": ["tracex.wk-001.test-rule"], "cwe": ["CWE-614"]}), encoding="utf-8")
+        "rule_refs": ["tracex.wk-001.test-rule"], "cwe": ["CWE-614"], "category": "configuration"}),
+        encoding="utf-8")
     (root / "catalog" / "tools" / "semgrep.json").write_text(json.dumps({
         "id": "semgrep", "version": "1.187.0", "profile": "static-offline", "argv": ["semgrep", "scan"]}),
         encoding="utf-8")

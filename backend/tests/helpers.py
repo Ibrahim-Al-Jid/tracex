@@ -95,6 +95,29 @@ def make_world(
     return out
 
 
+def pin_scope(conn: Any, *, project_id: Any, run_id: Any, artifact_version_id: Any = None) -> Any:
+    """Point a run's scope at the artifact version it scans, the way the review service does when it creates one.
+
+    A fixture that builds a run by hand has to write this row too: a run without a pin is a broken run, not a run whose
+    version is decided later.
+    """
+    scope = conn.execute(text("SELECT id FROM run_scopes WHERE project_id=:p AND run_id=:r"),
+                         {"p": project_id, "r": run_id}).scalar_one()
+    version = artifact_version_id
+    if version is None:
+        version = conn.execute(
+            text("SELECT av.id FROM run_scopes s JOIN artifacts a ON a.asset_id=s.asset_id AND a.project_id=s.project_id "
+                 "JOIN artifact_versions av ON av.artifact_id=a.id AND av.project_id=a.project_id "
+                 "WHERE s.project_id=:p AND s.run_id=:r ORDER BY av.created_at DESC, av.id DESC LIMIT 1"),
+            {"p": project_id, "r": run_id}).scalar_one()
+    conn.execute(text("DELETE FROM scope_artifacts WHERE project_id=:p AND run_id=:r AND role='source'"),
+                 {"p": project_id, "r": run_id})
+    conn.execute(text("INSERT INTO scope_artifacts(project_id,run_id,scope_id,artifact_version_id,role) "
+                      "VALUES (:p,:r,:s,:v,'source')"),
+                 {"p": project_id, "r": run_id, "s": scope, "v": version})
+    return version
+
+
 def seed_report(conn: Any, project_id: Any, run_id: Any, payload: dict[str, Any]) -> str:
     """Insert a stored report the way the publish step does: canonical JSON body and its real sha256."""
     body = json.dumps(payload, sort_keys=True, separators=(",", ":"))
