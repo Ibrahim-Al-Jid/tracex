@@ -10,10 +10,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from tracex.core.snapshot import SnapshotFile
 from tracex.deterministic.catalog import ANY_LANGUAGE
 from tracex.deterministic.plan import ScanPlan, plan_scan
 from tracex.deterministic.vocabulary import languages
-from tracex.modules.ingestion.snapshot import SnapshotFile
 
 
 def _file(path: str, language: str | None) -> SnapshotFile:

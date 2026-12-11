@@ -1,10 +1,10 @@
 """Stable finding identity, merging, risk policy and coverage (TRX-18, TEST-006)."""
 from __future__ import annotations
 
+from tracex.core.snapshot import SnapshotFile
 from tracex.deterministic.adjudicate.risk import assess
 from tracex.modules.code_intelligence.model import CodeIndex, IndexedSymbol
 from tracex.modules.findings.identity import cluster_observations
-from tracex.modules.ingestion.snapshot import SnapshotFile
 from tracex.modules.reviews.coverage import compute_coverage
 
 

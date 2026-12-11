@@ -19,7 +19,7 @@ from tracex.agents.models.scope import (
     load_model_languages,
     plan_files,
 )
-from tracex.modules.ingestion.snapshot import SnapshotFile
+from tracex.core.snapshot import SnapshotFile
 
 
 def _file(path: str, language: str) -> SnapshotFile:

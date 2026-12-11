@@ -12,13 +12,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from tracex.core.snapshot import Snapshot
 from tracex.modules.code_intelligence.extract import FileFacts, ImportRecord, _sym, extract_file
 from tracex.modules.code_intelligence.lexer import tokenize
 from tracex.modules.code_intelligence.model import CodeIndex, IndexedEdge, IndexedFile, IndexedSymbol
 from tracex.modules.code_intelligence.python_index import add_python_index
 from tracex.modules.code_intelligence.resolve import resolve_relative
 from tracex.modules.code_intelligence.routes import _routes
-from tracex.modules.ingestion.snapshot import Snapshot
 
 # The three passes and the model are reachable from here because that is where callers already look for them;
 # this module owns the assembly and nothing else now.

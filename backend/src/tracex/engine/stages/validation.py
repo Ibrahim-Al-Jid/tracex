@@ -30,6 +30,7 @@ from tracex.agents.profiles import AgentProfile, load_profiles
 from tracex.agents.runtime import R_BUDGET
 from tracex.agents.tasks import AgentTask
 from tracex.core.limits import Limits
+from tracex.core.snapshot import SnapshotFile
 from tracex.core.stop import StopSignal
 from tracex.deterministic.adjudicate import validation
 from tracex.deterministic.catalog import Registry
@@ -49,7 +50,6 @@ from tracex.engine.state import commit_outcome, load_committed, record_agent_run
 from tracex.infrastructure.jobs import leases
 from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.findings.identity import Cluster, cluster_candidates_apart
-from tracex.modules.ingestion.snapshot import SnapshotFile
 from tracex.modules.reviews.stages import VALIDATION
 from tracex.seam import SpecialistSeam as SpecialistSeam
 

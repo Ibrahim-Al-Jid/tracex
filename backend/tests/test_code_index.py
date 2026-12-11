@@ -10,11 +10,12 @@ from sqlalchemy import create_engine, text
 from tests.conftest import alembic_config
 from tests.helpers import make_world
 
+from tracex.core.snapshot import Snapshot, SnapshotFile
 from tracex.modules.code_intelligence.indexer import index_snapshot, resolve_relative
 from tracex.modules.code_intelligence.lexer import tokenize
 from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.code_intelligence.persist import persist_files
-from tracex.modules.ingestion.snapshot import LANGUAGES, Snapshot, SnapshotFile, snapshot_digest
+from tracex.modules.ingestion.snapshot import LANGUAGES, snapshot_digest
 
 FIXTURE = Path(__file__).parent / "fixtures" / "code_index" / "express_app"
 MAX = 1 << 20

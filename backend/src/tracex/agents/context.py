@@ -31,9 +31,9 @@ from typing import Any
 from tracex.agents.models import scope
 from tracex.agents.profiles import AgentProfile
 from tracex.agents.tasks import AgentTask, EvidenceItem
+from tracex.core.snapshot import Snapshot, SnapshotFile
 from tracex.infrastructure.observability.logging import scrub
 from tracex.modules.code_intelligence.model import CodeIndex
-from tracex.modules.ingestion.snapshot import Snapshot, SnapshotFile
 
 CHARS_PER_TOKEN = 3  # conservative for source code; the gateway still counts and reserves the real tokens
 _FENCE = re.compile(r"<<<\s*(END-)?SOURCE", re.IGNORECASE)

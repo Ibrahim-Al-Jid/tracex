@@ -6,9 +6,9 @@ import ast
 from io import StringIO
 from pathlib import PurePosixPath
 
+from tracex.core.snapshot import Snapshot
 from tracex.deterministic.vocabulary import ecosystems
 from tracex.modules.code_intelligence.model import CodeIndex, IndexedEdge, IndexedFile, IndexedSymbol
-from tracex.modules.ingestion.snapshot import Snapshot
 
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 ROUTE_METHODS = {"route", "get", "post", "put", "patch", "delete"}

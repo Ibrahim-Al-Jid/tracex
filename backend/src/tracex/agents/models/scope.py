@@ -38,9 +38,9 @@ from typing import Final
 
 from tracex.core.limits import Limits, repo_root
 from tracex.core.model_contracts import GenerationRequest, Message
+from tracex.core.snapshot import Snapshot, SnapshotFile
 from tracex.infrastructure.observability.redaction import redact_shapes
 from tracex.modules.code_intelligence.indexer import GENERATED_MARKERS
-from tracex.modules.ingestion.snapshot import Snapshot, SnapshotFile
 
 #: The languages the model may read before the language vocabulary says otherwise. Lockfiles, JSON and other data stay
 #: with the deterministic tools.

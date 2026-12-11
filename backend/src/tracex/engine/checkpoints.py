@@ -21,12 +21,12 @@ from typing import Any
 
 from sqlalchemy import Connection, Engine, text
 
+from tracex.core.snapshot import SnapshotFile
 from tracex.deterministic.catalog import Registry, config_digest, rule_fingerprint
 from tracex.deterministic.plan import ScanPlan
 from tracex.engine import recovery
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import ObjectStore
-from tracex.modules.ingestion.snapshot import SnapshotFile
 from tracex.modules.reviews import runs
 from tracex.modules.reviews import stages as stage_rows
 

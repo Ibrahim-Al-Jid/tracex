@@ -23,6 +23,7 @@ from typing import Any
 from sqlalchemy import Engine
 
 from tracex.core.limits import Limits, repo_root
+from tracex.core.snapshot import Snapshot
 from tracex.deterministic.catalog import Registry
 from tracex.deterministic.dispatch import cache as tool_cache_mod
 from tracex.deterministic.dispatch.failure import ToolCancelled, ToolFailure
@@ -36,7 +37,6 @@ from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import ObjectStore
 from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.dependencies.lockfiles import LockfileError, find_lockfiles, parse_lockfile
-from tracex.modules.ingestion.snapshot import Snapshot
 from tracex.modules.reviews import status as pub
 from tracex.modules.reviews.coverage import compute_coverage
 

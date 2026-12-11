@@ -26,7 +26,8 @@ from tracex.agents.models.scope import (
 )
 from tracex.core.limits import load_limits
 from tracex.core.model_contracts import GenerationRequest
-from tracex.modules.ingestion.snapshot import LANGUAGES, Snapshot, SnapshotFile, snapshot_digest
+from tracex.core.snapshot import Snapshot, SnapshotFile
+from tracex.modules.ingestion.snapshot import LANGUAGES, snapshot_digest
 
 LIMITS = load_limits()
 CAP = LIMITS.model_eligible_file_bytes

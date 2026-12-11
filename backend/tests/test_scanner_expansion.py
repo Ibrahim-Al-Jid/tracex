@@ -10,6 +10,7 @@ from tests.test_dependency_scan import REPO, TOOL_ROOT, _coverage, _report, need
 from tests.test_pipeline_e2e import _setup
 
 from tracex.core.limits import load_limits
+from tracex.core.snapshot import Snapshot, SnapshotFile
 from tracex.deterministic.catalog import load_registry
 from tracex.deterministic.dispatch.failure import ToolFailure
 from tracex.deterministic.dispatch.runner import run_registered_tool
@@ -18,7 +19,6 @@ from tracex.engine.run import process_job
 from tracex.engine.stages import static as static_stage
 from tracex.modules.code_intelligence.indexer import index_snapshot
 from tracex.modules.dependencies.lockfiles import parse_lockfile
-from tracex.modules.ingestion.snapshot import Snapshot, SnapshotFile
 
 
 @pytest.mark.parametrize(("filename", "content"), [

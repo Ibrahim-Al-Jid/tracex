@@ -31,7 +31,7 @@ rules have exceptions, and each one is a line in `COUNT_B` naming the importer, 
 what removes it. `COUNT_B` is pinned by size per rule, so it may shrink and may not grow; a test fails if an entry names
 an edge that no longer exists, and another fails if the graph holds an edge no entry names. The numbers in it are the
 AST walk's, measured on this tree, not estimates: 16 pairs across 4 files for the engine's reach into the agents, 0 for
-the features' reach into the agents, 5 for the agents' reach into the features, 3 for the deterministic side's reach
+the features' reach into the agents, 3 for the agents' reach into the features, 1 for the deterministic side's reach
 into the features. The features' rule was five exceptions until the connection shapes moved to core; it holds with no
 exception now, and `test_no_feature_module_reaches_into_the_model_layer` keeps it that way.
 
@@ -127,12 +127,8 @@ COUNT_B: dict[tuple[str, str, str], tuple[str, str]] = {
     ("engine->agents", "tracex.engine.state", "tracex.agents.runtime"):
         ("the engine reads the agent run's outcome type", "the seam's own contract types"),
     # The agents' reach into the features: the snapshot and index the agents read are built by feature packages.
-    ("agents->modules", "tracex.agents.context", "tracex.modules.ingestion.snapshot"):
-        ("the context builder reads the snapshot", "a snapshot type in core"),
     ("agents->modules", "tracex.agents.context", "tracex.modules.code_intelligence.model"):
         ("the context builder reads the code model", "a code model type in core"),
-    ("agents->modules", "tracex.agents.models.scope", "tracex.modules.ingestion.snapshot"):
-        ("the scope planner walks the snapshot", "a snapshot type in core"),
     ("agents->modules", "tracex.agents.models.scope", "tracex.modules.code_intelligence.indexer"):
         ("the scope planner reads the index", "an index type in core"),
     ("agents->modules", "tracex.agents.models.wiring", "tracex.modules.model_connections.verification"):
@@ -141,8 +137,6 @@ COUNT_B: dict[tuple[str, str, str], tuple[str, str]] = {
     # deterministic layer's own arithmetic by code, and the allowlist above says so.
     ("deterministic->modules", "tracex.deterministic.dispatch.runner", "tracex.modules.dependencies.lockfiles"):
         ("the tool runner reads lockfiles", "lockfile reading below the deterministic side"),
-    ("deterministic->modules", "tracex.deterministic.plan", "tracex.modules.ingestion.snapshot"):
-        ("the plan reads the snapshot", "a snapshot type in core"),
 }
 
 #: Pinned sizes, one per rule, so an exception cannot be added by editing a set: the number is what review reads.
@@ -151,7 +145,7 @@ COUNT_B: dict[tuple[str, str, str], tuple[str, str]] = {
 #: model types moved was 18; the ten names in `tracex.core.model_contracts` took two of those pairs with them, because
 #: `engine/state.py` and `engine/stages/specialist.py` read `StaticFallback` from the agent side and read it from core
 #: now. A number the instrument reproduces beats a number the plan wrote, so the pin follows the walk.
-COUNT_B_SIZE = {"engine->agents": 16, "modules->agents": 0, "agents->modules": 5, "deterministic->modules": 2}
+COUNT_B_SIZE = {"engine->agents": 16, "modules->agents": 0, "agents->modules": 3, "deterministic->modules": 1}
 
 #: A resolver that silently stops resolving would make every rule pass, so the graph is checked for size as well.
 MINIMUM_MODULES = 150
@@ -261,6 +255,21 @@ def test_no_count_b_entry_is_stale() -> None:
     stale = sorted(set(COUNT_B) - VIOLATIONS)
     assert not stale, "COUNT_B entries whose edge no longer exists, delete them:\n" + "\n".join(
         f"  {rule}: {src} -> {dst}" for rule, src, dst in stale)
+
+
+def test_the_snapshot_shapes_are_reachable_without_a_feature_package() -> None:
+    """No layer imports the ingestion package for a snapshot type: the shapes are in core, and every layer may reach them.
+
+    Three of the pinned exceptions were this: the context builder, the scope planner and the deterministic plan imported
+    `modules.ingestion.snapshot` for `Snapshot` and `SnapshotFile`. They are in `tracex.core.snapshot` now, so the four
+    packages that name a snapshot - ingestion, engine, deterministic and agents - reach one leaf instead of one feature.
+    """
+    broke = sorted(edge for edge in VIOLATIONS if edge[2] == "tracex.modules.ingestion.snapshot")
+    assert not broke, "a layer imports the ingestion package for a snapshot type:\n" + "\n".join(
+        f"  {src} -> {dst}" for _rule, src, dst in broke)
+    assert "tracex.core.snapshot" in MODULES
+    shapes = _imported_names(MODULES["tracex.core.snapshot"], "tracex.core.snapshot")
+    assert not {name for name in shapes if name.startswith("tracex.")} - {"tracex.core"}, "core is a leaf"
 
 
 def test_no_feature_module_reaches_into_the_model_layer() -> None:
