@@ -133,7 +133,6 @@ POLICY: tuple[RoutePolicy, ...] = (
     # Scans
     RoutePolicy("POST", "/v1/projects/{project_id}/scans", ACCOUNT, PROJECT_SCOPE, "Queue a scan"),
     RoutePolicy("GET", "/v1/projects/{project_id}/scans", ACCOUNT, PROJECT_SCOPE, "List scans"),
-    RoutePolicy("GET", "/v1/projects/{project_id}/scans/{scan_id}", ACCOUNT, PROJECT_SCOPE, "Scan state"),
     RoutePolicy("GET", "/v1/projects/{project_id}/scans/{scan_id}/status", ACCOUNT, PROJECT_SCOPE, "Scan state and stages"),
     RoutePolicy("POST", "/v1/projects/{project_id}/scans/{scan_id}/cancel", ACCOUNT, PROJECT_SCOPE, "Cancel a scan"),
     RoutePolicy("GET", "/v1/projects/{project_id}/scans/{scan_id}/report", ACCOUNT, PROJECT_SCOPE, "Stored report"),

@@ -20,6 +20,13 @@ export const listConnections = (c: ApiClient, signal?: AbortSignal) => c.get<{ i
  * nothing else: a free-text provider lets someone name one nothing serves, and the connection is created and then fails.
  */
 export const listModelProviders = (c: ApiClient, signal?: AbortSignal) => c.get<{ items: string[] }>("/v1/model-connections/providers", signal);
+type VerificationHistory = components["schemas"]["VerificationHistoryOut"];
+/**
+ * What every verification of this connection did, newest first. A connection that stops working is the question this
+ * answers: the same route, a different key, and the error the provider gave at the time.
+ */
+export const listConnectionHistory = (c: ApiClient, id: string, signal?: AbortSignal) =>
+  c.get<VerificationHistory>(`/v1/model-connections/${encodeURIComponent(id)}/history`, signal);
 export const listConnectionModels = (c: ApiClient, id: string, signal?: AbortSignal) =>
   c.get<components["schemas"]["ModelListOut"]>(`/v1/model-connections/${encodeURIComponent(id)}/models`, signal);
 /** A credential request may fail with a provider or proxy message. Keep the HTTP outcome and a safe reference. */

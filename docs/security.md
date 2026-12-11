@@ -92,7 +92,6 @@ tests assert for a caller with no session and for a signed-in caller naming anot
 | POST | `/v1/projects/{project_id}/restore` | Signed-in account | Project belongs to the caller and is deleted, inside its restore window (410 after it, 404 once purged) | Required | 401 | 404 | Restore a deleted project inside its window |
 | GET | `/v1/projects/{project_id}/scans` | Signed-in account | Project belongs to the caller and is active | - | 401 | 404 | List scans |
 | POST | `/v1/projects/{project_id}/scans` | Signed-in account | Project belongs to the caller and is active | Required | 401 | 404 | Queue a scan |
-| GET | `/v1/projects/{project_id}/scans/{scan_id}` | Signed-in account | Project belongs to the caller and is active | - | 401 | 404 | Scan state |
 | POST | `/v1/projects/{project_id}/scans/{scan_id}/cancel` | Signed-in account | Project belongs to the caller and is active | Required | 401 | 404 | Cancel a scan |
 | GET | `/v1/projects/{project_id}/scans/{scan_id}/evidence` | Signed-in account | Project belongs to the caller and is active | - | 401 | 404 | Evidence for a run (cursor page) |
 | GET | `/v1/projects/{project_id}/scans/{scan_id}/evidence/{evidence_id}` | Signed-in account | Project belongs to the caller and is active | - | 401 | 404 | Evidence locator and digest |

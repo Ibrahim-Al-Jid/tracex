@@ -108,7 +108,7 @@ def test_a_scan_that_opts_in_reaches_the_provider_and_one_that_does_not_never_do
         assert scan.status_code == 202, scan.status_code
         _run_to_the_end(eng, settings, limits, store, factory)
         scan_id = scan.json()["scan_id"]
-        state = cl.get(f"/v1/projects/{pid}/scans/{scan_id}").json()["state"]
+        state = cl.get(f"/v1/projects/{pid}/scans/{scan_id}/status").json()["state"]
         report = cl.get(f"/v1/projects/{pid}/scans/{scan_id}/report")
         assert report.status_code == 200
         return state, report.json()

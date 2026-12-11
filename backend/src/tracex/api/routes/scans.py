@@ -191,12 +191,6 @@ def register(app: FastAPI, d: Deps, gateway: ModelGateway) -> None:
             coverage=CoverageOut.model_validate(s.coverage) if s.coverage is not None else None,
             report_available=s.report_available, snapshot_digest=s.snapshot_digest)
 
-    @app.get("/v1/projects/{project_id}/scans/{scan_id}", response_model=ScanOut)
-    def get_scan(project_id: str, scan_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> ScanOut:
-        proj = project_for(conn, p, project_id)
-        scan = service.find_scan(conn, proj.id, scan_id)
-        return ScanOut(scan_id=str(scan.review_id), state=scan.state, message=scan.message, ended_at=_iso(scan.ended_at))
-
     @app.post("/v1/projects/{project_id}/scans/{scan_id}/cancel", status_code=202, response_model=ScanCancelledOut)
     def cancel_scan(project_id: str, scan_id: str, idempotency_key: idempotency.IdempotencyKey,
                     p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> Any:

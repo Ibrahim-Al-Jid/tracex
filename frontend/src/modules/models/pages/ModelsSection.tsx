@@ -8,6 +8,7 @@ import { Input } from "../../../shared/ui/forms/input";
 import { Label } from "../../../shared/ui/forms/label";
 import { useToast } from "../../../shared/ui/feedback/toast";
 import { ConnectionForm } from "../ConnectionForm";
+import { ConnectionHistory } from "../ConnectionHistory";
 import { PreferredModelCatalogue } from "../ModelCatalogue";
 import { useConnectionMutations, useConnections } from "../hooks";
 import { useAccount } from "../../account";
@@ -32,6 +33,7 @@ export function ModelsSection() {
   const [rotatingId, setRotatingId] = useState<string | null>(null);
   const [rotationError, setRotationError] = useState<string | null>(null);
   const [openCatalogue, setOpenCatalogue] = useState<string | null>(null);
+  const [openHistory, setOpenHistory] = useState<string | null>(null);
 
   async function replaceKey(event: FormEvent<HTMLFormElement>, id: string) {
     event.preventDefault();
@@ -113,6 +115,15 @@ export function ModelsSection() {
                       {openCatalogue === c.id && <PreferredModelCatalogue connectionId={c.id} />}
                     </details>
                   )}
+
+                  <details className="mt-2" open={openHistory === c.id}
+                    onToggle={(event) => {
+                      if (event.currentTarget.open) setOpenHistory(c.id);
+                      else setOpenHistory((current) => current === c.id ? null : current);
+                    }}>
+                    <summary className="cursor-pointer text-sm">Verification history</summary>
+                    {openHistory === c.id && <ConnectionHistory connectionId={c.id} />}
+                  </details>
 
                   {rotatingId === c.id && (
                     <form className="mt-3 flex flex-wrap items-end gap-3 rounded-md border border-border bg-canvas/40 p-3"

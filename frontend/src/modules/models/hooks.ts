@@ -1,6 +1,6 @@
 import { accountKey } from "../../shared/lib/query-keys";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createConnection, listConnectionModels, listConnections, listModelProviders, revokeConnection, rotateConnection, verifyConnection, type ConnectionBody, type RotateConnectionBody } from "./api";
+import { createConnection, listConnectionHistory, listConnectionModels, listConnections, listModelProviders, revokeConnection, rotateConnection, verifyConnection, type ConnectionBody, type RotateConnectionBody } from "./api";
 import { useApiClient } from "../../shared/api/useApiClient";
 import { useSession } from "../authentication";
 
@@ -19,6 +19,19 @@ export function useModelCatalogue(connectionId: string | null) {
     enabled: connectionId !== null,
     retry: false,
     staleTime: 60_000,
+  });
+}
+
+/** The verification history of one connection, read only when its section is opened. */
+export function useConnectionHistory(connectionId: string | null) {
+  const client = useApiClient();
+  const { account_id } = useSession();
+  return useQuery({
+    queryKey: [...accountKey(account_id, "model-connections"), connectionId, "history"],
+    queryFn: ({ signal }) => listConnectionHistory(client, connectionId ?? "", signal),
+    enabled: connectionId !== null,
+    retry: false,
+    staleTime: 30_000,
   });
 }
 
