@@ -193,10 +193,14 @@ jobs:
       # broken tool install, or a reason nobody has classed, must not turn into tests that quietly did not run. Skips for
       # a missing credential (live provider, GitHub App and AWS tests) are expected and only counted.
       - name: Run this shard
+        env:
+          # One data file per shard, named by the matrix, so the four combine into one measurement afterwards.
+          COVERAGE_FILE: /tmp/coverage-data/.coverage.${{ matrix.shard }}
         run: |
           set -o pipefail
+          mkdir -p /tmp/coverage-data
           cd backend
-          python -m pytest tests -q -rs | tee /tmp/pytest-out.txt
+          python -m coverage run -m pytest tests -q -rs | tee /tmp/pytest-out.txt
       - if: always()
         name: Check the skips
         run: |
@@ -210,8 +214,42 @@ jobs:
             /tmp/shard-ids.txt
             /tmp/collected-ids.txt
             /tmp/skipped.txt
+            /tmp/coverage-data/.coverage.*
           retention-days: 3
           if-no-files-found: error
+  # A whole-repo percentage is a number a change can improve by deleting a test somewhere else, and it says nothing
+  # about the code in front of a reviewer. What is measured here is the lines this change adds, in the source it ships,
+  # against the coverage the four shards recorded together. The job fails under the floor; it does not report it.
+  coverage-patch:
+    needs: [changes, backend-tests]
+    if: always() && needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with: {fetch-depth: 0}
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.12", cache: pip, cache-dependency-path: backend/requirements.lock}
+      - run: pip install --require-hashes -r backend/requirements.lock
+      - uses: actions/download-artifact@v8
+        with: {path: /tmp/ids}
+      - name: Combine what the four shards recorded
+        run: |
+          set -e
+          mkdir -p /tmp/coverage-data
+          find /tmp/ids -name '.coverage.*' -exec cp {} /tmp/coverage-data/ \;
+          test -n "$(ls -A /tmp/coverage-data)"
+          cd backend
+          COVERAGE_FILE=/tmp/coverage-data/.coverage python -m coverage combine
+          COVERAGE_FILE=/tmp/coverage-data/.coverage python -m coverage json -o /tmp/coverage.json
+          echo "measured files: $(python -c "import json;print(len(json.load(open('/tmp/coverage.json'))['files']))")"
+      - name: Measure the lines this change adds
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -e
+          git fetch --no-tags origin "$BASE_SHA"
+          python scripts/patch_coverage.py --coverage-json /tmp/coverage.json --base "$BASE_SHA"
   backend:
     needs: [changes, backend-static, backend-tests]
     if: always() && needs.changes.outputs.backend == 'true'
@@ -1150,7 +1188,7 @@ jobs:
   ci-required:
     if: always()
     needs: [changes, backend, backend-static, contract, security-catalog, tool-e2e, tool-e2e-cover, corpus-near-miss, corpus-owasp-python, web,
-            web-e2e, web-e2e-real, isolation, docker, secret-scan, dependency-audit, coverage-matrix, change-size,
+            web-e2e, web-e2e-real, isolation, docker, secret-scan, dependency-audit, coverage-patch, coverage-matrix, change-size,
             docs-paths, migration-rollback, traceability]
     runs-on: ubuntu-24.04
     timeout-minutes: 5

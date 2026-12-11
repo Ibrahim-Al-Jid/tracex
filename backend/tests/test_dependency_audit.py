@@ -95,6 +95,17 @@ def test_an_empty_report_is_not_a_crash(payload: dict) -> None:
     assert audit.problems(payload, payload, {}) == []
 
 
+def test_the_gate_runs_from_the_two_reports_and_says_which_line_failed(tmp_path, capsys) -> None:
+    pip_json, npm_json = tmp_path / "pip.json", tmp_path / "npm.json"
+    npm_json.write_text(json.dumps({"vulnerabilities": {}}), encoding="utf-8")
+    pip_json.write_text(json.dumps(pip_report(("PYSEC-2026-9", "demo", False))), encoding="utf-8")
+    assert audit.main(["--pip-json", str(pip_json), "--npm-json", str(npm_json)]) == 1
+    assert "PYSEC-2026-9" in capsys.readouterr().out
+
+    pip_json.write_text(json.dumps({"dependencies": []}), encoding="utf-8")
+    assert audit.main(["--pip-json", str(pip_json), "--npm-json", str(npm_json)]) == 0
+
+
 def test_the_audit_is_a_job_the_gate_needs() -> None:
     """A gate that ci-required does not need is a job that can fail without anything refusing the merge."""
     jobs = yaml.safe_load((REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))["jobs"]

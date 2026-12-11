@@ -1331,6 +1331,10 @@
       "license": "BSD-3-Clause",
       "version": "8.5.1"
     },
+    "coverage": {
+      "license": "Apache-2.0",
+      "version": "7.18.0"
+    },
     "cryptography": {
       "license": "Apache-2.0 OR BSD-3-Clause",
       "version": "50.0.2"

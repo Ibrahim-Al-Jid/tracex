@@ -1,0 +1,116 @@
+"""Patch coverage: the lines a change adds are the lines it has to test, and nothing else is measured.
+
+A whole-repo percentage is a number a change can improve by deleting a test somewhere else, and it says nothing about the
+code in front of a reviewer. This measures the lines this change added in the source it ships, against the coverage the
+test shards recorded, and fails under a floor.
+
+    python scripts/patch_coverage.py --coverage-json coverage.json --base origin/main
+
+Only added lines that the coverage report calls executable are counted: a comment, a blank line or a docstring is not a
+line a test can cover. A change that adds no measurable line (a document, a fixture) passes and says so.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+#: The share of the added executable lines a change has to cover. High on purpose: a change is where a test is cheapest
+#: to write, and the number only has to hold for the lines that change touches.
+FLOOR = 90.0
+
+#: What is measured: the code that ships. Tests are how the rest is measured, and a migration's lines run in the
+#: migration job, not in a unit test.
+MEASURED = ("backend/src/", "scripts/")
+
+_HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
+
+
+def added_lines(diff: str) -> dict[str, set[int]]:
+    """The line numbers a unified diff adds, per file in the new tree."""
+    files: dict[str, set[int]] = {}
+    current: str | None = None
+    new_line = 0
+    for raw in diff.splitlines():
+        if raw.startswith("+++ "):
+            path = raw[4:].strip()
+            current = None if path == "/dev/null" else path.removeprefix("b/")
+            continue
+        hunk = _HUNK.match(raw)
+        if hunk:
+            new_line = int(hunk.group(1))
+            continue
+        if current is None or not raw:
+            continue
+        if raw.startswith("+"):
+            files.setdefault(current, set()).add(new_line)
+            new_line += 1
+        elif raw.startswith("-"):
+            continue  # a removed line does not move the new file's numbering
+        elif raw.startswith(" "):
+            new_line += 1
+    return files
+
+
+def _relative(path: str) -> str:
+    """A repository path as the coverage report names it: coverage runs from backend/, so it says src/..."""
+    return path.removeprefix("./").removeprefix("backend/")
+
+
+def measured(files: dict[str, set[int]]) -> dict[str, set[int]]:
+    return {path: lines for path, lines in files.items() if path.startswith(MEASURED) and lines}
+
+
+def report(coverage: dict[str, Any], files: dict[str, set[int]]) -> tuple[list[str], int, int]:
+    """(problems, covered, total) for the added lines that the coverage report knows as executable."""
+    known = {_relative(path): data for path, data in (coverage.get("files") or {}).items()}
+    problems: list[str] = []
+    covered = total = 0
+    for path, lines in sorted(files.items()):
+        data = known.get(_relative(path))
+        if data is None:
+            problems.append(f"{path}: {len(lines)} added line(s) but the coverage report does not mention the file")
+            continue
+        executable = set(data.get("executed_lines") or []) | set(data.get("missing_lines") or [])
+        counted = lines & executable
+        if not counted:
+            continue
+        hit = counted & set(data.get("executed_lines") or [])
+        covered += len(hit)
+        total += len(counted)
+        if missed := sorted(counted - hit):
+            problems.append(f"{path}: {len(missed)} added line(s) never ran: {missed[:10]}")
+    return problems, covered, total
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Fail when a change's own lines are not covered.")
+    parser.add_argument("--coverage-json", type=Path, required=True)
+    parser.add_argument("--base", default="origin/main", help="the commit the change is measured against")
+    parser.add_argument("--floor", type=float, default=FLOOR)
+    args = parser.parse_args(argv)
+    diff = subprocess.run(["git", "diff", "--unified=0", f"{args.base}...HEAD"], capture_output=True, text=True,
+                          check=True).stdout
+    coverage = json.loads(args.coverage_json.read_text(encoding="utf-8"))
+    problems, covered, total = report(coverage, measured(added_lines(diff)))
+    for line in problems:
+        print(f"::error title=patch-coverage::{line}")
+    if not total:
+        print("no added line in the measured source is executable, so there is nothing to cover")
+        return 0 if not problems else 1
+    share = 100.0 * covered / total
+    print(f"patch coverage: {covered}/{total} added lines covered ({share:.1f}%), floor {args.floor:.0f}%")
+    if share < args.floor:
+        print(f"::error title=patch-coverage::this change covers {share:.1f}% of the lines it adds, under the "
+              f"{args.floor:.0f}% floor")
+        return 1
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
