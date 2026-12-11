@@ -1,5 +1,5 @@
 # Foundation 0 reference slice extended in Phase 1. See docs/foundation/phase-boundary.md
-"""Scan routes: create with an Idempotency-Key, list, status, cancel, findings, evidence, report."""
+"""Scan routes: create with an Idempotency-Key, list, status, cancel, report."""
 
 from __future__ import annotations
 
@@ -17,7 +17,6 @@ from sqlalchemy import Connection
 from tracex.agents.models.gateway import ModelConnection, ModelGateway
 from tracex.api import idempotency
 from tracex.api.deps import Deps
-from tracex.api.schemas.evidence import EvidenceOut
 from tracex.core.errors import Unprocessable
 from tracex.core.pagination import page_size
 from tracex.modules.assets import service as assets
@@ -191,15 +190,6 @@ def register(app: FastAPI, d: Deps, gateway: ModelGateway) -> None:
             activity=[ActivityOut(**item) for item in s.activity],
             coverage=CoverageOut.model_validate(s.coverage) if s.coverage is not None else None,
             report_available=s.report_available, snapshot_digest=s.snapshot_digest)
-
-    @app.get("/v1/projects/{project_id}/scans/{scan_id}/evidence/{evidence_id}", response_model=EvidenceOut)
-    def get_evidence(project_id: str, scan_id: str, evidence_id: str, p: Principal = Depends(principal_dep),
-                     conn: Connection = Depends(conn_dep, scope="function")) -> EvidenceOut:
-        proj = project_for(conn, p, project_id)
-        scan = service.find_scan(conn, proj.id, scan_id)
-        e = service.find_evidence(conn, project_id=proj.id, scan=scan, evidence_id=evidence_id)
-        return EvidenceOut(id=e.evidence_id, locator=e.locator, content_digest=e.content_digest,
-                           source_kind=e.source_kind)
 
     @app.get("/v1/projects/{project_id}/scans/{scan_id}", response_model=ScanOut)
     def get_scan(project_id: str, scan_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> ScanOut:
