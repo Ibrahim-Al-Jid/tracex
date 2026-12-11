@@ -40,6 +40,6 @@ def register(app: FastAPI, d: Deps) -> None:
         v = find_scan(conn, proj.id, scan_id)
         # The same stored body the JSON export reads, laid out on paper: no finding, coverage or project row is read.
         document = report.pdf(conn, project_id=proj.id, run_id=v.run_id, public_state=v.state,
-                              review_id=v.review_id, actor_id=p.account_id, audit_denied=audit_denied)
+                              review_id=v.review_id, actor_id=p.account_id, audit_denied=audit_denied, store=d.store)
         return Response(content=document.content, media_type="application/pdf",
                         headers={"Content-Disposition": f'attachment; filename="{document.filename}"'})

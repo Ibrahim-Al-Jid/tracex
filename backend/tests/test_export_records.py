@@ -12,6 +12,7 @@ import json
 from sqlalchemy import text
 
 from helpers import make_world, seed_report
+from tracex.infrastructure.storage.objects import LocalObjectStore
 from tracex.modules.reviews import report
 
 PAYLOAD = {"schema_version": "report-3", "run_id": "r", "scan_id": "s", "status": "completed",
@@ -34,12 +35,12 @@ def _rows(engine, world):  # type: ignore[no-untyped-def]
                          {"p": world["project_id"]}).all()
 
 
-def _export(engine, world, *, pdf: bool):  # type: ignore[no-untyped-def]
+def _export(engine, world, *, pdf: bool, store=None):  # type: ignore[no-untyped-def]
     with engine.begin() as c:
         if pdf:
             return report.pdf(c, project_id=world["project_id"], run_id=world["run_id"], public_state="completed",
                               review_id=world["review_id"], actor_id=world["account_id"],
-                              audit_denied=lambda *a, **k: None)
+                              audit_denied=lambda *a, **k: None, store=store)
         return report.export(c, project_id=world["project_id"], run_id=world["run_id"], public_state="completed",
                              review_id=world["review_id"], actor_id=world["account_id"],
                              audit_denied=lambda *a, **k: None)
@@ -56,9 +57,9 @@ def test_a_json_export_is_recorded_with_the_digest_of_the_bytes_sent(engine) -> 
     assert row.digest == hashlib.sha256(served).hexdigest()
 
 
-def test_a_pdf_export_is_recorded_in_its_own_format(engine) -> None:  # type: ignore[no-untyped-def]
+def test_a_pdf_export_is_recorded_in_its_own_format(engine, tmp_path) -> None:  # type: ignore[no-untyped-def]
     world = _world(engine)
-    document = _export(engine, world, pdf=True)
+    document = _export(engine, world, pdf=True, store=LocalObjectStore(tmp_path / "obj"))
     (row,) = _rows(engine, world)
     assert row.format == "pdf"
     assert row.digest == hashlib.sha256(document.content).hexdigest()
@@ -69,3 +70,21 @@ def test_a_second_download_of_one_format_keeps_one_row(engine) -> None:  # type:
     _export(engine, world, pdf=False)
     _export(engine, world, pdf=False)
     assert len(_rows(engine, world)) == 1
+
+
+def test_the_pdf_is_drawn_once_and_served_from_the_store_after(engine, tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """Two downloads of one report are the same file, drawn once."""
+    from tracex.modules.reviews import report_pdf
+
+    world = _world(engine)
+    store = LocalObjectStore(tmp_path / "obj")
+    drawn = []
+    real = report_pdf.render_body
+    monkeypatch.setattr(report_pdf, "render_body", lambda body: drawn.append(1) or real(body))
+    first = _export(engine, world, pdf=True, store=store)
+    second = _export(engine, world, pdf=True, store=store)
+    assert len(drawn) == 1
+    assert first.content == second.content
+    (row,) = _rows(engine, world)
+    assert row.object_ref.startswith("projects/")
+    assert "@" in row.object_ref
