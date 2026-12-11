@@ -35,7 +35,10 @@ def zip_bytes(files: dict[str, bytes]) -> bytes:
     b = io.BytesIO()
     with zipfile.ZipFile(b, "w") as z:
         for name, body in files.items():
-            z.writestr(name, body)
+            # A fixed entry timestamp. writestr stamps the current time, so two calls a second apart
+            # returned different bytes and any test that built an intent from one call and uploaded
+            # another call's bytes failed on the digest.
+            z.writestr(zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0)), body)
     return b.getvalue()
 
 

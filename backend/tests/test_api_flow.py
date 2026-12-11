@@ -40,7 +40,10 @@ def zip_bytes(files: dict[str, bytes]) -> bytes:
     b = io.BytesIO()
     with zipfile.ZipFile(b, "w") as z:
         for k, v in files.items():
-            z.writestr(k, v)
+            # A fixed entry timestamp. writestr stamps the current time, so two calls a second apart
+            # returned different bytes and any test that built an intent from one call and uploaded
+            # another call's bytes failed on the digest.
+            z.writestr(zipfile.ZipInfo(k, date_time=(1980, 1, 1, 0, 0, 0)), v)
     return b.getvalue()
 
 
@@ -79,6 +82,13 @@ def setup_project(cl, h, data):
     aid = cl.post(f"/v1/projects/{pid}/assets", json={"identifier": "repo"}, headers=h).json()["id"]
     iid, fin = upload(cl, h, pid, aid, data)
     return pid, aid, iid, fin
+
+
+def test_the_fixture_archive_carries_no_clock() -> None:
+    """Two calls to the archive builder are two calls: an entry stamped with the current time made the bytes, and so the
+    digest, differ between the intent a test creates and the body it uploads."""
+    with zipfile.ZipFile(io.BytesIO(zip_bytes({"a.js": b"x=1"}))) as z:
+        assert z.infolist()[0].date_time == (1980, 1, 1, 0, 0, 0)
 
 
 def fixture_zip(name):
