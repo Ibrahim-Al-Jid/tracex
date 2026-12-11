@@ -9,11 +9,13 @@ capability ships is recorded as unclaimed: the check id, its severity, how many,
 from __future__ import annotations
 
 import json
+import uuid
 from types import SimpleNamespace
 
 from tracex.core.limits import repo_root
 from tracex.deterministic.dispatch.normalizers.trivy import _trivy
-from tracex.engine.stages.static import _known_observations, _unclaimed
+from tracex.engine import checkpoints
+from tracex.engine.stages.static import _unclaimed
 
 TRIVY_CONFIG = repo_root() / "catalog" / "tools" / "trivy.json"
 KUBERNETES_CAPABILITY = {"id": "CAP-WK-027-kubernetes-use-specific-tags",
@@ -43,8 +45,10 @@ def test_a_registered_check_is_attributed_whatever_its_severity() -> None:
     assert observation["payload"]["severity"] == "MEDIUM"
     reg = SimpleNamespace(capabilities={KUBERNETES_CAPABILITY["id"]: KUBERNETES_CAPABILITY})
     plan = SimpleNamespace(capabilities={})
-    (attributed,) = _known_observations([SimpleNamespace(tool_id="trivy", observations=[observation])],
-                                        reg, plan, {"deployment.yaml": object()})
+    row = SimpleNamespace(rule_id=observation["rule_id"], tool_id="trivy", locator=observation["locator"],
+                          payload=observation["payload"], tool_run_id=uuid.uuid4(), kind=observation.get("kind"),
+                          identity=None)
+    (attributed,) = checkpoints.publishable_observations(reg, plan, {"deployment.yaml": object()}, [row])
     assert attributed["weakness_id"] == "WK-027"
     assert attributed["capability"]["id"] == KUBERNETES_CAPABILITY["id"]
 
@@ -81,3 +85,10 @@ def test_a_registered_check_the_tool_never_reported_is_not_observed_and_the_run_
     assert _unreported([reported], reg) == ["trivy.kubernetes-use-specific-tags"]
     # a tool that reports nothing per check leaves the list empty, so nothing is downgraded on a guess
     assert _unreported([SimpleNamespace(tool_id="trivy", observations=[], checks_seen=frozenset())], reg) == []
+
+
+def test_the_static_stage_keeps_no_second_copy_of_the_publish_filter() -> None:
+    """One filter decides what may be published; a second one in the stage drifted from it once already."""
+    from tracex.engine.stages import static
+
+    assert not hasattr(static, "_known_observations")

@@ -35,7 +35,10 @@ def zip_bytes(files: dict[str, bytes]) -> bytes:
     b = io.BytesIO()
     with zipfile.ZipFile(b, "w") as z:
         for name, body in files.items():
-            z.writestr(name, body)
+            # A fixed entry timestamp. writestr stamps the current time, so two calls a second apart
+            # returned different bytes and any test that built an intent from one call and uploaded
+            # another call's bytes failed on the digest.
+            z.writestr(zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0)), body)
     return b.getvalue()
 
 
@@ -248,8 +251,15 @@ def test_immutable_rows_can_only_be_deleted_by_the_purge(env) -> None:
     pid, _ = project_with_upload(client, headers, "immutable")
     with pytest.raises(DBAPIError), eng.begin() as c:
         c.execute(text("DELETE FROM artifact_versions WHERE project_id=:p"), {"p": pid})
+    # The hatch lifts the immutability trigger, not referential integrity: the run's pin names the version it analysed,
+    # so the version is still refused while the pin is there. The purge removes the pin first, which is the order this
+    # test now follows.
+    with pytest.raises(DBAPIError), eng.begin() as c:
+        c.execute(text("SELECT set_config('tracex.purge_project', :v, true)"), {"v": pid})
+        c.execute(text("DELETE FROM artifact_versions WHERE project_id=:p"), {"p": pid})
     with eng.begin() as c:
         c.execute(text("SELECT set_config('tracex.purge_project', :v, true)"), {"v": pid})
+        c.execute(text("DELETE FROM scope_artifacts WHERE project_id=:p"), {"p": pid})
         assert c.execute(text("DELETE FROM artifact_versions WHERE project_id=:p"), {"p": pid}).rowcount == 1
     # The escape hatch is scoped to one project: another project's rows stay immutable.
     assert client.delete(f"/v1/projects/{pid}", headers=headers).status_code == 202

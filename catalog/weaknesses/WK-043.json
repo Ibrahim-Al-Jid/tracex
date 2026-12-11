@@ -4,7 +4,7 @@
   "cwe": [
     "CWE-89"
   ],
-  "family": "injection",
+  "category": "injection",
   "description": "A route handler builds a SQL statement by joining strings that include request data, and executes it, so the request decides what the database runs. The predicate proves the value reaches the statement argument of the execution call inside one function.",
   "evidence_predicates": [
     "a Python route handler in the extracted source was read by the request-to-sink flow checks",

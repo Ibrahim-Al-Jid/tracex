@@ -1,0 +1,58 @@
+"""A weakness record's category is a closed vocabulary, and its adjudication family has one source.
+
+The record used to carry ``family``, and nothing read it: 48 of the 50 records named a different value from
+``catalog/families.json``, because a category (configuration, injection, secrets) and an adjudication family (rule,
+advisory, iac_setting) are different things. An author who edited the record to change how a weakness is judged saw no
+effect at all.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+from typing import Any
+
+from tracex.core.limits import repo_root
+from tracex.deterministic import catalog
+
+
+def _root(tmp_path: Path, families: dict[str, str]) -> Path:
+    engine = tmp_path / "catalog"
+    engine.mkdir()
+    shutil.copy(repo_root() / "catalog" / "languages.json", engine / "languages.json")
+    (engine / "families.json").write_text(
+        json.dumps({"version": "1", "families": {"rule": {}}, "weaknesses": families}), encoding="utf-8")
+    return tmp_path
+
+
+def _registry(**overrides: Any) -> catalog.Registry:
+    record: dict[str, Any] = {"id": "WK-900", "name": "A weakness", "cwe": ["CWE-1"], "default_severity": "low",
+                              "description": "What it is.", "category": "injection", "capability_refs": [],
+                              "rule_refs": [], "source_version": "1"}
+    record.update(overrides)
+    return catalog.Registry(weaknesses={"WK-900": record}, capabilities={}, tools={}, rules={})
+
+
+def test_a_category_outside_the_vocabulary_is_refused(tmp_path: Path) -> None:
+    reg = _registry(category="not-a-category")
+    catalog.validate_catalog(reg, _root(tmp_path, {"WK-900": "rule"}))
+    assert [error for error in reg.errors if "category" in error], reg.errors
+
+
+def test_a_record_that_still_carries_a_family_is_refused(tmp_path: Path) -> None:
+    reg = _registry(family="rule")
+    catalog.validate_catalog(reg, _root(tmp_path, {"WK-900": "rule"}))
+    assert [error for error in reg.errors if "carries a family" in error], reg.errors
+
+
+def test_a_weakness_with_no_adjudication_family_is_refused(tmp_path: Path) -> None:
+    reg = _registry()
+    catalog.validate_catalog(reg, _root(tmp_path, {}))
+    assert [error for error in reg.errors if "no family" in error], reg.errors
+
+
+def test_the_shipped_catalogue_names_a_category_and_no_family() -> None:
+    reg = catalog.require_valid(catalog.load_registry())
+    assert not [wk for wk in reg.weaknesses.values() if "family" in wk]
+    assert all(wk["category"] in catalog.WEAKNESS_CATEGORIES for wk in reg.weaknesses.values())

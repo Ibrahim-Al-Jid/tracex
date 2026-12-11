@@ -4,7 +4,7 @@
   "cwe": [
     "CWE-522"
   ],
-  "family": "configuration",
+  "category": "configuration",
   "description": "PASSWORD_HASHERS lists Django's MD5PasswordHasher or SHA1PasswordHasher first, so new passwords are stored under a hash that is fast to compute and long broken.",
   "evidence_predicates": [
     "a reviewed rule matched a PASSWORD_HASHERS list whose first entry is MD5PasswordHasher or SHA1PasswordHasher",

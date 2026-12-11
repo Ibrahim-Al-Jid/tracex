@@ -5,7 +5,7 @@
     "CWE-829",
     "CWE-494"
   ],
-  "family": "configuration",
+  "category": "configuration",
   "description": "A package.json dependency points at a git repository, an HTTP tarball, a local path or a GitHub shorthand instead of a registry version, so what is installed is not covered by registry integrity data or advisory matching.",
   "evidence_predicates": [
     "exact dependency spec present at a resolvable file and line in package.json"

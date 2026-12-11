@@ -4,7 +4,7 @@
   "cwe": [
     "CWE-352"
   ],
-  "family": "configuration",
+  "category": "configuration",
   "description": "A Django or Flask settings module sets the session cookie's SameSite attribute to None, so the browser sends the session cookie on cross-site requests and the application has to defend every state-changing request with its own token.",
   "evidence_predicates": [
     "a reviewed rule matched an explicit SESSION_COOKIE_SAMESITE assignment whose value is None",

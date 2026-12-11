@@ -11,12 +11,12 @@ from pathlib import Path
 import pytest
 from alembic import command
 from sqlalchemy import create_engine, text
-
-# The fixed clock and the installed tool root live in conftest now, beside the run setup that needs them.
 from tests.conftest import NOW, TOOL_ROOT, alembic_config, run_attempt  # noqa: E402
 from tests.helpers import make_world
 from tests.tool_requirements import tool_reason
 
+# The fixed clock and the installed tool root live in conftest now, beside the run setup that needs them.
+from helpers import pin_scope
 from tracex.core.limits import load_limits, repo_root
 from tracex.deterministic.catalog import load_registry
 from tracex.engine.run import process_job
@@ -65,6 +65,7 @@ def _setup(fresh_db_url, tmp_path, fixture: str | Path):
         c.execute(text("INSERT INTO artifact_versions(project_id,artifact_id,object_key,object_version,digest,size_bytes) "
                        "VALUES (:p,:a,:k,:v,:d,:s)"),
                   {"p": w["project_id"], "a": art, "k": key, "v": so.version, "d": so.digest, "s": so.size})
+        pin_scope(c, project_id=w["project_id"], run_id=w["run_id"])
         job = leases.claim_next(c, "w1", NOW, 60)
     return eng, w, store, job
 
@@ -91,9 +92,10 @@ def _plain_world(fresh_db_url, tmp_path):
     with eng.begin() as c:
         art = c.execute(text("INSERT INTO artifacts(project_id,asset_id,kind,label) VALUES (:p,:a,'zip','x') RETURNING id"),
                         {"p": w["project_id"], "a": w["asset_id"]}).scalar_one()
-        c.execute(text("INSERT INTO artifact_versions(project_id,artifact_id,object_key,object_version,digest,size_bytes) "
-                       "VALUES (:p,:a,:k,:v,:d,:s)"),
-                  {"p": w["project_id"], "a": art, "k": key, "v": so.version, "d": so.digest, "s": so.size})
+        version = c.execute(text("INSERT INTO artifact_versions(project_id,artifact_id,object_key,object_version,digest,size_bytes) "
+                                 "VALUES (:p,:a,:k,:v,:d,:s) RETURNING id"),
+                            {"p": w["project_id"], "a": art, "k": key, "v": so.version, "d": so.digest, "s": so.size}).scalar_one()
+        pin_scope(c, project_id=w["project_id"], run_id=w["run_id"], artifact_version_id=version)
         job = leases.claim_next(c, "w1", NOW, 60)
     return eng, w, store, job
 

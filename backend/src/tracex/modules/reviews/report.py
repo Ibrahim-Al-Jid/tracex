@@ -17,6 +17,7 @@ from typing import Any
 from sqlalchemy import Connection, text
 
 from tracex.core.errors import Conflict, DomainError
+from tracex.infrastructure.storage.objects import ObjectStore, ObjectStoreError
 from tracex.modules.reviews import report_pdf
 from tracex.modules.reviews.snippets import SNIPPET_REDACTION_VERSION
 from tracex.security import audit
@@ -99,6 +100,26 @@ class ExportDocument:
     filename: str
 
 
+def record_export(conn: Connection, *, project_id: Any, run_id: Any, fmt: str, actor_id: uuid.UUID | None,
+                  document: bytes, object_ref: str | None = None) -> None:
+    """Record one delivered export: which report, which format, which bytes.
+
+    ``object_ref`` names the report the document was built from and ``digest`` is the digest of the bytes the client
+    received, so a download can be matched against what the report said at the time. The table was declared for this
+    and never written; a user could not prove what they had sent to a customer.
+    """
+    row = conn.execute(text("SELECT id, payload_ref FROM reports WHERE project_id=:p AND run_id=:r"),
+                       {"p": project_id, "r": run_id}).first()
+    if row is None:  # load_report has already refused this case; the guard keeps the write honest on its own
+        return
+    conn.execute(
+        text("INSERT INTO exports(project_id,report_id,format,object_ref,digest,actor_id) "
+             "VALUES (:p,:rep,:f,:ref,:d,:a) ON CONFLICT (report_id, format) DO UPDATE SET "
+             "object_ref=EXCLUDED.object_ref, digest=EXCLUDED.digest, actor_id=EXCLUDED.actor_id, created_at=now()"),
+        {"p": project_id, "rep": row.id, "f": fmt, "ref": object_ref or row.payload_ref,
+         "d": hashlib.sha256(document).hexdigest(), "a": actor_id})
+
+
 def export(conn: Connection, *, project_id: Any, run_id: Any, public_state: str, review_id: Any,
            actor_id: uuid.UUID | None, audit_denied: Callable[..., None]) -> ExportDocument:
     """The stored report as a downloadable document, with the audit entry that records the export.
@@ -109,7 +130,10 @@ def export(conn: Connection, *, project_id: Any, run_id: Any, public_state: str,
                                actor_id=actor_id, target=str(review_id))
     audit.record(conn, event_type="scan.export", outcome="allowed", actor_id=actor_id, project_id=project_id,
                  target_id=str(review_id))
-    return ExportDocument(content=build_export(body, digest), filename=f"tracex-{review_id}.json")
+    document = build_export(body, digest)
+    record_export(conn, project_id=project_id, run_id=run_id, fmt="json", actor_id=actor_id,
+                  document=json.dumps(document, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode())
+    return ExportDocument(content=document, filename=f"tracex-{review_id}.json")
 
 
 @dataclass(frozen=True)
@@ -121,20 +145,38 @@ class PdfDocument:
 
 
 def pdf(conn: Connection, *, project_id: Any, run_id: Any, public_state: str, review_id: Any,
-        actor_id: uuid.UUID | None, audit_denied: Callable[..., None]) -> PdfDocument:
+        actor_id: uuid.UUID | None, audit_denied: Callable[..., None], store: ObjectStore) -> PdfDocument:
     """The stored report as a PDF, from the same body the JSON export wraps, with its own audit entry.
 
     One body, two renderings: the paper cannot disagree with the JSON, and an older body without the recorded names
     renders with its identifiers and says so, because the renderer reads the body and never the live tables.
+
+    The paper is rendered once per report and kept: the object's key carries the digest of the body it was drawn from,
+    so a second download of the same report serves the stored bytes and a body that changed produces a new object. Two
+    downloads of one report are then the same file, which is what a reader who forwards it to a customer assumes.
     """
-    body, _digest = load_report(conn, project_id, run_id, public_state, audit_denied=audit_denied,
-                                actor_id=actor_id, target=str(review_id))
+    body, digest = load_report(conn, project_id, run_id, public_state, audit_denied=audit_denied,
+                               actor_id=actor_id, target=str(review_id))
     audit.record(conn, event_type="scan.export_pdf", outcome="allowed", actor_id=actor_id, project_id=project_id,
                  target_id=str(review_id))
     # The number is read from the row, where publish stamped it, not counted now: a saved file keeps its name.
     ordinal = conn.execute(text("SELECT ordinal FROM reports WHERE project_id=:p AND run_id=:r"),
                            {"p": project_id, "r": run_id}).scalar_one_or_none() or 1
-    return PdfDocument(content=report_pdf.render_body(body), filename=report_pdf.file_name(json.loads(body), ordinal))
+    name = report_pdf.file_name(json.loads(body), ordinal)
+    key = f"projects/{project_id}/runs/report-{digest}.pdf"
+    stored = conn.execute(
+        text("SELECT e.object_ref FROM exports e JOIN reports rp ON rp.id=e.report_id AND rp.project_id=e.project_id "
+             "WHERE e.project_id=:p AND rp.run_id=:r AND e.format='pdf'"), {"p": project_id, "r": run_id}).scalar()
+    if isinstance(stored, str) and stored.startswith(key + "@"):
+        try:
+            return PdfDocument(content=store.get(key, stored.rsplit("@", 1)[1]), filename=name)
+        except ObjectStoreError:
+            pass  # the object is gone: draw it again rather than fail a download the report can still answer
+    content = report_pdf.render_body(body)
+    written = store.put(key, content)
+    record_export(conn, project_id=project_id, run_id=run_id, fmt="pdf", actor_id=actor_id, document=content,
+                  object_ref=f"{written.key}@{written.version}")
+    return PdfDocument(content=content, filename=name)
 
 
 def build_export(body: str, digest: str) -> dict[str, Any]:

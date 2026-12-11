@@ -15,6 +15,7 @@ from tests.test_pipeline_e2e import TOOL_ROOT, _setup
 from tests.test_static_parallel_parity import _shape
 from tests.tool_requirements import tool_reason
 
+from helpers import pin_scope
 from tracex.core.limits import load_limits, repo_root
 from tracex.deterministic.catalog import load_registry
 from tracex.deterministic.dispatch import cache
@@ -259,6 +260,7 @@ def _second_run(eng, w, store):
                         {"p": w["project_id"], "r": review}).scalar_one()
         c.execute(text("INSERT INTO run_scopes(project_id,run_id,asset_id) VALUES (:p,:r,:a)"),
                   {"p": w["project_id"], "r": run, "a": w["asset_id"]})
+        pin_scope(c, project_id=w["project_id"], run_id=run)
         c.execute(text("INSERT INTO jobs(project_id,run_id,idempotency_key) VALUES (:p,:r,'job-key-2')"),
                   {"p": w["project_id"], "r": run})
         return leases.claim_next(c, "w2", NOW + timedelta(minutes=5), 60)

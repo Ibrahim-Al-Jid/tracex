@@ -104,9 +104,14 @@ def run_fixture(db_url: str, workdir: Path, fixture_rel: str) -> tuple[str, dict
     with eng.begin() as c:
         art = c.execute(text("INSERT INTO artifacts(project_id,asset_id,kind,label) VALUES (:p,:a,'zip','x') RETURNING id"),
                         {"p": w["project_id"], "a": w["asset_id"]}).scalar_one()
-        c.execute(text("INSERT INTO artifact_versions(project_id,artifact_id,object_key,object_version,digest,size_bytes) "
-                       "VALUES (:p,:a,:k,:v,:d,:s)"),
-                  {"p": w["project_id"], "a": art, "k": key, "v": so.version, "d": so.digest, "s": so.size})
+        version = c.execute(
+            text("INSERT INTO artifact_versions(project_id,artifact_id,object_key,object_version,digest,size_bytes) "
+                 "VALUES (:p,:a,:k,:v,:d,:s) RETURNING id"),
+            {"p": w["project_id"], "a": art, "k": key, "v": so.version, "d": so.digest, "s": so.size}).scalar_one()
+        # The scope's pin, which the review service writes when the review is created.
+        c.execute(text("INSERT INTO scope_artifacts(project_id,run_id,scope_id,artifact_version_id,role) "
+                       "VALUES (:p,:r,:s,:v,'source')"),
+                  {"p": w["project_id"], "r": w["run_id"], "s": w["scope_id"], "v": version})
         job = leases.claim_next(c, "w1", NOW, 60)
     state = process_job(run_attempt(eng, job, store))
     with eng.connect() as c:

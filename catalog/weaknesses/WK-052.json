@@ -4,7 +4,7 @@
   "cwe": [
     "CWE-918"
   ],
-  "family": "injection",
+  "category": "injection",
   "description": "A route handler issues an outbound request to a URL that is request data, or built from it, so the caller decides where the server connects. The check reports the outbound call whose URL argument is a request value or a value built from one, unless a host allow-list gates the call.",
   "evidence_predicates": [
     "a Python route handler in the extracted source was read by the request-to-sink flow checks",

@@ -101,6 +101,8 @@ tests assert for a caller with no session and for a signed-in caller naming anot
 | GET | `/v1/projects/{project_id}/scans/{scan_id}/report` | Signed-in account | Project belongs to the caller and is active | - | 401 | 404 | Stored report |
 | GET | `/v1/projects/{project_id}/scans/{scan_id}/report.pdf` | Signed-in account | Project belongs to the caller and is active | - | 401 | 404 | Stored report as a PDF |
 | GET | `/v1/projects/{project_id}/scans/{scan_id}/status` | Signed-in account | Project belongs to the caller and is active | - | 401 | 404 | Scan state and stages |
+| GET | `/v1/projects/{project_id}/scans/{scan_id}/tools` | Signed-in account | Project belongs to the caller and is active | - | 401 | 404 | The tools a review ran |
+| GET | `/v1/projects/{project_id}/scans/{scan_id}/tools/{tool_run_id}/output` | Signed-in account | Project belongs to the caller and is active | - | 401 | 404 | What one tool reported, while its retention window lasts |
 | POST | `/v1/projects/{project_id}/upload-intents` | Signed-in account | Project belongs to the caller and is active | Required | 401 | 404 | Open an upload intent |
 | PUT | `/v1/projects/{project_id}/upload-intents/{intent_id}/content` | Signed-in account | Project belongs to the caller and is active | Required | 401 | 404 | Write upload bytes |
 | GET | `/v1/session` | Signed-in account | - | - | 401 | - | Caller's account id and CSRF token |

@@ -65,7 +65,7 @@ def _registry_with_two_checks(root: Path, first: str, second: str) -> object:
                   "test-rule-two.yml": digest(other / "rules" / "test-rule-two.yml")},
         "fixtures": {"positive": "fixtures/positive", "clean": "fixtures/clean"}}, indent=2), encoding="utf-8")
     (root / "catalog" / "weaknesses" / "WK-001.json").write_text(json.dumps({
-        "id": "WK-001", "source_version": "test-1",
+        "id": "WK-001", "category": "configuration", "source_version": "test-1",
         "capability_refs": ["CAP-WK-001-test", "CAP-WK-001-test-two"],
         "rule_refs": ["tracex.wk-001.test-rule", "tracex.wk-001.test-rule-two"], "cwe": ["CWE-614"]}),
         encoding="utf-8")

@@ -591,10 +591,11 @@ reports.append_constraint(sa.UniqueConstraint("project_id", "report_date", "ordi
                                                 name="uq_reports_project_date_ordinal"))
 check(reports, "digest_sha256", "projection_digest ~ '^[0-9a-f]{64}$'")
 
-exports = table("exports", c("report_id", UUID), c("format", sa.Text), c("object_ref", sa.Text), c("digest", sa.Text))
+exports = table("exports", c("report_id", UUID), c("format", sa.Text), c("object_ref", sa.Text), c("digest", sa.Text),
+                account_fk("actor_id"))
 project_fk(exports, "report_id", "reports")
 exports.append_constraint(sa.UniqueConstraint("report_id", "format"))
-check(exports, "format", _in("format", ("json",)))  # PDF/SARIF added in R4
+check(exports, "format", _in("format", ("json", "pdf")))
 
 # --- telemetry and audit --------------------------------------------------------------------------
 model_usage = table(

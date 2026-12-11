@@ -4,7 +4,7 @@
   "cwe": [
     "CWE-942"
   ],
-  "family": "configuration",
+  "category": "configuration",
   "description": "The framework CORS policy allows arbitrary request origins and credentials.",
   "evidence_predicates": [
     "A reviewed framework rule matched a supported literal setting at a resolvable source location."

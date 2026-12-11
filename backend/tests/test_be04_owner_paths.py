@@ -100,6 +100,8 @@ EXPECTED: dict[tuple[str, str], int] = {
     ("GET", "/v1/projects/{project_id}/scans/{scan_id}/evidence/{evidence_id}"): 200,
     ("GET", "/v1/projects/{project_id}/scans/{scan_id}/findings"): 200,
     ("GET", "/v1/projects/{project_id}/scans/{scan_id}/findings/{finding_id}"): 200,
+    ("GET", "/v1/projects/{project_id}/scans/{scan_id}/tools"): 200,
+    ("GET", "/v1/projects/{project_id}/scans/{scan_id}/tools/{tool_run_id}/output"): 200,
     # Model connections
     ("GET", "/v1/model-connections"): 200,
     ("POST", "/v1/model-connections"): 201,
@@ -144,13 +146,14 @@ def walk_world(matrix_db_url: str, tmp_path_factory: pytest.TempPathFactory) -> 
     settings = Settings(session_secret=SecretStr(SECRET), allowed_origins=[ORIGIN],
                         secret_store_dir=tmp_path / "sec", object_store_dir=tmp_path / "obj")
     secrets = LocalSecretStore(settings.secret_store_dir, settings.require_session_secret())
+    store = LocalObjectStore(tmp_path / "obj")
     app: FastAPI = create_app(
         engine, settings, load_limits(), clock=lambda: NOW, limiter=limiter,
-        store=LocalObjectStore(tmp_path / "obj"), secrets=secrets,
+        store=store, secrets=secrets,
         github=StubGitHubClient({"188919860": [Repository(1, "owner/repo", True, "main")]},
                                 commits={("owner/repo", "HEAD"): "b" * 40},
                                 archives={("owner/repo", "b" * 40): zip_bytes({"owner-repo-bbbbbbb/a.js": b"x = 1;\n"})}))
-    ids, tokens = _seed(engine, secrets.put("be04-walk-key"))
+    ids, tokens = _seed(engine, secrets.put("be04-walk-key"), store)
     try:
         yield World(engine=engine, app=app, ids=ids, tokens=tokens)
     finally:
@@ -170,6 +173,7 @@ def _run_walk(w: World) -> dict[tuple[str, str], int]:
     fmt: dict[str, str] = {
         "project_id": ids["project"], "asset_id": ids["asset"], "artifact_version_id": ids["artifact_version"],
         "scan_id": ids["scan"], "evidence_id": ids["evidence"], "finding_id": ids["finding"],
+        "tool_run_id": ids["tool_run"],
         "intent_id": ids["intent"], "connection_id": ids["connection"],
         "github_connection_id": ids["github_connection"], "owner": "owner", "name": "repo",
     }
@@ -217,6 +221,8 @@ def _run_walk(w: World) -> dict[tuple[str, str], int]:
                      "/v1/projects/{project_id}/scans/{scan_id}/evidence/{evidence_id}",
                      "/v1/projects/{project_id}/scans/{scan_id}/findings",
                      "/v1/projects/{project_id}/scans/{scan_id}/findings/{finding_id}",
+                     "/v1/projects/{project_id}/scans/{scan_id}/tools",
+                     "/v1/projects/{project_id}/scans/{scan_id}/tools/{tool_run_id}/output",
                      "/v1/model-connections", "/v1/model-connections/providers",
                      "/v1/model-connections/{connection_id}/models",
                      "/v1/model-connections/{connection_id}/history",

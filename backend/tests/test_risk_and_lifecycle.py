@@ -15,7 +15,7 @@ from alembic import command
 from pydantic import SecretStr
 from sqlalchemy import create_engine, text
 from tests.conftest import alembic_config, run_attempt
-from tests.helpers import KeyedClient
+from tests.helpers import KeyedClient, pin_scope
 from tests.test_dependency_scan import needs_tools
 from tests.test_foundation_units import NOW
 from tests.test_pipeline_e2e import _setup, _zip_dir
@@ -191,9 +191,10 @@ def _next_run(eng, w, store, fixture):
                   {"p": w["project_id"], "r": run, "k": "job-" + uuid.uuid4().hex[:12]})
         art = c.execute(text("INSERT INTO artifacts(project_id,asset_id,kind,label) VALUES (:p,:a,'zip','x') RETURNING id"),
                         {"p": w["project_id"], "a": w["asset_id"]}).scalar_one()
-        c.execute(text("INSERT INTO artifact_versions(project_id,artifact_id,object_key,object_version,digest,size_bytes) "
-                       "VALUES (:p,:a,:k,:v,:d,:s)"),
-                  {"p": w["project_id"], "a": art, "k": key, "v": so.version, "d": so.digest, "s": so.size})
+        version = c.execute(text("INSERT INTO artifact_versions(project_id,artifact_id,object_key,object_version,digest,size_bytes) "
+                                 "VALUES (:p,:a,:k,:v,:d,:s) RETURNING id"),
+                            {"p": w["project_id"], "a": art, "k": key, "v": so.version, "d": so.digest, "s": so.size}).scalar_one()
+        pin_scope(c, project_id=w["project_id"], run_id=run, artifact_version_id=version)
         job = leases.claim_next(c, "w1", NOW, 60)
     return job
 

@@ -133,7 +133,11 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # A shard is a quarter of the suite, not a quarter of its cost: the tests that drive a whole scan land in whichever
+    # shard the every-nth split puts them in, and a shard that used to abort those tests before they scanned now runs
+    # them to the end. Thirty minutes cancelled shard 4 at 93% of its tests; the ceiling is for a hung run, not for a
+    # shard whose tests are slow.
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:

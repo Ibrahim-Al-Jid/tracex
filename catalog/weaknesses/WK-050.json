@@ -4,7 +4,7 @@
   "cwe": [
     "CWE-502"
   ],
-  "family": "injection",
+  "category": "injection",
   "description": "A route handler hands the request's own bytes to a loader that rebuilds an object graph from them - pickle, marshal, dill, yaml's unsafe load, jsonpickle, torch or joblib - with no safe loader named on the call. The check reports the loader call when the bytes reach the argument the loader rebuilds from and the call names no safe loader.",
   "evidence_predicates": [
     "a Python route handler in the extracted source was read by the object-loader checks",

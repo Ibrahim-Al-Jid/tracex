@@ -4,7 +4,7 @@
   "cwe": [
     "CWE-636"
   ],
-  "family": "access-control",
+  "category": "access-control",
   "description": "A route handler wraps an authorisation check in a try, and the branch that runs when the check fails does not deny the request, so a failing check reads as permission and the caller reaches the work the check was there to protect. The check reports the authorisation call when its failure branch does not deny and the path continues into the protected work.",
   "evidence_predicates": [
     "a Python route handler in the extracted source was read by the fail-open check",

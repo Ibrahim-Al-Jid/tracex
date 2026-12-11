@@ -26,7 +26,7 @@ from sqlalchemy import Engine, text
 
 from tracex.core.limits import Limits
 from tracex.deterministic.dispatch.cache import sweep_expired
-from tracex.infrastructure.storage.objects import ObjectStore
+from tracex.infrastructure.storage.objects import ObjectStore, ObjectStoreError
 from tracex.modules.projects.purge import purge_due_projects
 
 log = logging.getLogger("tracex.maintenance")
@@ -196,6 +196,31 @@ def expire_audit_events(engine: Engine, limits: Limits, now: datetime) -> int:
     return sum(drop_expired_partitions(engine, limits, now, table=table) for table in PARTITIONED)
 
 
+def expire_raw_diagnostics(engine: Engine, store: ObjectStore, limits: Limits, now: datetime,
+                           limit: int = 200) -> int:
+    """Drop the tool output kept for diagnostics once its retention window has passed.
+
+    The output is what a disputed finding is answered with, so it is worth keeping; it is also the largest thing a
+    review leaves behind, and ``raw_diagnostic_ttl_seconds`` is the limit that says for how long. The row keeps its
+    place and loses its reference, so a reader can tell "expired" from "never kept".
+    """
+    cutoff = now - timedelta(seconds=limits.raw_diagnostic_ttl_seconds)
+    with engine.begin() as c:
+        rows = c.execute(
+            text("SELECT id, project_id, raw_output_ref FROM tool_runs WHERE raw_output_ref IS NOT NULL "
+                 "AND created_at < :cutoff ORDER BY created_at LIMIT :limit FOR UPDATE SKIP LOCKED"),
+            {"cutoff": cutoff, "limit": limit}).all()
+        for row in rows:
+            key = row.raw_output_ref.split("@", 1)[0]
+            try:
+                store.delete_all_versions(key)
+            except ObjectStoreError:
+                log.warning("raw diagnostic object could not be removed", extra={"key": key})
+            c.execute(text("UPDATE tool_runs SET raw_output_ref=NULL WHERE id=:id AND project_id=:p"),
+                      {"id": row.id, "p": row.project_id})
+    return len(rows)
+
+
 def run_pass(
     engine: Engine,
     store: ObjectStore,
@@ -211,6 +236,7 @@ def run_pass(
     expired, intent_objects = expire_upload_intents(engine, store, now, limit=intent_limit)
     keys = expire_idempotency_records(engine, limits, now, limit=key_limit)
     cached = sweep_expired(engine, store, now)
+    expire_raw_diagnostics(engine, store, limits, now)
     created = ensure_partitions(engine, now)
     audit = expire_audit_events(engine, limits, now)
     report = MaintenanceReport(

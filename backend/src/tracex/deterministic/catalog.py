@@ -307,6 +307,11 @@ def require_valid(reg: Registry) -> Registry:
 
 # --- R1.2: manifests, catalogue consistency and digests -------------------------------------------------------
 
+#: The categories a weakness record sorts by. A category is what a reader groups by; the family that decides how a
+#: weakness is judged lives in ``catalog/families.json`` and is a different vocabulary (rule, advisory, iac_setting...),
+#: which is why the record no longer carries one under the name ``family``.
+WEAKNESS_CATEGORIES = ("access-control", "configuration", "dependency", "injection", "misconfiguration", "rule", "secrets")
+
 SUPPORT_STATES = ("planned", "implemented", "integrated", "functionally_verified", "supported", "unsupported")
 CAPABILITY_FIELDS = ("id", "version", "weakness_id", "languages", "tool_id", "tool_version", "rule_id",
                      "applicability", "support_state", "evidence_requirements", "fixtures")
@@ -451,9 +456,46 @@ def _validate_language_tokens(reg: Registry, root: Path) -> None:
                                   f"does not name")
 
 
+def _family_table(root: Path, errors: list[str]) -> dict[str, str] | None:
+    """The weakness-to-family mapping the policy reads, or None when the file is missing or unreadable."""
+    path = engine_root(root) / "families.json"
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        errors.append(f"catalog/families.json: {exc}")
+        return None
+    entries = doc.get("weaknesses") if isinstance(doc, dict) else None
+    if not isinstance(entries, dict):
+        errors.append("catalog/families.json: no weaknesses block")
+        return None
+    return {str(k): str(v) for k, v in entries.items()}
+
+
+def _validate_weakness_records(reg: Registry, root: Path) -> None:
+    """Every weakness declares a category, and every weakness has an adjudication family where the policy reads it.
+
+    A record used to carry ``family`` as well, and nothing read it: 48 of the 50 records named a different value from
+    ``catalog/families.json`` because the two fields are different vocabularies, so an author editing the record saw no
+    effect and a record could disagree with the policy silently. The record's field is a category now, checked here
+    against the closed set, and a weakness with no family entry is refused because no predicates would judge it.
+    """
+    families = _family_table(root, reg.errors)
+    for wid, weakness in reg.weaknesses.items():
+        if "family" in weakness:
+            reg.errors.append(
+                f"{wid}: carries a family; the family a weakness is judged by is catalog/families.json, and the record "
+                f"carries a category")
+        category = weakness.get("category")
+        if not isinstance(category, str) or category not in WEAKNESS_CATEGORIES:
+            reg.errors.append(f"{wid}: category {category!r} is not one of {', '.join(WEAKNESS_CATEGORIES)}")
+        if families is not None and wid not in families:
+            reg.errors.append(f"{wid}: no family in catalog/families.json, so no predicates would judge it")
+
+
 def validate_catalog(reg: Registry, root: Path) -> None:
     """Check-folder integrity, capability shape, and the cross-references the per-record checks cannot see."""
     _validate_language_tokens(reg, root)
+    _validate_weakness_records(reg, root)
     for cid, cap in reg.capabilities.items():
         if (engine_root(root) / "checks" / cid / CHECK_RECORD).is_file():
             _validate_check_folder(reg, root, cap)

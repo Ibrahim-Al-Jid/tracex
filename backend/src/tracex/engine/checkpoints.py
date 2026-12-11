@@ -13,6 +13,7 @@ believe. The checkpoint row itself, its verification and its immutability belong
 
 from __future__ import annotations
 
+import hashlib
 import json
 from dataclasses import dataclass
 from datetime import datetime
@@ -24,6 +25,7 @@ from tracex.deterministic.catalog import Registry, config_digest, rule_fingerpri
 from tracex.deterministic.plan import ScanPlan
 from tracex.engine import recovery
 from tracex.infrastructure.jobs import leases
+from tracex.infrastructure.storage.objects import ObjectStore
 from tracex.modules.ingestion.snapshot import SnapshotFile
 from tracex.modules.reviews import runs
 from tracex.modules.reviews import stages as stage_rows
@@ -143,11 +145,26 @@ def publishable_observations(reg: Registry, plan: ScanPlan, files: dict[str, Sna
     return known
 
 
+def store_raw_output(c: Connection, store: ObjectStore, *, project_id: Any, run_id: Any, tool_run_id: Any,
+                     tool_id: str, raw_output: str) -> None:
+    """Keep what one tool wrote, and point its row at it.
+
+    The tool's own words are what a disputed finding is answered with, so they are kept beside the run that produced
+    them. The key carries the content's digest, so the same output stored twice is one object and a changed output is a
+    new one; the row keeps the key and version so a reader never has to guess which version it saw.
+    """
+    body = raw_output.encode("utf-8")
+    key = f"projects/{project_id}/runs/{run_id}/tool-{tool_id}-{hashlib.sha256(body).hexdigest()[:12]}.txt"
+    written = store.put(key, body)
+    c.execute(text("UPDATE tool_runs SET raw_output_ref=:ref WHERE id=:id AND project_id=:p"),
+              {"ref": f"{written.key}@{written.version}", "id": tool_run_id, "p": project_id})
+
+
 def commit(engine: Engine, job: leases.ClaimedJob, reg: Registry, results: list[Any],
            scanned: set[str], snap: Any, plan: ScanPlan, now: datetime,
            provenance: dict[str, str] | None = None, tool_notes: list[str] | None = None,
            advisory_notes: list[str] | None = None, unclaimed: list[dict[str, Any]] | None = None,
-           unreported: list[str] | None = None) -> None:
+           unreported: list[str] | None = None, store: ObjectStore | None = None) -> None:
     """Commit the static-analysis unit: tool runs, publishable observations and the unit's checkpoint.
 
     One fenced transaction, so a crash either leaves the whole unit committed (the next attempt resumes
@@ -175,6 +192,9 @@ def commit(engine: Engine, job: leases.ClaimedJob, reg: Registry, results: list[
                      "VALUES (:p,:r,:s,:t,:v,:cd,:state) RETURNING id"),
                 {"p": job.project_id, "r": job.run_id, "s": stage, "t": res.tool_id, "v": res.tool_version,
                  "cd": config_digest(reg, res.tool_id, checks_here), "state": "failed" if res.failure_reason else "completed"}).scalar_one()
+            if store is not None and res.raw_output:
+                store_raw_output(c, store, project_id=job.project_id, run_id=job.run_id, tool_run_id=tool_run_id,
+                                 tool_id=res.tool_id, raw_output=res.raw_output)
             # What the tool cost, for the operating stats (F2). Same transaction as the tool run, so a unit that is
             # committed has its figures and a unit that is not has none.
             # A cache hit did no analysis on this run, so it is counted as a hit and its stored figures are not

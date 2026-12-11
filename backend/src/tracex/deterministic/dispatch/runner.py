@@ -28,6 +28,7 @@ from tracex.deterministic.dispatch.failure import (
     classify_failure,
 )
 from tracex.deterministic.dispatch.normalizers import NORMALIZERS, _tool_error_notes
+from tracex.infrastructure.observability.redaction import redact_shapes
 from tracex.modules.dependencies.lockfiles import is_lockfile
 
 # How often the running tool is asked whether its run was cancelled. A cancel is noticed within this, and the check is
@@ -57,6 +58,9 @@ class ToolResult:
     #: its own copy, so the file is the check's, not the run's.
     config_paths: dict[str, str] = field(default_factory=dict)
     failure_reason: str | None = None
+    #: What the tool itself wrote, scrubbed and bounded, for the record a disputed finding needs. The pipeline stores it
+    #: and the diagnostics route serves it; it is never parsed again.
+    raw_output: str | None = None
 
 
 def _stop(proc: subprocess.Popen[str]) -> None:
@@ -241,6 +245,21 @@ def runner_limits(limits: Limits) -> dict[str, int]:
             "max_output_bytes": limits.analyzer_max_output_bytes}
 
 
+def record_of(text: str, limit: int) -> str:
+    """The tool's own output as it may be kept: scrubbed of secret shapes, and cut at the byte limit.
+
+    A tool echoes matched source lines, and a matched line can hold a key. The record is for a reader defending or
+    disputing a finding, so it has to survive that reader, and it must not become a second copy of a secret the scan
+    redacted elsewhere.
+    """
+    scrubbed, _count = redact_shapes(text)
+    encoded = scrubbed.encode("utf-8")
+    if len(encoded) <= limit:
+        return scrubbed
+    cut = encoded[:limit].decode("utf-8", "ignore")
+    return cut + f"\n[truncated at {limit} bytes]"
+
+
 def run_registered_tool(
     reg: Registry, tool_id: str, snapshot_root: Path, tool_root: Path, limits: Limits,
     repo: Path | None = None, targets: list[str] | None = None,
@@ -338,7 +357,8 @@ def run_registered_tool(
         if normalizer is None:
             raise ToolFailure("no_normalizer")  # a registered tool without a normalizer must fail loudly, never publish nothing
         try:
-            data = json.loads(output.read_text(encoding="utf-8"))
+            raw_text = output.read_text(encoding="utf-8")
+            data = json.loads(raw_text)
             # The normaliser reads the report first: not every tool writes an object (gitleaks writes a list), and
             # asking a list for "errors" before the normaliser saw it turned every gitleaks run into invalid_output.
             adapted = normalizer(data, tool)
@@ -355,7 +375,8 @@ def run_registered_tool(
     return ToolResult(tool_id, outcome["tool_version"], "ok", outcome["elapsed_ms"], outcome["cpu_ms"],
                       outcome["output_bytes"], observations, scanned, notes,
                       config_path=relative,
-                      config_paths={config_check: relative} if relative else {})
+                      config_paths={config_check: relative} if relative else {},
+                      raw_output=record_of(raw_text, limits.analyzer_max_output_bytes))
 
 
 # The only entries a tool may list in its "errors" without failing the scan: (tool, entry type, level). Each is a file

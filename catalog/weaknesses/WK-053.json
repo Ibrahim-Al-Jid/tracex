@@ -4,7 +4,7 @@
   "cwe": [
     "CWE-352"
   ],
-  "family": "configuration",
+  "category": "configuration",
   "description": "An application protects its routes against cross-site request forgery, and one route that accepts a state-changing method is exempted from that protection, so a request forged by another site can perform the change as the signed-in user. The check reads both halves from the same file: the protection switched on, and the exemption on a route that accepts POST, PUT, PATCH or DELETE.",
   "evidence_predicates": [
     "a Python route in the extracted source was read by the CSRF policy check",

@@ -31,6 +31,7 @@ from tests.test_foundation_units import NOW
 from tracex.api.app import create_app
 from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
+from tracex.engine import checkpoints
 from tracex.infrastructure.secrets.store import LocalSecretStore
 from tracex.infrastructure.storage.objects import LocalObjectStore
 from tracex.modules.github_intake.client import Repository, StubGitHubClient
@@ -55,6 +56,7 @@ export = importlib.util.module_from_spec(SPEC)  # type: ignore[arg-type]
 SPEC.loader.exec_module(export)  # type: ignore[union-attr]
 
 ORIGIN = "https://localhost"
+TOOL_TEXT = '{"results": [{"check_id": "tracex.wk-001.x", "path": "settings.py"}]}'
 SECRET = "m" * 40
 
 ACCOUNT_ROWS = [p for p in POLICY if p.access == ACCOUNT]
@@ -145,14 +147,22 @@ def _seed_project(c: Connection, account_id: Any, name: str, prefix: str) -> dic
              "VALUES (:p,:s,:a,'zip',:k,:d,7,:e) RETURNING id"),
         {"p": p, "s": asset, "a": account_id, "k": f"projects/{p}/uploads/seed-{name}.zip", "d": "a" * 64,
          "e": NOW + timedelta(seconds=600)}).scalar_one()
+    stage = c.execute(
+        text("INSERT INTO stage_runs(project_id,run_id,stage_id,state) VALUES (:p,:r,'static_analysis','completed') "
+             "RETURNING id"), {"p": p, "r": run}).scalar_one()
+    tool_run = c.execute(
+        text("INSERT INTO tool_runs(project_id,run_id,stage_run_id,tool_id,tool_version,config_digest,state) "
+             "VALUES (:p,:r,:s,'semgrep','1','digest','completed') RETURNING id"),
+        {"p": p, "r": run, "s": stage}).scalar_one()
     return {
         f"{prefix}project": str(p), f"{prefix}asset": str(asset), f"{prefix}artifact_version": str(version),
         f"{prefix}scan": str(review), f"{prefix}evidence": str(evidence), f"{prefix}finding": str(finding),
-        f"{prefix}intent": str(intent),
+        f"{prefix}run": str(run), f"{prefix}intent": str(intent), f"{prefix}tool_run": str(tool_run),
     }
 
 
-def _seed(engine: Engine, model_secret_ref: str) -> tuple[dict[str, str], dict[str, str]]:
+def _seed(engine: Engine, model_secret_ref: str,
+          store: LocalObjectStore | None = None) -> tuple[dict[str, str], dict[str, str]]:
     with engine.begin() as c:
         c.execute(text("TRUNCATE TABLE accounts CASCADE"))
         a = c.execute(text("INSERT INTO accounts(email) VALUES ('owner@x.test') RETURNING id")).scalar_one()
@@ -176,6 +186,12 @@ def _seed(engine: Engine, model_secret_ref: str) -> tuple[dict[str, str], dict[s
             "expired": sessions.create_session(c, a, NOW - timedelta(seconds=7200), 3600),
             "revoked": revoked_token,
         }
+    # The tool-output route serves the bytes a run kept, so a world built here keeps some: a route exercised on its
+    # 404 alone would only prove that two 404s differ in their request id.
+    if store is not None:
+        with engine.begin() as c:
+            checkpoints.store_raw_output(c, store, project_id=ids["project"], run_id=ids["run"],
+                                         tool_run_id=ids["tool_run"], tool_id="semgrep", raw_output=TOOL_TEXT)
     return ids, tokens
 
 
@@ -204,12 +220,13 @@ def world(matrix_db_url: str, tmp_path: Path) -> Iterator[World]:
     settings = Settings(session_secret=SecretStr(SECRET), allowed_origins=[ORIGIN],
                         secret_store_dir=tmp_path / "sec", object_store_dir=tmp_path / "obj")
     secrets = LocalSecretStore(settings.secret_store_dir, settings.require_session_secret())
+    store = LocalObjectStore(tmp_path / "obj")
     app = create_app(engine, settings, load_limits(), clock=lambda: NOW, limiter=limiter,
-                     store=LocalObjectStore(tmp_path / "obj"), secrets=secrets,
+                     store=store, secrets=secrets,
                      github=StubGitHubClient({"188919860": [Repository(1, "owner/repo", True, "main")]},
                                              commits={("owner/repo", "HEAD"): "b" * 40},
                                              archives={("owner/repo", "b" * 40): zip_bytes({"owner-repo-bbbbbbb/a.js": b"x = 1;\n"})}))
-    ids, tokens = _seed(engine, secrets.put("authz-test-key"))
+    ids, tokens = _seed(engine, secrets.put("authz-test-key"), store)
     try:
         yield World(engine=engine, app=app, ids=ids, tokens=tokens)
     finally:
@@ -228,6 +245,7 @@ def _path_values(world: World) -> dict[str, str]:
         "artifact_version_id": i["artifact_version"],
         "evidence_id": i["evidence"],
         "finding_id": i["finding"],
+        "tool_run_id": i["tool_run"],
         "intent_id": i["intent"],
         "connection_id": i["connection"],
         "github_connection_id": i["github_connection"],

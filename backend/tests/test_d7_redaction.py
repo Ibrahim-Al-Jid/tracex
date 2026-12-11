@@ -395,7 +395,7 @@ def test_a_planted_secret_in_source_reaches_no_log_row_report_or_status(fresh_db
     from alembic import command
     from sqlalchemy import create_engine, text
     from tests.conftest import alembic_config
-    from tests.helpers import make_world
+    from tests.helpers import make_world, pin_scope
 
     from tracex.infrastructure.jobs import leases
     from tracex.infrastructure.storage.objects import LocalObjectStore
@@ -414,9 +414,12 @@ def test_a_planted_secret_in_source_reaches_no_log_row_report_or_status(fresh_db
     with eng.begin() as c:
         art = c.execute(text("INSERT INTO artifacts(project_id,asset_id,kind,label) VALUES (:p,:a,'zip','x') RETURNING id"),
                         {"p": world["project_id"], "a": world["asset_id"]}).scalar_one()
-        c.execute(text("INSERT INTO artifact_versions(project_id,artifact_id,object_key,object_version,digest,size_bytes) "
-                       "VALUES (:p,:a,:k,:v,:d,:s)"),
-                  {"p": world["project_id"], "a": art, "k": key, "v": stored.version, "d": stored.digest, "s": stored.size})
+        version = c.execute(
+            text("INSERT INTO artifact_versions(project_id,artifact_id,object_key,object_version,digest,size_bytes) "
+                 "VALUES (:p,:a,:k,:v,:d,:s) RETURNING id"),
+            {"p": world["project_id"], "a": art, "k": key, "v": stored.version, "d": stored.digest,
+             "s": stored.size}).scalar_one()
+        pin_scope(c, project_id=world["project_id"], run_id=world["run_id"], artifact_version_id=version)
         job = leases.claim_next(c, "w1", now, 60)
     with caplog.at_level(logging.DEBUG):
         state = process_job(Attempt(

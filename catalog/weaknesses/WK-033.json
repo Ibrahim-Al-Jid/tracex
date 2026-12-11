@@ -4,7 +4,7 @@
   "cwe": [
     "CWE-250"
   ],
-  "family": "misconfiguration",
+  "category": "misconfiguration",
   "description": "A Kubernetes container runs with privileged: true or mounts a hostPath volume, so it can reach the node's kernel or filesystem rather than only its own.",
   "evidence_predicates": [
     "a Kubernetes manifest in the extracted source was read by the bundled misconfiguration checks",

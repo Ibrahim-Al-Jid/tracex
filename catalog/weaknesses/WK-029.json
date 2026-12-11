@@ -4,7 +4,7 @@
   "cwe": [
     "CWE-494"
   ],
-  "family": "misconfiguration",
+  "category": "misconfiguration",
   "description": "A Dockerfile RUN instruction downloads something and runs it in the same step: a download piped into a shell or another interpreter, a download inside a command substitution handed to an interpreter, or a download to a file that the instruction then makes executable and runs. The build executes whatever the address served at that moment, and the image records no verification of it.",
   "evidence_predicates": [
     "a file named Dockerfile in the extracted source was read by the internal Dockerfile reader",
