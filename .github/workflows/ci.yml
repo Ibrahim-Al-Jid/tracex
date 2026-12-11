@@ -930,6 +930,35 @@ jobs:
   # Scans the whole git history and the working tree for committed secrets (gitleaks, pinned by version and sha256).
   # .gitleaks.toml allowlists only the files that hold synthetic values on purpose. The count is on the job summary;
   # any finding outside the allowlist fails the job.
+  # The product's own dependencies are part of its attack surface, and nothing here looked at them: the analyzer tools
+  # were pinned, the images were built, and a known-vulnerable release of anything we ship would have merged green.
+  # Two auditors, one verdict: pip-audit reads the environment the lock installs, npm audit reads the npm lock, and
+  # scripts/dependency_audit.py decides. An advisory with no fix is recorded in configs/dependency-audit.json with its
+  # reason; an advisory that is not recorded, a record whose fix exists, and a record the auditors no longer report all
+  # fail, so the record cannot outlive the reason for it. No `if`: an audit that is skipped on a documentation change is
+  # an audit that can be skipped by naming a file, and this one costs a minute.
+  dependency-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.12"}
+      - uses: actions/setup-node@v7
+        with: {node-version: "22"}
+      - name: Install the locked backend dependencies where the auditor can read them
+        run: |
+          set -e
+          python -m venv /tmp/locked
+          /tmp/locked/bin/pip install --quiet --require-hashes -r backend/requirements.lock
+          pip install pip-audit==2.10.1
+      - name: Audit the Python environment and the npm lock, then decide
+        run: |
+          set -o pipefail
+          # Both auditors exit non-zero when they find something; what the gate decides is below, from their JSON.
+          pip-audit --path /tmp/locked/lib/python3.12/site-packages --format json --progress-spinner off > /tmp/pip-audit.json || true
+          (cd frontend && npm audit --json --package-lock-only > /tmp/npm-audit.json) || true
+          python scripts/dependency_audit.py --pip-json /tmp/pip-audit.json --npm-json /tmp/npm-audit.json
   secret-scan:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -1121,8 +1150,8 @@ jobs:
   ci-required:
     if: always()
     needs: [changes, backend, backend-static, contract, security-catalog, tool-e2e, tool-e2e-cover, corpus-near-miss, corpus-owasp-python, web,
-            web-e2e, web-e2e-real, isolation, docker, secret-scan, coverage-matrix, change-size, docs-paths,
-            migration-rollback, traceability]
+            web-e2e, web-e2e-real, isolation, docker, secret-scan, dependency-audit, coverage-matrix, change-size,
+            docs-paths, migration-rollback, traceability]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

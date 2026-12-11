@@ -74,6 +74,13 @@
       "source": "https://github.com/aquasecurity/trivy/blob/main/LICENSE",
       "pin": "the release tarball CI downloads at the version in `.github/workflows/ci.yml`",
       "verified_by": "the sha256 line beside that download in `.github/workflows/ci.yml`"
+    },
+    "pip-audit": {
+      "licence": "Apache-2.0",
+      "used_as": "unmodified command-line tool run by CI against the environment the backend lock installs and against the npm lock",
+      "source": "https://github.com/pypa/pip-audit/blob/main/LICENSE",
+      "pin": "PyPI, installed by CI at the version in `.github/workflows/ci.yml`",
+      "verified_by": "that version line in `.github/workflows/ci.yml`, the manifest's `tools` entry, and this record"
     }
   },
   "advisory_snapshots": {
