@@ -11,7 +11,7 @@ from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import Connection, text
+from sqlalchemy import Connection
 
 from tracex.api import idempotency
 from tracex.api.deps import Deps
@@ -21,6 +21,7 @@ from tracex.core.ids import parse_id
 from tracex.core.pagination import page_size
 from tracex.modules.findings import dispositions
 from tracex.modules.findings import service as findings
+from tracex.modules.findings.projection import finding_view
 from tracex.modules.reviews.service import find_scan
 from tracex.modules.risk.overrides import OverrideError, set_override
 from tracex.security.authorization import Principal
@@ -84,39 +85,6 @@ def _expiry(value: str | None) -> datetime | None:
     return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
 
 
-def disposition_view(conn: Connection, project_id: Any, finding_ids: list[Any], now: Any) -> dict[str, dict[str, Any]]:
-    """The decision in force for each finding on the page, in one read: the newest row per finding, with an accepted
-    risk past its expiry read as open."""
-    if not finding_ids:
-        return {}
-    rows = conn.execute(
-        text("SELECT DISTINCT ON (finding_id) finding_id, state, reason, expires_at, cause, created_at "
-             "FROM finding_dispositions WHERE project_id=:p AND finding_id = ANY(CAST(:ids AS uuid[])) "
-             "ORDER BY finding_id, seq DESC"),
-        {"p": project_id, "ids": [str(fid) for fid in finding_ids]}).all()
-    out: dict[str, dict[str, Any]] = {}
-    for row in rows:
-        state = row.state
-        if state == "accepted_risk" and row.expires_at is not None and row.expires_at <= now:
-            state = "open"
-        out[str(row.finding_id)] = {"state": state, "reason": row.reason,
-                                    "expires_at": row.expires_at.isoformat() if row.expires_at else None,
-                                    "cause": row.cause, "at": row.created_at.isoformat()}
-    return out
-
-
-def finding_view(f: findings.Finding, disposition: dict[str, Any] | None = None) -> dict[str, Any]:
-    """The public shape of one finding. Locators and digests only: the findings API and the evidence explorer return locators and digests; the report body stores the snippet and the PDF prints it."""
-    return {
-        "finding_id": str(f.finding_id), "occurrence_id": str(f.occurrence_id), "weakness_id": f.weakness_id,
-        "validation_state": f.validation_state, "observation_state": f.observation_state,
-        "severity": f.severity, "priority": f.priority, "confidence": f.confidence, "score": f.score,
-        "evidence": [{"id": str(e.evidence_id), "locator": e.locator, "content_digest": e.content_digest,
-                      "source_kind": e.source_kind} for e in f.evidence],
-        "disposition": disposition,
-    }
-
-
 def register(app: FastAPI, d: Deps) -> None:
     principal_dep, conn_dep, project_for = d.principal_dep, d.conn_dep, d.project_for
     limits, secret = d.limits, d.secret
@@ -129,7 +97,7 @@ def register(app: FastAPI, d: Deps) -> None:
         v = find_scan(conn, proj.id, scan_id)
         rows, next_cursor = findings.page(conn, project_id=proj.id, run_id=v.run_id, size=page_size(limits, limit),
                                           cursor=cursor, secret=secret)
-        decided = disposition_view(conn, proj.id, [f.finding_id for f in rows], d.now())
+        decided = dispositions.current_for(conn, proj.id, [f.finding_id for f in rows], d.now())
         return {"items": [finding_view(f, decided.get(str(f.finding_id))) for f in rows],
                 "next_cursor": next_cursor, "scan_state": v.state}
 
@@ -201,5 +169,5 @@ def register(app: FastAPI, d: Deps) -> None:
         v = find_scan(conn, proj.id, scan_id)
         # One finding is one row plus its evidence: the run's other findings are never read for this route.
         one = findings.find(conn, project_id=proj.id, run_id=v.run_id, finding_id=parse_id(finding_id) or uuid.UUID(int=0))
-        decided = disposition_view(conn, proj.id, [one.finding_id], d.now())
+        decided = dispositions.current_for(conn, proj.id, [one.finding_id], d.now())
         return finding_view(one, decided.get(str(one.finding_id)))

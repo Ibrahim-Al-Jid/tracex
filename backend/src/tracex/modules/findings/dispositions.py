@@ -52,6 +52,24 @@ def current(conn: Connection, project_id: Any, finding_id: Any, now: datetime) -
     return Disposition(state, row.reason, row.expires_at, row.cause, row.created_at)
 
 
+def current_for(conn: Connection, project_id: Any, finding_ids: list[Any], now: datetime) -> dict[str, Disposition]:
+    """The decision in force for each finding of a page, in one read: the newest row per finding, an expired accepted
+    risk read as open. A finding nobody has decided about is absent from the answer."""
+    if not finding_ids:
+        return {}
+    rows = conn.execute(
+        text("SELECT DISTINCT ON (finding_id) finding_id, state, reason, expires_at, cause, created_at "
+             "FROM finding_dispositions WHERE project_id=:p AND finding_id = ANY(CAST(:ids AS uuid[])) "
+             "ORDER BY finding_id, seq DESC"),
+        {"p": project_id, "ids": [str(fid) for fid in finding_ids]}).all()
+    out: dict[str, Disposition] = {}
+    for row in rows:
+        state = "open" if row.state == "accepted_risk" and row.expires_at is not None and row.expires_at <= now \
+            else row.state
+        out[str(row.finding_id)] = Disposition(state, row.reason, row.expires_at, row.cause, row.created_at)
+    return out
+
+
 def state_of(conn: Connection, project_id: Any, finding_id: Any, now: datetime) -> str:
     """The state a reader sees. A finding nobody has decided about is open."""
     decision = current(conn, project_id, finding_id, now)
