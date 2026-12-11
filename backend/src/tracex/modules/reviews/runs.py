@@ -117,12 +117,17 @@ def scope_id(conn: Connection, project_id: Any, run_id: Any) -> Any:
 
 
 def pinned_scope(conn: Connection, run_id: Any) -> Any:
-    """The run's pinned scope and artifact version: the newest artifact version that scope names."""
+    """The run's pinned scope and the artifact version the review was created against.
+
+    The pin is the scope's own row, not a lookup of the newest version: the version a review analyses has to be the one
+    its request named, and a review whose pin is missing is a broken run rather than a reason to guess.
+    """
     return conn.execute(
         text("SELECT s.id AS scope_id, s.asset_id, av.id AS av_id, av.object_key, av.object_version, av.digest "
-             "FROM run_scopes s JOIN artifacts a ON a.asset_id=s.asset_id AND a.project_id=s.project_id "
-             "JOIN artifact_versions av ON av.artifact_id=a.id AND av.project_id=a.project_id "
-             "WHERE s.run_id=:r ORDER BY av.created_at DESC LIMIT 1"),
+             "FROM run_scopes s "
+             "JOIN scope_artifacts sa ON sa.scope_id=s.id AND sa.project_id=s.project_id AND sa.run_id=s.run_id "
+             "JOIN artifact_versions av ON av.id=sa.artifact_version_id AND av.project_id=s.project_id "
+             "WHERE s.run_id=:r AND sa.role='source'"),
         {"r": run_id},
     ).one()
 

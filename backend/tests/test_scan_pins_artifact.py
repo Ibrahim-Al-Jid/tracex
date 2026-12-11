@@ -65,3 +65,16 @@ def test_an_upload_after_the_request_does_not_move_the_pin(engine) -> None:  # t
     (pinned,) = _pin(engine, review)
     assert str(pinned.artifact_version_id) == str(world["artifact_version_id"])
     assert str(pinned.artifact_version_id) != str(later)
+
+
+def test_the_run_reads_the_pinned_version_and_not_the_newest_one(engine) -> None:  # type: ignore[no-untyped-def]
+    """What the worker analyses: the scope's pin, whatever has been uploaded since."""
+    from tracex.modules.reviews import runs
+
+    world = make_world(engine, with_artifact_version=True)
+    review = _create(engine, world)
+    _upload_later(engine, world)
+    with engine.begin() as c:
+        run_id = c.execute(text("SELECT id FROM review_runs WHERE review_id=:r"), {"r": review}).scalar_one()
+        scope = runs.pinned_scope(c, run_id)
+    assert str(scope.av_id) == str(world["artifact_version_id"])

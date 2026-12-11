@@ -86,6 +86,12 @@ def make_world(
                 ),
                 {"p": p, "a": art, "d": "b" * 64},
             ).scalar_one()
+            # The scope's pin, as the review service writes it: the version this run analyses.
+            c.execute(
+                text("INSERT INTO scope_artifacts(project_id,run_id,scope_id,artifact_version_id,role) "
+                     "VALUES (:p,:r,:s,:v,'source')"),
+                {"p": p, "r": out["run_id"], "s": out["scope_id"], "v": out["artifact_version_id"]},
+            )
     return out
 
 
