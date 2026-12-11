@@ -17,6 +17,7 @@ import json
 import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +28,10 @@ FLOOR = 90.0
 #: What is measured: the code that ships. Tests are how the rest is measured, and a migration's lines run in the
 #: migration job, not in a unit test.
 MEASURED = ("backend/src/", "scripts/")
+
+#: Where the coverage configuration says what it measures. The roots are read from it rather than restated here, so this
+#: gate and the tool that produces its input cannot drift apart.
+COVERAGE_CONFIG = "backend/pyproject.toml"
 
 _HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 
@@ -70,8 +75,36 @@ def _relative(path: str, root: str) -> str:
     return cleaned.removeprefix("backend/")
 
 
-def measured(files: dict[str, set[int]]) -> dict[str, set[int]]:
-    return {path: lines for path, lines in files.items() if path.startswith(MEASURED) and lines}
+def measured_roots(config: Path = Path(COVERAGE_CONFIG)) -> tuple[str, ...]:
+    """The tree-relative prefixes the coverage report can speak about, from the coverage configuration.
+
+    ``source`` names what ``coverage run`` measures. A directory entry is relative to the configuration's own directory
+    (``src/tracex`` in ``backend/pyproject.toml`` is ``backend/src/tracex``); a bare name is a package under that
+    directory's ``src``. A file outside every root is one no shard measures - a shell script, a CI tool - and this gate
+    says so instead of calling it uncovered. The fallback keeps the script usable on a tree with no configuration.
+    """
+    try:
+        document = tomllib.loads(config.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return MEASURED
+    sources = ((document.get("tool") or {}).get("coverage") or {}).get("run", {}).get("source") or []
+    base = config.parent.as_posix().strip(".")
+    roots: list[str] = []
+    for source in sources if isinstance(sources, list) else [sources]:
+        entry = str(source).strip("/")
+        if not entry:
+            continue
+        roots.append(f"{base}/{entry}/" if "/" in entry else f"{base}/src/{entry}/")
+    return tuple(roots) or MEASURED
+
+
+def measured(files: dict[str, set[int]], roots: tuple[str, ...] = MEASURED) -> dict[str, set[int]]:
+    return {path: lines for path, lines in files.items() if path.startswith(roots) and lines}
+
+
+def unmeasured(files: dict[str, set[int]], roots: tuple[str, ...] = MEASURED) -> dict[str, set[int]]:
+    """The added files no shard measures: this gate reports them and does not judge them."""
+    return {path: lines for path, lines in files.items() if not path.startswith(roots) and lines}
 
 
 def report(coverage: dict[str, Any], files: dict[str, set[int]], root: str = "") -> tuple[list[str], int, int]:
@@ -106,7 +139,12 @@ def main(argv: list[str] | None = None) -> int:
                           check=True).stdout
     root = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True).stdout.strip()
     coverage = json.loads(args.coverage_json.read_text(encoding="utf-8"))
-    problems, covered, total = report(coverage, measured(added_lines(diff)), root)
+    roots = measured_roots()
+    added = added_lines(diff)
+    for path, lines in sorted(unmeasured(added, roots).items()):
+        print(f"::notice title=patch-coverage::{path}: {len(lines)} added line(s) not measured - no coverage root "
+              f"covers this file ({', '.join(roots)}), so this gate cannot judge it")
+    problems, covered, total = report(coverage, measured(added, roots), root)
     for line in problems:
         print(f"::error title=patch-coverage::{line}")
     if not total:

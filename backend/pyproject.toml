@@ -88,3 +88,9 @@ files = ["src/tracex"]
 [[tool.mypy.overrides]]
 module = ["pgserver.*", "alembic.*", "boto3.*", "botocore.*"]
 ignore_missing_imports = true
+
+[tool.coverage.run]
+# What the shards measure: the package this repository ships, named by directory rather than by importable package, so
+# the paths in the report are the paths in the tree whatever the install did. scripts/patch_coverage.py reads this list
+# and reports an added file outside it instead of calling a shell script uncovered.
+source = ["src/tracex"]

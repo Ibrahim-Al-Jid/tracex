@@ -37,3 +37,15 @@ def test_a_listing_with_no_pricing_is_unpriced_without_a_warning(caplog):
     with caplog.at_level(logging.WARNING, logger=LOGGER):
         assert priced(BASE, None, "vendor/model-y") == BASE
     assert caplog.text == ""
+
+
+def test_a_profile_carries_both_prices_or_neither() -> None:
+    """Half a price is refused: one side unpriced would record a cost that is only half the call's."""
+    with pytest.raises(ValueError, match="both input and output prices"):
+        ModelProfile(max_output_tokens=1000, timeout_seconds=30, input_cost_per_million_tokens=1)
+    with pytest.raises(ValueError, match="both input and output prices"):
+        ModelProfile(max_output_tokens=1000, timeout_seconds=30, output_cost_per_million_tokens=1)
+    assert ModelProfile(max_output_tokens=1000, timeout_seconds=30).free is False
+    both = ModelProfile(max_output_tokens=1000, timeout_seconds=30, input_cost_per_million_tokens=0,
+                        output_cost_per_million_tokens=0)
+    assert both.free is True

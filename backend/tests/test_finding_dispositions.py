@@ -114,3 +114,32 @@ def test_a_finding_nobody_decided_about_is_open(engine) -> None:  # type: ignore
         assert dispositions.current(c, world["project_id"], finding, NOW) is None
         assert dispositions.state_of(c, world["project_id"], finding, NOW) == "open"
         assert dispositions.record_regression(c, world["project_id"], finding, NOW) is False
+
+
+def test_the_page_read_applies_the_same_expiry_rule_as_the_single_read(engine) -> None:  # type: ignore[no-untyped-def]
+    """A page of findings and one finding answer the same decision: an expired accepted risk reads as open in both.
+
+    The page read is one statement for a whole page rather than one per finding, so it carries its own copy of the rule.
+    Two copies of a rule drift; this asserts they do not.
+    """
+    world = make_world(engine)
+    with engine.begin() as c:
+        ids = [c.execute(text("INSERT INTO findings(project_id,fingerprint_version,fingerprint,weakness_id) "
+                              "VALUES (:p,1,:f,'WK-001') RETURNING id"),
+                         {"p": world["project_id"], "f": f"fp-page-{n}"}).scalar_one() for n in range(3)]
+    decided, expired, open_one = ids
+    actor = _account(engine)
+    expiry = NOW + timedelta(days=7)
+    with engine.begin() as c:
+        dispositions.set_disposition(c, world["project_id"], decided, state="accepted_risk", reason="still live",
+                                     actor_id=actor, now=NOW, expires_at=expiry)
+        dispositions.set_disposition(c, world["project_id"], expired, state="accepted_risk", reason="already over",
+                                     actor_id=actor, now=NOW, expires_at=NOW + timedelta(hours=1))
+        page = dispositions.current_for(c, world["project_id"], [decided, expired, open_one], NOW + timedelta(days=1))
+        assert page[str(decided)].state == "accepted_risk"
+        assert page[str(expired)].state == "open", "the page read did not apply the expiry"
+        assert str(open_one) not in page, "a finding nobody decided about is absent, not open by invention"
+        assert dispositions.current_for(c, world["project_id"], [], NOW) == {}
+        for finding in (decided, expired, open_one):
+            single = dispositions.current(c, world["project_id"], finding, NOW + timedelta(days=1))
+            assert page.get(str(finding)) == single, "the page and the single read disagree"

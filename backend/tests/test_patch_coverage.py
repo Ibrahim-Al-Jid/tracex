@@ -90,7 +90,7 @@ def test_the_floor_is_read_from_the_constant_and_is_a_patch_floor(tmp_path: Path
     # Two of three lines is 66%, under the floor; the same three lines all covered is not.
     coverage_file = tmp_path / "coverage.json"
     coverage_file.write_text(json.dumps(coverage([11, 12], [45])), encoding="utf-8")
-    monkeypatch.setattr(patch, "measured", lambda files: {"backend/src/tracex/demo.py": {11, 12, 45}})
+    monkeypatch.setattr(patch, "measured", lambda files, roots=patch.MEASURED: {"backend/src/tracex/demo.py": {11, 12, 45}})
     monkeypatch.setattr(patch.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": DIFF})())
     assert patch.main(["--coverage-json", str(coverage_file)]) == 1
     coverage_file.write_text(json.dumps(coverage([11, 12, 45], [])), encoding="utf-8")
