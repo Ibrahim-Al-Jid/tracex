@@ -7,7 +7,7 @@ The web application moved to `frontend/` on 7 December 2026. The ADRs that name 
 <!-- docs-paths: historical -->
 **Vacant numbers: 006, 020 and 039.** All three were written and then deleted; none of them was skipped. `006-independent-evaluation-repository.md` and `020-benchmark-dataset-and-licences.md` came in with stage zero (`6c64f7c`), `039-r1-4-corpus-feasibility-decision.md` in `de467c5`, and the phase restructure removed all three on 5 December 2026 (`e32bdff2`) together with the evaluation and release work they governed: an independent evaluation repository, the benchmark dataset and its licences, and the R1.4 corpus feasibility decision.
 
-The numbers stay vacant rather than being reused, so a reference to ADR-020 in an old commit still means what it meant, and nothing is renumbered to close a gap. Nothing in the tree cites them now; the restructure and this note are the record of why they are gone, and the next decision takes 054, since 053 is the highest written.
+The numbers stay vacant rather than being reused, so a reference to ADR-020 in an old commit still means what it meant, and nothing is renumbered to close a gap. Nothing in the tree cites them now; the restructure and this note are the record of why they are gone, and the next decision takes 056, since 055 is the highest written.
 
 - [001 Modular monolith with isolated workers](001-modular-monolith.md)
 - [002 React SPA + Vite, FastAPI same-origin API](002-react-spa--vite.md)
@@ -59,3 +59,5 @@ The numbers stay vacant rather than being reused, so a reference to ADR-020 in a
 - [051 A finding can be dispositioned by the person who owns the project](051-a-finding-can-be-dispositioned.md)
 - [052 The owner can read the raw output a tool produced](052-the-owner-can-read-a-tool-s-raw-output.md)
 - [053 The five-phase model is the roadmap](053-the-five-phase-model.md)
+- [054 Ask TraceX spends from its own budget, keyed to the conversation](054-ask-tracex-spends-from-its-own-budget.md)
+- [055 The write grant is recorded per installation and per repository, and checked before each action](055-the-write-grant-is-per-repository-and-checked-before-each-action.md)
