@@ -1,3 +1,4 @@
+<!-- docs-paths: historical — this record describes documents as they stood on 9 December 2026. -->
 # BE-04.05 document status and deferrals, 9 December 2026
 
 What this pass did to each document the task names, and every deferral with the owner and gate the text already states.

@@ -6,7 +6,7 @@ The web application moved to `frontend/` on 7 December 2026. The ADRs that name 
 
 **Vacant numbers: 006, 020 and 039.** All three were written and then deleted; none of them was skipped. `006-independent-evaluation-repository.md` and `020-benchmark-dataset-and-licences.md` came in with stage zero (`6c64f7c`), `039-r1-4-corpus-feasibility-decision.md` in `de467c5`, and the phase restructure removed all three on 5 December 2026 (`e32bdff2`) together with the evaluation and release work they governed: an independent evaluation repository, the benchmark dataset and its licences, and the R1.4 corpus feasibility decision.
 
-The numbers stay vacant rather than being reused, so a reference to ADR-020 in an old commit still means what it meant, and nothing is renumbered to close a gap. Nothing in the tree cites them now; the restructure and this note are the record of why they are gone, and the next decision takes 051, since 050 is the highest written.
+The numbers stay vacant rather than being reused, so a reference to ADR-020 in an old commit still means what it meant, and nothing is renumbered to close a gap. Nothing in the tree cites them now; the restructure and this note are the record of why they are gone, and the next decision takes 053, since 052 is the highest written.
 
 - [001 Modular monolith with isolated workers](001-modular-monolith.md)
 - [002 React SPA + Vite, FastAPI same-origin API](002-react-spa--vite.md)
@@ -55,3 +55,5 @@ The numbers stay vacant rather than being reused, so a reference to ADR-020 in a
 - [048 The model list comes from the provider, not from the registry](048-the-model-list-comes-from-the-provider.md)
 - [049 An account is named by a username, and it signs in with either](049-an-account-is-named-by-a-username-and-signs-in-with-either.md)
 - [050 The report body stays a versioned document, not a contract component, for R1](050-the-report-body-stays-a-versioned-document-for-r1.md)
+- [051 A finding can be dispositioned by the person who owns the project](051-a-finding-can-be-dispositioned.md)
+- [052 The owner can read the raw output a tool produced](052-the-owner-can-read-a-tool-s-raw-output.md)

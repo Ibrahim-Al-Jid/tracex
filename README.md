@@ -143,7 +143,7 @@ reads `catalog/` and nothing else.
 
 | Page | What it is for |
 |---|---|
-| [docs/blueprint/README.md](docs/blueprint/README.md) | the design baseline, eight chapters |
+| [docs/blueprint/README.md](docs/blueprint/README.md) | the design baseline, seven chapters |
 | [docs/architecture.md](docs/architecture.md) | how the system is built, module by module |
 | [docs/status.md](docs/status.md) | the dated snapshot and the roadmap |
 | [docs/gaps.md](docs/gaps.md) | what has never run, and what is known to be wrong |
