@@ -80,7 +80,8 @@ def tree(root: Path, *, argv: list[str] | None = None, tool_extra: dict | None =
         "taxonomy": "CWE Top 25", "version": "2025", "source": "https://example.invalid/top25", "retrieved": "test",
         "entries": [{"rank": 1, "id": "CWE-614", "cwes_in_kev": 0}]}), encoding="utf-8")
     (root / "catalog" / "weaknesses" / "WK-001.json").write_text(json.dumps({
-        "id": "WK-001", "category": "configuration", "source_version": "test-1", "capability_refs": ["CAP-WK-001-test"],
+        "id": "WK-001", "category": "configuration", "family": "rule", "source_version": "test-1",
+        "capability_refs": ["CAP-WK-001-test"],
         "rule_refs": ["tracex.wk-001.test-rule"], "cwe": ["CWE-614"]}), encoding="utf-8")
     tool = {"id": "semgrep", "version": "1.187.0", "profile": "static-offline", "argv": argv or ["semgrep", "scan"]}
     tool.update(tool_extra or {})

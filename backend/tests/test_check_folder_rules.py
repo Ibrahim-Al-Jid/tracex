@@ -62,7 +62,7 @@ def _tree(root: Path) -> Path:
         "entries": [{"rank": 1, "id": "CWE-614", "cwes_in_kev": 0}]}), encoding="utf-8")
     (root / "catalog" / "weaknesses" / "WK-001.json").write_text(json.dumps({
         "id": "WK-001", "source_version": "test-1", "capability_refs": ["CAP-WK-001-test"],
-        "rule_refs": ["tracex.wk-001.test-rule"], "cwe": ["CWE-614"], "category": "configuration"}),
+        "rule_refs": ["tracex.wk-001.test-rule"], "cwe": ["CWE-614"], "category": "configuration", "family": "rule"}),
         encoding="utf-8")
     (root / "catalog" / "tools" / "semgrep.json").write_text(json.dumps({
         "id": "semgrep", "version": "1.187.0", "profile": "static-offline", "argv": ["semgrep", "scan"]}),
