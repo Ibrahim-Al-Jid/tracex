@@ -49,6 +49,15 @@ class StopSignal:
             with contextlib.suppress(RuntimeError):
                 loop.call_soon_threadsafe(event.set)
 
+    def wait_stopped(self, timeout: float) -> bool:
+        """Wait up to ``timeout`` seconds for a stop, and say whether one arrived.
+
+        For a thread that has to re-read something on a timer: it waits here instead of sleeping, so a stop ends it at
+        once instead of up to one interval late. A coroutine wants :meth:`wait`, which also hands the stop to the loop
+        the work is running on.
+        """
+        return self._stopped.wait(timeout)
+
     async def wait(self) -> None:
         """Wait until a stop is asked for. Returns at once when one already was."""
         if self._stopped.is_set():

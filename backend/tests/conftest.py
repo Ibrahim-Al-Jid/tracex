@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import os
 import tempfile
+import threading
+import time
 import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime
@@ -140,6 +142,35 @@ def engine(migrated_url: str) -> Iterator[Engine]:
         yield eng
     finally:
         eng.dispose()
+
+
+#: The threads this codebase starts itself, by the name it gives them. A thread on this list has an owner inside the
+#: test or the call the test made, so it has to be gone when the test ends. A leaked one keeps reading a database the
+#: test's teardown has already dropped: one shard carried 155 of them, each opening a connection a second to a database
+#: that no longer existed, and the flood starved the server a real query was using until that query hit its timeout.
+_OUR_THREADS = ("run-stop-watcher", "lease-heartbeat")
+_OUR_THREAD_PREFIXES = ("tx-tool",)
+
+
+def _our_threads_alive() -> list[str]:
+    return [t.name for t in threading.enumerate()
+            if t.name in _OUR_THREADS or t.name.startswith(_OUR_THREAD_PREFIXES)]
+
+
+@pytest.fixture(autouse=True)
+def _no_thread_of_ours_outlives_its_test(request: pytest.FixtureRequest) -> Iterator[None]:
+    """Whoever starts one of our threads stops it before the test that started it ends.
+
+    The guard is here rather than in one test because the failure is never in the test that leaks: it is in a later
+    test on the same shard, as a query that times out on a server nobody meant to be hammering.
+    """
+    yield
+    deadline = time.monotonic() + 2.0
+    left = _our_threads_alive()
+    while left and time.monotonic() < deadline:
+        time.sleep(0.02)
+        left = _our_threads_alive()
+    assert left == [], f"{request.node.nodeid} left {len(left)} thread(s) running: {left}"
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
