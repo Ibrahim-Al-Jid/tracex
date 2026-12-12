@@ -90,7 +90,11 @@ def register(app: FastAPI, d: Deps, delivery: reset.ResetDelivery) -> None:
                                           display_name=body.display_name, username=body.username, settings=settings)
         return {"account_id": str(account_id)}
 
-    @app.post("/auth/login")
+    @app.post("/auth/login", status_code=204, responses={
+        204: {"description": "Signed in. The session cookie is set and the body is empty.",
+              "headers": {"Set-Cookie": {"description": f"`{COOKIE_NAME}`: the session, httpOnly, SameSite=Lax.",
+                                         "schema": {"type": "string"}}}},
+    })
     def login(body: LoginIn, request: Request) -> Response:
         _pre_session(request, "login")
         identifier = body.identifier if body.identifier is not None else body.email
@@ -156,7 +160,11 @@ def register(app: FastAPI, d: Deps, delivery: reset.ResetDelivery) -> None:
                          outcome="allowed", actor_id=p.account_id, target_id=str(p.account_id))
         return {"share_code_with_models": body.share_code_with_models}
 
-    @app.post("/v1/logout", status_code=204)
+    @app.post("/v1/logout", status_code=204, responses={
+        204: {"description": "Signed out. The session is revoked and its cookie cleared.",
+              "headers": {"Set-Cookie": {"description": f"`{COOKIE_NAME}`, expired: the browser drops the session.",
+                                         "schema": {"type": "string"}}}},
+    })
     def logout(p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> Response:
         sessions.revoke(conn, p.token_hash, now())
         r = Response(status_code=204)  # a 204 carries no body: JSONResponse would render b"null" under a zero length

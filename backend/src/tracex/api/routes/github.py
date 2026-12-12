@@ -112,7 +112,10 @@ def register(app: FastAPI, d: Deps, client: GitHubClient, verify_principal_dep: 
     def redirect(url: str) -> RedirectResponse:
         return RedirectResponse(url, status_code=302, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
 
-    @app.get("/v1/github/install/start", status_code=302)
+    @app.get("/v1/github/install/start", status_code=302, response_class=RedirectResponse, responses={
+        302: {"description": "Send the browser to GitHub, or back to the intake screen when the App is not configured.",
+              "headers": {"Location": {"description": "Where the browser goes next.", "schema": {"type": "string"}}}},
+    })
     def install_start(project_id: str | None = Query(default=None, min_length=1, max_length=64),
                       p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> RedirectResponse:
         """Send the browser to GitHub to install the App, carrying a state only this session can answer for.
@@ -136,7 +139,10 @@ def register(app: FastAPI, d: Deps, client: GitHubClient, verify_principal_dep: 
         state = flow.save_state(conn, session_id=p.session_id, project_id=project_id, now=d.now(), phase="authorize.")
         return redirect(oauth.authorization_url(settings, base + INSTALL_CALLBACK_PATH, state, d.secret))
 
-    @app.get(INSTALL_CALLBACK_PATH, status_code=302)
+    @app.get(INSTALL_CALLBACK_PATH, status_code=302, response_class=RedirectResponse, responses={
+        302: {"description": "Send the browser back to the intake screen, with the outcome of the installation.",
+              "headers": {"Location": {"description": "Where the browser goes next.", "schema": {"type": "string"}}}},
+    })
     def install_callback(state: str = Query(min_length=1, max_length=200),
                          setup_action: str = Query(default="install", max_length=20),
                          installation_id: str | None = Query(default=None, max_length=20),

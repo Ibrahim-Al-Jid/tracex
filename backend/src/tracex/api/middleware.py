@@ -12,13 +12,14 @@ import re
 import time
 import uuid
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import Any, Final
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import Engine
 from sqlalchemy.exc import TimeoutError as PoolTimeout
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from tracex.api.errors import status_for
@@ -48,6 +49,14 @@ SECURITY_HEADERS: tuple[tuple[str, str], ...] = (
     ("Cache-Control", "no-store"),
     ("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'"),
 )
+
+
+#: The two answers Starlette produces without a route, mapped to the same codes and sentences a client branches on.
+HTTP_ERROR_CODES: Final[dict[int, str]] = {404: "not_found", 405: "method_not_allowed"}
+HTTP_ERROR_MESSAGES: Final[dict[int, str]] = {
+    404: "There is no such route.",
+    405: "That method is not served on this route.",
+}
 
 
 class BodyTooLarge(Exception):
@@ -87,10 +96,13 @@ class BodyLimitMiddleware:
         await self.app(scope, counted, send)
 
 
-def _err(status: int, code: str, message: str, retryable: bool = False) -> JSONResponse:
+def _err(status: int, code: str, message: str, retryable: bool = False,
+         headers: dict[str, str] | None = None) -> JSONResponse:
+    """The one error answer. ``headers`` carries what the failure itself must say, such as a 405's ``Allow``."""
     return JSONResponse(
         status_code=status,
         content={"code": code, "message": message, "request_id": request_id_var.get(), "retryable": retryable},
+        headers=headers,
     )
 
 
@@ -159,6 +171,16 @@ def install(app: FastAPI, *, engine: Engine, limits: Limits) -> None:
     @app.exception_handler(DomainError)
     async def _domain_error(_: Request, exc: DomainError) -> JSONResponse:
         return _err(status_for(exc), exc.code, exc.message, exc.retryable)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def _http_error(_: Request, exc: StarletteHTTPException) -> JSONResponse:
+        # Starlette answers an unknown path or a method a route does not serve with `{"detail": ...}`, which is a second
+        # error shape in an API that promises one. Nothing else raises this: the domain's failures are DomainError.
+        code = HTTP_ERROR_CODES.get(exc.status_code, "http_error")
+        # The headers the failure carries go with it: a 405's `Allow` is how a client learns which methods exist, and
+        # RFC 9110 requires it. Starlette puts it on the exception, so dropping it here would remove it from the answer.
+        return _err(exc.status_code, code, HTTP_ERROR_MESSAGES.get(exc.status_code, "The request could not be served."),
+                    headers=dict(exc.headers or {}))
 
     @app.exception_handler(RequestValidationError)
     async def _validation(_: Request, exc: RequestValidationError) -> JSONResponse:

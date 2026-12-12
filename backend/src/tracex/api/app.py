@@ -14,7 +14,7 @@ from sqlalchemy import Engine
 
 from tracex import __version__
 from tracex.agents.models.gateway import ModelGateway
-from tracex.api import middleware
+from tracex.api import contract, middleware
 from tracex.api.deps import build_request_deps
 from tracex.api.routes import (
     account,
@@ -67,4 +67,7 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
     evidence.register(app, d)
     diagnostics.register(app, d)
     reports.register(app, d)
+    # Last, and before anything can read the document: the declarations only the routes know are added to the one the
+    # generator builds, so the served contract and the committed file are the same object.
+    contract.install(app, d=d)
     return app

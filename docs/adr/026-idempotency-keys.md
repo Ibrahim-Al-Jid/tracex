@@ -50,3 +50,19 @@ replay decision now comes from the shared record, so there is one mechanism, not
   to the retention decision in ADR-019 for the rest. Until then the table grows with each distinct key.
 - The advisory lock is PostgreSQL-specific; the unique constraint is the guard on any other database.
 - The web client sends a fresh key per mutation, so a duplicate submission from the UI is now a replay.
+
+## Later decision (2026-12-13): the mutations that carry no key, named one by one
+
+Status: accepted. Amends decision 2 above, which says the header is required "on every side-effect mutation": the
+mutations listed here are the deliberate exceptions, and the contract test `tests/test_openapi_contract.py` holds the
+list to the document in both directions (TX-079).
+
+`PATCH /v1/account`, `PUT /v1/account/code-sharing`, `PUT /v1/account/default-model` and `POST /v1/logout` were added
+after this decision and carry no key. Each is a set or a revoke: writing the same value twice leaves the row as it was,
+and a session already revoked answers `204` again, so a retry has no second effect to prevent. `POST
+/v1/projects/{id}/assets` is keyed by the identifier the caller sends (an existing one is a `409`, never a second row),
+and `POST /v1/model-connections/{id}/verify` appends an attempt to the verification history, where a second attempt is
+the truth rather than a duplicate.
+
+The rule that survives: a mutation that can write twice on a retry carries the header. A new route that creates,
+consumes or moves something takes `idempotency.IdempotencyKey`, or it is added to the named list with its reason.

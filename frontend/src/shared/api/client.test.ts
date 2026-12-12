@@ -55,6 +55,59 @@ describe("ApiClient", () => {
     expect(f.mock.calls[2]![1].headers["Idempotency-Key"]).toBe("intent-1");
   });
 
+  it("sends a mutation once more when the connection dropped, on the same key", async () => {
+    const f = vi.fn()
+      .mockResolvedValueOnce(res(200, { csrf_token: "t" }))
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValue(res(201, { id: "1" }));
+    const c = createApiClient(f);
+    await expect(c.request("POST", "/v1/projects", { name: "a" })).resolves.toEqual({ id: "1" });
+    const attempts = f.mock.calls.filter((call) => call[0] !== "/v1/session");
+    expect(attempts).toHaveLength(2);
+    const keys = attempts.map((call) => (call[1]?.headers as Record<string, string>)["Idempotency-Key"]);
+    // One key for the logical operation: the second attempt carries the first one's, so the server replays rather
+    // than writing a second row.
+    expect(keys[0]).toBe(keys[1]);
+    expect(keys[0]).toMatch(/^[\w-]{8,128}$/);
+  });
+
+  it("sends a mutation once more when the service says it is busy, on the same key", async () => {
+    const f = vi.fn()
+      .mockResolvedValueOnce(res(200, { csrf_token: "t" }))
+      .mockResolvedValueOnce(res(503, { code: "unavailable", message: "The service is busy; retry shortly.", request_id: "r1", retryable: true }))
+      .mockResolvedValue(res(202, { id: "1" }));
+    const c = createApiClient(f);
+    await expect(c.request("POST", "/v1/projects/p1/scans", { asset_id: "a" })).resolves.toEqual({ id: "1" });
+    const attempts = f.mock.calls.filter((call) => call[0] !== "/v1/session");
+    expect(attempts).toHaveLength(2);
+    expect((attempts[0]![1]?.headers as Record<string, string>)["Idempotency-Key"])
+      .toBe((attempts[1]![1]?.headers as Record<string, string>)["Idempotency-Key"]);
+  });
+
+  it("does not send a refused mutation again, and does not retry a read", async () => {
+    const conflict = vi.fn()
+      .mockResolvedValueOnce(res(200, { csrf_token: "t" }))
+      .mockResolvedValue(res(409, { code: "conflict", message: "Nope", request_id: "r1", retryable: false }));
+    await expect(createApiClient(conflict).request("POST", "/v1/projects", { name: "a" }))
+      .rejects.toMatchObject({ status: 409 });
+    // A refusal the server answered is final: one attempt, so nothing is written twice.
+    expect(conflict.mock.calls.filter((call) => call[0] !== "/v1/session")).toHaveLength(1);
+
+    const dropped = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    // A read carries no key, so a second attempt could not be told apart from the first: it fails where it failed.
+    await expect(createApiClient(dropped).request("GET", "/v1/projects")).rejects.toBeInstanceOf(TypeError);
+    expect(dropped).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not send a busy mutation again when the server does not say a retry would help", async () => {
+    const f = vi.fn()
+      .mockResolvedValueOnce(res(200, { csrf_token: "t" }))
+      .mockResolvedValue(res(503, { code: "unavailable", message: "No capacity for this request.", request_id: "r1", retryable: false }));
+    await expect(createApiClient(f).request("POST", "/v1/projects", { name: "a" }))
+      .rejects.toMatchObject({ status: 503, retryable: false });
+    expect(f.mock.calls.filter((call) => call[0] !== "/v1/session")).toHaveLength(1);
+  });
+
   it("turns error envelopes into ApiError", async () => {
     const f = vi.fn().mockResolvedValue(res(409, { code: "conflict", message: "Nope", request_id: "r1", retryable: false }));
     await expect(createApiClient(f).request("GET", "/x")).rejects.toMatchObject({ status: 409, code: "conflict", requestId: "r1" });

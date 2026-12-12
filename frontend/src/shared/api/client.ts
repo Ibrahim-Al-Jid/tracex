@@ -91,24 +91,48 @@ export class ApiClient {
   /**
    * `idempotencyKey` belongs to the intent, not to the attempt: a caller that may send the same intent again passes
    * the key it used the first time, so the API can answer with what it already did instead of doing it twice.
+   *
+   * A mutation is sent once more when the first attempt could not be known to have failed: the connection dropped
+   * before an answer arrived, or the server said it was busy and that a retry would help. The retry reuses the key of
+   * the attempt it is repeating, so the server replays the first result instead of writing a second one (ADR-026). A
+   * refusal the server did answer, such as a 409 or a 422, is final and is not sent again.
    */
   async request<T>(method: string, path: string, body?: unknown, extraHeaders: Record<string, string> = {}, anonymous = false, callerSignal?: AbortSignal, idempotencyKey?: string): Promise<T> {
     assertSameOrigin(path);
     const signal = callerSignal ? AbortSignal.any([callerSignal, this.sessionSignal]) : this.sessionSignal;
     signal.throwIfAborted();
     const headers: Record<string, string> = { Accept: "application/json", ...extraHeaders };
-    if (!SAFE.has(method) && !anonymous) {
+    const keyed = !SAFE.has(method) && !anonymous;
+    if (keyed) {
       headers["X-CSRF-Token"] = await this.ensureCsrf(signal);
+      // One key for the logical operation: the attempt below and its one retry send the same string.
       headers["Idempotency-Key"] = idempotencyKey ?? newIdempotencyKey();
     }
     if (body !== undefined) headers["Content-Type"] = "application/json";
-    const res = await this.fetchImpl(path, {
+    const send = () => this.fetchImpl(path, {
       method, headers, signal, credentials: "same-origin", redirect: "error", body: body === undefined ? undefined : JSON.stringify(body),
     });
-    signal.throwIfAborted();
-    if (res.status === 204) return undefined as T;
-    const payload: unknown = await res.json().catch(() => null);
-    signal.throwIfAborted();
+
+    let res: Response;
+    let payload: unknown;
+    for (let attempt = 1; ; attempt += 1) {
+      const retry = attempt === 1 && keyed;
+      try {
+        res = await send();
+      } catch (error) {
+        signal.throwIfAborted();
+        // The connection dropped before an answer: the first attempt may have landed, so the retry carries its key.
+        if (retry) continue;
+        throw error;
+      }
+      signal.throwIfAborted();
+      if (res.status === 204) return undefined as T;
+      payload = await res.json().catch(() => null);
+      signal.throwIfAborted();
+      // The one refusal that asks for the same request again: the service was busy, and it says so.
+      if (retry && res.status === 503 && (payload as Record<string, unknown> | null)?.retryable === true) continue;
+      break;
+    }
     if (!res.ok) {
       if (res.status === 401) this.csrf = null;
       const p = (payload ?? {}) as Record<string, unknown>;
