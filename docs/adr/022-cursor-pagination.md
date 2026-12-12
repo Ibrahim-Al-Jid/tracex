@@ -13,3 +13,21 @@ Status: accepted (Phase 1.1, task A1). Closes the "pagination is limit/offset" g
 - Breaking change to response shape (`limit`/`offset` fields removed, `next_cursor` added). Nothing is released, so there is no compatibility shim. The web client type follows; owner 2 builds on the regenerated types.
 - The evidence list is new and only exposes locators and digests, like the single-evidence route.
 - Cursors die if the session secret changes (clients restart the walk). That is acceptable for a page token.
+
+## Later decision (2026-12-13): the lists that carry no cursor
+
+Status: accepted. Amends the first bullet above, which says every list endpoint takes `limit` and `cursor` and returns
+`next_cursor`. Six lists do not, and the contract test `tests/test_openapi_contract.py` holds this list to the document
+(TX-078). No payload changes here: the decision names the exceptions rather than pretending the lists are paged.
+
+| Schema | Route | Why it has no cursor |
+| --- | --- | --- |
+| `ToolRunListOut` | `GET /v1/projects/{id}/scans/{sid}/tools` | Bounded by the checks a scan runs, which is the configured tool catalogue: it cannot grow with use. |
+| `ProviderListOut` | `GET /v1/model-connections/providers` | The configured provider catalogue. |
+| `ModelListOut` | `GET /v1/model-connections/{id}/models` | One provider's catalogue, as one page of the provider's own answer. |
+| `AvailableInstallationListOut` | `GET /v1/github/available-installations` | One page of GitHub's answer; the provider's paging is not exposed yet. |
+| `RepositoryListOut` | `GET /v1/github/installations/{id}/repositories` | The same, for one installation's repositories. |
+| `VerificationHistoryOut` | `GET /v1/model-connections/{id}/history` | **Not bounded.** It grows with every verification attempt (BE-16), so it is a deliberate exception with no claimed bound; it should take a cursor the next time that route is changed. |
+
+The rule that survives: a list that can grow with use returns `{items, next_cursor}`, and a list that does not is named
+here with the reason. A new list is not added to this table to avoid the work of paging it.

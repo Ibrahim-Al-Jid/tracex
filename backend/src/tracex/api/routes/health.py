@@ -4,9 +4,20 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 from sqlalchemy import Engine
 
 from tracex.infrastructure.observability import health as health_mod
+
+
+class ProbeOut(BaseModel):
+    """What a probe reads: one field, and no part of the API's error shape.
+
+    A probe is a machine asking whether it may send traffic, and it reads `status`. Dressing a 503 in the error body
+    would describe an answer the probe never parses (TX-028).
+    """
+
+    status: str = Field(description="`ready` when every dependency answered, `not_ready` when one did not.")
 
 
 def register(app: FastAPI, engine: Engine) -> None:
@@ -18,7 +29,11 @@ def register(app: FastAPI, engine: Engine) -> None:
     def health_live() -> dict[str, str]:
         return health_mod.liveness()
 
-    @app.get("/v1/health/ready")
+    @app.get("/v1/health/ready", responses={
+        200: {"model": ProbeOut, "description": "Ready to serve: every dependency answered."},
+        503: {"model": ProbeOut, "description": "Not ready. The probe answers this status with its own body, not with "
+                                                "the API's error shape."},
+    })
     def health_ready() -> JSONResponse:
         if health_mod.readiness(engine):
             return JSONResponse(status_code=200, content={"status": "ready"})

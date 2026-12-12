@@ -46,3 +46,21 @@ specified and nothing had to be decided. The report is the other case: writing t
   needs a client-side guarantee rather than a best effort.
 - What proves the deferral is honest: `backend/tests/test_report_pdf.py`, `backend/tests/test_snippets.py` and the report
   route's own tests keep the served body covered while no type describes it.
+
+## Later decision (2026-12-13): the body is declared in the contract, and the hand-written type is gone
+
+Status: accepted. Amends the first consequence above, which says R1 keeps a hand-written type that can drift from the
+served body. The decision itself stands: the stored body is still the versioned document this ADR describes, the route
+still serves the bytes that were stored, and no model validates a report on the way out.
+
+What changed is only the description. `GET /v1/projects/{project_id}/scans/{scan_id}/report` now declares the body as
+the `TracexReport` component (`backend/src/tracex/api/schemas/report.py`), generated into the frontend types, and the
+frontend no longer keeps a type of its own (TX-029). The drift this ADR accepted is now caught in two places instead of
+one: `backend/tests/test_report_contract.py` compares the declared key set with the keys `projection.build_payload`
+writes, and the frontend `report-shape.test.ts` compares the type with a body the projection produced. Neither changes
+what a report says, and the fields this ADR requires to stay optional (`artifact_version_id`, `snippet`,
+`snippet_status`) stay optional in the schema, as do the four it says must be settled before a model can be written
+(`project`, `asset`, `manifest`, `fallbacks`, `model`), because a stored report may predate them.
+
+Still open, and unchanged by this: a model that validates a served report against a schema. The schema now exists, so
+that is a smaller step than it was, and it is still not taken here.

@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import Depends, FastAPI, Response
+from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 from sqlalchemy import Connection, text
 
@@ -73,7 +74,8 @@ def register(app: FastAPI, d: Deps) -> None:
         scan = find_scan(conn, proj.id, scan_id)
         return {"items": tool_runs(conn, project_id=proj.id, run_id=scan.run_id)}
 
-    @app.get("/v1/projects/{project_id}/scans/{scan_id}/tools/{tool_run_id}/output")
+    @app.get("/v1/projects/{project_id}/scans/{scan_id}/tools/{tool_run_id}/output",
+             response_class=PlainTextResponse)
     def tool_output(project_id: str, scan_id: str, tool_run_id: str, p: Principal = Depends(principal_dep),
                     conn: Connection = Depends(conn_dep, scope="function")) -> Response:
         proj = project_for(conn, p, project_id)
