@@ -108,6 +108,11 @@ def test_an_unknown_path_and_a_method_a_route_does_not_serve_answer_the_same_err
         assert set(answer.json()) == {"code", "message", "request_id", "retryable"}, answer.json()
         assert answer.json()["code"] == code
         assert answer.json()["request_id"] == answer.headers["x-request-id"]
+    # A 405 carries `Allow`, the header that tells a client which methods the route serves. The envelope answers the
+    # status and the body, so it has to carry the header too, or the refusal loses the one thing that makes it useful.
+    refused = client.delete("/v1/account", headers=headers)
+    assert refused.status_code == 405
+    assert "GET" in refused.headers.get("allow", ""), refused.headers
 
 
 def test_logout_answers_204_and_clears_the_cookie_the_contract_declares(env) -> None:  # noqa: ANN001
