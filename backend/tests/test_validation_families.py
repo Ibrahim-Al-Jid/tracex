@@ -134,6 +134,49 @@ def test_a_file_with_no_weaknesses_block_refuses_to_start(tmp_path: Path) -> Non
         validation.load_families(tmp_path)
 
 
+def test_a_file_with_no_families_block_refuses_to_start(tmp_path: Path) -> None:
+    _write(tmp_path, {"weaknesses": {"WK-001": "rule"}})
+    _record(tmp_path, "WK-001", "rule")
+    with pytest.raises(validation.FamiliesUnavailable, match="no families block"):
+        validation.load_families(tmp_path)
+
+
+def test_the_declared_families_are_readable_without_the_records(tmp_path: Path) -> None:
+    """The generator needs the definitions alone, before it walks the records it is about to write a mirror of."""
+    _write(tmp_path, {"families": {"rule": "r", "advisory": "a"}, "weaknesses": {"WK-001": "rule"}})
+    assert validation.declared_families(tmp_path) == {"rule": "r", "advisory": "a"}
+    with pytest.raises(validation.FamiliesUnavailable, match="missing"):
+        validation.declared_families(tmp_path / "nowhere")
+
+
+def test_a_tree_without_the_records_folder_refuses_to_start(tmp_path: Path) -> None:
+    _write(tmp_path, {"families": {"rule": "r"}, "weaknesses": {"WK-001": "rule"}})
+    with pytest.raises(validation.FamiliesUnavailable, match="is missing from"):
+        validation.load_families(tmp_path)
+
+
+def test_a_record_file_that_will_not_parse_refuses_to_start(tmp_path: Path) -> None:
+    _tree(tmp_path, {"rule": "r"}, {"WK-001": "rule"}, [("WK-001", "rule")])
+    (tmp_path / validation.WEAKNESSES_DIR / "WK-001.json").write_text("{not json")
+    with pytest.raises(validation.FamiliesUnavailable, match=r"WK-001\.json"):
+        validation.load_families(tmp_path)
+
+
+def test_a_record_with_no_id_refuses_to_start(tmp_path: Path) -> None:
+    _tree(tmp_path, {"rule": "r"}, {"WK-001": "rule"}, [("WK-001", "rule")])
+    (tmp_path / validation.WEAKNESSES_DIR / "unnamed.json").write_text(json.dumps({"category": "injection",
+                                                                                   "family": "rule"}))
+    with pytest.raises(validation.FamiliesUnavailable, match="no id"):
+        validation.load_families(tmp_path)
+
+
+def test_a_tree_where_no_record_declares_a_family_refuses_to_start(tmp_path: Path) -> None:
+    _tree(tmp_path, {"rule": "r"}, {"WK-001": "rule"}, [])
+    (tmp_path / validation.WEAKNESSES_DIR).mkdir(parents=True, exist_ok=True)
+    with pytest.raises(validation.FamiliesUnavailable, match="no weakness record declares a family"):
+        validation.load_families(tmp_path)
+
+
 def test_a_mirror_that_disagrees_with_the_records_refuses_to_start(tmp_path: Path) -> None:
     """The file is generated, so a hand-edit of it is caught here and not only by the build check."""
     _tree(tmp_path, {"rule": "r", "advisory": "a"}, {"WK-001": "advisory"}, [("WK-001", "rule")])
