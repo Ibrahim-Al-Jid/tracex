@@ -106,6 +106,31 @@ class Publication:
     unreported: list[str] | None = None
 
 
+def fallback_limitations(fallbacks: list[dict[str, Any]]) -> list[str]:
+    """One limitation per unit whose model was unreachable, in unit order.
+
+    A report that carries a static answer has to say so where a reader of the document will meet it. The `fallbacks`
+    field is what the screens read, and the PDF has no fields: its limitations are the only line of sight. The unit and
+    the public reason code are the whole of it - the message and anything a provider said stay out, so a limitation can
+    never carry a provider error string, and two runs of the same outage read the same way.
+
+    The unit is followed by a space rather than a colon: the renderer decides which limitations are this run's own by
+    matching a whole check id, and its token boundary excludes a colon, so ``agent:AGT-001: ...`` would match nothing and
+    the line would be filed as a standing limitation - the place the renderer keeps for sentences identical on every
+    report. A missing field is skipped rather than raised: this runs inside the publication transaction, and a report is
+    not worth losing to a malformed entry.
+    """
+    lines: list[str] = []
+    for entry in sorted(fallbacks, key=lambda item: str(item.get("unit", ""))):
+        unit = str(entry.get("unit", "")).strip()
+        if unit == "":
+            continue
+        reason = str(entry.get("reason", "unavailable"))
+        lines.append(f"{unit} model judgment unavailable ({reason}); a static fallback was used and the deterministic "
+                     "results stand for this unit")
+    return lines
+
+
 def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_stage: StageMove,
             set_run: RunState) -> str:
     """Write the run's findings, coverage and report in one transaction, then end the run and its job."""
@@ -338,6 +363,16 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
             limitations.append(inventory_note)
         limitations += list(advisory_notes or [])
         limitations += [f"check {rec.check_id} skipped: {rec.reason}" for rec in records if rec.declared]
+        # The static answers that stood in for model judgment (D4's fallback, surfaced at review level): marked
+        # degraded, with the fixed safe message and the model accounting of the failed request. The field is what the
+        # screens read; the limitation below is what a reader of the stored report or the PDF is told, because a document
+        # has no fields. Both are built here, before the unnamed-coverage backstop, so that backstop sees these lines and
+        # does not add its own sentence about the same unit.
+        fallbacks = [{"unit": f"agent:{a.agent_id}", "reason": a.fallback.reason, "message": a.fallback.message,
+                      "degraded": True, "model_calls": a.fallback.model_calls,
+                      "charged_tokens": a.fallback.charged_tokens}
+                     for a in analysis.agents if a.fallback is not None]
+        limitations += fallback_limitations(fallbacks)
         # Z2, Ibrahim's decision of 5 December 2026: the report always states what was not reviewed and why. The lines
         # above are derived one source at a time, so a state nobody wrote a line for would be invisible to a reader.
         # This backstop is derived from the coverage records themselves and runs after them, so every record this run
@@ -393,10 +428,6 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
         # degraded, with the fixed safe message and the model accounting of the failed request. The specialists and
         # the reviewer carry theirs here, and a reader of the report must be told that a model was unreachable and
         # that the deterministic findings are what stand.
-        fallbacks = [{"unit": f"agent:{a.agent_id}", "reason": a.fallback.reason, "message": a.fallback.message,
-                      "degraded": True, "model_calls": a.fallback.model_calls,
-                      "charged_tokens": a.fallback.charged_tokens}
-                     for a in analysis.agents if a.fallback is not None]
         body = projection.build_body(projection.ReportInputs(
             run_id=str(r), scan_id=str(scan_id), project_id=str(p), project_name=project_name,
             asset_id=str(ctx.asset_id), asset_name=asset_name, artifact_version_id=str(ctx.av_id),

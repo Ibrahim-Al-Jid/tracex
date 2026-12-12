@@ -346,6 +346,11 @@ def test_l2_reviewer_not_available_is_emitted_when_every_specialist_ended_becaus
     assert entry["reason"] == "unavailable" and entry["degraded"] is True, entry
     assert entry["message"] == GATEWAY_ERROR_MESSAGES["unavailable"][0], entry
     assert entry["reason"] in OUTAGE_CODES and entry["model_calls"] >= 1 and entry["charged_tokens"] >= 0, entry
+    # And the stored report says it in the place a reader of the document meets it, not only in the field the screens
+    # read. This is the assertion that fails if the publish stage stops adding the line: the helper's own tests build the
+    # body themselves, so they cannot see the wiring.
+    assert any("model judgment unavailable (unavailable)" in x and "agent:AGT-001" in x for x in rep["limitations"]), \
+        rep["limitations"]
 
 
 @NEEDS_TOOLS
