@@ -308,9 +308,10 @@ def require_valid(reg: Registry) -> Registry:
 # --- R1.2: manifests, catalogue consistency and digests -------------------------------------------------------
 
 #: The categories a weakness record sorts by. A category is what a reader groups by; the family that decides how a
-#: weakness is judged lives in ``catalog/families.json`` and is a different vocabulary (rule, advisory, iac_setting...),
-#: which is why the record no longer carries one under the name ``family``. The two vocabularies share no word, and a
-#: test holds them apart: a category named after a family is how the field came to mean two things in the first place.
+#: weakness is judged is a different vocabulary (rule, advisory, iac_setting...), declared by the record in its own
+#: ``family`` field and published in ``catalog/families.json``, which is generated from those records. The two
+#: vocabularies share no word, and a test holds them apart: a category named after a family is how the field came to
+#: mean two things in the first place.
 WEAKNESS_CATEGORIES = ("access-control", "configuration", "dependency", "injection", "misconfiguration",
                        "secrets")
 

@@ -8,7 +8,7 @@ to be true for its predicates, and whether a candidate can reach `validated` in 
 The record declares, the code judges. Which family a weakness uses is stated in its own record, `family` in
 [`catalog/weaknesses/<id>.json`](../../catalog/weaknesses), and the predicates each family runs are code, in
 `backend/src/tracex/deterministic/adjudicate/validation.py`, because a predicate is logic and not a fact. The policy is at
-`validation-policy-2`; [ADR-031](../adr/031-specialists-lead-validation-reviewer.md) records the decision that created
+`validation-policy-3`; [ADR-031](../adr/031-specialists-lead-validation-reviewer.md) records the decision that created
 it, and this page records where it stands now.
 
 [`catalog/families.json`](../../catalog/families.json) is generated from those records by
@@ -17,12 +17,16 @@ definitions, which are hand-written, and a mirror of the mapping, which is not; 
 a tree where the mirror disagrees with them. Both images copy the `catalog` folder, so a missing or unreadable file stops
 the service at import rather than leaving the table as it stood before.
 
-## The three families
+## The families
 
 | Family | What has to hold |
 |---|---|
 | `rule` | an observation came from a rule the weakness record lists in `rule_refs` |
 | `advisory` | the package, the resolved version, the ecosystem and the advisory id were recorded from the pinned snapshot match |
+| `package_setting` | a reviewed package setting check produced the recorded file and span |
+| `iac_setting` | a reviewed infrastructure check produced the recorded file and span |
+| `route_observation` | a reviewed route check produced the recorded file and span |
+| `redacted_secret` | a reviewed secret rule produced a file and span without a secret payload |
 | `none` | no predicates are defined, so a candidate for that weakness can never reach E3 |
 
 `capability_supported` sits above every family: a rule-backed candidate cannot reach `validated` while the capability
@@ -42,10 +46,10 @@ behind its observation is only `implemented`, whatever its family says. That is 
 | WK-017 | `rule` | a dependency taken from a git, URL or path source | no: its capability is `implemented` |
 | WK-018 | `rule` | a lockfile entry resolved over http:// or git:// | no: its capability is `implemented` |
 | WK-019 | `rule` | an .npmrc that turns TLS checking off or points at http:// | no: its capability is `implemented` |
-| WK-020 | `rule` | a pip config or a requirements option naming an http:// index or trusting a host | no: its capability is `implemented` |
-| WK-021 | `rule` | a cmdclass install-time hook in setup.py or pyproject.toml | no: its capability is `implemented` |
-| WK-022 | `rule` | a requirement with no version specifier at all | no: its capability is `implemented` |
-| WK-023 | `rule` | a requirement naming a URL, VCS, path or editable source | no: its capability is `implemented` |
+| WK-020 | `package_setting` | a pip config or a requirements option naming an http:// index or trusting a host | no: its capability is `implemented` |
+| WK-021 | `package_setting` | a cmdclass install-time hook in setup.py or pyproject.toml | no: its capability is `implemented` |
+| WK-022 | `package_setting` | a requirement with no version specifier at all | no: its capability is `implemented` |
+| WK-023 | `package_setting` | a requirement naming a URL, VCS, path or editable source | no: its capability is `implemented` |
 
 ## What this page does not say
 
