@@ -1,4 +1,4 @@
-# Known engineering gaps — Foundation 0 and Phase 1
+# Known engineering gaps
 
 Stated plainly so nothing is assumed to work.
 
@@ -77,7 +77,7 @@ counts and the caveat are in [ci-failures/2026-12-05-semgrep-exit-2.md](records/
 
 ### Recorded, not fixed: weakness numbers that differ from the Blueprint
 
-The candidate table in `blueprint/05-security-analysis.md` assigns WK-017 to hardcoded credential, WK-018 to path traversal, WK-019 to SSRF, WK-020 to unrestricted file upload, WK-021 to missing authentication, WK-022 to missing authorization and WK-023 to incorrect authorization. The code uses those numbers for supply-chain checks instead: WK-017 a dependency from a non-registry source, WK-018 a lockfile that resolves without TLS, WK-019 npm configuration, and from 7 December 2026 WK-020 Python index configuration, WK-021 an install-time hook, WK-022 an unpinned requirement and WK-023 a Python dependency from a non-registry source. The Blueprint is the design baseline and is not edited to match the code; renumbering the code would rewrite the ids that findings, rules and reports already carry. The product owner decided on 7 December 2026 to keep the code's numbers and record the difference here rather than fix it.
+The weakness ids are the catalogue's. An earlier design chapter numbered WK-017 to WK-032 differently; that table is gone, because the ids findings, rules and records already carry cannot be renumbered, and the difference is recorded once, in the divergence table of [the delivery chapter](blueprint/07-delivery.md).
 
 ### Secret-store failures in the model layer, after the D4 split
 

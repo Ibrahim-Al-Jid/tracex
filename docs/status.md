@@ -125,7 +125,7 @@ the reviewer and the dependency specialist - are work in Phase 2 as E2, not work
 | G1 | Phase 1 | P3 | Integrations | GitHub read-only parity and revoked access tests |
 | Q1 | Phase 1 | P5 | QA/Platform | concurrency, cache, security and frontend regression |
 
-Use the [Blueprint](blueprint/08-delivery.md) for detailed requirements. Record implementation, actual functional tests, integration and limitations in the [roadmap](status.md).
+Use the [Blueprint](blueprint/07-delivery.md) for detailed requirements. Record implementation, actual functional tests, integration and limitations in the [roadmap](status.md).
 
 ## Phase 2
 
@@ -151,7 +151,7 @@ the Semgrep exit-2 measurement, and the OSV advisory refresh.
 | E4 | the shard jobs the pre-registered condition asks for: 300 after `2442a4a7`, of which 44 have been counted (about 15 percent) | the completed count in [ci-failures/2026-12-05-semgrep-exit-2.md](records/ci-failures/2026-12-05-semgrep-exit-2.md) and the decision it triggers: fewer than 8 hits keeps `--jobs 1`, otherwise it is reverted. If exit 2 recurs first, the logged facts line (exit code, elapsed, peak RSS, stderr class) is the diagnosis input |
 | E5 | an advisory source that can be fetched again (the OSV export) and a place to record the snapshot's date and model version | a refresh that produces a new dated snapshot, a report that names the snapshot's date in its limitations, and [dependency-scan](foundation/dependency-scan.md) recording the refresh path instead of one export |
 
-Use the [Blueprint](blueprint/08-delivery.md) for detailed requirements. Record implementation, actual functional tests, integration and limitations in the [roadmap](status.md).
+Use the [Blueprint](blueprint/07-delivery.md) for detailed requirements. Record implementation, actual functional tests, integration and limitations in the [roadmap](status.md).
 
 ## Phase 3
 
@@ -162,7 +162,7 @@ Status: Planned; implementation not established by this snapshot.
 | P6 | Phase 3 | E1 | AppSec/AI | verified policies, cross-artifact links; TEST-008 |
 | T1 | Phase 3 | P6 | AI/Web | read-only Ask TraceX and citations; TEST-008 |
 
-Use the [Blueprint](blueprint/08-delivery.md) for detailed requirements. Record implementation, actual functional tests, integration and limitations in the [roadmap](status.md).
+Use the [Blueprint](blueprint/07-delivery.md) for detailed requirements. Record implementation, actual functional tests, integration and limitations in the [roadmap](status.md).
 
 ## Phase 4
 
@@ -174,7 +174,7 @@ Status: Planned; implementation not established by this snapshot.
 | F1 | Phase 4 | C1 | AppSec/Backend | patch preview, separate copy, comparable recheck; TEST-009 |
 | F2 | Phase 4 | F1 | Integrations | separate write approval, idempotent PR and merge verification; TEST-009 |
 
-Use the [Blueprint](blueprint/08-delivery.md) for detailed requirements. Record implementation, actual functional tests, integration and limitations in the [roadmap](status.md).
+Use the [Blueprint](blueprint/07-delivery.md) for detailed requirements. Record implementation, actual functional tests, integration and limitations in the [roadmap](status.md).
 
 ## Phase 5
 
@@ -185,7 +185,7 @@ Status: Planned; implementation not established by this snapshot.
 | D1 | Phase 5 | F2 | Platform/Security | target grant and separate lab runtime; TEST-010/012 |
 | D2 | Phase 5 | D1 | AppSec/Backend | bounded authorized live integration and lab fixtures; TEST-010 |
 
-Use the [Blueprint](blueprint/08-delivery.md) for detailed requirements. Record implementation, actual functional tests, integration and limitations in the [roadmap](status.md).
+Use the [Blueprint](blueprint/07-delivery.md) for detailed requirements. Record implementation, actual functional tests, integration and limitations in the [roadmap](status.md).
 
 ## Phase 6
 
@@ -210,4 +210,4 @@ three checks that need a real deployment, written as work with what each needs a
 | O3 | a real deployment with backups taken on a schedule | a restore from a backup into a fresh deployment, with row counts and byte digests compared against the source, and the drill recorded |
 | O4 | a real S3 bucket with versioning configured and an IAM policy that grants only what the app needs | the S3 adapter's contract tests run against that bucket (versioning, IAM, eventual consistency), and the deployment constructing the S3 adapter instead of the local one |
 
-Use the [Blueprint](blueprint/08-delivery.md) for detailed requirements. Record implementation, actual functional tests, integration and limitations in the [roadmap](status.md).
+Use the [Blueprint](blueprint/07-delivery.md) for detailed requirements. Record implementation, actual functional tests, integration and limitations in the [roadmap](status.md).
