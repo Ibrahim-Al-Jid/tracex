@@ -11,6 +11,7 @@ import { useProject } from "../../projects";
 import { ProjectTabs } from "../../projects";
 import { useCancelScan, useScanStatus } from "../execution/hooks";
 import { AgentActivity, runTone } from "../execution/AgentActivity";
+import { ToolRuns } from "../execution/ToolRuns";
 import { ScanProgress } from "../execution/ScanProgress";
 import { formatDate } from "../../../shared/utilities/date";
 import { describeError } from "../../../shared/utilities/errors";
@@ -54,6 +55,8 @@ export function ScanDetailPage() {
 
   const s = q.data;
   const failureCode = s.failure?.code ?? s.failure?.reason_code;
+  // The human label lives on the stage row, not on the failure object, so the stage is named by looking it up.
+  const failedStage = s.stages.find((stage) => stage.stage === s.failure?.stage);
   const live = s.state === "queued" || s.state === "running";
 
   return (
@@ -116,11 +119,21 @@ export function ScanDetailPage() {
 
       <ScanProgress scan={s} live={live} cancellationError={cancel.error} />
       <AgentActivity agents={s.agents} />
+      <ToolRuns projectId={projectId} scanId={scanId} live={live} />
 
       {failureCode && (
-        <p className="mt-4 rounded-md border border-danger/40 bg-danger-soft px-3 py-2 text-xs text-danger">
-          Failed at a stage with reason <span className="font-mono">{failureCode}</span>.
-        </p>
+        // The stage and the message are what the run said; the code stays as the technical reference it is, instead of
+        // being the only thing a reader is given.
+        <div className="mt-4 rounded-md border border-danger/40 bg-danger-soft px-3 py-2 text-xs text-danger">
+          <p>
+            The review failed at{" "}
+            <span className="font-medium">{failedStage?.label ?? s.failure?.stage ?? "an unnamed stage"}</span>
+            {s.failure?.message ? `: ${s.failure.message}` : "."}
+          </p>
+          <p className="mt-1 text-fg-subtle">
+            Reference <span className="font-mono">{failureCode}</span>
+          </p>
+        </div>
       )}
     </section>
   );

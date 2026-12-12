@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { RouterProvider } from "react-router";
 import { createApiClient } from "../../authentication/api";
 import { AppProviders, createQueryClient } from "../../../app/providers/providers";
@@ -45,6 +45,10 @@ function setup(handlers: Record<string, Handler | Response>) {
     const key = `${init.method} ${url}`;
     calls.push({ key, init });
     const h = key === "GET /v1/session" && handlers[key] === undefined ? SESSION : handlers[key];
+    // A review's decisions and tool runs are read beside its report. Empty is the honest default: nobody has decided
+    // about these findings and no tool ran, so a fixture that says nothing about them stays as it was.
+    if (h === undefined && /^GET .*\/findings$/.test(key)) return json(200, { items: [], next_cursor: null, scan_state: "completed" });
+    if (h === undefined && /^GET .*\/tools$/.test(key)) return json(200, { items: [] });
     if (h === undefined) throw new Error(`unexpected request ${key}`);
     return typeof h === "function" ? await h(init) : h.clone();
   });
@@ -72,7 +76,7 @@ async function ready() {
 
 function fill(main: ReturnType<typeof within>, choice: string, reason: string) {
   fireEvent.change(main.getByLabelText("Set the priority to"), { target: { value: choice } });
-  fireEvent.change(main.getByLabelText("Why"), { target: { value: reason } });
+  fireEvent.change(main.getByLabelText("Why this priority"), { target: { value: reason } });
 }
 
 describe("priority override", () => {
@@ -85,14 +89,14 @@ describe("priority override", () => {
     fireEvent.change(main.getByLabelText("Set the priority to"), { target: { value: "P0" } });
     expect(save).toBeDisabled();
     fireEvent.click(save);
-    fireEvent.change(main.getByLabelText("Why"), { target: { value: "   " } });
+    fireEvent.change(main.getByLabelText("Why this priority"), { target: { value: "   " } });
     expect(save).toBeDisabled();
     fireEvent.click(save);
     await new Promise((r) => setTimeout(r, 0));
     expect(calls.some((c) => c.key === OVERRIDE)).toBe(false);
   });
 
-  it("shows the new priority before the server answers, then says what changed", async () => {
+  it("keeps the review's priority as stored and shows the person's priority beside it, from the next review", async () => {
     let release!: (r: Response) => void;
     const gate = new Promise<Response>((r) => {
       release = r;
@@ -103,56 +107,45 @@ describe("priority override", () => {
 
     fill(main, "P0", "This one is live on the login route.");
     fireEvent.click(main.getByRole("button", { name: "Save priority" }));
-    // The header moves to the chosen priority while the request is still open.
-    await waitFor(() => expect(badge(main, "P0")).toHaveLength(1));
+    // Nothing is painted while the request is open: this review recorded P1, and an override does not edit that.
+    await new Promise((r) => setTimeout(r, 0));
+    expect(badge(main, "P1")).toHaveLength(1);
+    expect(badge(main, "P0")).toHaveLength(0);
 
-    release(json(200, { applies_from: "2026-12-07T00:00:00Z", finding_id: "f1", priority: "P0", reason: "live" }));
-    expect(await screen.findByText("The finding's priority is now P0.")).toBeInTheDocument();
-    // And it stays there: nothing re-reads the finding and puts the old priority back over it.
-    expect(badge(main, "P0")).toHaveLength(1);
-    expect(badge(main, "P1")).toHaveLength(0);
+    release(json(200, { applies_from: "next_scan", finding_id: "f1", priority: "P0", reason: "live" }));
+    expect(await screen.findByTestId("your-priority")).toHaveTextContent("Your priority: P0, from the next review.");
+    // The review's own priority is what the page still prints in the finding's own place.
+    expect(badge(main, "P1")).toHaveLength(1);
+    expect(badge(main, "P0")).toHaveLength(0);
   });
 
-  it("puts the priority back and says why when the server refuses it", async () => {
+  it("says why when the server refuses it, and claims nothing happened", async () => {
     setup({ ...shell, [OVERRIDE]: json(422, { code: "validation_error", message: "The reason is too short to record." }) });
     const main = await ready();
     expect(badge(main, "P1")).toHaveLength(1);
 
     fill(main, "P0", "no");
     fireEvent.click(main.getByRole("button", { name: "Save priority" }));
-    expect(await main.findByRole("alert")).toBeInTheDocument();
-    await waitFor(() => expect(badge(main, "P0")).toHaveLength(0));
+    expect(await main.findByRole("alert")).toHaveTextContent("The reason is too short to record.");
     expect(badge(main, "P1")).toHaveLength(1);
     // Nothing claims the change happened.
-    expect(screen.queryByText("The finding's priority is now P0.")).toBeNull();
+    expect(screen.queryByTestId("your-priority")).toBeNull();
   });
 
-  it("undoes with the priority it replaced, a reason, and a key of its own", async () => {
-    const { calls } = setup({
+  it("offers no undo, because the previous override is not readable from here", async () => {
+    // An undo would have put back the report's own historical priority and called that a reversal, creating an override
+    // where there was none. The panel says what the server answered and leaves a change of mind to a second decision.
+    setup({
       ...shell,
-      [OVERRIDE]: (init: RequestInit) => {
-        const body = JSON.parse(String(init.body)) as { priority: string | null; reason: string };
-        return json(200, { applies_from: "2026-12-07T00:00:00Z", finding_id: "f1", priority: body.priority, reason: body.reason });
-      },
+      [OVERRIDE]: json(200, { applies_from: "next_scan", finding_id: "f1", priority: "P0", reason: "live" }),
     });
     const main = await ready();
     fill(main, "P0", "This one is live on the login route.");
     fireEvent.click(main.getByRole("button", { name: "Save priority" }));
-    expect(await screen.findByText("The finding's priority is now P0.")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-    await waitFor(() => expect(calls.filter((c) => c.key === OVERRIDE)).toHaveLength(2));
-
-    const [first, second] = calls.filter((c) => c.key === OVERRIDE);
-    if (first === undefined || second === undefined) throw new Error("the override was not sent twice");
-    const undoBody = JSON.parse(String(second.init.body)) as { priority: string | null; reason: string };
-    // Undo puts back what the finding had, which was the review's own P1.
-    expect(undoBody.priority).toBe("P1");
-    expect(undoBody.reason.trim()).not.toBe("");
-    // Every mutation carries a key, and the undo is a new request rather than a replay of the first.
-    const key = (init: RequestInit) => (init.headers as Record<string, string>)["Idempotency-Key"] ?? "";
-    expect(key(first.init).length).toBeGreaterThanOrEqual(8);
-    expect(key(second.init)).not.toBe(key(first.init));
+    expect(await screen.findByTestId("your-priority")).toHaveTextContent("Your priority: P0, from the next review.");
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+    // And the line says where it came from, because a reload does not read the override back.
+    expect(screen.getByTestId("your-priority")).toHaveTextContent("reloading the page does not read the override back");
   });
 
   it("offers no accept, reject or needs-review controls", async () => {

@@ -4,11 +4,12 @@
 import { ChevronRight, FileCode2 } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { ApiError } from "../../../shared/api/errors";
-import { PriorityBadge, SeverityBadge, ValidationBadge } from "../findings/FindingBadges";
+import { DispositionBadge, PriorityBadge, SeverityBadge, ValidationBadge } from "../findings/FindingBadges";
 import { PageHeader } from "../../../shared/ui/data-display/page-header";
 import { useSelectedReview } from "../history/ReviewSelector";
 import { useFinding } from "../findings/hooks";
 import { PriorityOverride } from "../findings/PriorityOverride";
+import { DispositionControl } from "../findings/DispositionControl";
 import { CodeBlock } from "../evidence/CodeBlock";
 import { useProject } from "../../projects";
 import { useReport } from "../reports/hooks";
@@ -63,6 +64,7 @@ export function FindingDetailPage() {
               <SeverityBadge value={finding.data.severity} />
               <PriorityBadge value={finding.data.priority} />
               <ValidationBadge value={finding.data.validation_state} />
+              <DispositionBadge value={finding.data.disposition?.state ?? "open"} />
               <span className="font-mono text-xs text-fg-subtle">{finding.data.weakness_id}</span>
             </>
           )
@@ -146,6 +148,14 @@ export function FindingDetailPage() {
 
           {/* A person's own priority, next to what the review recorded, with the reason it was set for. */}
           <PriorityOverride projectId={projectId} scanId={scanId} findingId={finding.data.finding_id} priority={finding.data.priority} />
+
+          {/* The decision in force on this finding, and the control that sets one. */}
+          <DispositionControl
+            projectId={projectId}
+            scanId={scanId}
+            findingId={finding.data.finding_id}
+            disposition={finding.data.disposition}
+          />
 
           {/* Provenance: the identifiers behind this finding, complete and one action away. */}
           <details className="tx-panel mt-4 px-4 py-2 text-xs text-fg-subtle">

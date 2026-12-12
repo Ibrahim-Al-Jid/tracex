@@ -42,3 +42,22 @@ export const getScanStatus = (c: ApiClient, projectId: string, scanId: string, s
   c.get<ScanStatus>(`/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/status`, signal);
 export const cancelScan = (c: ApiClient, projectId: string, scanId: string) =>
   c.request<components["schemas"]["ScanCancelledOut"]>("POST", `/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/cancel`);
+
+/** One tool run of a review, and whether the raw output it wrote is still kept (ADR-052). */
+export type ToolRun = components["schemas"]["ToolRunOut"];
+
+export const listToolRuns = (c: ApiClient, projectId: string, scanId: string, signal?: AbortSignal) =>
+  c.get<components["schemas"]["ToolRunListOut"]>(
+    `/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/tools`, signal);
+
+/**
+ * The bytes a tool wrote, scrubbed and bounded when the run kept them. The route answers `text/plain`, so it is read as
+ * a document and handed back as text: it is never parsed as JSON and never rendered as markup.
+ */
+export const getToolOutput = async (c: ApiClient, projectId: string, scanId: string, toolRunId: string) => {
+  const blob = await c.getDocument(
+    `/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/tools/${encodeURIComponent(toolRunId)}/output`,
+    "text/plain",
+  );
+  return blob.text();
+};
