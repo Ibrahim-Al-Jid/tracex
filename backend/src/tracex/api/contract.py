@@ -33,6 +33,7 @@ CSRF_SCHEME: Final = "csrfToken"
 #: spelling is what a reader of the document expects. A test holds the two together.
 CSRF_HEADER_DECLARED: Final = "X-CSRF-Token"
 REQUEST_ID_HEADER: Final = "X-Request-Id"
+OPERATIONS: Final = ("get", "post", "put", "patch", "delete")
 ERROR_SCHEMA: Final = "Error"
 REPORT_SCHEMA: Final = "TracexReport"
 
@@ -105,10 +106,10 @@ def _declare(app: FastAPI, spec: dict[str, Any], d: Deps) -> None:
 
     guarded = _guarded_operations(app, d)
     for path, item in spec["paths"].items():
-        for method, operation in item.items():
-            if method not in ("get", "post", "put", "patch", "delete"):
-                continue
-            _declare_operation(operation, method=method.upper(), path=path,
+        # A path item also carries keys that are not operations (path-level `parameters`), so the methods are asked for
+        # by name rather than filtered out of what is there.
+        for method in [name for name in OPERATIONS if name in item]:
+            _declare_operation(item[method], method=method.upper(), path=path,
                                guarded=(path, method.upper()) in guarded)
     _drop_unreferenced(spec, schemas)
 
