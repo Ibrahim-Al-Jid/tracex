@@ -5,6 +5,7 @@
     "CWE-209"
   ],
   "category": "configuration",
+  "family": "route_observation",
   "description": "A route handler returns the message of an exception it caught, or a formatted traceback, to the client, so the response carries internal detail about the failure - a query, a path, a library version - that helps an attacker shape the next request. The check reports the response that carries a caught exception or a formatted traceback.",
   "evidence_predicates": [
     "a Python route handler in the extracted source was read by the exception-detail check",

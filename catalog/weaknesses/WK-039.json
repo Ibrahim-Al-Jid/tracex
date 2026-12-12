@@ -5,6 +5,7 @@
     "CWE-732"
   ],
   "category": "misconfiguration",
+  "family": "iac_setting",
   "description": "A Terraform S3 bucket carries a public ACL, or leaves block_public_acls off, so the objects in it are readable by anyone who knows the bucket's name.",
   "evidence_predicates": [
     "a Terraform file in the extracted source was read by the bundled misconfiguration checks",

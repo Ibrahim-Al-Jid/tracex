@@ -5,6 +5,7 @@
     "CWE-1004"
   ],
   "category": "configuration",
+  "family": "rule",
   "description": "A supported session configuration disables the HttpOnly cookie attribute.",
   "evidence_predicates": [
     "A reviewed framework rule matched a supported literal setting at a resolvable source location."

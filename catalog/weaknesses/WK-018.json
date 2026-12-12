@@ -6,6 +6,7 @@
     "CWE-494"
   ],
   "category": "configuration",
+  "family": "rule",
   "description": "A lockfile resolves a package from an http:// or git:// URL, so the download can be read or replaced on the network path.",
   "evidence_predicates": [
     "exact http:// or git:// source present at a resolvable file and line in a lockfile"

@@ -1,15 +1,24 @@
 {
   "id": "WK-025",
   "name": "Secret committed in source",
-  "cwe": ["CWE-798"],
+  "cwe": [
+    "CWE-798"
+  ],
   "category": "secrets",
+  "family": "redacted_secret",
   "description": "A file in the uploaded source contains a value that looks like a credential: a cloud access key, an API key or a token. The finding names where it is and which rule matched, and never the value itself.",
   "evidence_predicates": [
     "a rule in the pinned gitleaks rule set matched a file in the extracted source",
     "the file and line the match was read from"
   ],
-  "rule_refs": ["gitleaks.aws-access-token", "gitleaks.generic-api-key"],
-  "capability_refs": ["CAP-WK-025-aws-access-token", "CAP-WK-025-generic-api-key"],
+  "rule_refs": [
+    "gitleaks.aws-access-token",
+    "gitleaks.generic-api-key"
+  ],
+  "capability_refs": [
+    "CAP-WK-025-aws-access-token",
+    "CAP-WK-025-generic-api-key"
+  ],
   "remediation": "Remove the value from the file, rotate it where it is used, and read it from the environment or a secret store instead. Removing it from the working tree is not enough on its own if the same value was ever committed.",
   "limitations": [
     "A match is a string that looks like a credential. It does not prove the value is live, and a miss does not prove there is no secret.",

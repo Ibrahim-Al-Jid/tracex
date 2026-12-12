@@ -5,12 +5,17 @@ covered, a reviewed check produced the observation, every capability behind the 
 predicates of the weakness's family hold. This page is the per-family table: which family each weakness uses, what has
 to be true for its predicates, and whether a candidate can reach `validated` in this tree today.
 
-Two homes, one fact. Which family a weakness uses is data, in [`catalog/families.json`](../../catalog/families.json). The
-predicates each family runs are code, in `backend/src/tracex/deterministic/adjudicate/validation.py`, because a predicate is logic
-and not a fact. The policy is at `validation-policy-2`; [ADR-031](../adr/031-specialists-lead-validation-reviewer.md)
-records the decision that created it, and this page records where it stands now. The file is required: both images
-copy the `catalog` folder, so a missing or an unreadable one stops the service at import instead of leaving the table
-as it stood before the move, and nothing at runtime substitutes a built-in table for it.
+The record declares, the code judges. Which family a weakness uses is stated in its own record, `family` in
+[`catalog/weaknesses/<id>.json`](../../catalog/weaknesses), and the predicates each family runs are code, in
+`backend/src/tracex/deterministic/adjudicate/validation.py`, because a predicate is logic and not a fact. The policy is at
+`validation-policy-2`; [ADR-031](../adr/031-specialists-lead-validation-reviewer.md) records the decision that created
+it, and this page records where it stands now.
+
+[`catalog/families.json`](../../catalog/families.json) is generated from those records by
+`scripts/generate_families.py`, and a test fails when regenerating it would change the file. It keeps the family
+definitions, which are hand-written, and a mirror of the mapping, which is not; the loader reads the records and refuses
+a tree where the mirror disagrees with them. Both images copy the `catalog` folder, so a missing or unreadable file stops
+the service at import rather than leaving the table as it stood before.
 
 ## The three families
 

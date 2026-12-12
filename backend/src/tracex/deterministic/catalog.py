@@ -474,24 +474,30 @@ def _family_table(root: Path, errors: list[str]) -> dict[str, str] | None:
 
 
 def _validate_weakness_records(reg: Registry, root: Path) -> None:
-    """Every weakness declares a category, and every weakness has an adjudication family where the policy reads it.
+    """Every weakness declares a category and the family it is judged by, and the published table agrees with it.
 
-    A record used to carry ``family`` as well, and nothing read it: 48 of the 50 records named a different value from
-    ``catalog/families.json`` because the two fields are different vocabularies, so an author editing the record saw no
-    effect and a record could disagree with the policy silently. The record's field is a category now, checked here
-    against the closed set, and a weakness with no family entry is refused because no predicates would judge it.
+    The record is the source for both. A category is what a reader groups by, a family is how the weakness is judged,
+    and they are different vocabularies that share no word. ``catalog/families.json`` carries the family definitions and
+    a mirror of the mapping generated from these records (``scripts/generate_families.py``), so the mirror disagreeing
+    with a record is an error here rather than a table that quietly stopped matching the catalogue.
     """
     families = _family_table(root, reg.errors)
     for wid, weakness in reg.weaknesses.items():
-        if "family" in weakness:
-            reg.errors.append(
-                f"{wid}: carries a family; the family a weakness is judged by is catalog/families.json, and the record "
-                f"carries a category")
         category = weakness.get("category")
         if not isinstance(category, str) or category not in WEAKNESS_CATEGORIES:
             reg.errors.append(f"{wid}: category {category!r} is not one of {', '.join(WEAKNESS_CATEGORIES)}")
-        if families is not None and wid not in families:
-            reg.errors.append(f"{wid}: no family in catalog/families.json, so no predicates would judge it")
+        family = weakness.get("family")
+        if not isinstance(family, str) or not family:
+            reg.errors.append(f"{wid}: no family, so no predicates would judge it")
+            continue
+        if families is None:
+            continue
+        if wid not in families:
+            reg.errors.append(f"{wid}: no entry in catalog/families.json, which is generated from these records")
+        elif families[wid] != family:
+            reg.errors.append(
+                f"{wid}: the record says family {family} and catalog/families.json says {families[wid]}; regenerate the "
+                f"file from the records (scripts/generate_families.py)")
 
 
 def validate_catalog(reg: Registry, root: Path) -> None:

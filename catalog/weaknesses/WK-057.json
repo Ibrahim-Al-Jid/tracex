@@ -5,6 +5,7 @@
     "CWE-319"
   ],
   "category": "configuration",
+  "family": "rule",
   "description": "A settings module writes SECURE_HSTS_SECONDS = 0 or SECURE_SSL_REDIRECT = False, so a deployment that loads that module serves plain HTTP or never tells the browser to stay on HTTPS. The rule reports the line that carries the unsafe value in the file that writes it; it does not resolve the include chain to the value that finally loads.",
   "evidence_predicates": [
     "a reviewed rule matched SECURE_HSTS_SECONDS = 0 or SECURE_SSL_REDIRECT = False in a settings-shaped file",

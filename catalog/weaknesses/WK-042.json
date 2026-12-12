@@ -5,6 +5,7 @@
     "CWE-95"
   ],
   "category": "injection",
+  "family": "route_observation",
   "description": "A route handler evaluates code built out of a value, so the value decides what runs. The predicate proves request data reaches the evaluation call inside one function.",
   "evidence_predicates": [
     "a Python route handler in the extracted source was read by the request-to-sink flow checks",

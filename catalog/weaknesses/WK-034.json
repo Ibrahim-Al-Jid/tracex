@@ -5,6 +5,7 @@
     "CWE-522"
   ],
   "category": "misconfiguration",
+  "family": "iac_setting",
   "description": "A Pod mounts the default service account token although it makes no API calls, so a compromise of the pod hands over a credential it never needed.",
   "evidence_predicates": [
     "a Kubernetes manifest in the extracted source was read by the bundled misconfiguration checks",

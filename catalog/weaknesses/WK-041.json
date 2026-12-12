@@ -5,6 +5,7 @@
     "CWE-78"
   ],
   "category": "injection",
+  "family": "route_observation",
   "description": "A route handler builds a shell command out of request data and hands it to a process-spawning call, so the request decides what the shell runs.",
   "evidence_predicates": [
     "a Python route handler in the extracted source was read by the request-to-sink flow checks",

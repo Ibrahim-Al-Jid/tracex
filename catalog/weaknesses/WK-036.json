@@ -5,6 +5,7 @@
     "CWE-798"
   ],
   "category": "secrets",
+  "family": "redacted_secret",
   "description": "A file in the uploaded source contains a value shaped like a source forge access token: a GitHub personal access token, a GitHub fine-grained token or a GitLab personal access token. The finding names where it is and which rule matched, and never the value itself.",
   "evidence_predicates": [
     "a rule in the pinned gitleaks rule set matched a file in the extracted source",

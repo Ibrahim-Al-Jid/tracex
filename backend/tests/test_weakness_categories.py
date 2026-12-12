@@ -28,8 +28,8 @@ def _root(tmp_path: Path, families: dict[str, str]) -> Path:
 
 def _registry(**overrides: Any) -> catalog.Registry:
     record: dict[str, Any] = {"id": "WK-900", "name": "A weakness", "cwe": ["CWE-1"], "default_severity": "low",
-                              "description": "What it is.", "category": "injection", "capability_refs": [],
-                              "rule_refs": [], "source_version": "1"}
+                              "description": "What it is.", "category": "injection", "family": "rule",
+                              "capability_refs": [], "rule_refs": [], "source_version": "1"}
     record.update(overrides)
     return catalog.Registry(weaknesses={"WK-900": record}, capabilities={}, tools={}, rules={})
 
@@ -40,22 +40,30 @@ def test_a_category_outside_the_vocabulary_is_refused(tmp_path: Path) -> None:
     assert [error for error in reg.errors if "category" in error], reg.errors
 
 
-def test_a_record_that_still_carries_a_family_is_refused(tmp_path: Path) -> None:
-    reg = _registry(family="rule")
+def test_a_record_whose_family_the_generated_file_disagrees_with_is_refused(tmp_path: Path) -> None:
+    """The record is the source and the file is generated from it, so a disagreement means the file is stale."""
+    reg = _registry(family="advisory")
     catalog.validate_catalog(reg, _root(tmp_path, {"WK-900": "rule"}))
-    assert [error for error in reg.errors if "carries a family" in error], reg.errors
+    assert [error for error in reg.errors if "regenerate the file" in error], reg.errors
 
 
-def test_a_weakness_with_no_adjudication_family_is_refused(tmp_path: Path) -> None:
+def test_a_record_with_no_family_is_refused(tmp_path: Path) -> None:
     reg = _registry()
-    catalog.validate_catalog(reg, _root(tmp_path, {}))
+    del reg.weaknesses["WK-900"]["family"]
+    catalog.validate_catalog(reg, _root(tmp_path, {"WK-900": "rule"}))
     assert [error for error in reg.errors if "no family" in error], reg.errors
 
 
-def test_the_shipped_catalogue_names_a_category_and_no_family() -> None:
+def test_a_weakness_the_generated_file_does_not_name_is_refused(tmp_path: Path) -> None:
+    reg = _registry()
+    catalog.validate_catalog(reg, _root(tmp_path, {}))
+    assert [error for error in reg.errors if "no entry in catalog/families.json" in error], reg.errors
+
+
+def test_the_shipped_catalogue_names_a_category_and_the_family_it_is_judged_by() -> None:
     reg = catalog.require_valid(catalog.load_registry())
-    assert not [wk for wk in reg.weaknesses.values() if "family" in wk]
     assert all(wk["category"] in catalog.WEAKNESS_CATEGORIES for wk in reg.weaknesses.values())
+    assert all(wk.get("family") for wk in reg.weaknesses.values())
 
 
 def test_the_two_vocabularies_share_no_word() -> None:

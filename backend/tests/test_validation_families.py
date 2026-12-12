@@ -1,23 +1,33 @@
 """The validation families: which family a weakness uses, and where that answer lives.
 
-The mapping is data (``catalog/families.json``) and the predicates are code (``deterministic/adjudicate/validation.py``). These
-tests keep the two in step. The shipped file must parse, must name only families that have predicates, and must agree
-with the built-in table the module falls back to, so a tree without the file cannot decide differently from one with
-it. The other half is the "done means" line: every weakness record has a family entry or an explicit ``none``, and a
-test fails when one is missing.
+The record declares the family; the predicates are code (``deterministic/adjudicate/validation.py``); and
+``catalog/families.json`` carries the family definitions plus a mirror of the mapping generated from the records by
+``scripts/generate_families.py``. These tests keep the three in step: the record is the source, the mirror must equal it,
+a family with no predicates is refused, and a weakness with no family is refused rather than quietly unjudgeable. The
+other half is the "done means" line: every weakness record declares a family, and the family it declares is the one the
+policy applies to its candidates.
 """
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 import uuid
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
 
+from tracex.core.limits import repo_root
 from tracex.deterministic.adjudicate import validation
 from tracex.deterministic.catalog import load_registry
 from tracex.modules.findings.service import record_candidate
+
+#: The families the shipped records use, and how many each. A family that moved shows up here as a different count, so
+#: the answer to "what does this weakness get judged by" cannot change without a test saying so.
+SHIPPED_FAMILY_COUNTS = {"rule": 18, "route_observation": 13, "iac_setting": 9, "redacted_secret": 5,
+                         "package_setting": 4, "advisory": 1}
 
 
 def _records() -> dict[str, dict]:
@@ -37,60 +47,103 @@ def _write(root: Path, doc: dict | str) -> Path:
     return path
 
 
+def _record(root: Path, weakness_id: str, family: str | None, category: str = "injection") -> Path:
+    """A weakness record in the tree, so the loader has the thing it reads the family from."""
+    directory = root / validation.WEAKNESSES_DIR
+    directory.mkdir(parents=True, exist_ok=True)
+    record: dict[str, object] = {"id": weakness_id, "category": category}
+    if family is not None:
+        record["family"] = family
+    path = directory / f"{weakness_id}.json"
+    path.write_text(json.dumps(record))
+    return path
+
+
+def _tree(root: Path, families: dict[str, str], mirror: dict[str, str], records: list[tuple[str, str | None]]) -> None:
+    _write(root, {"families": families, "weaknesses": mirror})
+    for weakness_id, family in records:
+        _record(root, weakness_id, family)
+
+
 def test_the_shipped_file_parses_and_reports_no_errors() -> None:
     assert validation.FAMILIES.mapping
 
 
-def test_the_shipped_file_agrees_with_the_built_in_table_wherever_they_overlap() -> None:
-    # BUILTIN_FAMILIES is the record of the table as it stood before the move and nothing reads it at runtime. Wherever
-    # both name a weakness they have to agree, so the move into data cannot have changed what validates without a test
-    # saying so.
-    assert set(validation.BUILTIN_FAMILIES) <= set(validation.FAMILIES.mapping)
-    for weakness_id, family in validation.BUILTIN_FAMILIES.items():
-        assert validation.FAMILIES.mapping[weakness_id] == family, weakness_id
+def test_the_shipped_mapping_is_the_one_the_records_declare() -> None:
+    records = _records()
+    assert {wid: record["family"] for wid, record in records.items()} == validation.FAMILIES.mapping
 
 
-def test_every_weakness_record_has_a_family_or_an_explicit_none() -> None:
+def test_the_shipped_records_use_the_families_adjudication_has() -> None:
+    counts = Counter(validation.FAMILIES.mapping.values())
+    assert dict(counts) == SHIPPED_FAMILY_COUNTS, dict(counts)
+    assert set(counts) <= set(validation.FAMILY_PREDICATES_BY_FAMILY)
+
+
+def test_every_weakness_record_has_a_family() -> None:
     records = _records()
     assert records
-    missing = sorted(set(records) - set(validation.FAMILIES.mapping))
-    assert not missing, "every weakness needs an entry in catalog/families.json: " + repr(missing)
-    stale = sorted(set(validation.FAMILIES.mapping) - set(records))
-    assert not stale, "catalog/families.json names a weakness with no record: " + repr(stale)
+    missing = sorted(wid for wid, record in records.items() if not record.get("family"))
+    assert not missing, "every weakness record declares the family it is judged by: " + repr(missing)
+
+
+def test_the_generated_file_is_what_regenerating_it_would_write() -> None:
+    """The mirror is an artefact: if the records and the committed file disagree, this fails rather than a review."""
+    done = subprocess.run([sys.executable, str(repo_root() / "scripts" / "generate_families.py"), "--check"],
+                          capture_output=True, text=True, check=False,
+                          env={"PATH": "/usr/bin:/bin:/usr/local/bin", "HOME": str(repo_root())})
+    assert done.returncode == 0, done.stdout + done.stderr
 
 
 def test_a_tree_without_the_file_refuses_to_start(tmp_path: Path) -> None:
     # Both images copy catalog/, so a missing file is a broken tree, not a mode: no table is substituted for it.
+    _record(tmp_path, "WK-001", "rule")
     with pytest.raises(validation.FamiliesUnavailable, match="missing"):
         validation.load_families(tmp_path)
 
 
 def test_a_file_that_is_not_json_refuses_to_start(tmp_path: Path) -> None:
     _write(tmp_path, "{not json")
+    _record(tmp_path, "WK-001", "rule")
     with pytest.raises(validation.FamiliesUnavailable, match=validation.FAMILIES_FILE.name):
         validation.load_families(tmp_path)
 
 
 def test_a_family_with_no_predicates_in_code_refuses_to_start(tmp_path: Path) -> None:
-    _write(tmp_path, {"families": {"rule": "r", "vibes": "v"}, "weaknesses": {"WK-001": "rule"}})
+    _tree(tmp_path, {"rule": "r", "vibes": "v"}, {"WK-001": "rule"}, [("WK-001", "rule")])
     with pytest.raises(validation.FamiliesUnavailable, match="vibes"):
         validation.load_families(tmp_path)
 
 
-def test_a_weakness_naming_a_family_the_file_does_not_declare_refuses_to_start(tmp_path: Path) -> None:
-    _write(tmp_path, {"families": {"rule": "r"}, "weaknesses": {"WK-001": "advisory"}})
+def test_a_record_naming_a_family_the_file_does_not_declare_refuses_to_start(tmp_path: Path) -> None:
+    _tree(tmp_path, {"rule": "r"}, {"WK-001": "advisory"}, [("WK-001", "advisory")])
     with pytest.raises(validation.FamiliesUnavailable, match="WK-001"):
+        validation.load_families(tmp_path)
+
+
+def test_a_record_with_no_family_refuses_to_start(tmp_path: Path) -> None:
+    _tree(tmp_path, {"rule": "r"}, {"WK-001": "rule"}, [("WK-001", None)])
+    with pytest.raises(validation.FamiliesUnavailable, match="no predicates would judge|family None"):
         validation.load_families(tmp_path)
 
 
 def test_a_file_with_no_weaknesses_block_refuses_to_start(tmp_path: Path) -> None:
     _write(tmp_path, {"families": {"rule": "r"}})
+    _record(tmp_path, "WK-001", "rule")
     with pytest.raises(validation.FamiliesUnavailable, match="no weaknesses block"):
         validation.load_families(tmp_path)
 
 
-def test_one_bad_entry_refuses_the_whole_file_rather_than_applying_half_of_it(tmp_path: Path) -> None:
-    _write(tmp_path, {"families": {"rule": "r"}, "weaknesses": {"WK-001": "rule", "WK-002": "nonsense"}})
+def test_a_mirror_that_disagrees_with_the_records_refuses_to_start(tmp_path: Path) -> None:
+    """The file is generated, so a hand-edit of it is caught here and not only by the build check."""
+    _tree(tmp_path, {"rule": "r", "advisory": "a"}, {"WK-001": "advisory"}, [("WK-001", "rule")])
+    with pytest.raises(validation.FamiliesUnavailable, match="out of date"):
+        validation.load_families(tmp_path)
+
+
+def test_one_bad_record_refuses_the_whole_file_rather_than_applying_half_of_it(tmp_path: Path) -> None:
+    _tree(tmp_path, {"rule": "r"}, {"WK-001": "rule", "WK-002": "nonsense"},
+          [("WK-001", "rule"), ("WK-002", "nonsense")])
     with pytest.raises(validation.FamiliesUnavailable) as raised:
         validation.load_families(tmp_path)
     assert "WK-002" in str(raised.value)
