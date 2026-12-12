@@ -47,9 +47,13 @@ def test_an_idle_worker_stops_without_waiting_out_its_sleep() -> None:
         return None  # an empty queue
 
     timer = threading.Timer(0.1, worker._shutdown.set)
+    timer.daemon = True  # a timer nobody waits for must not be able to hold the interpreter open
     timer.start()
-    worker.serve(None, None, None, None, "w1", once=once)  # type: ignore[arg-type]
-    timer.cancel()
+    try:
+        worker.serve(None, None, None, None, "w1", once=once)  # type: ignore[arg-type]
+    finally:
+        timer.cancel()
+        timer.join()  # cancel does not wait: the thread is still there until it has noticed
     assert time.monotonic() - started < 1.5, "an idle worker slept through the request to stop"
     worker._shutdown.clear()
 
