@@ -84,8 +84,8 @@ through its stages, and publishes once, in one transaction, under the current le
 publish; a retry is a new attempt that records the previous failure; a checkpoint is an immutable attempt record, and a
 resumed attempt never re-runs committed tools ([ADR-032](../adr/032-persisted-activity-and-partial-recovery.md)).
 
-The stages are the vocabulary the customer sees: preparing input, checking source and dependencies, specialist
-analysis, validating findings, preparing the report. Only the current lease changes a run's state, and cancellation is
+The stages are the vocabulary the customer sees, and `modules/reviews/stages.py` is the only place they are named: prepare
+source, static analysis, specialist analysis, validating findings, publish report. Only the current lease changes a run's state, and cancellation is
 checked before any external call and before publication.
 
 Limits are configuration, not constants: the wall clock, the analyzer tasks per review, the token and call budgets, the

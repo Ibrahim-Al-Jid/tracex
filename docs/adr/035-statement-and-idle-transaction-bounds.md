@@ -1,12 +1,12 @@
 # ADR-035: A statement bound on every connection, and what a cancelled statement answers
 
-Status: accepted. Phase 1 hardening (a gap recorded in `known-gaps.md` since the foundation). No schema change.
+Status: accepted. Phase 1 hardening (a gap recorded in `docs/gaps.md` since the foundation). No schema change.
 
 ## Context
 
 `make_engine` used to carry `statement_timeout=15000` and `idle_in_transaction_session_timeout=30000` in its
 `connect_args`, and nothing called `make_engine` at the time, so no running process ever applied them. The builder the
-API, the worker and the purge now share set the pool and left the timeouts out, and `known-gaps.md` recorded the
+API, the worker and the purge now share set the pool and left the timeouts out, and `docs/gaps.md` recorded the
 consequence plainly: no statement timeout is set on any connection, so a runaway query runs until Postgres or the
 client gives up, and a transaction left idle holds its pooled connection just as long.
 

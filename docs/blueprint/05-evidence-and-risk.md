@@ -45,9 +45,13 @@ collapses to the one identity it shares.
 
 One policy, `RISK-001`, and it is versioned per assessment.
 
-- **Severity** comes from CVSS v4 when a complete vector is justified, and a supplied v3.x advisory score is preserved
-  separately rather than converted. A missing mandatory metric leaves the severity unassessed, labelled as provisional
-  with the missing metrics named, never guessed.
+- **Severity is a target, not what the build does.** The design is that severity comes from CVSS v4 when a complete
+  vector is justified, with a supplied v3.x advisory score preserved separately rather than converted, and that a missing
+  mandatory metric leaves the severity unassessed and labelled provisional with the missing metrics named, never guessed.
+  The build takes `default_severity` from the reviewed weakness record and produces no vector, no score and no
+  provisional state, and the assessment is written with `score`, `vector` and `cvss_version` left null. Whether the claim
+  is withdrawn or CVSS is implemented is the product owner's decision; the divergence is recorded in
+  [the delivery chapter](07-delivery.md) and in [gaps](../gaps.md).
 - **Bands.** none 0; low 0.1-3.9; medium 4-6.9; high 7-8.9; critical 9-10.
 - **Confidence** is high when every evidence requirement of the family is satisfied and nothing contradicts it, medium
   when the gap is contextual, low for an unverified indicator, unknown when unassessed. Confidence never changes CVSS.

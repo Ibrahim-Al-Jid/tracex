@@ -4,6 +4,7 @@ ADR-001 to 009 come from the design Blueprint. ADR-010 onward record decisions m
 
 The web application moved to `frontend/` on 7 December 2026. The ADRs that name the old location keep it, because they record what was true when they were written; this line is the index's note of the move.
 
+<!-- docs-paths: historical -->
 **Vacant numbers: 006, 020 and 039.** All three were written and then deleted; none of them was skipped. `006-independent-evaluation-repository.md` and `020-benchmark-dataset-and-licences.md` came in with stage zero (`6c64f7c`), `039-r1-4-corpus-feasibility-decision.md` in `de467c5`, and the phase restructure removed all three on 5 December 2026 (`e32bdff2`) together with the evaluation and release work they governed: an independent evaluation repository, the benchmark dataset and its licences, and the R1.4 corpus feasibility decision.
 
 The numbers stay vacant rather than being reused, so a reference to ADR-020 in an old commit still means what it meant, and nothing is renumbered to close a gap. Nothing in the tree cites them now; the restructure and this note are the record of why they are gone, and the next decision takes 054, since 053 is the highest written.

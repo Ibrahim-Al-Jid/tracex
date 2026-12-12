@@ -56,7 +56,11 @@ value is declared without an enforcement path today: nothing in this repository 
 ## The API
 
 The API answers under `/v1` for account and project operations, and under `/auth/` for registration, sign-in and
-password reset. Every other operation is project-scoped under `/v1/projects/{project_id}`.
+password reset. Operations fall into three access scopes, and a project is not an attribute of all of them: `public` for
+the operations that answer before a session exists, `pre-session` for the ones that establish one, and `account` for the
+ones that act on the caller's own record. Everything else is project-scoped under `/v1/projects/{project_id}`, where the
+check is that the project belongs to the caller. [Security](../security.md) carries the matrix of every route against
+its scope.
 
 | Rule | Design |
 |---|---|
@@ -89,8 +93,8 @@ These cross a module boundary and are typed in code. They are the vocabulary the
 | CTR-024 | Evidence | run and scope, artifact version, source kind, locator, content digest, redacted reference, capture time, provenance |
 | CTR-025 | Candidate | scope, weakness, origin, claim, evidence references with roles, rationale, limitations |
 | CTR-026 | ValidationDecision | candidate, policy version, method, evidence level, state, predicate results, contradicting evidence, rationale; append-only |
-| CTR-027 | Finding | stable identity, occurrence, scope, asset, revision, weakness, title, root-cause locator, validation and remediation state, evidence ids, risk reference, recommendation, limitations |
-| CTR-028 | RiskAssessment | occurrence, policy version, CVSS version, vector and nullable score, severity, confidence, exposure, criticality, advisory enrichment, priority, rationale, missing metrics |
+| CTR-027 | Finding | stable identity, occurrence, scope, asset, revision, weakness, title, root-cause locator, validation state, the newest disposition and whether it is in force, evidence ids, risk reference, recommendation, limitations |
+| CTR-028 | RiskAssessment | occurrence, policy version, severity, confidence, exposure, criticality, advisory enrichment, priority, rationale; the CVSS version, vector, score and missing-metrics fields are part of the contract and the build leaves them null, because severity is the weakness record's default (see [evidence and risk](05-evidence-and-risk.md)) |
 | CTR-029 | Report | schema version, run, status, snapshot and scopes, coverage counts and exclusions, findings and risk projections, manifest reference, generated time; immutable |
 | CTR-030 | Coverage | scope, check, capability, target, eligible and reviewed counts, state, reason, version |
 | CTR-031 | Approval | actor, project, action, target, base digest, exact diff or plan digest, expiry, status, policy version; rechecked at the action |
