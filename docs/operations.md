@@ -358,7 +358,7 @@ Take A now: it is a small change to three entrypoints and one error mapping, and
 one worker, one purge: 45 of 97 connections) fit with room. Move to B when the process count passes 8, or when the
 load test shows requests waiting for a connection.
 
-The decision itself is not mine: it sets the deployment shape, and hosting is Phase 6 work placed there by the product
+The decision itself is not mine: it sets the deployment shape, and hosting is Phase 5 work placed there by the product
 owner (ADR-018, O2-O4). These numbers are the input when that is decided; until then A is the reading that
 needs no infrastructure nobody has agreed to run.
 

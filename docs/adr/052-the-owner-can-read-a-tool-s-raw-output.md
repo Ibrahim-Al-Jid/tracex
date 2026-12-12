@@ -26,8 +26,10 @@ a path, a fragment of configuration. It is not the same class of material as a f
   routes are project-scoped and authorized like every other read; there is no operator path to them.
 - The output is retained for the raw-diagnostic window (`raw_diagnostic_ttl_seconds`, 30 days), and the answer says when
   the window has passed and the output is gone.
-- The window is a promise only when a pass enforces it. Until the maintenance pass expires raw output, the value is
-  declared and unenforced, and the gap ledger says so rather than the design implying otherwise.
+- The window is a promise only when a pass enforces it. The maintenance pass expires raw output: `run_pass` calls
+  `expire_raw_diagnostics`, which deletes the stored output past the window and clears the row's reference, and
+  `backend/tests/test_raw_diagnostics.py` pins it. What is not established is that the service has run a pass against a
+  populated deployment, and the gap ledger says so rather than the design implying otherwise.
 - What this does not promise: the output is not redacted beyond what the tool itself did. A secret the scanner printed
   is in that output, which is why the window exists and why the route is the owner's and nobody else's.
 
