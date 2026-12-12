@@ -513,16 +513,21 @@ def test_old_result_cannot_overwrite_newer_credential(env, monkeypatch):  # noqa
     created = cl.post("/v1/model-connections", json={"provider": "openrouter", "api_key": CANARY}, headers=h)
     cid = created.json()["id"]
 
-    pending = ThreadPoolExecutor(max_workers=1).submit(cl.post, f"/v1/model-connections/{cid}/verify", headers=h)
-    assert started.wait(5)
-    rotated = cl.post(f"/v1/model-connections/{cid}/rotate", json={"api_key": "replacement-synthetic"}, headers=h)
-    assert rotated.status_code == 200
-    assert rotated.json()["status"] == "pending_verification"
-    current = cl.post(f"/v1/model-connections/{cid}/verify", headers=h)
-    assert current.status_code == 200
-    assert current.json()["status"] == "ready"
-    release.set()
-    assert pending.result(timeout=5).status_code == 409
+    pool = ThreadPoolExecutor(max_workers=1)  # held so the test can shut it down: an abandoned pool keeps its thread
+    try:
+        pending = pool.submit(cl.post, f"/v1/model-connections/{cid}/verify", headers=h)
+        assert started.wait(5)
+        rotated = cl.post(f"/v1/model-connections/{cid}/rotate", json={"api_key": "replacement-synthetic"}, headers=h)
+        assert rotated.status_code == 200
+        assert rotated.json()["status"] == "pending_verification"
+        current = cl.post(f"/v1/model-connections/{cid}/verify", headers=h)
+        assert current.status_code == 200
+        assert current.json()["status"] == "ready"
+        release.set()
+        assert pending.result(timeout=5).status_code == 409
+    finally:
+        release.set()
+        pool.shutdown(wait=True)
 
 
 def test_concurrent_verification_rejected_with_conflict(env, monkeypatch):  # noqa: F811

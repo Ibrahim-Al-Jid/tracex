@@ -5,6 +5,7 @@
     "CWE-284"
   ],
   "category": "misconfiguration",
+  "family": "iac_setting",
   "description": "A Terraform security group or network ACL admits SSH or RDP from any address, so the administrative port is reachable by anyone who can route to the host.",
   "evidence_predicates": [
     "a Terraform file in the extracted source was read by the bundled misconfiguration checks",

@@ -5,6 +5,7 @@
     "CWE-321"
   ],
   "category": "configuration",
+  "family": "rule",
   "description": "SECRET_KEY is assigned a literal string, or os.environ.get is given a literal default, so the key that signs sessions and password-reset tokens is a constant in the source and every deployment of the code shares it.",
   "evidence_predicates": [
     "a reviewed rule matched a SECRET_KEY assignment whose value is a string literal, or os.environ.get / os.getenv with a string literal default",

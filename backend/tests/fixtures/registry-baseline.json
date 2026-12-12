@@ -4581,6 +4581,7 @@
       "evidence_predicates": [
         "A reviewed framework rule matched a supported literal setting at a resolvable source location."
       ],
+      "family": "rule",
       "id": "WK-001",
       "limitations": [
         "Consult the capability for the exact pattern and framework scope. Deployment configuration and effective runtime behavior are outside this check."
@@ -4614,6 +4615,7 @@
         "resolved package name and version read from a committed lockfile",
         "advisory record present in the pinned snapshot version used by the run"
       ],
+      "family": "advisory",
       "id": "WK-002",
       "limitations": [
         "Uses pinned reviewed advisories for npm, PyPI, Go, crates.io and Maven. A match does not establish runtime reachability.",
@@ -4644,6 +4646,7 @@
       "evidence_predicates": [
         "exact setting present at a resolvable file and line in package.json"
       ],
+      "family": "rule",
       "id": "WK-003",
       "limitations": [
         "A lifecycle script is a prompt for review, not proof of malicious behaviour.",
@@ -4671,6 +4674,7 @@
       "evidence_predicates": [
         "A reviewed framework rule matched a supported literal setting at a resolvable source location."
       ],
+      "family": "rule",
       "id": "WK-014",
       "limitations": [
         "Consult the capability for the exact pattern and framework scope. Deployment configuration and effective runtime behavior are outside this check."
@@ -4698,6 +4702,7 @@
       "evidence_predicates": [
         "A reviewed framework rule matched a supported literal setting at a resolvable source location."
       ],
+      "family": "rule",
       "id": "WK-015",
       "limitations": [
         "Consult the capability for the exact pattern and framework scope. Deployment configuration and effective runtime behavior are outside this check."
@@ -4728,6 +4733,7 @@
       "evidence_predicates": [
         "A reviewed framework rule matched a supported literal setting at a resolvable source location."
       ],
+      "family": "rule",
       "id": "WK-016",
       "limitations": [
         "Consult the capability for the exact pattern and framework scope. Deployment configuration and effective runtime behavior are outside this check."
@@ -4757,6 +4763,7 @@
       "evidence_predicates": [
         "exact dependency spec present at a resolvable file and line in package.json"
       ],
+      "family": "rule",
       "id": "WK-017",
       "limitations": [
         "A git or path source is sometimes intended (internal packages, monorepos). It is a prompt for review, not proof of a problem.",
@@ -4783,6 +4790,7 @@
       "evidence_predicates": [
         "exact http:// or git:// source present at a resolvable file and line in a lockfile"
       ],
+      "family": "rule",
       "id": "WK-018",
       "limitations": [
         "Integrity hashes in the lockfile limit but do not remove the exposure for a package without one.",
@@ -4809,6 +4817,7 @@
       "evidence_predicates": [
         "exact setting present at a resolvable file and line in .npmrc"
       ],
+      "family": "rule",
       "id": "WK-019",
       "limitations": [
         "Only the repository's own .npmrc is read, not the developer's or CI's global npm configuration."
@@ -4833,6 +4842,7 @@
       "evidence_predicates": [
         "exact setting present at a resolvable file and line in a pip config or a requirements file"
       ],
+      "family": "package_setting",
       "id": "WK-020",
       "limitations": [
         "Only a repository's own pip.conf, pip.ini and requirements files are read, not a developer's or CI's global pip configuration."
@@ -4856,6 +4866,7 @@
       "evidence_predicates": [
         "exact cmdclass hook at a resolvable file and line"
       ],
+      "family": "package_setting",
       "id": "WK-021",
       "limitations": [
         "A cmdclass hook is a prompt for review, not proof of malicious behaviour.",
@@ -4880,6 +4891,7 @@
       "evidence_predicates": [
         "exact requirement at a resolvable file and line with no version specifier"
       ],
+      "family": "package_setting",
       "id": "WK-022",
       "limitations": [
         "Only a requirement with no version specifier at all is flagged; a range such as '>=2' or '~=2.0' is not.",
@@ -4905,6 +4917,7 @@
       "evidence_predicates": [
         "exact requirement at a resolvable file and line naming a URL, VCS, path or editable source"
       ],
+      "family": "package_setting",
       "id": "WK-023",
       "limitations": [
         "A VCS or path source is sometimes intended (internal packages, monorepos). It is a prompt for review, not proof of a problem.",
@@ -4931,6 +4944,7 @@
         "a rule in the pinned gitleaks rule set matched a file in the extracted source",
         "the file and line the match was read from"
       ],
+      "family": "redacted_secret",
       "id": "WK-025",
       "limitations": [
         "A match is a string that looks like a credential. It does not prove the value is live, and a miss does not prove there is no secret.",
@@ -4958,6 +4972,7 @@
         "a Dockerfile in the extracted source was read by the bundled misconfiguration checks",
         "the check reported a failing USER line with the line it was read from"
       ],
+      "family": "iac_setting",
       "id": "WK-026",
       "limitations": [
         "Only the Dockerfile itself is read. A user set by the runtime, by a compose file or by a Kubernetes securityContext is not seen.",
@@ -4985,6 +5000,7 @@
         "a Dockerfile or Kubernetes manifest in the extracted source was read by the bundled misconfiguration checks",
         "the check reported a failing FROM or image line with the line it was read from"
       ],
+      "family": "iac_setting",
       "id": "WK-027",
       "id_note": "This id was the record catalog/weaknesses/WK-027.json deleted in e54085f9, which described a Terraform security group open to any address. That concept lives at WK-031 now. The id is deliberately reused for this concept, and an older finding that says WK-027 refers to the deleted record, not this one.",
       "limitations": [
@@ -5013,6 +5029,7 @@
         "a file named Dockerfile in the extracted source was read by the internal Dockerfile reader",
         "the check reported the ADD instruction whose source is remote, with the line the instruction starts on"
       ],
+      "family": "iac_setting",
       "id": "WK-028",
       "limitations": [
         "Only a file named exactly Dockerfile is read; a Containerfile or a Dockerfile under another name is not read at all.",
@@ -5041,6 +5058,7 @@
         "a file named Dockerfile in the extracted source was read by the internal Dockerfile reader",
         "the check reported the RUN instruction that downloads and executes in the same step, with the line the instruction starts on"
       ],
+      "family": "iac_setting",
       "id": "WK-029",
       "limitations": [
         "Only a file named exactly Dockerfile is read; a Containerfile or a Dockerfile under another name is not read at all.",
@@ -5071,6 +5089,7 @@
         "a Dockerfile or Terraform file in the extracted source was read by the bundled misconfiguration checks",
         "the check reported a failing ENV, ARG or environment entry with the line it was read from"
       ],
+      "family": "iac_setting",
       "id": "WK-030",
       "limitations": [
         "The check matches the variable names its own list holds (AWS_SECRET_ACCESS_KEY, AZURE_CLIENT_SECRET, GITHUB_TOKEN, HF_TOKEN and the rest). A real secret under a name that list does not hold is missed, and this record does not claim otherwise.",
@@ -5099,6 +5118,7 @@
         "a Terraform file in the extracted source was read by the bundled misconfiguration checks",
         "the check reported a failing security group or network ACL rule with the lines it was read from"
       ],
+      "family": "iac_setting",
       "id": "WK-031",
       "id_note": "This id was the id of the record catalog/weaknesses/WK-027.json deleted in e54085f9, which described exactly this defect. The concept moved to WK-031 so that WK-027 could be reused; a finding that says WK-027 refers to the reused id, not this one.",
       "limitations": [
@@ -5128,6 +5148,7 @@
         "a Kubernetes manifest in the extracted source was read by the bundled misconfiguration checks",
         "the check reported a failing securityContext or volume with the line it was read from"
       ],
+      "family": "iac_setting",
       "id": "WK-033",
       "limitations": [
         "hostNetwork and hostPID are separate checks and are not part of this record, so a pod with either is not a finding here.",
@@ -5155,6 +5176,7 @@
         "a Kubernetes manifest in the extracted source was read by the bundled misconfiguration checks",
         "the check reported a failing automountServiceAccountToken with the line it was read from"
       ],
+      "family": "iac_setting",
       "id": "WK-034",
       "limitations": [
         "The check reads automountServiceAccountToken from the resource's spec, which is the pod spec only for a Pod. A Deployment keeps it under spec.template.spec, and measured on the pinned 0.77.0 binary a Deployment with the field true or false, or absent, reports nothing. Other workload kinds with that layout were not tested.",
@@ -5181,6 +5203,7 @@
         "a rule in the pinned gitleaks rule set matched a file in the extracted source",
         "the file and line the match was read from"
       ],
+      "family": "redacted_secret",
       "id": "WK-035",
       "limitations": [
         "The pinned Gitleaks 8.30.1 configuration has no Azure storage account key rule. Its azure-ad-client-secret rule matches an Azure AD client secret, which is a different credential, so this capability does not detect Azure storage account keys.",
@@ -5211,6 +5234,7 @@
         "a rule in the pinned gitleaks rule set matched a file in the extracted source",
         "the file and line the match was read from"
       ],
+      "family": "redacted_secret",
       "id": "WK-036",
       "limitations": [
         "A match is a string that looks like a credential. It does not prove the value is live, and a miss does not prove there is no secret.",
@@ -5239,6 +5263,7 @@
         "a rule in the pinned gitleaks rule set matched a file in the extracted source",
         "the file and line the match was read from"
       ],
+      "family": "redacted_secret",
       "id": "WK-037",
       "limitations": [
         "A match is a string that looks like a credential. It does not prove the value is live, and a miss does not prove there is no secret.",
@@ -5265,6 +5290,7 @@
         "a rule in the pinned gitleaks ruleset matched a file in the extracted source",
         "the path, the line and the rule id the match was read from, and never the value"
       ],
+      "family": "redacted_secret",
       "id": "WK-038",
       "limitations": [
         "A match says a URI of this shape carries a string in the password position. It does not prove the credential is live or that it grants access to anything.",
@@ -5295,6 +5321,7 @@
         "a Terraform file in the extracted source was read by the bundled misconfiguration checks",
         "the check reported a failing bucket ACL or public access block with the lines it was read from"
       ],
+      "family": "iac_setting",
       "id": "WK-039",
       "limitations": [
         "The two checks read the bucket ACL and block_public_acls. A bucket made public by a policy, by an account-level setting or by a bucket outside the Terraform is not seen.",
@@ -5322,6 +5349,7 @@
         "the flow check reported the process-spawning call the request data reached, with the line it is on",
         "the handler-only rule was proved by two undecorated near-misses, a plain parameter and a plain request-property read, on which the flow check reported nothing"
       ],
+      "family": "route_observation",
       "id": "WK-041",
       "limitations": [
         "The flow is proved inside one function body only. A value that crosses a function call, comes back from a call, travels through a closure, a module-level name, a class field or another file is not followed, so a flow that leaves the handler is not reported.",
@@ -5351,6 +5379,7 @@
         "a Python route handler in the extracted source was read by the request-to-sink flow checks",
         "the flow check reported the call the request data reached, with the line it is on"
       ],
+      "family": "route_observation",
       "id": "WK-042",
       "limitations": [
         "A code object built by compile() and executed later in the same function is not followed, because the value reaches the second call as a call's result.",
@@ -5377,6 +5406,7 @@
         "a Python route handler in the extracted source was read by the request-to-sink flow checks",
         "the flow check reported the call the request data reached, with the line it is on"
       ],
+      "family": "route_observation",
       "id": "WK-043",
       "limitations": [
         "Only the statement argument is examined. A value passed as a bound parameter is not a flow, which is the safe form.",
@@ -5403,6 +5433,7 @@
         "a Python route handler in the extracted source was read by the request-to-sink flow checks",
         "the flow check reported the call the request data reached, with the line it is on"
       ],
+      "family": "route_observation",
       "id": "WK-044",
       "limitations": [
         "Contextual encoding is read as an escaper from the concept's list. A value encoded by a helper the handler calls, or by the template engine because it was passed as a variable, is not seen as a flow either way.",
@@ -5430,6 +5461,7 @@
         "a Python route handler in the extracted source was read by the request-to-sink flow checks",
         "the flow check reported the extraction call the archive's own entries reach, with the line it is on"
       ],
+      "family": "route_observation",
       "id": "WK-045",
       "limitations": [
         "The check is recognised by the containment calls the concept names, commonpath and is_relative_to, applied to the entry's own path or a path built from it; a prefix test or a membership search is not a check.",
@@ -5458,6 +5490,7 @@
         "a Python route handler in the extracted source was read by the upload-path checks",
         "the check reported the save call whose destination is a served directory under a scriptable name, with the line it is on"
       ],
+      "family": "route_observation",
       "id": "WK-046",
       "limitations": [
         "The check reads a destination as served when it names one of the directory names the concept lists, as an identifier or as a segment of a string literal. A served directory named some other way is not recognised, and a directory in the list that this application does not serve is read as served, so the finding says the shape is there rather than that the directory is reachable.",
@@ -5486,6 +5519,7 @@
         "a Python route handler in the extracted source was read by the exception-detail check",
         "the check reported the response carrying the exception detail, with the line the handler returns it on"
       ],
+      "family": "route_observation",
       "id": "WK-047",
       "limitations": [
         "The detail is followed from the name an except clause binds and from the traceback formatters the concept names, and only through the response calls it names.",
@@ -5514,6 +5548,7 @@
         "a Python route handler in the extracted source was read by the fail-open check",
         "the check reported the authorisation call whose failure branch does not deny, with the line it is on"
       ],
+      "family": "route_observation",
       "id": "WK-048",
       "limitations": [
         "The claim is about the branch, not about a value: the check reports the authorisation call when the failure branch does not deny and the statement after the try answers the request or changes state.",
@@ -5542,6 +5577,7 @@
         "a Python route handler in the extracted source was read by the file-read checks",
         "the check reported the read call whose path argument is built from request data, with the line it is on"
       ],
+      "family": "route_observation",
       "id": "WK-049",
       "limitations": [
         "A containment check is recognised in the forms the concept names: a prefix test, a relative-to test, a common-path test, and a membership test against an allow-list, and it has to gate the read. A prefix test counts only when it is applied to the normalised path, the value after realpath, resolve, abspath or normpath, because the same test on the joined but unnormalised path proves nothing: a parent-directory segment passes it. A guard written in a form this list does not name, such as a custom is_safe_path helper, is not read as a check, and an unrecognised guard form can still produce a finding.",
@@ -5570,6 +5606,7 @@
         "a Python route handler in the extracted source was read by the object-loader checks",
         "the check reported the loader call whose data argument is built from the request's bytes, with the line it is on"
       ],
+      "family": "route_observation",
       "id": "WK-050",
       "limitations": [
         "The loader calls this rule reads are named in the concept: pickle.loads, pickle.load, cPickle.loads, cPickle.load, marshal.loads, dill.loads, cloudpickle.loads, yaml.load, yaml.unsafe_load, jsonpickle.decode, torch.load, joblib.load and pandas.read_pickle. A loader this list does not name is not reported.",
@@ -5598,6 +5635,7 @@
         "a Python route handler in the extracted source was read by the authorization checks",
         "the check reported the comparison whose operand is request-derived and whose branch performs a privileged action, with the line it is on"
       ],
+      "family": "route_observation",
       "id": "WK-051",
       "limitations": [
         "The claim is the one the concept record states: a role, permission or privilege value from the request reaches an authorization comparison, so the decision depends on a caller-supplied value. The check establishes that a request-derived value reaches a comparison that gates a privileged action. It does not establish that this is the only authorization decision in the handler, and it does not model authorization performed by a framework decorator, a middleware or a policy layer outside the handler body.",
@@ -5626,6 +5664,7 @@
         "a Python route handler in the extracted source was read by the request-to-sink flow checks",
         "the flow check reported the outbound call whose URL argument carries request data, with the line it is on"
       ],
+      "family": "route_observation",
       "id": "WK-052",
       "limitations": [
         "The check reads the URL argument, the first positional argument of the outbound call, and nothing else in it: a request value passed as a query parameter or a body is not a flow.",
@@ -5656,6 +5695,7 @@
         "a Python route in the extracted source was read by the CSRF policy check",
         "the check reported the exemption the route carries, with the line it is written on"
       ],
+      "family": "route_observation",
       "id": "WK-053",
       "limitations": [
         "Both halves of the claim are read from the same file, so an application that declares its middleware in settings.py and its views elsewhere is not reported. That is a false negative on the common Django shape.",
@@ -5686,6 +5726,7 @@
         "a reviewed rule matched an explicit SESSION_COOKIE_SAMESITE assignment whose value is None",
         "the finding names the settings file and the line the assignment starts on"
       ],
+      "family": "rule",
       "id": "WK-054",
       "limitations": [
         "SESSION_COOKIE_SAMESITE is read as an explicit None in a settings-shaped Python file, and in the two Flask forms an app usually writes: app.config[\"SESSION_COOKIE_SAMESITE\"] = None and app.config.update(SESSION_COOKIE_SAMESITE=None). A value computed at runtime, read from the environment, assembled in another module, or set through app.config.from_object or a config class is not read, and a project that sets the attribute to None in a module the scan does not see is not reported.",
@@ -5712,6 +5753,7 @@
         "a reviewed rule matched a SECRET_KEY assignment whose value is a string literal, or os.environ.get / os.getenv with a string literal default",
         "the finding names the settings file and the line the assignment starts on"
       ],
+      "family": "rule",
       "id": "WK-055",
       "limitations": [
         "SECRET_KEY is read as a string literal, as os.environ.get or os.getenv with a string literal default, as django-environ env(\"SECRET_KEY\", default=\"...\"), and as a read with no default followed by `or \"<literal>\"`. A key assembled from parts, a key read from a settings include chain, and a key taken from a variable are not evaluated.",
@@ -5740,6 +5782,7 @@
         "a reviewed rule matched an ALLOWED_HOSTS assignment whose value contains the wildcard \"*\"",
         "the finding names the settings file and the line the assignment starts on"
       ],
+      "family": "rule",
       "id": "WK-056",
       "limitations": [
         "ALLOWED_HOSTS is read as a list literal that holds \"*\", as a literal list concatenated with a literal list holding \"*\" in either order, as += with a literal list holding \"*\", and as os.environ.get or os.getenv with \"*\" as the default. A list built by concatenating two variables, a value read from a settings include chain, and a wildcard assembled at runtime are not evaluated.",
@@ -5766,6 +5809,7 @@
         "a reviewed rule matched SECURE_HSTS_SECONDS = 0 or SECURE_SSL_REDIRECT = False in a settings-shaped file",
         "the finding names the file that carries the unsafe value and the line it starts on"
       ],
+      "family": "rule",
       "id": "WK-057",
       "limitations": [
         "The rule reads each file on its own. SECURE_HSTS_SECONDS = 0 and SECURE_SSL_REDIRECT = False are reported where they are written, and the include chain is not resolved, so a base module that sets 0 and a later module that turns the value back on is reported at the base module. The pair in positive/settings/override_back_on_base.py with positive/settings/override_back_on_production.py is a known false positive, recorded here and nowhere else: this check is implemented, so it carries no proof_scan record, and this limitation and that labelled fixture pair are the only record of it.",
@@ -5792,6 +5836,7 @@
         "a reviewed rule matched a PASSWORD_HASHERS list whose first entry is MD5PasswordHasher or SHA1PasswordHasher",
         "the finding names the settings file and the line the assignment starts on"
       ],
+      "family": "rule",
       "id": "WK-058",
       "limitations": [
         "PASSWORD_HASHERS is read as a list literal whose first entry is a quoted dotted path, in single or double quotes, whether the list holds one entry or more. A list assembled by concatenation, a list read from the environment, a tuple, and a hasher named by a variable are not evaluated.",
@@ -5818,6 +5863,7 @@
         "a reviewed rule matched an AUTH_PASSWORD_VALIDATORS assignment whose value is an empty list",
         "the finding names the settings file and the line the assignment starts on"
       ],
+      "family": "rule",
       "id": "WK-059",
       "limitations": [
         "AUTH_PASSWORD_VALIDATORS is read as an empty list literal. A list emptied at runtime, a list built from a constant defined elsewhere, and a project that assigns the setting to a variable are not evaluated.",
@@ -5844,6 +5890,7 @@
         "a reviewed rule matched an authentication_classes = [] class attribute in a Python source file",
         "the finding names the file and the line the assignment is on"
       ],
+      "family": "rule",
       "id": "WK-060",
       "limitations": [
         "authentication_classes = [] is read as an empty list literal inside a class whose own base list names one of the Django REST Framework view bases the rule lists: APIView, GenericAPIView, ViewSet, GenericViewSet, ModelViewSet, ReadOnlyModelViewSet, ListAPIView, CreateAPIView, RetrieveAPIView, UpdateAPIView, DestroyAPIView, ListCreateAPIView, RetrieveUpdateAPIView, RetrieveUpdateDestroyAPIView. The base is read in the first or the last position of the base list, so a class with three or more bases that puts the view base in the middle is not read.",
@@ -5871,6 +5918,7 @@
         "a reviewed rule matched a MIDDLEWARE assignment that lists SessionMiddleware and no AuthenticationMiddleware",
         "the finding names the settings file and the line the MIDDLEWARE assignment starts on"
       ],
+      "family": "rule",
       "id": "WK-061",
       "limitations": [
         "MIDDLEWARE is read as a list literal and the list is searched as text, so a comment inside the list that names AuthenticationMiddleware silences a finding, and a comment that names SessionMiddleware with no real entry creates one. The two shapes are disclosed rather than matched apart: the rule cannot tell a quoted entry from a quoted word in a comment. A list built by concatenation, extended in another module, or assembled at runtime is not evaluated.",
@@ -5889,7 +5937,7 @@
       "capability_refs": [
         "CAP-WK-085-route-without-auth-guard"
       ],
-      "category": "rule",
+      "category": "access-control",
       "cwe": [
         "CWE-306"
       ],
@@ -5898,6 +5946,7 @@
         "a Python route in the extracted source was read by the route-guard check and its handler accepts a state-changing method",
         "the check reported the route, with the line its handler is written on, because the handler carries no authentication guard"
       ],
+      "family": "rule",
       "id": "WK-085",
       "limitations": [
         "The scan hands the check one file at a time, so a guard applied outside the handler's own file is invisible: a blueprint or router that carries the guard for every route on it, a middleware list that authenticates before the view runs, and a decorator defined in another module all leave the handler looking unguarded, and the route is reported.",
@@ -5918,7 +5967,7 @@
       "capability_refs": [
         "CAP-WK-086-route-without-authz-check"
       ],
-      "category": "rule",
+      "category": "access-control",
       "cwe": [
         "CWE-862"
       ],
@@ -5927,6 +5976,7 @@
         "a Python route in the extracted source was read by the route-guard check, its handler accepts a state-changing method, and it carries an authentication guard",
         "the check reported the route, with the line its handler is written on, because the handler carries no authorization guard"
       ],
+      "family": "rule",
       "id": "WK-086",
       "limitations": [
         "The scan hands the check one file at a time, so an authorization decision made outside the handler's own file is invisible: a permission class on a view set, a policy object consulted by a base class, a filter that scopes every query to the caller, and a decorator defined in another module all leave the handler looking unauthorized, and the route is reported.",

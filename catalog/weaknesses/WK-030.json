@@ -5,6 +5,7 @@
     "CWE-798"
   ],
   "category": "misconfiguration",
+  "family": "iac_setting",
   "description": "A Dockerfile ENV or ARG, or an ECS task definition environment entry, names a credential the check knows, so the value is written into the image or the task definition where anyone who can read either can read it.",
   "evidence_predicates": [
     "a Dockerfile or Terraform file in the extracted source was read by the bundled misconfiguration checks",

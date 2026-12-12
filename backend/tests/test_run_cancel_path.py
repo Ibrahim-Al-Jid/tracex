@@ -51,9 +51,12 @@ def test_a_queued_run_is_not_cancelled_before_it_starts(monkeypatch):
     monkeypatch.setattr(pipeline, "STOP_CHECK_SECONDS", 0.01)
     monkeypatch.setattr(pipeline.runs, "state", lambda conn, run_id: "queued")
     job = SimpleNamespace(run_id=uuid.uuid4())
-    signal = pipeline._stop_signal_for(None, _Engine(), job)
-    time.sleep(0.2)  # twenty watcher ticks: enough for a wrong answer to show
-    assert signal.stopped is False, "a run that has not started yet was stopped before it began"
+    watch = pipeline._stop_watch(None, _Engine(), job).start()
+    try:
+        time.sleep(0.2)  # twenty watcher ticks: enough for a wrong answer to show
+        assert watch.signal.stopped is False, "a run that has not started yet was stopped before it began"
+    finally:
+        watch.close()
 
 
 def test_a_terminal_run_stops_the_fallback_signal(monkeypatch):
@@ -61,8 +64,11 @@ def test_a_terminal_run_stops_the_fallback_signal(monkeypatch):
     monkeypatch.setattr(pipeline, "STOP_CHECK_SECONDS", 0.01)
     monkeypatch.setattr(pipeline.runs, "state", lambda conn, run_id: "cancelled")
     job = SimpleNamespace(run_id=uuid.uuid4())
-    signal = pipeline._stop_signal_for(None, _Engine(), job)
-    assert _wait_stopped(signal), "a cancelled run left the fallback signal unset"
+    watch = pipeline._stop_watch(None, _Engine(), job).start()
+    try:
+        assert _wait_stopped(watch.signal), "a cancelled run left the fallback signal unset"
+    finally:
+        watch.close()
 
 
 def test_a_run_the_caller_stopped_keeps_its_own_signal(monkeypatch):
@@ -71,7 +77,7 @@ def test_a_run_the_caller_stopped_keeps_its_own_signal(monkeypatch):
     from tracex.core.stop import StopSignal
 
     mine = StopSignal()
-    assert pipeline._stop_signal_for(mine, _Engine(), SimpleNamespace(run_id=uuid.uuid4())) is mine
+    assert pipeline._stop_watch(mine, _Engine(), SimpleNamespace(run_id=uuid.uuid4())).start().signal is mine
 
 
 def test_there_is_one_run_cancelled_class():

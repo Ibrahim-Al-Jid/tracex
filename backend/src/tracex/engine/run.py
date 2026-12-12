@@ -32,6 +32,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from sqlalchemy import Connection, Engine, text
+from sqlalchemy.exc import NoResultFound
 
 from tracex.agents.models.budget import SharedReviewBudget
 from tracex.core.limits import Limits
@@ -190,7 +191,8 @@ def process_job(attempt: Attempt) -> str:
         raise leases.StaleLease("process_job needs a claimed job; the queue returned none")
     clock = clock or (lambda: now)
     parallelism = tool_parallelism(parallelism, limits)
-    stop_signal = _stop_signal_for(attempt.stop, engine, job)
+    watch = _stop_watch(attempt.stop, engine, job).start()
+    stop_signal = watch.signal
     stage = stage_rows.INGEST
     try:
         # Inside the try on purpose: a registry that fails validation is a fault of ours, and it has to end
@@ -323,6 +325,10 @@ def process_job(attempt: Attempt) -> str:
                 _close_open_stages(c, job, now, stage, reason)
             leases.finish(c, job, "failed")
         return f"failed:{reason}"
+    finally:
+        # Every way out of the attempt ends the watcher it started, the exception paths included: a thread that reads a
+        # run nobody will finish has no end of its own.
+        watch.close()
 
 def _require_claim(should_stop: Callable[[], bool] | None) -> None:
     """Refuse to go on with work whose result nobody will accept.
@@ -347,37 +353,109 @@ def _is_cancelled(engine: Engine, job: leases.ClaimedJob) -> bool:
 #: cadence is the fallback for a test, a tool or a replay, and never the production path.
 STOP_CHECK_SECONDS = 1.0
 
-def _stop_signal_for(signal: StopSignal | None, engine: Engine, job: leases.ClaimedJob) -> StopSignal:
-    """The run's stop signal, filled by whoever already watches the run.
+#: The cadence the fallback watcher backs off to while its reads are failing, and the cap on how often it says so. A
+#: database that has gone away - which is the normal end of a test that leaves a run unfinished - used to cost one
+#: full traceback a second for the life of the process, per watcher, and a shard of tests leaves many.
+STOP_CHECK_MAX_SECONDS = 30.0
+STOP_CHECK_FAILURE_LOG_SECONDS = 60.0
 
-    The worker passes its own, set by the lease heartbeat: that thread already reads and writes the database on a
-    timer, so a cancel costs it one statement and no stage queries at all. A caller that passes none gets the same
-    signal filled here by a watcher thread, which is the cadence the model-call watcher used to poll at.
+#: How long the owner waits for the watcher to leave before going on without it. The thread wakes on the signal at
+#: once, so this is only reached when it is inside a read that is not answering, and waiting a moment is better than
+#: leaving the thread to poll: it is a daemon, so a straggler can never hold the process open either way.
+STOP_WATCH_JOIN_SECONDS = 5.0
+
+
+class _StopWatch:
+    """The thread that fills a run's stop signal when the caller supplied none, and the owner that ends it.
+
+    The worker passes its own signal, set by the lease heartbeat: that thread already reads and writes the database on
+    a timer, so a cancel costs it one statement and no stage queries at all. A caller that passes none gets the same
+    signal filled by a thread here, which is the cadence the model-call watcher used to poll at.
+
+    That thread needs an owner, because it ends when the *run* ends and the attempt can end first. A run whose row is
+    gone, whose database was dropped under it, or whose attempt raised never reaches a terminal state, and a thread
+    watching it reads and logs for the life of the process. One shard of tests carried 155 of them, each opening a
+    connection a second to a database that no longer existed, and the flood starved the server a real query was using
+    until that query hit its timeout. So the attempt closes its watch in a ``finally``, which runs on every way out of
+    it, and the thread is a daemon as well: a caller that closes nothing still lets the interpreter exit, because the
+    alternative to a leaked thread must never be a process that will not die.
 
     The watcher asks whether the run has ended, not whether it has started: it stops the signal on a terminal state and
     on nothing else. Reading "not running" as "stopped" cancelled every run a caller started without a signal, because a
     scan's row is ``queued`` when the attempt begins and only becomes ``running`` a few statements later, inside the
     attempt. The worker passes its own signal, so production never took that path; every test did.
     """
-    if signal is not None:
-        return signal
-    signal = StopSignal()
 
-    def watch() -> None:
-        while not signal.stopped:
+    def __init__(self, signal: StopSignal | None, engine: Engine, job: leases.ClaimedJob) -> None:
+        self.signal = signal if signal is not None else StopSignal()
+        self._own = signal is None
+        self._engine, self._job = engine, job
+        self._thread: threading.Thread | None = None
+
+    def start(self) -> _StopWatch:
+        """Start the watcher, unless the caller supplied a signal: their own thread already fills it."""
+        if self._own:
+            self._thread = threading.Thread(target=self._watch, name="run-stop-watcher", daemon=True)
+            self._thread.start()
+        return self
+
+    def close(self) -> None:
+        """Stop the watch and wait for the thread to leave. Idempotent, and a no-op for a supplied signal."""
+        thread, self._thread = self._thread, None
+        if thread is None:
+            return
+        self.signal.stop()
+        thread.join(timeout=STOP_WATCH_JOIN_SECONDS)
+
+    def __enter__(self) -> _StopWatch:
+        return self.start()
+
+    def __exit__(self, *exc_info: object) -> None:
+        self.close()
+
+    def _watch(self) -> None:
+        """Read the run's row until it ends, then stop the signal and leave.
+
+        Three things end this thread: the run reaching a terminal state, the signal being stopped by whoever owns it,
+        and the row going away - a run that no longer exists will never reach a terminal state, so watching it is work
+        with no possible answer. A read that fails is not a stop, but it backs off: the thread keeps watching at up to
+        ``STOP_CHECK_MAX_SECONDS`` and says so at most once a minute, because a database that went away is the normal
+        end of a test that left a run unfinished and it must not cost a traceback a second for the life of the process.
+
+        The wait between reads is the signal's own event, not a sleep, so a stop ends the thread at once instead of up
+        to one interval late.
+        """
+        delay = STOP_CHECK_SECONDS
+        next_complaint = 0.0
+        while not self.signal.stopped:
             try:
-                with engine.connect() as c:
-                    state = runs.state(c, job.run_id)
+                with self._engine.connect() as c:
+                    state = runs.state(c, self._job.run_id)
+            except NoResultFound:  # the run's row is gone: nothing to watch, and nothing will ever end it
+                self.signal.stop()
+                return
             except Exception:  # noqa: BLE001 - a read that cannot answer is not a stop
-                log.warning("the stop check failed during a run; treating it as not stopped", exc_info=True)
+                now = time.monotonic()
+                if now >= next_complaint:
+                    next_complaint = now + STOP_CHECK_FAILURE_LOG_SECONDS
+                    log.warning("the stop check failed during a run; treating it as not stopped", exc_info=True)
+                delay = min(delay * 2, STOP_CHECK_MAX_SECONDS)
             else:
+                delay = STOP_CHECK_SECONDS
+                next_complaint = 0.0
                 if state in runs.TERMINAL:  # the run ended: cancelled, failed or finished, either way this is done
-                    signal.stop()
+                    self.signal.stop()
                     return
-            time.sleep(STOP_CHECK_SECONDS)
+            self.signal.wait_stopped(delay)
 
-    threading.Thread(target=watch, name="run-stop-watcher", daemon=True).start()
-    return signal
+
+def _stop_watch(signal: StopSignal | None, engine: Engine, job: leases.ClaimedJob) -> _StopWatch:
+    """The run's stop signal and the thread that fills it, for a caller that supplied none.
+
+    The caller starts it and closes it; see :class:`_StopWatch` for why the closing is not optional.
+    """
+    return _StopWatch(signal, engine, job)
+
 
 def _is_a_cancel(exc: BaseException) -> bool:
     """Whether the exception is the run being stopped rather than the work failing.

@@ -5,6 +5,7 @@
     "CWE-20"
   ],
   "category": "configuration",
+  "family": "rule",
   "description": "A Django settings module sets ALLOWED_HOSTS to a list that holds the wildcard \"*\", or defaults it to \"*\" when the environment variable is missing, so Host header validation accepts any host name.",
   "evidence_predicates": [
     "a reviewed rule matched an ALLOWED_HOSTS assignment whose value contains the wildcard \"*\"",

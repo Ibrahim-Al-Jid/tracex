@@ -5,6 +5,7 @@
     "CWE-250"
   ],
   "category": "misconfiguration",
+  "family": "iac_setting",
   "description": "A Dockerfile leaves the image running as root, either by setting USER root or by never setting USER at all, so a process that escapes its application runs with the image's own privileges.",
   "evidence_predicates": [
     "a Dockerfile in the extracted source was read by the bundled misconfiguration checks",

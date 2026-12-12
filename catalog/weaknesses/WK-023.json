@@ -6,6 +6,7 @@
     "CWE-494"
   ],
   "category": "configuration",
+  "family": "package_setting",
   "description": "A requirement points at a URL, a VCS, a local path or an editable install instead of a registry version, so what is installed is not covered by registry integrity data or advisory matching.",
   "evidence_predicates": [
     "exact requirement at a resolvable file and line naming a URL, VCS, path or editable source"

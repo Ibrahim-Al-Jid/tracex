@@ -4,7 +4,8 @@
   "cwe": [
     "CWE-306"
   ],
-  "category": "rule",
+  "category": "access-control",
+  "family": "rule",
   "description": "A route accepts POST, PUT, PATCH or DELETE, so a request to it changes state, and the handler proves nothing about who is calling: no sign-in decorator, no authentication call in the body, and no refusal of an anonymous request. Anyone who can reach the route can perform the change. The check reads the guard from the handler itself, in its decorators, in the calls and attribute reads in its body, and in the denial it raises.",
   "evidence_predicates": [
     "a Python route in the extracted source was read by the route-guard check and its handler accepts a state-changing method",

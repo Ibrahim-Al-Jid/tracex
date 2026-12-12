@@ -5,6 +5,7 @@
     "CWE-434"
   ],
   "category": "injection",
+  "family": "route_observation",
   "description": "A route handler saves an upload into a directory the application serves, under a name that ends in an extension a server would execute or an extension the request chose, and no extension check gates the save. The check reports the save when its destination names a served directory and its name carries such an extension, in a handler that carries no extension check on that name.",
   "evidence_predicates": [
     "a Python route handler in the extracted source was read by the upload-path checks",

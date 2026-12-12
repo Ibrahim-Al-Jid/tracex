@@ -5,6 +5,7 @@
     "CWE-306"
   ],
   "category": "configuration",
+  "family": "rule",
   "description": "MIDDLEWARE lists the session middleware and no authentication middleware, so request.user is never populated: every login_required view rejects an authenticated user and every permission check reads an anonymous one.",
   "evidence_predicates": [
     "a reviewed rule matched a MIDDLEWARE assignment that lists SessionMiddleware and no AuthenticationMiddleware",

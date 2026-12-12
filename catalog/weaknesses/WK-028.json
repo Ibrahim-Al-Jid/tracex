@@ -5,6 +5,7 @@
     "CWE-829"
   ],
   "category": "misconfiguration",
+  "family": "iac_setting",
   "description": "A Dockerfile ADD instruction takes its source from outside the build context: a URL, a Git repository or a remote archive. The build fetches whatever is at that address and puts it in the image, so what the image contains is decided by a host the build does not control.",
   "evidence_predicates": [
     "a file named Dockerfile in the extracted source was read by the internal Dockerfile reader",

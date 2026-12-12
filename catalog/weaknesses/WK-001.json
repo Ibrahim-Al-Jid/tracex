@@ -5,6 +5,7 @@
     "CWE-614"
   ],
   "category": "configuration",
+  "family": "rule",
   "default_severity": "medium",
   "description": "A supported session configuration disables the Secure cookie attribute.",
   "evidence_predicates": [

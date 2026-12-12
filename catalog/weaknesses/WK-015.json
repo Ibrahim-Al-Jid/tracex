@@ -5,6 +5,7 @@
     "CWE-215"
   ],
   "category": "configuration",
+  "family": "rule",
   "description": "A supported development error handler or debug mode is explicitly enabled.",
   "evidence_predicates": [
     "A reviewed framework rule matched a supported literal setting at a resolvable source location."

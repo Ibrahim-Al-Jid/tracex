@@ -14,7 +14,8 @@ Evidence levels (a TraceX convention, Blueprint 05, not an external standard):
 
 State: E0 is ``rejected``; E3 is ``validated``; everything between is ``needs_review``. A weakness with no predicates
 defined for it cannot reach E3, because the Blueprint says other families stay disabled until their predicates and tests
-exist. Which family a weakness uses is data (``catalog/families.json``); the predicates themselves are here, because they
+exist. Which family a weakness uses is declared by its own record and published in ``catalog/families.json``, generated
+from those records; the predicates themselves are here, because they
 are logic. The deterministic predicate all current checks fail is ``capability_supported``: nearly every registered check
 is still ``implemented``, so nearly every rule-backed candidate is ``needs_review`` today, as it was before this policy
 existed.
@@ -189,7 +190,9 @@ def _route_observation(subject: Subject) -> Predicate:
 
 
 #: The families a weakness can use, and the predicates each one runs. The predicates are code because they are logic;
-#: which weakness uses which family is data, read below.
+#: the names and what each family means are in ``deterministic/families.py``, which has no import-time load so the
+#: generator can read it while the published table is stale. Which weakness uses which family is data: the weakness
+#: record declares it, and ``catalog/families.json`` is generated from those records rather than edited by hand.
 FAMILY_PREDICATES_BY_FAMILY: dict[str, tuple[Callable[[Subject], Predicate], ...]] = {
     "rule": (_rule_matched,),
     "advisory": (_advisory_match,),
@@ -200,15 +203,8 @@ FAMILY_PREDICATES_BY_FAMILY: dict[str, tuple[Callable[[Subject], Predicate], ...
     "none": (),
 }
 
-#: The mapping as it stood before it moved into data. Nothing reads it at runtime: it is the record a test compares the
-#: shipped file against, so the move into data cannot have changed which family a weakness uses without someone seeing
-#: it. It does not grow with the data; the file is the only place a family is declared.
-BUILTIN_FAMILIES: dict[str, str] = {
-    "WK-001": "rule", "WK-002": "advisory", "WK-003": "rule", "WK-014": "rule", "WK-015": "rule",
-    "WK-016": "rule", "WK-017": "rule", "WK-018": "rule", "WK-019": "rule",
-}
-
 FAMILIES_FILE = Path("catalog/families.json")
+WEAKNESSES_DIR = Path("catalog/weaknesses")
 
 
 @dataclass(frozen=True)
@@ -222,45 +218,79 @@ class FamiliesUnavailable(RuntimeError):
     """``catalog/families.json`` is missing or wrong. The service does not start on a table it did not read."""
 
 
-def load_families(root: Path | None = None) -> Families:
-    """Read ``catalog/families.json``, and refuse to go on without a readable one.
-
-    The file ships in both images: ``backend/Dockerfile`` and ``backend/Dockerfile.worker`` both copy the ``engine``
-    folder to ``/app/engine``, so a missing file is a broken tree, not a mode. Missing and invalid are the same class of
-    accident and get the same answer: raise, so the service does not start on a table nobody read. There is no fallback
-    at runtime, because a typo in a family name would otherwise restore the mapping as it stood before it moved into
-    data and quietly change what validates. ``BUILTIN_FAMILIES`` is kept only as the record of that earlier table, so a
-    test can prove the file did not change meaning when it moved.
-    """
-    path = (root or repo_root()) / FAMILIES_FILE
+def _declared(root: Path) -> tuple[dict[str, str], dict[str, str]]:
+    """The family definitions and the generated mirror, from the file that publishes them."""
+    path = root / FAMILIES_FILE
     if not path.is_file():
         raise FamiliesUnavailable(f"{FAMILIES_FILE} is missing from {path.parent}")
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise FamiliesUnavailable(f"{FAMILIES_FILE}: {exc}") from exc
-    errors: list[str] = []
     declared = doc.get("families") if isinstance(doc, dict) else None
-    entries = doc.get("weaknesses") if isinstance(doc, dict) else None
+    mirror = doc.get("weaknesses") if isinstance(doc, dict) else None
     if not isinstance(declared, dict) or not declared:
-        errors.append(f"{FAMILIES_FILE}: no families block")
-        declared = {}
-    if not isinstance(entries, dict) or not entries:
-        errors.append(f"{FAMILIES_FILE}: no weaknesses block")
-        entries = {}
+        raise FamiliesUnavailable(f"{FAMILIES_FILE}: no families block")
+    if not isinstance(mirror, dict) or not mirror:
+        raise FamiliesUnavailable(f"{FAMILIES_FILE}: no weaknesses block")
     for name in sorted(declared):
         if name not in FAMILY_PREDICATES_BY_FAMILY:
-            errors.append(f"{FAMILIES_FILE}: family {name} has no predicates in code")
+            raise FamiliesUnavailable(f"{FAMILIES_FILE}: family {name} has no predicates in code")
+    return declared, mirror
+
+
+def declared_families(root: Path | None = None) -> dict[str, str]:
+    """The families a record may name, from the file that defines them."""
+    return _declared(root or repo_root())[0]
+
+
+def _from_records(root: Path, declared: dict[str, str]) -> dict[str, str]:
+    """Which family each weakness uses, read from the records that declare it."""
+    directory = root / WEAKNESSES_DIR
+    if not directory.is_dir():
+        raise FamiliesUnavailable(f"{WEAKNESSES_DIR} is missing from {root}")
     mapping: dict[str, str] = {}
-    for weakness_id, family in sorted(entries.items()):
+    for path in sorted(directory.glob("*.json")):
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise FamiliesUnavailable(f"{WEAKNESSES_DIR}/{path.name}: {exc}") from exc
+        weakness_id = record.get("id") if isinstance(record, dict) else None
+        family = record.get("family") if isinstance(record, dict) else None
+        if not isinstance(weakness_id, str):
+            raise FamiliesUnavailable(f"{WEAKNESSES_DIR}/{path.name}: no id")
         if not isinstance(family, str) or family not in FAMILY_PREDICATES_BY_FAMILY:
-            errors.append(f"{FAMILIES_FILE}: {weakness_id} names family {family!r}, which has no predicates in code")
-        elif declared and family not in declared:
-            errors.append(f"{FAMILIES_FILE}: {weakness_id} uses family {family}, which the families block does not define")
-        else:
-            mapping[weakness_id] = family
-    if errors:
-        raise FamiliesUnavailable("; ".join(errors))
+            raise FamiliesUnavailable(f"{weakness_id}: family {family!r}, which has no predicates in code")
+        if family not in declared:
+            raise FamiliesUnavailable(f"{weakness_id}: family {family}, which the families block does not define")
+        mapping[weakness_id] = family
+    if not mapping:
+        raise FamiliesUnavailable(f"{WEAKNESSES_DIR}: no weakness record declares a family")
+    return mapping
+
+
+def load_families(root: Path | None = None) -> Families:
+    """Which family each weakness uses: the records declare it, and the file that publishes it must agree.
+
+    The weakness record is the source. ``catalog/families.json`` carries the family definitions, which are policy, and a
+    generated mirror of the mapping, which a reader can look at without opening fifty files; the mirror is checked
+    against the records here and by ``scripts/generate_families.py --check`` in the suite, so it cannot drift.
+
+    A missing file, a record with no family, a family with no predicates in code and a mirror that disagrees with the
+    records are all the same class of accident - the tree cannot answer how a weakness is judged - and get the same
+    answer: raise, so the service does not start on a table it could not read.
+    """
+    base = root or repo_root()
+    declared, mirror = _declared(base)
+    mapping = _from_records(base, declared)
+    if mirror != mapping:
+        stale = [f"{wid}: the record says {mapping.get(wid, 'nothing')} and the file says {mirror.get(wid, 'nothing')}"
+                 for wid in sorted(set(mirror) | set(mapping)) if mirror.get(wid) != mapping.get(wid)]
+        raise FamiliesUnavailable(
+            f"{FAMILIES_FILE}: the generated mapping is out of date with the records - "
+            + "; ".join(stale[:6])
+            + ("; and more" if len(stale) > 6 else "")
+            + ". Run scripts/generate_families.py.")
     return Families(mapping)
 
 

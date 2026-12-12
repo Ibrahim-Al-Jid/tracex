@@ -5,6 +5,7 @@
     "CWE-1104"
   ],
   "category": "misconfiguration",
+  "family": "iac_setting",
   "description": "A Dockerfile FROM line or a Kubernetes container image names no tag, or names latest, so the image that runs is whatever the registry holds at that moment rather than the one that was reviewed.",
   "evidence_predicates": [
     "a Dockerfile or Kubernetes manifest in the extracted source was read by the bundled misconfiguration checks",
