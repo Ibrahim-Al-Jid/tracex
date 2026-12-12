@@ -622,8 +622,9 @@ jobs:
       # (contract, types) is proved in one place instead of one half here and one half there.
       - run: npm test
       # The unit suite again, with V8 coverage, because `npm test` measures nothing: a screen whose logic changed and
-      # whose test was deleted with it passed both checks. The floors live in `vite.config.ts` and are the numbers this
-      # job printed the first time it ran the suite, so the gate cannot drift below what the suite already covers.
+      # whose test was deleted with it passed both checks. The floors live in `vite.config.ts` - 87 statements, 81
+      # branches, 87 functions and 90 lines, which is what this job printed the first time it ran the suite, rounded
+      # down - so the gate cannot drift below what the suite already covers.
       - run: npm run test:coverage
       - run: npm run build
   # The security catalogue is a projection, not a source: catalog/weaknesses/*.json and catalog/checks/*/check.json are

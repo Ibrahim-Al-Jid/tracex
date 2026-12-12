@@ -18,14 +18,16 @@ export default defineConfig({
   test: {
     environment: "jsdom", globals: true, setupFiles: ["./src/testing/setup.ts"],
     exclude: ["e2e/**", "node_modules/**", "dist/**"],
-    // Measured, not chosen: the floor is what the suite covered when the gate was added, so a change that lowers it
-    // fails here. Raise it when a change raises the number; never lower it to make a red run green. The numbers come
-    // from the first `web` job run that measured the suite (TX-101), not from an estimate.
+    // Measured, not chosen: these are the numbers the `web` job printed on its first run with the V8 provider, rounded
+    // down to the whole percent - 87.87 statements, 81.28 branches, 87.75 functions and 90.25 lines over `src`. A change
+    // that lowers any of them fails here, which is the gate. Raise a floor when a change raises the number; never lower
+    // one to make a red run green, and never add a file to the exclusions to get a green run.
     coverage: {
       provider: "v8",
       reporter: ["text"],
       include: ["src/**/*.{ts,tsx}"],
       exclude: ["src/generated/**", "src/testing/**", "src/**/*.test.{ts,tsx}", "src/main.tsx", "src/**/*.d.ts"],
+      thresholds: { statements: 87, branches: 81, functions: 87, lines: 90 },
     },
   },
 });

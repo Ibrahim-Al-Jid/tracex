@@ -231,7 +231,6 @@ def test_no_row_is_stale() -> None:
                     pytest.skip(reason)
                 pytest.fail(f"{label}: no commit in history removes the symbol")
             continue
-            continue
         assert COMMIT.match(commit), f"{label}: removing commit {commit!r} is neither pending, git:removal nor a SHA"
         assert not present, f"{label}: marked removed at {commit} but the symbol is still in the tree"
 
