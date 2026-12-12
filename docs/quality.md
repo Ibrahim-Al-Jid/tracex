@@ -6,7 +6,7 @@ has not run is never reported as passed, here or anywhere else.
 
 ## Test families and priority journeys
 
-Canonical test families: [Blueprint testing](blueprint/07-testing.md). Use unit, contract, migration, integration, end-to-end, security, isolation, concurrency and recovery tests. Record command, commit, environment, observed result and limitations. Keep actual provider and GitHub checks separate from mocked tests. Do not report unrun checks as passed.
+Canonical test families are recorded on this page; the phases that own them are in [Blueprint 07-delivery](blueprint/07-delivery.md). Use unit, contract, migration, integration, end-to-end, security, isolation, concurrency and recovery tests. Record command, commit, environment, observed result and limitations. Keep actual provider and GitHub checks separate from mocked tests. Do not report unrun checks as passed.
 
 Priority journeys: authentication and project isolation; ZIP/GitHub parity; source and dependency routing; deterministic and hybrid report flow; model opt-in and redaction; tool failure and partial results; cancellation and budget persistence; migration rollback and restore. See [security invariant map](quality.md) and [web checklist](quality.md).
 
@@ -31,6 +31,8 @@ changed).
 | `docker` | the compose stack builds, cold-starts three times, passes the HTTP smoke test and one real scan, and survives a stop and start |
 | `secret-scan` | gitleaks over the commits a pull request adds (all of main on a push) and over the working tree, with the finding count on the job summary |
 | `coverage-matrix`, `change-size`, `docs-paths`, `migration-rollback`, `traceability` | the coverage page agrees with the registry; the change is not larger than the limit; every document names paths that exist; a migration upgrades, downgrades and upgrades again and a dump restores; every requirement row names something that exists |
+| `security-catalog` | the generated web catalogue (`frontend/src/generated/security-catalog.ts`) matches the registry; it has no condition, so a skip means the check did not happen rather than that it was not needed |
+| `corpus-owasp-python`, `corpus-near-miss`, `coverage-patch`, `dependency-audit` | the two corpora score what they scored before; a patch's coverage is measured; the dependency audit reports what it finds |
 | `skip-report` | nothing: it prints every skip with its class, says how many of the four shard lists it read, and exits zero |
 
 The shard split is by test id, not by file. `backend/tests/conftest.py` sorts the collected ids and keeps every n-th one,
@@ -107,7 +109,7 @@ stay held until it lands.
 
 ## Security invariants and the tests that hold them
 
-Source of the invariants: `docs/blueprint/06-platform-security.md`, "Enforcement invariants" (SEC-001 to SEC-010) and its threat-control-verification matrix. Made by the agent by reading the test names and, where a name was not enough, the test body, then running the files listed (see the live-run note for what passed). The tests written for Z7 name their invariant in the file name and the docstring (`test_sec002_*`, `test_sec004_*`, `test_sec010_*`), but nothing in the code or CI enforces the link, so the rest of this map is still a reading. A "covered" row means a named test exercises the negative case in the third column; it does not mean the invariant is proven. A gap stays a gap.
+Source of the invariants: `docs/blueprint/06-platform-security.md`, "Invariants" (SEC-001 to SEC-010). The threat-to-control mapping that used to sit beside it in the design is this page: the control is a row here only when a test exercises it. Made by the agent by reading the test names and, where a name was not enough, the test body, then running the files listed (see the live-run note for what passed). The tests written for Z7 name their invariant in the file name and the docstring (`test_sec002_*`, `test_sec004_*`, `test_sec010_*`), but nothing in the code or CI enforces the link, so the rest of this map is still a reading. A "covered" row means a named test exercises the negative case in the third column; it does not mean the invariant is proven. A gap stays a gap.
 
 | ID | Invariant | Phase 1 status | Tests that cover it | Gap |
 |---|---|---|---|---|

@@ -331,7 +331,7 @@ B_ROWS: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
       "tests/test_redaction_boundaries.py::test_no_other_module_compiles_a_secret_shape",
       "tests/test_snippets.py::test_a_secret_in_the_block_is_masked_before_it_is_stored")),
     ("B19", "Gitleaks and Trivy have no explicit specialist owner, so the routing policy is implicit",
-     "refuted: the policy is written in this tree at `docs/blueprint/04-intelligence.md` lines 23 and 39 (deterministic "
+     "refuted: the policy is written in this tree at `docs/blueprint/04-detection.md` lines 23 and 39 (deterministic "
      "only for the tools with no specialist, optional AI for the rest), and the planner assigns only observations whose "
      "tool has a specialist owner",
      ("tests/test_d5_specialists.py::test_three_profiles_load_and_each_tool_has_one_owner",

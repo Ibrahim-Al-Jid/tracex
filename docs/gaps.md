@@ -1,4 +1,4 @@
-# Known engineering gaps — Foundation 0 and Phase 1
+# Known engineering gaps
 
 Stated plainly so nothing is assumed to work.
 
@@ -77,7 +77,7 @@ counts and the caveat are in [ci-failures/2026-12-05-semgrep-exit-2.md](records/
 
 ### Recorded, not fixed: weakness numbers that differ from the Blueprint
 
-The candidate table in `blueprint/05-security-analysis.md` assigns WK-017 to hardcoded credential, WK-018 to path traversal, WK-019 to SSRF, WK-020 to unrestricted file upload, WK-021 to missing authentication, WK-022 to missing authorization and WK-023 to incorrect authorization. The code uses those numbers for supply-chain checks instead: WK-017 a dependency from a non-registry source, WK-018 a lockfile that resolves without TLS, WK-019 npm configuration, and from 7 December 2026 WK-020 Python index configuration, WK-021 an install-time hook, WK-022 an unpinned requirement and WK-023 a Python dependency from a non-registry source. The Blueprint is the design baseline and is not edited to match the code; renumbering the code would rewrite the ids that findings, rules and reports already carry. The product owner decided on 7 December 2026 to keep the code's numbers and record the difference here rather than fix it.
+The weakness ids are the catalogue's. An earlier design chapter numbered WK-017 to WK-032 differently; that table is gone, because the ids findings, rules and records already carry cannot be renumbered, and the difference is recorded once, in the divergence table of [the delivery chapter](blueprint/07-delivery.md).
 
 ### Secret-store failures in the model layer, after the D4 split
 
@@ -150,7 +150,7 @@ Appended with the traceability rows in `docs/requirements-traceability.md`. Each
   web pages do not render it, so the finding page shows a locator and a digest and points at the report you can download
   for the code.
 - REQ-011: OpenAPI import and sanitized observation intake do not exist. An asset URL registers an asset and nothing else, which is what the Blueprint requires before Phase 5.
-- REQ-012, REQ-013, REQ-015, REQ-016, REQ-017, REQ-018, REQ-020: the Phase 3 to Phase 6 features (internal policy, Ask TraceX, notifications, patch preview, draft pull requests, live review, team roles) are planned and not built. Phase 2 to Phase 6 remain planned (`docs/status.md`).
+- REQ-012, REQ-013, REQ-016, REQ-017: the Phase 3 and Phase 4 features (internal policy, Ask TraceX, patch preview, draft pull requests) are not built, so their rows have no proof yet. REQ-018, live review, is deferred by decision until a customer asks for it and signs a target grant: that is a decision, not a gap. REQ-015, notifications on review completion, and REQ-020, team roles with invitations and a role matrix, were withdrawn by the owner on 12 December 2026 and are neither gaps nor future work ([the delivery chapter](blueprint/07-delivery.md)). That chapter holds the design-versus-build table; this section is the requirements that have no proof, not a second copy of it.
 - REQ-014: the missing-finding state across runs and the priority override exist; the comparison export and the PDF do not.
 - REQ-019: the advisory refresh is scheduled and verified; scheduled reviews are not built.
 - REQ-021: coverage, providers and tools expand one check at a time, and the registered scope is the Express/npm/PyPI pipeline with Flask and Django checks recorded implemented (ADR-017).

@@ -4,7 +4,7 @@ The map. Every document in this folder, one line each, so a reader can tell what
 
 ## Start here
 
-- [Blueprint](blueprint/README.md): the design baseline, eight chapters. What the product is meant to be. Every chapter
+- [Blueprint](blueprint/README.md): the design baseline, seven chapters. What the product is meant to be. Every chapter
   opens by saying that implementation status must be verified in the product repository, and that is the point: design
   lives here, what is true of the code lives in [gaps.md](gaps.md) and [requirements-traceability.md](requirements-traceability.md).
 - [architecture.md](architecture.md): how the system is built. The backend layout and what each module owns, then the

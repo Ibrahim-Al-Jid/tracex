@@ -40,7 +40,7 @@ def _repo(tmp_path: Path, page: str) -> Path:
     """A checkout with the two Blueprint files, one real module and one real test file, and the page under test."""
     (tmp_path / "docs" / "blueprint").mkdir(parents=True)
     (tmp_path / "docs" / "blueprint" / "01-product.md").write_text(PRODUCT, encoding="utf-8")
-    (tmp_path / "docs" / "blueprint" / "08-delivery.md").write_text(DELIVERY, encoding="utf-8")
+    (tmp_path / "docs" / "blueprint" / "07-delivery.md").write_text(DELIVERY, encoding="utf-8")
     (tmp_path / "backend" / "tests").mkdir(parents=True)
     (tmp_path / "backend" / "tests" / "test_thing.py").write_text("", encoding="utf-8")
     (tmp_path / "backend" / "src").mkdir(parents=True)
