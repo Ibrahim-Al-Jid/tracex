@@ -241,9 +241,16 @@ def test_same_snapshot_gives_the_same_report(pg_admin_url, tmp_path, cap_id, kin
     assert p1["snapshot_digest"] == p2["snapshot_digest"]
 
 
-@pytest.mark.parametrize("cap_id", sorted(PHASE5_PROMOTED))
-@pytest.mark.parametrize("kind", ["fixed", "near_miss"])
-def test_phase5_promotion_quiet_trees_are_actually_reviewed(pg_admin_url, tmp_path, cap_id, kind):
+#: Every check that declares a quiet tree, not only the promoted ones. A `fixed` tree holds the code the check used to
+#: flag, corrected, and a `near_miss` tree holds code that looks like the pattern and is not it: both are the trees that
+#: prove a check is quiet for the right reason, and until this list was widened only sixteen of the catalogue's checks
+#: ran them (TX-086). A check with no such fixture is not in it, which is a fact about the record, not a filter here.
+QUIET_CASES = [(cap_id, kind) for cap_id in sorted(REGISTRY.capabilities)
+               for kind in ("fixed", "near_miss") if kind in REGISTRY.capabilities[cap_id].get("fixtures", {})]
+
+
+@pytest.mark.parametrize(("cap_id", "kind"), QUIET_CASES, ids=[f"{c}:{k}" for c, k in QUIET_CASES])
+def test_a_quiet_tree_is_actually_reviewed(pg_admin_url, tmp_path, cap_id, kind):
     cap = REGISTRY.capabilities[cap_id]
     with _database(pg_admin_url) as url:
         state, payload = run_fixture(url, tmp_path, cap["fixtures"][kind])

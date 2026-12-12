@@ -28,5 +28,12 @@
   ],
   "output_file": "semgrep.json",
   "notes": "Registry configs, uploaded configs and network are impossible: only /work/rules is read and the sandbox has no network. Targets are named file by file, so a .semgrepignore, .gitignore or the scanner's default ignore list inside the uploaded repository cannot hide a file. --disable-nosem keeps in-source nosemgrep comments from suppressing findings.",
-  "target_mode": "explicit_files"
+  "target_mode": "explicit_files",
+  "binary": {
+    "url": "https://pypi.org/project/semgrep/1.187.0/",
+    "sha256": null,
+    "installed_by": "backend/Dockerfile.worker",
+    "installed_as": "pip install --no-cache-dir semgrep==1.187.0",
+    "note": "Semgrep ships as a Python package rather than a tarball, so the pin is the version the image installs and the wheel's digest is PyPI's. A sha256 here would name a file this repository never fetches."
+  }
 }

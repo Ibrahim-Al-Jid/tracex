@@ -236,7 +236,9 @@ def _tree(root: Path, files: dict[str, str]) -> list[SnapshotFile]:
 def test_inapplicable_checks_and_excluded_files_carry_reasons(tmp_path: Path) -> None:
     files = _tree(tmp_path, {
         "package.json": json.dumps({"dependencies": {"express": "4.19.2", "cors": "2.8.5"}}),
-        "src/app.js": "const e = require('express');\nconst cors = require('cors');\n",
+        # `cors` is declared and never imported: the declaration alone is what a dependency check is applicable on, and
+        # a fixture that imported it too could not tell the two apart (TX-041).
+        "src/app.js": "const e = require('express');\n",
         "node_modules/express-session/index.js": "module.exports = 1;\n",
         "public/app.min.js": "var a=1;",
         "tools/build.py": "print(1)\n",

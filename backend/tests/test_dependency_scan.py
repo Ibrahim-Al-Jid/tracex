@@ -464,3 +464,23 @@ def test_a_file_the_scanner_does_not_accept_is_still_refused(tmp_path):
         runner.run_registered_tool(load_registry(), "osv-scanner", src, TOOL_ROOT, load_limits(),
                                    targets=["notes.txt"])
     assert exc.value.status == "invalid_dependency_target"
+
+
+def test_a_tool_whose_own_count_does_not_add_up_is_a_failed_tool_run_not_an_internal_error():
+    """TX-087: `AccountingBroken` escaped the normaliser as an unhandled error, so a report that disagreed with itself
+    read as something going wrong on our side and coverage recorded no failed tool."""
+    from tracex.deterministic.dispatch import runner
+    from tracex.deterministic.dispatch.failure import ToolFailure
+    from tracex.deterministic.dispatch.normalizers import AccountingBroken
+    from tracex.modules.reviews import status
+
+    def broken(_data, _tool):  # noqa: ANN001, ANN202
+        raise AccountingBroken("5 result(s) reported, 4 observation(s) built and 0 excluded")
+
+    with pytest.raises(ToolFailure) as caught:
+        runner.adapt_output(broken, {}, {"id": "osv-scanner"}, "osv-scanner")
+    assert caught.value.status == "output_accounting_broken"
+    # Named against the tool, so a failed coverage record can say which one produced the report.
+    assert caught.value.tool == "osv-scanner"
+    # And it reads as a failed tool to a customer, never as an internal error.
+    assert status.reason_code("output_accounting_broken") == "tool_failed"
