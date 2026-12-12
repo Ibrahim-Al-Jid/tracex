@@ -1253,7 +1253,7 @@ export interface components {
             /** State */
             state: string;
         };
-        /** @description Every 4xx and 5xx answer the API gives, from any route, is this body: one shape a client branches on once instead of one per failure. */
+        /** @description Every 4xx and 5xx answer the API gives is this body, from any route and from the edge of it: a path that does not exist and a method a route does not serve answer it too, so a client branches on one shape instead of one per failure. */
         Error: {
             /** @description Stable code the client branches on, e.g. `not_found` or `conflict`. */
             code: string;
@@ -2945,16 +2945,16 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description Send the browser back to the intake screen, with the outcome of the installation. */
             302: {
                 headers: {
+                    /** @description Where the browser goes next. */
+                    Location?: string;
                     /** @description The id of this request, the same one a failure body carries and the log line records. */
                     "X-Request-Id"?: string;
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description No valid session: sign in and retry. */
             401: {
@@ -3013,16 +3013,16 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description Send the browser to GitHub, or back to the intake screen when the App is not configured. */
             302: {
                 headers: {
+                    /** @description Where the browser goes next. */
+                    Location?: string;
                     /** @description The id of this request, the same one a failure body carries and the log line records. */
                     "X-Request-Id"?: string;
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description No valid session: sign in and retry. */
             401: {

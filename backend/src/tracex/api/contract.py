@@ -40,8 +40,9 @@ ERROR_REF: Final[dict[str, str]] = {"$ref": f"#/components/schemas/{ERROR_SCHEMA
 
 ERROR_BODY: Final[dict[str, Any]] = {
     "type": "object",
-    "description": "Every 4xx and 5xx answer the API gives, from any route, is this body: one shape a client branches on "
-                   "once instead of one per failure.",
+    "description": "Every 4xx and 5xx answer the API gives is this body, from any route and from the edge of it: a path "
+                   "that does not exist and a method a route does not serve answer it too, so a client branches on one "
+                   "shape instead of one per failure.",
     "required": ["code", "message", "request_id", "retryable"],
     "properties": {
         "code": {"type": "string", "description": "Stable code the client branches on, e.g. `not_found` or `conflict`."},

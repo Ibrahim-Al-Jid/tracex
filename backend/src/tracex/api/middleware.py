@@ -12,13 +12,14 @@ import re
 import time
 import uuid
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import Any, Final
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import Engine
 from sqlalchemy.exc import TimeoutError as PoolTimeout
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from tracex.api.errors import status_for
@@ -48,6 +49,14 @@ SECURITY_HEADERS: tuple[tuple[str, str], ...] = (
     ("Cache-Control", "no-store"),
     ("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'"),
 )
+
+
+#: The two answers Starlette produces without a route, mapped to the same codes and sentences a client branches on.
+HTTP_ERROR_CODES: Final[dict[int, str]] = {404: "not_found", 405: "method_not_allowed"}
+HTTP_ERROR_MESSAGES: Final[dict[int, str]] = {
+    404: "There is no such route.",
+    405: "That method is not served on this route.",
+}
 
 
 class BodyTooLarge(Exception):
@@ -159,6 +168,13 @@ def install(app: FastAPI, *, engine: Engine, limits: Limits) -> None:
     @app.exception_handler(DomainError)
     async def _domain_error(_: Request, exc: DomainError) -> JSONResponse:
         return _err(status_for(exc), exc.code, exc.message, exc.retryable)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def _http_error(_: Request, exc: StarletteHTTPException) -> JSONResponse:
+        # Starlette answers an unknown path or a method a route does not serve with `{"detail": ...}`, which is a second
+        # error shape in an API that promises one. Nothing else raises this: the domain's failures are DomainError.
+        code = HTTP_ERROR_CODES.get(exc.status_code, "http_error")
+        return _err(exc.status_code, code, HTTP_ERROR_MESSAGES.get(exc.status_code, "The request could not be served."))
 
     @app.exception_handler(RequestValidationError)
     async def _validation(_: Request, exc: RequestValidationError) -> JSONResponse:
