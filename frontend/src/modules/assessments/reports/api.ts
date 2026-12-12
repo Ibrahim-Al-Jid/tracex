@@ -1,128 +1,46 @@
 import { saveDocument } from "../../../shared/api/download";
 import { SafeDisplayError } from "../../../shared/utilities/errors";
 import type { ApiClient } from "../../../shared/api/client";
+import type { components } from "../../../generated/schema";
 
-export interface EvidenceEntry { id: string; locator: Record<string, unknown>; content_digest: string; source_kind: string }
-/**
- * The code block the report stored for a finding. This stands in for a contract the OpenAPI document does not yet
- * declare: the report body carries these fields, the document declares no report schema at all, so the shape is written
- * here by hand and moves into the generated types when the schema is declared.
- */
-export interface ReportSnippet {
-  path: string;
-  start_line: number;
-  end_line: number;
-  digest: string;
-  masked_lines: number;
-  /** The proof the block carries: `digest_verified` when its bytes hashed to what the scan recorded. */
-  verification: string;
-  lines: { number: number; text: string; offending: boolean }[];
-}
-export interface ReportFinding {
-  finding_id: string;
-  fingerprint: string;
-  weakness_id: string;
-  validation_state: string;
-  locator: Record<string, unknown>;
-  evidence_digest: string;
-  merged_observations: number;
-  severity: string;
-  confidence: string;
-  priority: string;
-  occurrence_id: string;
-  needs_review: boolean;
-  lifecycle: string;
-  evidence: EvidenceEntry[];
-  suggested_resolution: string | null;
-  /** The block the report kept for this finding, or null, with `snippet_status` saying why there is none. */
-  snippet?: ReportSnippet | null;
-  snippet_status?: string;
-}
-export interface CoverageRecord { check_id: string; state: string; reason: string | null; eligible_count: number; reviewed_count: number }
+/** The schemas the contract declares for the report body, named once so the screens do not repeat the path. */
+type Schemas = components["schemas"];
+
+export type EvidenceEntry = Schemas["ReportEvidenceOut"];
+export type ReportSnippet = Schemas["ReportSnippetOut"];
+export type ReportSnippetLine = Schemas["ReportSnippetLineOut"];
+export type ReportFinding = Schemas["ReportFindingOut"];
+export type CoverageRecord = Schemas["ReportCoverageRecordOut"];
+export type ReportCoverage = Schemas["ReportCoverageOut"];
 /** The names the review was scanned under, recorded at publish so a later rename cannot rewrite a report. */
-export interface ReportProject { id: string; name: string }
-export interface ReportAsset { id: string; identifier: string }
+export type ReportProject = Schemas["ReportProjectOut"];
+export type ReportAsset = Schemas["ReportAssetOut"];
 /** The run manifest the report was produced with: schema, classifier, versions, budgets and the limits digest. */
-export interface ReportManifest {
-  id: string;
-  schema_version: string;
-  classifier_version: string;
-  versions: Record<string, string>;
-  budgets: Record<string, number>;
-  config_digest: string;
-}
+export type ReportManifest = Schemas["ReportManifestOut"];
 /**
  * A static answer that stood in for model judgment (D4): the unit whose model was unreachable, the public reason code,
  * the fixed message a reader is shown, and what the failed request cost. `degraded` is true on every one the engine
  * records, and the review is not a full model review when the list is not empty.
  */
-export interface ReportFallback {
-  unit: string;
-  reason: string;
-  message: string;
-  degraded: boolean;
-  model_calls: number;
-  charged_tokens: number;
-}
+export type ReportFallback = Schemas["ReportFallbackOut"];
 /** A finding of an earlier review that this review did not observe. */
-export interface ReportNotObservedFinding {
-  finding_id: string;
-  fingerprint: string;
-  weakness_id: string;
-  path: string;
-}
+export type ReportNotObservedFinding = Schemas["ReportNotObservedFindingOut"];
 /** A finding of an earlier review that could not be compared with this one, and the reason it could not. */
-export interface ReportNotComparableFinding extends ReportNotObservedFinding {
-  reason: string;
-}
+export type ReportNotComparableFinding = Schemas["ReportNotComparableFindingOut"];
 /**
  * This review against the one before it. `not_observed` and `not_comparable` are the findings that were in the earlier
  * review and are not accounted for here, which is what a reader needs to see rather than a single number.
  */
-export interface ReportComparison {
-  previous_run_id: string | null;
-  new: number;
-  persisting: number;
-  reopened: number;
-  not_observed: ReportNotObservedFinding[];
-  not_comparable: ReportNotComparableFinding[];
-}
-export interface TracexReport {
-  schema_version: string;
-  run_id: string;
-  scan_id: string;
-  status: string;
-  generated_at: string;
-  snapshot_digest: string;
-  /**
-   * The artifact version this review read, written at publish from the version the attempt actually opened. Reports
-   * published before the field existed do not carry it, so it is optional and the screens say so rather than guess one
-   * from the digest: two uploads can normalize to the same digest.
-   */
-  artifact_version_id?: string | null;
-  scopes: { scope_id: string; asset_id: string; perspective: string }[];
-  findings: ReportFinding[];
-  coverage: { counts: Record<string, number>; records: CoverageRecord[] };
-  not_applicable: { check_id: string; reason: string | null }[];
-  /** A path the snapshot left out, with the stable reason code (e.g. `nested_archive_not_opened`). */
-  exclusions: { path: string; reason: string }[];
-  comparison: ReportComparison;
-  limitations: string[];
-  partial: boolean;
-  code_index: Record<string, unknown>;
-  /** The names this review was scanned under. Absent from reports published before the field existed. */
-  project?: ReportProject;
-  asset?: ReportAsset;
-  /** The run manifest, or null when the run recorded none. */
-  manifest?: ReportManifest | null;
-  /**
-   * The static answers that stood in for model judgment. An empty or absent list is a review that ran as configured;
-   * anything in it is a review the reader has to read as degraded, which is why the screen says so above the findings.
-   */
-  fallbacks?: ReportFallback[];
-  /** Present when a model connection was pinned to the scan. */
-  model?: { provider: string; models: string[]; calls: number; charged_tokens: number; stopped: boolean };
-}
+export type ReportComparison = Schemas["ReportComparisonOut"];
+/**
+ * The body `GET /v1/projects/{project_id}/scans/{scan_id}/report` serves: the stored report, unchanged.
+ *
+ * Generated from the contract the route declares (`contracts/openapi/tracex.openapi.json`), not written by hand: the
+ * backend test `test_report_contract.py` holds that schema to the keys `projection.build_payload` writes, and
+ * `report-shape.test.ts` holds this type to a body the projection itself produced.
+ */
+export type TracexReport = Schemas["TracexReport"];
+
 export const getReport = (c: ApiClient, projectId: string, scanId: string, signal?: AbortSignal) =>
   c.get<TracexReport>(`/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/report`, signal);
 

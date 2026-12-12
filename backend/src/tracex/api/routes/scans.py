@@ -217,7 +217,11 @@ def register(app: FastAPI, d: Deps, gateway: ModelGateway) -> None:
         done.record(status_code=202, body=view.model_dump())
         return view
 
-    @app.get("/v1/projects/{project_id}/scans/{scan_id}/report")
+    @app.get("/v1/projects/{project_id}/scans/{scan_id}/report", responses={
+        200: {"description": "The stored report, exactly as it was published (ADR-050).",
+              "content": {"application/json": {
+                  "schema": {"$ref": "#/components/schemas/TracexReport"}}}},
+    })
     def get_report(project_id: str, scan_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> Any:
         proj = project_for(conn, p, project_id)
         scan = service.find_scan(conn, proj.id, scan_id)

@@ -1,9 +1,10 @@
 """The report body is an open, versioned document for R1 (ADR-050), and its shape is recorded here.
 
-ADR-050 defers a typed OpenAPI component for the report body. Deferring the component does not defer the shape: the
-export document and the served report body are what a consumer reads, so a fixture records the shape they have today
-and this test fails when a field is added, removed or retyped without the decision that goes with it. The contract is
-checked as open at the same time, so pinning the shape here cannot quietly force a component into the document.
+ADR-050 deferred a typed OpenAPI component for the report body; its later decision of 2026-12-13 declares one, because
+the plan chose to revise the contract rather than leave the report untyped for the work that builds on it (TX-029). The
+deferral of the *shape* is untouched: the export document and the served body are still open documents, a fixture
+records the shape they have today, and this test fails when a field is added, removed or retyped without the decision
+that goes with it.
 """
 
 from __future__ import annotations
@@ -75,11 +76,18 @@ def test_the_export_document_has_the_recorded_shape(env) -> None:  # noqa: F811
     assert shape == recorded
 
 
-def test_the_contract_leaves_the_report_body_open() -> None:
-    """ADR-050: the body is a versioned document, so the operation answers an open object and no component names it."""
+def test_the_export_stays_open_and_the_report_names_its_component() -> None:
+    """ADR-050's later decision (2026-12-13): the report operation names the component, the export stays an open file.
+
+    The export is a download of whatever was stored, including a body published under an earlier schema, so it declares
+    an open object rather than promising a shape. The report route names `TracexReport`, which describes the body the
+    projection writes today; `tests/test_report_contract.py` holds that schema to the projection's own keys.
+    """
     spec = json.loads(CONTRACT.read_text(encoding="utf-8"))
-    for path in ("/v1/projects/{project_id}/scans/{scan_id}/export", "/v1/projects/{project_id}/scans/{scan_id}/report"):
-        body = spec["paths"][path]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
-        # An open object: no type and no component. A title alone is the operation naming its own answer.
-        assert "$ref" not in body and "type" not in body, f"{path} answers a typed body, which ADR-050 defers"
-    assert not [name for name in spec.get("components", {}).get("schemas", {}) if "report" in name.lower()]
+    exported = spec["paths"]["/v1/projects/{project_id}/scans/{scan_id}/export"]["get"]["responses"]["200"]
+    body = exported["content"]["application/json"]["schema"]
+    # An open object: no component, and no shape beyond "an object whose keys are not promised".
+    assert "$ref" not in body, "the export answers a component, which ADR-050 defers"
+    assert body.get("type", "object") == "object" and body.get("additionalProperties") is True, body
+    served = spec["paths"]["/v1/projects/{project_id}/scans/{scan_id}/report"]["get"]["responses"]["200"]
+    assert served["content"]["application/json"]["schema"]["$ref"] == "#/components/schemas/TracexReport"

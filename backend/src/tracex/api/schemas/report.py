@@ -1,0 +1,215 @@
+"""The stored report body as the contract declares it.
+
+``modules/reviews/projection.py`` builds the body and owns its keys; this module only names them, so the generated
+client types describe what a report actually holds instead of falling back to ``Record<string, unknown>``. Nothing here
+validates or reshapes a served report: the route answers the bytes that were stored, and an older report that lacks a
+field the projection writes today stays readable because the field is optional here too.
+
+A change on either side is a change to a published document (ADR-050), so the keys are held together by a test:
+``tests/test_report_contract.py`` builds a body with the projection and fails if the two disagree.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from pydantic import BaseModel, Field
+
+
+class ReportProjectOut(BaseModel):
+    """The names the review was scanned under, recorded at publish so a later rename cannot rewrite a report."""
+
+    id: str
+    name: str | None = Field(default=None, description="Null when the project had no name when the run was published.")
+
+
+class ReportAssetOut(BaseModel):
+    id: str
+    identifier: str | None = Field(default=None, description="Null when the asset had no identifier when published.")
+
+
+class ReportScopeOut(BaseModel):
+    scope_id: str
+    asset_id: str
+    perspective: str
+
+
+class ReportEvidenceOut(BaseModel):
+    """One evidence row a finding carries: where it is and the digest of the bytes it was read from."""
+
+    id: str
+    # The locator's keys follow the analyzer that produced it, so it stays open here for the same reason EvidenceOut
+    # keeps it open: a fixed model would drop a kind's coordinates or invent fields the tool never set.
+    locator: dict[str, Any]
+    content_digest: str
+    source_kind: str
+
+
+class ReportSnippetLineOut(BaseModel):
+    number: int
+    text: str
+    offending: bool
+
+
+class ReportSnippetOut(BaseModel):
+    """The code block the report kept for a finding, with the proof that it is the block that was reviewed."""
+
+    path: str
+    start_line: int
+    end_line: int
+    digest: str
+    masked_lines: int
+    verification: str = Field(description="`digest_verified` when the stored bytes hashed to what the scan recorded.")
+    lines: list[ReportSnippetLineOut]
+
+
+class ReportFindingOut(BaseModel):
+    finding_id: str
+    fingerprint: str
+    weakness_id: str
+    validation_state: str
+    locator: dict[str, Any]
+    evidence_digest: str
+    merged_observations: int
+    severity: str
+    confidence: str
+    priority: str
+    occurrence_id: str
+    needs_review: bool
+    lifecycle: str
+    evidence: list[ReportEvidenceOut]
+    suggested_resolution: str | None = None
+    snippet: ReportSnippetOut | None = Field(
+        default=None, description="The block the report kept for this finding; absent when it kept none.")
+    snippet_status: str | None = Field(
+        default=None, description="Why there is no block, e.g. `digest_mismatch` or `not_stored`.")
+
+
+class ReportCoverageRecordOut(BaseModel):
+    check_id: str
+    state: str
+    reason: str | None = None
+    eligible_count: int
+    reviewed_count: int
+
+
+class ReportCoverageOut(BaseModel):
+    counts: dict[str, int]
+    records: list[ReportCoverageRecordOut]
+
+
+class ReportInapplicableOut(BaseModel):
+    check_id: str
+    reason: str | None = None
+
+
+class ReportExclusionOut(BaseModel):
+    """A path the snapshot left out, with the stable reason code (e.g. `nested_archive_not_opened`)."""
+
+    path: str
+    reason: str
+
+
+class ReportManifestOut(BaseModel):
+    """The run manifest the report was produced with: schema, classifier, versions, budgets and the limits digest."""
+
+    id: str
+    schema_version: str
+    classifier_version: str
+    versions: dict[str, str]
+    budgets: dict[str, float]
+    config_digest: str
+
+
+class ReportFallbackOut(BaseModel):
+    """A static answer that stood in for model judgment: the unit, the public reason code and what it cost.
+
+    ``degraded`` is true on every one the engine records, so a non-empty list means the review is not a full model
+    review. ``message`` is the fixed sentence a reader is shown, never a provider's own words.
+    """
+
+    unit: str
+    reason: str
+    message: str
+    degraded: bool
+    model_calls: int
+    charged_tokens: int
+
+
+class ReportNotObservedFindingOut(BaseModel):
+    """A finding of an earlier review that this review did not observe."""
+
+    finding_id: str
+    fingerprint: str
+    weakness_id: str
+    path: str
+
+
+class ReportNotComparableFindingOut(ReportNotObservedFindingOut):
+    """A finding of an earlier review that could not be compared with this one, and the reason it could not."""
+
+    reason: str
+
+
+class ReportComparisonOut(BaseModel):
+    """This review against the one before it, as the two kinds of unaccounted finding rather than a single number."""
+
+    previous_run_id: str | None = None
+    new: int
+    persisting: int
+    reopened: int
+    not_observed: list[ReportNotObservedFindingOut]
+    not_comparable: list[ReportNotComparableFindingOut]
+
+
+class ReportModelOut(BaseModel):
+    """The model accounting of the review, present when a model connection was pinned to the scan."""
+
+    provider: str
+    models: list[str]
+    calls: int
+    charged_tokens: int
+    stopped: bool
+
+
+class TracexReport(BaseModel):
+    """The body ``GET /v1/projects/{project_id}/scans/{scan_id}/report`` serves: the stored report, unchanged.
+
+    The keys are the projection's, in the projection's names: ``build_payload`` records them when the report is
+    published, so a rename of a project or an asset does not rewrite a document already reviewed. Fields the projection
+    added after the first reports were published are optional, because an older stored body does not carry them and the
+    route answers what was stored rather than filling anything in.
+
+    This describes the body the projection writes today (``report-3``). A report published under an earlier schema is
+    served exactly as it was stored, so it may carry fewer fields than this schema names, and nothing here validates a
+    served report on the way out (ADR-050).
+    """
+
+    schema_version: str = Field(description="The report schema, e.g. `report-3` (ADR-050).")
+    run_id: str
+    scan_id: str
+    status: str
+    generated_at: str
+    snapshot_digest: str
+    artifact_version_id: str | None = Field(
+        default=None,
+        description="The artifact version this review read. Reports published before the field existed do not carry "
+                    "it, and the digest cannot stand in for it: two uploads can normalize to the same digest.")
+    scopes: list[ReportScopeOut]
+    findings: list[ReportFindingOut]
+    coverage: ReportCoverageOut
+    not_applicable: list[ReportInapplicableOut]
+    exclusions: list[ReportExclusionOut]
+    comparison: ReportComparisonOut
+    limitations: list[str]
+    partial: bool
+    code_index: dict[str, Any]
+    project: ReportProjectOut | None = Field(
+        default=None, description="Absent from reports published before the field existed.")
+    asset: ReportAssetOut | None = Field(
+        default=None, description="Absent from reports published before the field existed.")
+    manifest: ReportManifestOut | None = Field(default=None, description="Null when the run recorded none.")
+    fallbacks: list[ReportFallbackOut] | None = Field(
+        default=None, description="Absent from reports published before the field existed; an empty list is a review "
+                                  "that ran as configured.")
+    model: ReportModelOut | None = Field(default=None, description="Present when a model connection was pinned.")

@@ -21,7 +21,13 @@ from tracex.security.authorization import Principal
 def register(app: FastAPI, d: Deps) -> None:
     principal_dep, conn_dep, project_for, audit_denied = d.principal_dep, d.conn_dep, d.project_for, d.audit_denied
 
-    @app.get("/v1/projects/{project_id}/scans/{scan_id}/export", response_class=JSONResponse)
+    @app.get("/v1/projects/{project_id}/scans/{scan_id}/export", response_class=JSONResponse, responses={
+        200: {"description": "The stored report as a JSON file, named by the header.",
+              "content": {"application/json": {"schema": {"type": "object", "additionalProperties": True}}},
+              "headers": {"Content-Disposition": {
+                  "description": "`attachment; filename=<the report's name>`: the name the report chose for itself.",
+                  "schema": {"type": "string"}}}},
+    })
     def export_json(project_id: str, scan_id: str, p: Principal = Depends(principal_dep),
                     conn: Connection = Depends(conn_dep, scope="function")) -> Response:
         proj = project_for(conn, p, project_id)
@@ -33,7 +39,13 @@ def register(app: FastAPI, d: Deps) -> None:
                         media_type="application/json",
                         headers={"Content-Disposition": f'attachment; filename="{document.filename}"'})
 
-    @app.get("/v1/projects/{project_id}/scans/{scan_id}/report.pdf")
+    @app.get("/v1/projects/{project_id}/scans/{scan_id}/report.pdf", response_class=Response, responses={
+        200: {"description": "The stored report laid out as a PDF, named by the header.",
+              "content": {"application/pdf": {"schema": {"type": "string", "format": "binary"}}},
+              "headers": {"Content-Disposition": {
+                  "description": "`attachment; filename=<the report's name>.pdf`: the name the report chose for itself.",
+                  "schema": {"type": "string"}}}},
+    })
     def export_pdf(project_id: str, scan_id: str, p: Principal = Depends(principal_dep),
                    conn: Connection = Depends(conn_dep, scope="function")) -> Response:
         proj = project_for(conn, p, project_id)
