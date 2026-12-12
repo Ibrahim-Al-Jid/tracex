@@ -7,7 +7,7 @@ import { LoadingBlock } from "../../../shared/ui/feedback/loading-block";
 import { Button } from "../../../shared/ui/forms/button";
 import { Input } from "../../../shared/ui/forms/input";
 import { formatDate } from "../../../shared/utilities/date";
-import { describeError } from "../../../shared/utilities/errors";
+import { describeDisplayError } from "../../../shared/utilities/errors";
 import { useProjects } from "../hooks";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
@@ -50,7 +50,7 @@ export function ProjectsPage() {
         </Select>
       </div>
       {projects.isPending && <LoadingBlock label="Loading projects…" className="mt-5" />}
-      {projects.isError && <ErrorNotice className="mt-5" message={describeError(projects.error)} />}
+      {projects.isError && <ErrorNotice className="mt-5" message={describeDisplayError(projects.error)} />}
       {projects.isSuccess && visible.length === 0 && (
         <div className="tx-panel mt-5"><EmptyState icon={<Folder size={20} />} title={all.length ? "No matching projects" : "No projects yet"}
           line={all.length ? "Try a different project name." : "Create a project to review a ZIP archive or GitHub repository."} /></div>

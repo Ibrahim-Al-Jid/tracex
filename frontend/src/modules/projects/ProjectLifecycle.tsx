@@ -6,7 +6,7 @@ import { ApiError } from "../../shared/api/errors";
 import { Button } from "../../shared/ui/forms/button";
 import { Dialog } from "../../shared/ui/overlays/dialog";
 import { useToast } from "../../shared/ui/feedback/toast";
-import { describeError } from "../../shared/utilities/errors";
+import { describeDisplayError } from "../../shared/utilities/errors";
 import { useDeleteProject, useRestoreProject } from "./hooks";
 import { ErrorNotice } from "../../shared/ui/feedback/error-notice";
 
@@ -56,8 +56,8 @@ export function ProjectLifecycle({
           {name} and everything under it are out of reach while it is deleted: every page under it answers 404.
           Restoring it while the window is open brings it back unchanged.
         </p>
-        {(refusal ?? (restore.isError ? describeError(restore.error) : null)) !== null && (
-          <ErrorNotice className="mt-2 text-sm" message={refusal ?? (restore.isError ? describeError(restore.error) : "")} />
+        {(refusal ?? (restore.isError ? describeDisplayError(restore.error) : null)) !== null && (
+          <ErrorNotice className="mt-2 text-sm" message={refusal ?? (restore.isError ? describeDisplayError(restore.error) : "")} />
         )}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {gone ? (
@@ -75,7 +75,7 @@ export function ProjectLifecycle({
                     message: `${name} is restored.`,
                     action: {
                       label: "Undo",
-                      run: () => remove.mutate(undefined, { onError: (e) => toast.show({ message: describeError(e) }) }),
+                      run: () => remove.mutate(undefined, { onError: (e) => toast.show({ message: describeDisplayError(e) }) }),
                     },
                   });
                 },
@@ -99,7 +99,7 @@ export function ProjectLifecycle({
           Its artifacts, reviews and findings stop being readable, and the project can be restored until the window
           closes.
         </p>
-        {remove.isError && <ErrorNotice className="mt-2 text-sm" message={describeError(remove.error)} />}
+        {remove.isError && <ErrorNotice className="mt-2 text-sm" message={describeDisplayError(remove.error)} />}
         <div className="mt-4 flex items-center justify-end gap-2">
           <Button type="button" variant="ghost" size="sm" onClick={() => { if (!remove.isPending) { setConfirming(false); onCancel?.(); } }}>Keep project</Button>
           <Button
@@ -117,7 +117,7 @@ export function ProjectLifecycle({
                   message: `${name} is deleted. It can be restored until its window closes.`,
                   action: {
                     label: "Undo",
-                    run: () => restore.mutate(undefined, { onError: (e) => toast.show({ message: describeError(e) }) }),
+                    run: () => restore.mutate(undefined, { onError: (e) => toast.show({ message: describeDisplayError(e) }) }),
                   },
                 });
               },
@@ -137,7 +137,7 @@ export function ProjectLifecycle({
         A deleted project can be restored from the screen that deleted it, while its restore window is open. After that
         it is purged and cannot be brought back.
       </p>
-      {remove.isError && <ErrorNotice className="mt-2 text-sm" message={describeError(remove.error)} />}
+      {remove.isError && <ErrorNotice className="mt-2 text-sm" message={describeDisplayError(remove.error)} />}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button variant="danger" size="sm" onClick={() => setConfirming(true)}>Delete project</Button>
         <p ref={outcome} tabIndex={-1} role="status" className="text-xs text-fg-muted">

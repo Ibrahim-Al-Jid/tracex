@@ -5,7 +5,7 @@ import { Button } from "../../shared/ui/forms/button";
 import { Dialog } from "../../shared/ui/overlays/dialog";
 import { Input } from "../../shared/ui/forms/input";
 import { Label } from "../../shared/ui/forms/label";
-import { describeError } from "../../shared/utilities/errors";
+import { describeDisplayError } from "../../shared/utilities/errors";
 import { useRenameProject } from "./hooks";
 import { ErrorNotice } from "../../shared/ui/feedback/error-notice";
 
@@ -77,7 +77,7 @@ export function RenameProjectDialog({
           />
           {touched && empty && <ErrorNotice id="rename-project-error" className="mt-1 text-xs" message="Enter a project name." />}
           {touched && tooLong && <ErrorNotice id="rename-project-error" className="mt-1 text-xs" message="Use at most 120 characters." />}
-          {rename.isError && <ErrorNotice className="mt-1 text-xs" message={describeError(rename.error)} />}
+          {rename.isError && <ErrorNotice className="mt-1 text-xs" message={describeDisplayError(rename.error)} />}
         </div>
         <div className="mt-4 flex items-center justify-end gap-2">
           <Button type="button" variant="ghost" size="sm" onClick={() => onOpenChange(false)}>Cancel</Button>

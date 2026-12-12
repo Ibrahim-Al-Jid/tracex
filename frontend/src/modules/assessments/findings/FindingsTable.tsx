@@ -1,13 +1,25 @@
 import { Badge } from "../../../shared/ui/data-display/badge";
 import { locatorText } from "../evidence/locator";
+import type { Disposition } from "./api";
 import type { ReportFinding } from "../reports/api";
-import { PriorityBadge, SeverityBadge } from "./FindingBadges";
+import { DispositionBadge, PriorityBadge, SeverityBadge } from "./FindingBadges";
+
+/**
+ * What the decisions read is doing, said out loud. A cell that printed "Open" while the read was still in flight, had
+ * failed, or did not cover the row would be a claim the API never made: an accepted risk would show as open.
+ */
+export type DecisionColumn =
+  | { state: "loading" }
+  | { state: "unavailable" }
+  | { state: "ready"; map: ReadonlyMap<string, Disposition | null> };
 import { FindingTitle } from "./FindingTitle";
 
-export function FindingsTable({ rows, selectedId, pick }: {
+export function FindingsTable({ rows, selectedId, pick, decisions }: {
   rows: readonly ReportFinding[];
   selectedId: string;
   pick: (findingId: string) => void;
+  /** The decision in force on each finding, read from the findings route: the report is the assessment as stored. */
+  decisions?: DecisionColumn;
 }) {
   return (
     <div className="overflow-x-auto rounded-lg border border-border bg-surface">
@@ -19,6 +31,7 @@ export function FindingsTable({ rows, selectedId, pick }: {
             <th scope="col">File and line</th>
             <th scope="col">State</th>
             <th scope="col">Priority</th>
+            <th scope="col">Decision</th>
           </tr>
         </thead>
         <tbody>
@@ -48,6 +61,9 @@ export function FindingsTable({ rows, selectedId, pick }: {
                 </td>
                 <td className="px-3 py-2 text-xs tracking-wide text-fg-subtle uppercase">{f.lifecycle}</td>
                 <td className="px-3 py-2"><PriorityBadge value={f.priority} /></td>
+                <td className="px-3 py-2" data-testid={`decision-${f.finding_id}`}>
+                  <DecisionCell column={decisions} findingId={f.finding_id} />
+                </td>
               </tr>
             );
           })}
@@ -55,4 +71,21 @@ export function FindingsTable({ rows, selectedId, pick }: {
       </table>
     </div>
   );
+}
+
+/** One cell of the decision column: a badge only when the API answered, and never a guess in the meantime. */
+function DecisionCell({ column, findingId }: { column: DecisionColumn | undefined; findingId: string }) {
+  if (column === undefined || column.state === "loading") {
+    return <span className="text-xs text-fg-subtle">Checking…</span>;
+  }
+  if (column.state === "unavailable") {
+    return <span className="text-xs text-fg-subtle">Not available</span>;
+  }
+  // A key that is present with null is a finding the answer covered and nobody has decided about: open. A key that is
+  // absent is a finding the answer did not cover, and saying "open" for it would be a claim the API never made.
+  if (!column.map.has(findingId)) {
+    return <span className="text-xs text-fg-subtle">Not returned</span>;
+  }
+  const decision = column.map.get(findingId);
+  return <DispositionBadge value={decision?.state ?? "open"} />;
 }

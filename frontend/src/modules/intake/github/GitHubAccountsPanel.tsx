@@ -1,6 +1,6 @@
 import { ShieldCheck } from "lucide-react";
 import { formatDate } from "../../../shared/utilities/date";
-import { describeError } from "../../../shared/utilities/errors";
+import { describeDisplayError } from "../../../shared/utilities/errors";
 import { Badge } from "../../../shared/ui/data-display/badge";
 import { LoadingBlock } from "../../../shared/ui/feedback/loading-block";
 import { Button } from "../../../shared/ui/forms/button";
@@ -27,7 +27,7 @@ export function GitHubAccountsPanel({ projectId, state }: { projectId: string; s
         )}
       </div>
       {available.isPending && <LoadingBlock label="Loading the GitHub accounts…" rows={3} className="px-4 py-3" />}
-      {available.isError && !returnError && <ErrorNotice className="px-4 py-3 text-sm" message={describeError(available.error)} />}
+      {available.isError && !returnError && <ErrorNotice className="px-4 py-3 text-sm" message={describeDisplayError(available.error)} />}
       {available.isSuccess && accounts.length === 0 && active.length === 0 && (
         <p className="px-4 py-4 text-sm text-fg-muted">No GitHub account has given TraceX access yet.</p>
       )}

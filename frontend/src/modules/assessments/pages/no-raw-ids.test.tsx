@@ -68,6 +68,10 @@ function setup(path: string) {
   const f = async (url: string, init: RequestInit) => {
     const key = `${init.method} ${url}`;
     const h = handlers[key];
+    // A review's decisions and tool runs are read beside its report. Empty is the honest default: nobody has decided
+    // about these findings and no tool ran, so a fixture that says nothing about them stays as it was.
+    if (h === undefined && /^GET .*\/findings$/.test(key)) return json(200, { items: [], next_cursor: null, scan_state: "completed" });
+    if (h === undefined && /^GET .*\/tools$/.test(key)) return json(200, { items: [] });
     if (h === undefined) throw new Error(`unexpected request ${key}`);
     return h.clone();
   };

@@ -3,7 +3,7 @@
 import { Badge, type BadgeTone } from "../../shared/ui/data-display/badge";
 import { ErrorNotice } from "../../shared/ui/feedback/error-notice";
 import { formatDate } from "../../shared/utilities/date";
-import { describeError } from "../../shared/utilities/errors";
+import { describeDisplayError } from "../../shared/utilities/errors";
 import { useConnectionHistory } from "./hooks";
 
 const tone: Record<string, BadgeTone> = { ready: "ok", invalid: "danger", unavailable: "warn" };
@@ -11,7 +11,7 @@ const tone: Record<string, BadgeTone> = { ready: "ok", invalid: "danger", unavai
 export function ConnectionHistory({ connectionId }: { connectionId: string }) {
   const q = useConnectionHistory(connectionId);
   if (q.isPending) return <p className="mt-2 text-xs text-fg-muted">Loading the verification history…</p>;
-  if (q.isError) return <ErrorNotice className="mt-2 text-xs" message={describeError(q.error)} />;
+  if (q.isError) return <ErrorNotice className="mt-2 text-xs" message={describeDisplayError(q.error)} />;
   if (q.data.items.length === 0) return <p className="mt-2 text-xs text-fg-muted">No verifications recorded yet.</p>;
   return (
     <ul className="mt-2 space-y-1 text-xs">

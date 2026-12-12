@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
-import { describeError } from "../../../shared/utilities/errors";
+import { describeDisplayError } from "../../../shared/utilities/errors";
 import { useSession } from "../../authentication";
 import {
   isAccessRevoked,
@@ -52,11 +52,11 @@ export function useGitHubIntake(projectId: string) {
   const listError = repositoryList.error;
   useEffect(() => {
     if (isAccessRevoked(listError)) {
-      setRevokedNotice(describeError(listError));
+      setRevokedNotice(describeDisplayError(listError));
       void qc.invalidateQueries({ queryKey: githubKeys.installations(account_id) });
     }
   }, [listError, qc, account_id]);
-  const repositoryProblem = repositoryList.isError ? describeError(repositoryList.error) : revokedNotice;
+  const repositoryProblem = repositoryList.isError ? describeDisplayError(repositoryList.error) : revokedNotice;
 
   async function submitImport(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

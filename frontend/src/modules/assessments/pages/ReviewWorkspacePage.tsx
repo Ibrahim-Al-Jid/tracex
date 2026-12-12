@@ -12,10 +12,11 @@ import { PageHeader } from "../../../shared/ui/data-display/page-header";
 import { useProject } from "../../projects";
 import { useReport } from "../reports/hooks";
 import { ReviewResults } from "./ReviewResults";
+import { SectionBoundary } from "../../../shared/ui/feedback/section-boundary";
 import { formatDate } from "../../../shared/utilities/date";
 import { exportReport, exportReportPdf } from "../reports/api";
 import { useApiClient } from "../../../shared/api/useApiClient";
-import { describeError } from "../../../shared/utilities/errors";
+import { describeDisplayError } from "../../../shared/utilities/errors";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 const statusTone: Record<string, BadgeTone> = {
@@ -74,7 +75,7 @@ export function ReviewWorkspacePage() {
         {breadcrumb}
         <PageHeader title="Review results" titleId="review-h" />
         <ProjectTabs projectId={projectId} />
-        <ErrorNotice className="tx-panel mt-4 p-4 text-sm" message={describeError(q.error)} />
+        <ErrorNotice className="tx-panel mt-4 p-4 text-sm" message={describeDisplayError(q.error)} />
       </section>
     );
   }
@@ -113,9 +114,15 @@ export function ReviewWorkspacePage() {
       />
       <ProjectTabs projectId={projectId} />
       {download.isError && (
+        // The server's message, not a sentence about it: a 409 report_integrity says which blocks could not be proved,
+        // and "try again" is offered only when the API says the failure is retryable, so a refusal is not a button.
         <ErrorNotice
+          variant={download.error instanceof ApiError && download.error.retryable ? "banner" : "inline"}
           className="mt-2 text-xs"
-          message={`The ${download.variables?.toUpperCase()} export could not be downloaded. Try again.`}
+          message={`The ${download.variables?.toUpperCase()} export could not be downloaded. ${describeDisplayError(download.error)}`}
+          onRetry={download.error instanceof ApiError && download.error.retryable
+            ? () => download.mutate(download.variables ?? "json")
+            : undefined}
         />
       )}
 
@@ -139,7 +146,11 @@ export function ReviewWorkspacePage() {
         </dl>
       </details>
 
-      <ReviewResults projectId={projectId} scanId={scanId} report={r} />
+      {/* The results have their own boundary: a section that throws leaves the header, the export actions and the way
+          back to the review in place, instead of replacing the page with an error. */}
+      <SectionBoundary label="The results of this review">
+        <ReviewResults projectId={projectId} scanId={scanId} report={r} />
+      </SectionBoundary>
     </section>
   );
 }

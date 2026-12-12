@@ -5,7 +5,7 @@ import { Badge } from "../../../shared/ui/data-display/badge";
 import { Button } from "../../../shared/ui/forms/button";
 import { LoadingBlock } from "../../../shared/ui/feedback/loading-block";
 import { githubErrorMessage, useAvailableGitHubInstallations, useGitHubInstallations } from "../github/hooks";
-import { describeError } from "../../../shared/utilities/errors";
+import { describeDisplayError } from "../../../shared/utilities/errors";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 export function GitHubSection() {
@@ -26,7 +26,7 @@ export function GitHubSection() {
       {params.has("github_connection") && !error && <p role="status" className="text-sm text-ok">GitHub is connected.</p>}
       {connections.isPending && <LoadingBlock label="Loading GitHub accounts…" rows={2} />}
       {!error && (connections.isError || accounts.isError) && (
-        <ErrorNotice className="text-sm" message={describeError(connections.error ?? accounts.error)} />
+        <ErrorNotice className="text-sm" message={describeDisplayError(connections.error ?? accounts.error)} />
       )}
       {connections.isSuccess && rows.length === 0 && <p className="text-sm text-fg-muted">No GitHub accounts connected.</p>}
       {rows.length > 0 && (

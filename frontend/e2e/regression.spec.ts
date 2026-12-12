@@ -101,7 +101,10 @@ test("shows a failed scan with its reason and no report link", async ({ page }) 
     }))));
   await page.goto("/projects/p1/scans/s1");
   await expect(page.getByText("reason: tool_timeout").first()).toBeVisible();
-  await expect(page.getByText(/Failed at a stage with reason/)).toBeVisible();
+  // This payload carries a reason code and no stage, so the sentence names no stage rather than inventing one; the run's
+  // own message is shown, with the code kept as the reference beside it.
+  await expect(page.getByText("The review failed: The analysis tool ran out of time.")).toBeVisible();
+  await expect(page.getByText("tool_timeout", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: /Open results/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Cancel scan" })).toHaveCount(0);
 });

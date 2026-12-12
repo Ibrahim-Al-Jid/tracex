@@ -13,7 +13,7 @@ import { useEvidenceRow, useEvidenceRows } from "../evidence/hooks";
 import { EvidenceDetails } from "../evidence/EvidenceDetails";
 import { EvidenceRecords } from "../evidence/EvidenceRecords";
 import { useProject } from "../../projects";
-import { describeError } from "../../../shared/utilities/errors";
+import { describeDisplayError } from "../../../shared/utilities/errors";
 import { ProjectTabs } from "../../projects";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
@@ -102,7 +102,7 @@ export function EvidencePage() {
 
       {scans.isPending && scanId === "" && <p role="status" className="mt-5 text-sm text-fg-muted">Loading reviews…</p>}
       {scans.isError && scanId === "" && (
-        <ErrorNotice className="tx-panel mt-5 p-4 text-sm" message={describeError(scans.error)} />
+        <ErrorNotice className="tx-panel mt-5 p-4 text-sm" message={describeDisplayError(scans.error)} />
       )}
       {scans.isSuccess && items.length === 0 && scanId === "" && (
         <EmptyState

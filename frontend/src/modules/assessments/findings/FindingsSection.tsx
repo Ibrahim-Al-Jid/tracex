@@ -8,7 +8,8 @@ import { locatorText } from "../evidence/locator";
 import type { CoverageRecord, ReportFinding } from "../reports/api";
 import { FindingPreview } from "./FindingPreview";
 import { FINDING_FILTERS, FindingsFilters } from "./FindingsFilters";
-import { FindingsTable } from "./FindingsTable";
+import { FindingsTable, type DecisionColumn } from "./FindingsTable";
+import { useDecisions } from "./hooks";
 
 /**
  * The findings of the review being read, in the review workspace. The filter starts at "All findings": a reader who
@@ -66,6 +67,16 @@ export function FindingsSection({ findings, partial, records, projectId, scanId 
   }, [picked, selectedId, setParams]);
   // The empty state needs the run's coverage, which the section is handed by the results it sits in.
   const outcome = noFindingsOutcome(partial, records);
+  // The decisions are a person's and were taken after this report was stored, so they are read from the findings route
+  // and printed beside the stored assessment rather than being expected inside it.
+  const decisions = useDecisions(projectId, scanId);
+  // Three states, because two of them are not "nobody has decided": a read in flight and a read that failed say so.
+  // A refresh in flight is not current: cached rows are not shown as today's answer while a newer one is on its way.
+  const decisionColumn: DecisionColumn = decisions.isError
+    ? { state: "unavailable" }
+    : decisions.isSuccess && !decisions.isFetching
+      ? { state: "ready", map: decisions.data }
+      : { state: "loading" };
 
   return (
     <>
@@ -103,7 +114,7 @@ export function FindingsSection({ findings, partial, records, projectId, scanId 
             />
           ) : (
             <div className="mt-2 grid grid-cols-1 gap-4 min-[1200px]:grid-cols-[minmax(0,1fr)_22rem]">
-              <FindingsTable rows={rows} selectedId={selectedId} pick={pick} />
+              <FindingsTable rows={rows} selectedId={selectedId} pick={pick} decisions={decisionColumn} />
               {/* The detail of the row being read, beside the rows from 1200px where there is room for both. Below that
                   the rows are the whole page and the pane is one click away on the finding's own screen. */}
               <aside aria-label="Finding detail" className="hidden min-[1200px]:block">

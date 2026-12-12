@@ -24,6 +24,10 @@ function renderAt(path: string, scans: unknown[], calls: string[] = []) {
     if (key === "GET /v1/projects/p1") return json(200, project);
     if (key === "GET /v1/projects/p1/scans") return json(200, { items: scans, next_cursor: null });
     if (key.startsWith("GET /v1/projects/p1/scans/") && key.endsWith("/report")) return json(200, report);
+    // A review's decisions and tool runs are read beside its report. Empty is the honest default: nobody has decided
+    // about these findings and no tool ran, so a fixture that says nothing about them stays as it was.
+    if (/^GET .*\/findings$/.test(key)) return json(200, { items: [], next_cursor: null, scan_state: "completed" });
+    if (/^GET .*\/tools$/.test(key)) return json(200, { items: [] });
     throw new Error(`unexpected request ${key}`);
   };
   const client = createApiClient(fetchFn as unknown as typeof fetch);
@@ -50,7 +54,9 @@ describe("the findings address", () => {
     const calls = renderAt("/projects/p1/findings?review=s1", [scan("s1")]);
     expect(await screen.findByRole("heading", { name: "Review results" })).toBeInTheDocument();
     await vi.waitFor(() => expect(calls).toContain("GET /v1/projects/p1/scans/s1/report"));
-    expect(calls.filter((c) => c.includes("/findings"))).toEqual([]);
+    // The old list route is gone. The review's own findings route is read, because a decision in force on a finding is
+    // a person's and is not stored inside the report, so the results read it beside the report.
+    expect(calls.filter((c) => c.includes("/findings") && !c.includes("/scans/s1/findings"))).toEqual([]);
   });
 
   it("goes to the newest review when the link names none", async () => {

@@ -31,6 +31,10 @@ function setup(path: string, handlers: Record<string, Handler | Response>) {
   const f = vi.fn(async (url: string, init: RequestInit) => {
     const key = `${init.method} ${url}`;
     const h = key === "GET /v1/session" && handlers[key] === undefined ? SESSION.clone() : handlers[key];
+    // A review's decisions and tool runs are read beside its report. Empty is the honest default: nobody has decided
+    // about these findings and no tool ran, so a fixture that says nothing about them stays as it was.
+    if (h === undefined && /^GET .*\/findings$/.test(key)) return json(200, { items: [], next_cursor: null, scan_state: "completed" });
+    if (h === undefined && /^GET .*\/tools$/.test(key)) return json(200, { items: [] });
     if (h === undefined) throw new Error(`unexpected request ${key}`);
     return typeof h === "function" ? h(init) : h.clone();
   });
@@ -202,6 +206,10 @@ describe("finding detail", () => {
         "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }),
       };
       const h = handlers[key];
+      // A review's decisions and tool runs are read beside its report. Empty is the honest default: nobody has decided
+      // about these findings and no tool ran, so a fixture that says nothing about them stays as it was.
+      if (h === undefined && /^GET .*\/findings$/.test(key)) return json(200, { items: [], next_cursor: null, scan_state: "completed" });
+      if (h === undefined && /^GET .*\/tools$/.test(key)) return json(200, { items: [] });
       if (h === undefined) throw new Error(`unexpected request ${key}`);
       return h;
     });

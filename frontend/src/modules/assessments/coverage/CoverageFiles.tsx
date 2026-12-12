@@ -3,7 +3,7 @@ import { Badge } from "../../../shared/ui/data-display/badge";
 import { Button } from "../../../shared/ui/forms/button";
 import { EmptyState } from "../../../shared/ui/feedback/empty-state";
 import { LoadingBlock } from "../../../shared/ui/feedback/loading-block";
-import { describeError } from "../../../shared/utilities/errors";
+import { describeDisplayError } from "../../../shared/utilities/errors";
 import type { useInventory } from "../../intake";
 import { checkLabel } from "../findings/rule-names";
 import type { TracexReport } from "../reports/api";
@@ -34,7 +34,7 @@ export function CoverageFiles({ report, inventory }: {
 
       {versionId !== "" && inventory.isPending && <LoadingBlock label="Loading the files…" rows={4} className="mt-2" />}
       {inventory.isError && (
-        <ErrorNotice variant="banner" className="mt-2" message={describeError(inventory.error)} onRetry={() => void inventory.refetch()} />
+        <ErrorNotice variant="banner" className="mt-2" message={describeDisplayError(inventory.error)} onRetry={() => void inventory.refetch()} />
       )}
       {versionId !== "" && inventory.isSuccess && files.length === 0 && (
         <EmptyState

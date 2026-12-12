@@ -4,7 +4,7 @@ import { Button } from "../../../shared/ui/forms/button";
 import { EmptyState } from "../../../shared/ui/feedback/empty-state";
 import { LoadingBlock } from "../../../shared/ui/feedback/loading-block";
 import { formatDate } from "../../../shared/utilities/date";
-import { describeError } from "../../../shared/utilities/errors";
+import { describeDisplayError } from "../../../shared/utilities/errors";
 import type { ScanState } from "../../assessments";
 import type { useScans } from "../../assessments";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
@@ -31,7 +31,7 @@ export function LatestProjectReview({ projectId, scans }: { projectId: string; s
         )}
       </div>
       {scans.isPending && <LoadingBlock label="Loading the reviews…" rows={2} className="px-4 py-3" />}
-      {scans.isError && <ErrorNotice className="px-4 py-3 text-sm" message={describeError(scans.error)} />}
+      {scans.isError && <ErrorNotice className="px-4 py-3 text-sm" message={describeDisplayError(scans.error)} />}
       {scans.isSuccess && latest === null && (
         <EmptyState
           icon={<PlayCircle size={20} />}

@@ -13,6 +13,10 @@ function setup(path: string, handlers: Record<string, Response | ((init: Request
     const key = `${init.method} ${url}`;
     calls.push(key);
     const h = key === "GET /v1/session" && !handlers[key] ? json(200, { account_id: "acc-1", csrf_token: "tok" }) : handlers[key];
+    // A review's decisions and tool runs are read beside its report. Empty is the honest default: nobody has decided
+    // about these findings and no tool ran, so a fixture that says nothing about them stays as it was.
+    if (h === undefined && /^GET .*\/findings$/.test(key)) return json(200, { items: [], next_cursor: null, scan_state: "completed" });
+    if (h === undefined && /^GET .*\/tools$/.test(key)) return json(200, { items: [] });
     if (h === undefined) throw new Error(`unexpected request ${key}`);
     return typeof h === "function" ? h(init) : h.clone();
   });
@@ -334,5 +338,37 @@ describe("model connection picker (B7)", () => {
     const picker = await screen.findByLabelText("Model connection");
     expect(await screen.findByText(/No ready connection\. Add and verify one in Settings/)).toBeInTheDocument();
     expect(within(picker).getAllByRole("option")).toHaveLength(1);
+  });
+
+  it("says which stage failed and what it said, and keeps the code as a reference", async () => {
+    setup("/projects/p1/scans/s1", {
+      "GET /v1/projects/p1/scans/s1/status": json(200, {
+        ...running,
+        state: "failed",
+        message: "The review failed.",
+        // The id and the label are different strings, so a screen that printed the id would fail this.
+        failure: { stage: "static_analysis", code: "tool_timeout", message: "semgrep did not answer within 900 seconds." },
+        stages: running.stages.map((s) => (s.stage === "static_analysis" ? { ...s, state: "failed" } : s)),
+      }),
+    });
+    const text = await screen.findByText(/The review failed at/);
+    // The stage and the message are what the run said; the code is the technical reference beside them.
+    expect(text).toHaveTextContent("The review failed at Static analysis: semgrep did not answer within 900 seconds.");
+    expect(text).not.toHaveTextContent("static_analysis:");
+    expect(screen.getByText("tool_timeout")).toBeInTheDocument();
+  });
+
+  it("names no stage when the payload carries only a reason code", async () => {
+    setup("/projects/p1/scans/s1", {
+      "GET /v1/projects/p1/scans/s1/status": json(200, {
+        ...running,
+        state: "failed",
+        message: "The review failed.",
+        // An older payload: a reason code and a message, and no stage field at all.
+        failure: { reason_code: "tool_timeout", message: "The analysis tool ran out of time." },
+      }),
+    });
+    expect(await screen.findByText("The review failed: The analysis tool ran out of time.")).toBeInTheDocument();
+    expect(screen.queryByText(/unnamed stage/)).toBeNull();
   });
 });

@@ -4,6 +4,7 @@ import { createSourceAsset } from "../assets/api";
 import { assetKeys } from "../assets/hooks";
 import { createUploadIntent, finalizeUpload, getInventory, listArtifacts, type FinalizedArtifact } from "./api";
 import { useApiClient } from "../../../shared/api/useApiClient";
+import { SafeDisplayError } from "../../../shared/utilities/errors";
 import { readEveryPage } from "../../../shared/api/pagination";
 import { useSession } from "../../authentication";
 import { sha256Hex } from "../../../shared/utilities/digest";
@@ -60,7 +61,7 @@ export function useUploadArchive(initialProjectId?: string) {
     mutationFn: async ({ file, onStage, onProgress, projectId = initialProjectId }: {
       file: File; onStage: (s: UploadStage) => void; onProgress: (p: number) => void; projectId?: string;
     }): Promise<FinalizedArtifact> => {
-      if (!projectId) throw new Error("Choose a project before uploading.");
+      if (!projectId) throw new SafeDisplayError("Choose a project before uploading.");
       const signal = client.sessionSignal;
       onStage("hashing");
       const digest = await sha256Hex(file);
