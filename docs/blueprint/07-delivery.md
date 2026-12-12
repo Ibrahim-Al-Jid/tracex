@@ -108,9 +108,10 @@ divergence - an item that ships is an item of its phase, listed above as though 
 
 | The design | What the build delivers | Recorded |
 |---|---|---|
-| Raw diagnostics expire after 30 days | the value is declared in `configs/limits.json` and no pass reads it | [gaps](../gaps.md); phase 5 makes the value real or removes it |
 | Backups expire after 35 days | nothing in this repository takes or expires a backup | [gaps](../gaps.md); the deployment's |
 | The purge and the maintenance pass run under the statement bound | both run under the 15-second default, and one project's purge has not been measured against it | [gaps](../gaps.md) |
+| Severity comes from CVSS v4, with a missing mandatory metric named rather than guessed | the severity is the reviewed weakness record's `default_severity`, and the assessment is written with no score, no vector and no CVSS version | [gaps](../gaps.md); the owner decides whether to withdraw the claim or implement CVSS |
+| Artifacts are encrypted at rest with a key held in the deployment's secret store | the bytes are written as they are: the local store writes them in plaintext and the S3 adapter sets no server-side encryption | [gaps](../gaps.md); a phase 5 decision |
 
 ## Withdrawn by the product owner
 

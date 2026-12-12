@@ -126,14 +126,15 @@ shares one bucket.
 
 - **`HEAD` and `OPTIONS`.** No route registers them separately; `HEAD` is answered from `GET`, and there is no
   CORS middleware, so no automatic `OPTIONS` handler exists.
-- **Roles and sharing.** An account is the only principal. There is no team, no sharing and no second role
-  until Phase 6.2, so every check here is "does this belong to the caller", never "is this role allowed".
+- **Roles and sharing.** An account is the only principal. There is no team, no sharing and no second role: team roles
+  and a role matrix were withdrawn by the owner on 12 December 2026, so every check here is "does this belong to the
+  caller", never "is this role allowed".
 - **Rate limits per route.** Limits are per action (`login`, `register`, `password_reset`, `upload`, `scan`,
   `model_connection`, `mutation`), not per route. A route can be added without a new bucket.
 - **Object storage.** Artifacts are reachable only through these routes. There is no signed URL and no route
   that takes an object key, so nothing in the store is addressable from outside.
 - **The worker.** It has no HTTP surface; it claims jobs from the database with leases.
-- **Routes that do not exist yet.** GitHub intake and every Phase 2 to Phase 6 route. When one is added, the drift check
+- **Routes that do not exist yet.** GitHub intake and every Phase 2 to Phase 5 route. When one is added, the drift check
   in this file's test fails until it has a row.
 
 <!-- /generated: authorization-matrix -->
@@ -1247,7 +1248,7 @@ Snapshot definitions below are literal source metadata. Registry states reflect 
   "version": "1",
   "tool_version": "2",
   "limitations": [
-    "Only .npmrc files inside the snapshot are read, not user or global npm configuration. Credentials in .npmrc are not reported here (secret findings are Phase 6 work under X1, ADR-025)."
+    "Only .npmrc files inside the snapshot are read, not user or global npm configuration. Credentials in .npmrc are not reported here (secret findings are Phase 5 work under X1, ADR-025)."
   ]
 }
 ```

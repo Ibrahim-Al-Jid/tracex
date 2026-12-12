@@ -49,7 +49,7 @@ We kept the Blueprint's initial values. No data justifies a different number, an
 | model_calls_per_review | Enforced by the model gateway's shared review budget, as dispatched generations (retries included; counting input tokens spends no slot and no tokens). Worker integration is pending. |
 | total_tokens_per_review | The gateway reserves tokens before each generation and reconciles provider-reported usage; a definitive rejection releases its reservation and an unknown outcome keeps it. The pre-call token count is charged neither tokens nor a call slot, because it produces no output. It is bounded only in the weak sense that the gateway refuses with `budget_exceeded` before counting when the request's smallest possible reservation (its output cap plus thinking allowance) no longer fits the remaining headroom; a count that goes out and comes back too large still fails at reservation. Nothing bounds how many times a caller repeats a refused request, so the review loop has to stop on `budget_exceeded`. Worker integration is pending. |
 | review_wall_seconds | Enforced by the pipeline: the deadline is the run's `started_at` plus this value, checked before the source is read, before the analyzers and before the model stages. A review past it ends `failed` with reason code `review_wall_seconds_exceeded`, and a resumed attempt inherits the time already spent rather than getting a fresh window. The worker passes its own clock; a caller that passes none has no elapsed time to measure. Tested in `backend/tests/test_enforced_limits.py`. |
-| raw_diagnostic_ttl_seconds | **Declared, not enforced.** Nothing reads it yet. |
+| raw_diagnostic_ttl_seconds | Enforced since 12 Dec 2026 by the maintenance pass: `maintenance.expire_raw_diagnostics` deletes the stored tool output past this window and clears the row's reference (`backend/tests/test_raw_diagnostics.py`), and `run_pass` calls it, which the `maintenance` service in `compose.yaml` runs every 15 minutes. |
 | audit_retention_days | Read and enforced by the maintenance pass: `maintenance.drop_expired_partitions` drops the whole partitions of `audit_events` and `security_events` whose range ends before this window, and refuses to drop anything when the value is below the 30-day floor. Covered by `backend/tests/test_audit_partitions.py`. |
 | backup_retention_days | **Declared, not enforced.** Nothing reads it yet. |
 | heartbeat_stale_seconds | Enforced by the worker: it renews its claim at a third of the shorter of this and `lease_seconds` (`leases.renewal_interval`), so a live worker's heartbeat never reaches this age and a stale one is reclaimed by the lease that expires with it. |
@@ -68,7 +68,7 @@ last column exists.
 | openapi_or_policy_bytes | 5 MiB | Nothing reads it. There is no intake that accepts an OpenAPI or policy file; the only upload is the source ZIP. | The file intake, which is where a size check belongs. | Phase 2 |
 | observations_max_bytes | 10 MiB | Nothing reads it. Observations are written by the analyzers as they are produced, so there is no point where a caller's size could be refused. | The observation intake, and a bound on the assembled result set handed to review. | Phase 2 |
 | observations_max_records | 10,000 | Same as above: nothing reads it. | The same intake, counting records rather than bytes. | Phase 2 |
-| raw_diagnostic_ttl_seconds | 30 days | Nothing reads it. No job deletes raw diagnostics, so nothing can honour a TTL. The value itself was set on 2026-12-05. | A retention job. It needs a decision about what may be deleted, not another sweep. | Phase 6, after that decision |
+| raw_diagnostic_ttl_seconds | 30 days | Nothing read it on 5 Dec 2026. Enforced since 12 Dec 2026 by the maintenance pass (`maintenance.expire_raw_diagnostics`, `backend/tests/test_raw_diagnostics.py`); the state table above says what enforces it. | Done. | Closed 12 Dec 2026 |
 | audit_retention_days | 365 days | Read by the maintenance pass, which drops the whole month partitions of `audit_events` and `security_events` that end before this window (`maintenance.expire_audit_events`, `backend/tests/test_audit_partitions.py`), so retention holds at month granularity. What is still open is anything finer: no row inside a live partition is ever deleted, and what may be deleted at all is ADR-019's decision. | A row-level retention once ADR-019 sets what may be deleted. | Phase 6 |
 | backup_retention_days | 35 days | Nothing reads it. Backups are a deployment concern today: no code takes or expires one. The value itself was set on 2026-12-05. | The deployment's backup policy, with the retention job's decision behind it. | Phase 6 |
 | model_calls_per_review | 12 | Enforced: the gateway charges every attempt to a shared review budget, and the 2026-12-06 live run spent one call of it (`live-runs/2026-12-06-live-run-specialist-completed.md`). | Done. The budget is the enforcement, and the budget tests pin the refusal. | Phase 1, closed |
@@ -76,12 +76,12 @@ last column exists.
 | model_eligible_file_bytes | 2 MiB | Enforced where a model request is built (`agents/models/scope.py`) and by the D5 context builder, and a live run has built one (`live-runs/2026-12-06-live-run-specialist-completed.md`). | Done. | Phase 1, closed |
 
 The three retention values were set by Ibrahim Hamdy on 2026-12-05: raw diagnostics 30 days, audit 365 days, backups 35
-days. The rows above record what still does not honour them: nothing expires raw diagnostics or backups, while the audit
-window is the one the partition drop reads.
+days. The rows above record what still does not honour them: backups are the one value nothing expires, while the audit
+window is read by the partition drop and the raw-diagnostic window by the maintenance pass.
 
-Enforcing the ones still declared needs work that does not exist yet: a retention job for raw diagnostics, audit rows and
-backups, which needs a decision about what may be deleted rather than another sweep, and the Phase 2 intake for the OpenAPI
-and observation sizes. The wall-clock, heartbeat and queue-age bounds are read now; see `backend/tests/test_enforced_limits.py`.
+Enforcing the ones still declared needs work that does not exist yet: row-level audit retention and the backup policy,
+which need a decision about what may be deleted rather than another sweep, and the Phase 2 intake for the OpenAPI and
+observation sizes. The wall-clock, heartbeat and queue-age bounds are read now; see `backend/tests/test_enforced_limits.py`.
 See [model gateway](../foundation/model-gateway.md) for budget behavior and worker integration status.
 
 ## Rate limiter (2026-12-02)

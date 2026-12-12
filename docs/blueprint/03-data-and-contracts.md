@@ -48,9 +48,10 @@ data; audit rows survive with the project reference cleared. A pass runs on an i
 rather than a promise, and a deployment that never starts the maintenance service purges nothing.
 
 The values live in `configs/limits.json`: a 48-hour restore window, 365 days of audit, 30 days of raw diagnostics and
-35 days of backup retention. Two of them are declared without an enforcement path today - raw diagnostics have no
-expiry pass, and nothing in this repository takes a backup. [Gaps](../gaps.md) names both, and
-[platform security](06-platform-security.md) says what the design does about them.
+35 days of backup retention. Audit retention and the raw-diagnostic window are both enforced by the maintenance pass,
+which drops the month partitions outside the audit window and deletes the tool output past the diagnostic window. One
+value is declared without an enforcement path today: nothing in this repository takes or expires a backup.
+[Gaps](../gaps.md) records it, and [platform security](06-platform-security.md) says what the design does about it.
 
 ## The API
 
