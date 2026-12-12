@@ -14,7 +14,8 @@ Evidence levels (a TraceX convention, Blueprint 05, not an external standard):
 
 State: E0 is ``rejected``; E3 is ``validated``; everything between is ``needs_review``. A weakness with no predicates
 defined for it cannot reach E3, because the Blueprint says other families stay disabled until their predicates and tests
-exist. Which family a weakness uses is data (``catalog/families.json``); the predicates themselves are here, because they
+exist. Which family a weakness uses is declared by its own record and published in ``catalog/families.json``, generated
+from those records; the predicates themselves are here, because they
 are logic. The deterministic predicate all current checks fail is ``capability_supported``: nearly every registered check
 is still ``implemented``, so nearly every rule-backed candidate is ``needs_review`` today, as it was before this policy
 existed.
@@ -188,9 +189,10 @@ def _route_observation(subject: Subject) -> Predicate:
     return _recorded_source(subject, "route_check_at_reviewed_span", frozenset({("flow-checks", "rule_match")}))
 
 
-#: The families a weakness can use, and the predicates each one runs. The predicates are code because they are logic.
-#: Which weakness uses which family is data: the weakness record declares it, and ``catalog/families.json`` is generated
-#: from those records rather than edited by hand.
+#: The families a weakness can use, and the predicates each one runs. The predicates are code because they are logic;
+#: the names and what each family means are in ``deterministic/families.py``, which has no import-time load so the
+#: generator can read it while the published table is stale. Which weakness uses which family is data: the weakness
+#: record declares it, and ``catalog/families.json`` is generated from those records rather than edited by hand.
 FAMILY_PREDICATES_BY_FAMILY: dict[str, tuple[Callable[[Subject], Predicate], ...]] = {
     "rule": (_rule_matched,),
     "advisory": (_advisory_match,),
@@ -282,10 +284,13 @@ def load_families(root: Path | None = None) -> Families:
     declared, mirror = _declared(base)
     mapping = _from_records(base, declared)
     if mirror != mapping:
-        differs = sorted(set(mirror.items()) ^ set(mapping.items()))
+        stale = [f"{wid}: the record says {mapping.get(wid, 'nothing')} and the file says {mirror.get(wid, 'nothing')}"
+                 for wid in sorted(set(mirror) | set(mapping)) if mirror.get(wid) != mapping.get(wid)]
         raise FamiliesUnavailable(
-            f"{FAMILIES_FILE}: the generated mapping is out of date with the records: "
-            + ", ".join(f"{wid} is {family}" for wid, family in differs[:6]))
+            f"{FAMILIES_FILE}: the generated mapping is out of date with the records - "
+            + "; ".join(stale[:6])
+            + ("; and more" if len(stale) > 6 else "")
+            + ". Run scripts/generate_families.py.")
     return Families(mapping)
 
 

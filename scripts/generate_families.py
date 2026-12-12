@@ -2,17 +2,20 @@
 
 The file used to be hand-maintained and the record carried a `family` nothing read, so the two could disagree with no
 error: 48 of 50 records named a different value, because a category and an adjudication family are different
-vocabularies. The record is the source now. The file keeps the two things a reader needs - the family definitions, which
-are policy and stay hand-written, and a mirror of the mapping, which is generated here - and this script is what keeps
-the mirror honest.
+vocabularies. The record is the source now, and this script writes the whole published table from it - the family
+descriptions and the note included, which live in `tracex.deterministic.families` so that a deleted file can be
+regenerated rather than reported missing.
 
     python scripts/generate_families.py            write the file from the records
     python scripts/generate_families.py --check    exit 1 when the committed file and the records disagree
 
-It reads the weakness records the catalogue validates, not a second reader of the same files, so a record whose family
-is missing or unknown fails here for the reason it fails in the pipeline. The output is deterministic - version, note and
-the family definitions are carried through unchanged, the mapping is sorted by weakness id - so `--check` can compare the
-committed file byte for byte.
+It deliberately does not import `tracex.deterministic.adjudicate.validation`. That module loads the published table at
+import time and refuses to load one that disagrees with the records, which would make this script die in exactly the
+state it exists to repair: change a record's family and the tool that fixes the file would be the first thing to fail.
+Everything it needs is side-effect free - the vocabulary from `deterministic/families.py`, the records from disk.
+
+The output is deterministic: the descriptions and the note come from code, the mapping is sorted by weakness id, so
+`--check` can compare the committed file byte for byte.
 """
 
 from __future__ import annotations
@@ -26,41 +29,50 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend" / "src"))
 
 from tracex.core.limits import repo_root  # noqa: E402 - the path above has to come first
-from tracex.deterministic.adjudicate.validation import (  # noqa: E402
-    FAMILIES_FILE,
-    WEAKNESSES_DIR,
-    FamiliesUnavailable,
-    declared_families,
-)
+from tracex.deterministic.families import DOCUMENT_VERSION, FAMILY_DESCRIPTIONS, NOTE  # noqa: E402
 
-#: The order the keys of the published document are written in, so a regeneration is a diff of values and not of shape.
-KEYS = ("version", "note", "families", "weaknesses")
+#: Where the published table and the records live, relative to the repository root.
+FAMILIES_FILE = Path("catalog/families.json")
+WEAKNESSES_DIR = Path("catalog/weaknesses")
+
+
+class CannotGenerate(RuntimeError):
+    """A record that cannot be read, or one that names a family no predicate implements."""
+
+
+def mapping(root: Path | None = None) -> dict[str, str]:
+    """Which family each weakness record declares."""
+    base = root or repo_root()
+    directory = base / WEAKNESSES_DIR
+    if not directory.is_dir():
+        raise CannotGenerate(f"{WEAKNESSES_DIR.as_posix()} is missing from {base}")
+    found: dict[str, str] = {}
+    for path in sorted(directory.glob("*.json")):
+        try:
+            record: Any = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise CannotGenerate(f"{WEAKNESSES_DIR.as_posix()}/{path.name}: {exc}") from exc
+        weakness_id = record.get("id") if isinstance(record, dict) else None
+        family = record.get("family") if isinstance(record, dict) else None
+        if not isinstance(weakness_id, str):
+            raise CannotGenerate(f"{WEAKNESSES_DIR.as_posix()}/{path.name}: no id")
+        if not isinstance(family, str) or family not in FAMILY_DESCRIPTIONS:
+            raise CannotGenerate(
+                f"{weakness_id}: family {family!r} is not one of {', '.join(FAMILY_DESCRIPTIONS)}")
+        found[weakness_id] = family
+    if not found:
+        raise CannotGenerate(f"{WEAKNESSES_DIR.as_posix()}: no weakness record declares a family")
+    return found
 
 
 def document(root: Path | None = None) -> dict[str, Any]:
-    """The families file the records imply, with the definitions and the note carried through unchanged."""
-    base = root or repo_root()
-    path = base / FAMILIES_FILE
-    committed = json.loads(path.read_text(encoding="utf-8"))
-    declared = declared_families(base)
-    mapping: dict[str, str] = {}
-    for record_path in sorted((base / WEAKNESSES_DIR).glob("*.json")):
-        record = json.loads(record_path.read_text(encoding="utf-8"))
-        weakness_id = record.get("id")
-        family = record.get("family")
-        if not isinstance(weakness_id, str):
-            raise FamiliesUnavailable(f"{WEAKNESSES_DIR}/{record_path.name}: no id")
-        if not isinstance(family, str) or family not in declared:
-            raise FamiliesUnavailable(
-                f"{weakness_id}: family {family!r} is not one of {', '.join(sorted(declared))}")
-        mapping[weakness_id] = family
-    out: dict[str, Any] = {
-        "version": committed.get("version"),
-        "note": committed.get("note"),
-        "families": {name: committed["families"][name] for name in sorted(declared)},
-        "weaknesses": dict(sorted(mapping.items())),
+    """The published table the records imply."""
+    return {
+        "version": DOCUMENT_VERSION,
+        "note": NOTE,
+        "families": {name: FAMILY_DESCRIPTIONS[name] for name in sorted(FAMILY_DESCRIPTIONS)},
+        "weaknesses": dict(sorted(mapping(root).items())),
     }
-    return {key: out[key] for key in KEYS if key in out}
 
 
 def rendered(root: Path | None = None) -> str:
@@ -73,11 +85,17 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     base = repo_root()
     path = base / FAMILIES_FILE
-    wanted = rendered(base)
-    current = path.read_text(encoding="utf-8")
+    try:
+        wanted = rendered(base)
+    except CannotGenerate as exc:
+        print(f"::error title=families::{exc}")
+        return 1
+    try:
+        current = path.read_text(encoding="utf-8")
+    except OSError:
+        current = None
     if wanted == current:
-        count = len(document(base)["weaknesses"])
-        print(f"{FAMILIES_FILE.as_posix()} matches the {count} weakness records")
+        print(f"{FAMILIES_FILE.as_posix()} matches the {len(document(base)['weaknesses'])} weakness records")
         return 0
     if args.check:
         print(f"::error title=families::{FAMILIES_FILE.as_posix()} is out of date with the weakness records; run "

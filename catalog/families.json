@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "Which validation family each weakness is judged by. The weakness record declares it (catalog/weaknesses/<id>.json, field \"family\"), and the weaknesses block below is generated from those records by scripts/generate_families.py; a test fails when regenerating would change this file. The families themselves stay in code (backend/src/tracex/deterministic/adjudicate/validation.py), because a family is a predicate, and a predicate is logic, not a fact. A weakness with no predicates is recorded as \"none\" rather than left out, so a missing entry and a deliberate none never look the same.",
+  "note": "Which validation family each weakness is judged by. The weakness record declares it (catalog/weaknesses/<id>.json, field \"family\"), and this whole file is generated from those records by scripts/generate_families.py; a test fails when regenerating would change it. The predicates each family runs are code, in backend/src/tracex/deterministic/adjudicate/validation.py, because a family is a predicate, and a predicate is logic, not a fact. A weakness with no predicates is recorded as \"none\" rather than left out, so a missing entry and a deliberate none never look the same.",
   "families": {
     "advisory": "the package, resolved version and advisory id come from the pinned snapshot match",
     "iac_setting": "a reviewed infrastructure check produced the recorded file and span",

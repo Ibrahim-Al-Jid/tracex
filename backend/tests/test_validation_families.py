@@ -16,6 +16,7 @@ import uuid
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -23,6 +24,25 @@ from tracex.core.limits import repo_root
 from tracex.deterministic.adjudicate import validation
 from tracex.deterministic.catalog import load_registry
 from tracex.modules.findings.service import record_candidate
+
+#: The family each shipped weakness is judged by, record by record. A swap of two records' families keeps the counts
+#: below identical and changes what validates for both, so the mapping is pinned here and not only the totals.
+SHIPPED_MAPPING: dict[str, str] = {
+    "WK-001": "rule", "WK-002": "advisory", "WK-003": "rule", "WK-014": "rule", "WK-015": "rule",
+    "WK-016": "rule", "WK-017": "rule", "WK-018": "rule", "WK-019": "rule", "WK-020": "package_setting",
+    "WK-021": "package_setting", "WK-022": "package_setting", "WK-023": "package_setting",
+    "WK-025": "redacted_secret", "WK-026": "iac_setting", "WK-027": "iac_setting", "WK-028": "iac_setting",
+    "WK-029": "iac_setting", "WK-030": "iac_setting", "WK-031": "iac_setting", "WK-033": "iac_setting",
+    "WK-034": "iac_setting", "WK-035": "redacted_secret", "WK-036": "redacted_secret",
+    "WK-037": "redacted_secret", "WK-038": "redacted_secret", "WK-039": "iac_setting",
+    "WK-041": "route_observation", "WK-042": "route_observation", "WK-043": "route_observation",
+    "WK-044": "route_observation", "WK-045": "route_observation", "WK-046": "route_observation",
+    "WK-047": "route_observation", "WK-048": "route_observation", "WK-049": "route_observation",
+    "WK-050": "route_observation", "WK-051": "route_observation", "WK-052": "route_observation",
+    "WK-053": "route_observation", "WK-054": "rule", "WK-055": "rule", "WK-056": "rule", "WK-057": "rule",
+    "WK-058": "rule", "WK-059": "rule", "WK-060": "rule", "WK-061": "rule", "WK-085": "rule",
+    "WK-086": "rule",
+}
 
 #: The families the shipped records use, and how many each. A family that moved shows up here as a different count, so
 #: the answer to "what does this weakness get judged by" cannot change without a test saying so.
@@ -74,6 +94,11 @@ def test_the_shipped_mapping_is_the_one_the_records_declare() -> None:
     assert {wid: record["family"] for wid, record in records.items()} == validation.FAMILIES.mapping
 
 
+def test_every_weakness_is_judged_by_the_family_this_repository_means_it_to(tmp_path: Path) -> None:
+    """Pinned weakness by weakness: a swap of two records' families passes the counts and changes what validates."""
+    assert validation.FAMILIES.mapping == SHIPPED_MAPPING
+
+
 def test_the_shipped_records_use_the_families_adjudication_has() -> None:
     counts = Counter(validation.FAMILIES.mapping.values())
     assert dict(counts) == SHIPPED_FAMILY_COUNTS, dict(counts)
@@ -123,7 +148,7 @@ def test_a_record_naming_a_family_the_file_does_not_declare_refuses_to_start(tmp
 
 def test_a_record_with_no_family_refuses_to_start(tmp_path: Path) -> None:
     _tree(tmp_path, {"rule": "r"}, {"WK-001": "rule"}, [("WK-001", None)])
-    with pytest.raises(validation.FamiliesUnavailable, match="no predicates would judge|family None"):
+    with pytest.raises(validation.FamiliesUnavailable, match="family None, which has no predicates in code"):
         validation.load_families(tmp_path)
 
 
@@ -451,3 +476,61 @@ def test_new_families_bind_source_rule_and_span(weakness: str, tool: str, kind: 
     assert decision(capability={**cap, "support_state": "implemented"}).level == "E2"
     if kind == "secret_match":
         assert decision(payload={"metadata": "nonempty"}).level == "E2"
+
+
+# --- the generator, which has to work while the tree is wrong -------------------------------------------
+
+def _generator() -> Any:
+    """The script as a module, so a test can point it at a temporary tree instead of this repository."""
+    import importlib.util
+
+    path = repo_root() / "scripts" / "generate_families.py"
+    spec = importlib.util.spec_from_file_location("generate_families_under_test", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _mini_tree(root: Path, records: dict[str, str], mirror: dict[str, str] | None = None) -> None:
+    for weakness_id, family in records.items():
+        _record(root, weakness_id, family)
+    if mirror is not None:
+        _write(root, {"version": 1, "note": "n", "families": {}, "weaknesses": mirror})
+
+
+def test_the_generator_reports_a_stale_tree_and_writes_the_file_that_fixes_it(tmp_path: Path) -> None:
+    """The state the generator exists for: a record changed and the published file not regenerated.
+
+    The generator cannot import the module that loads the published table, because that module refuses to load a table
+    that disagrees with the records - so the tool would die in the one state it is for. This drives the real entrypoint
+    with the tree stale and asserts both halves: the check refuses, and the write repairs it.
+    """
+    _mini_tree(tmp_path, {"WK-001": "rule", "WK-002": "advisory"}, mirror={"WK-001": "advisory", "WK-002": "advisory"})
+    generator = _generator()
+    generator.repo_root = lambda: tmp_path  # type: ignore[assignment]
+    assert generator.main(["--check"]) == 1
+    assert generator.main([]) == 0
+    assert json.loads((tmp_path / "catalog" / "families.json").read_text())["weaknesses"] == {"WK-001": "rule",
+                                                                                             "WK-002": "advisory"}
+    assert generator.main(["--check"]) == 0
+
+
+def test_the_generator_writes_a_file_that_is_missing_altogether(tmp_path: Path) -> None:
+    """A deleted table is regenerated, not reported missing: everything it needs is in the records and in code."""
+    _mini_tree(tmp_path, {"WK-001": "rule"})
+    generator = _generator()
+    generator.repo_root = lambda: tmp_path  # type: ignore[assignment]
+    assert generator.main(["--check"]) == 1
+    assert generator.main([]) == 0
+    written = json.loads((tmp_path / "catalog" / "families.json").read_text())
+    assert written["weaknesses"] == {"WK-001": "rule"}
+    assert set(written["families"]) == set(validation.FAMILY_PREDICATES_BY_FAMILY)
+
+
+def test_the_generator_refuses_a_record_naming_a_family_no_predicate_implements(tmp_path: Path) -> None:
+    _mini_tree(tmp_path, {"WK-001": "vibes"})
+    generator = _generator()
+    generator.repo_root = lambda: tmp_path  # type: ignore[assignment]
+    assert generator.main(["--check"]) == 1
+    assert not (tmp_path / "catalog" / "families.json").exists()

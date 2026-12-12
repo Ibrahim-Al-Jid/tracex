@@ -15,6 +15,7 @@ from typing import Any
 
 from tracex.core.limits import repo_root
 from tracex.deterministic import catalog
+from tracex.deterministic.adjudicate import validation
 
 
 def _root(tmp_path: Path, families: dict[str, str]) -> Path:
@@ -72,6 +73,5 @@ def test_the_two_vocabularies_share_no_word() -> None:
     ``rule`` did: it was a family, and it was also a category on the two records whose family is ``rule``, so the closed
     set had been fitted to the data instead of the records being corrected. This is the test that would have said so.
     """
-    families = set(json.loads((repo_root() / "catalog" / "families.json").read_text(encoding="utf-8"))["families"])
-    shared = families & set(catalog.WEAKNESS_CATEGORIES)
+    shared = set(validation.FAMILY_PREDICATES_BY_FAMILY) & set(catalog.WEAKNESS_CATEGORIES)
     assert not shared, f"these words are both a category and a family: {sorted(shared)}"
