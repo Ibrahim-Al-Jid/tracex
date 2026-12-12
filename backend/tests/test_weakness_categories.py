@@ -75,3 +75,14 @@ def test_the_two_vocabularies_share_no_word() -> None:
     """
     shared = set(validation.FAMILY_PREDICATES_BY_FAMILY) & set(catalog.WEAKNESS_CATEGORIES)
     assert not shared, f"these words are both a category and a family: {sorted(shared)}"
+
+
+def test_a_tree_with_no_families_file_still_validates_the_record_it_has(tmp_path: Path) -> None:
+    """The catalogue reports the missing table and keeps going, so one broken file does not hide the record's own faults."""
+    engine = tmp_path / "catalog"
+    engine.mkdir()
+    shutil.copy(repo_root() / "catalog" / "languages.json", engine / "languages.json")
+    reg = _registry(category="not-a-category")
+    catalog.validate_catalog(reg, tmp_path)
+    assert [error for error in reg.errors if "families.json" in error], reg.errors
+    assert [error for error in reg.errors if "category" in error], reg.errors
