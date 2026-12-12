@@ -82,13 +82,13 @@ Not re-checked, because it needs a run: what the live runs actually did, the Act
 | E5 | Phase 2 | P3 | AppSec/Platform | the OSV advisory refresh: a scheduled refresh that records its snapshot date and model version, and a report that names the snapshot's date, replacing the single dated export |
 | P6 | Phase 3 | E1 | AppSec/AI | verified policies, cross-artifact links; TEST-008 |
 | T1 | Phase 3 | P6 | AI/Web | read-only Ask TraceX and citations; TEST-008 |
-| C1 | Phase 4 | T1 | Backend/Web | history, dispositions, notifications and PDF; TEST-009/015 |
+| C1 | Phase 4 | T1 | Backend/Web | history, dispositions, notifications (withdrawn by the owner 12 December 2026) and PDF; TEST-009/015 |
 | F1 | Phase 4 | C1 | AppSec/Backend | patch preview, separate copy, comparable recheck; TEST-009 |
 | F2 | Phase 4 | F1 | Integrations | separate write approval, idempotent PR and merge verification; TEST-009 |
 | D1 | Phase 5 | F2 | Platform/Security | target grant and separate lab runtime; TEST-010/012 |
 | D2 | Phase 5 | D1 | AppSec/Backend | bounded authorized live integration and lab fixtures; TEST-010 |
 | M1 | Phase 6 | D2 | Platform/Backend | schedules and advisory refresh; TEST-011 |
-| TM1 | Phase 6 | C1/D2 | Backend/Security | team roles, invitations, revocation; TEST-011/012 |
+| TM1 | Phase 6 | C1/D2 | Backend/Security | team roles, invitations, revocation (withdrawn by the owner 12 December 2026); TEST-011/012 |
 | X1 | Phase 6 | P3/E1 | AppSec/AI | integrated language/provider packs; document unsupported candidates |
 | O1 | Phase 6 | M1/TM1/X1 | Platform/QA | operational readiness and recovery: queue limits, rollback, cumulative regression; TEST-014 |
 | O2 | Phase 6 | P3/Q1 | Platform/Security | the dedicated analyzer host: provisioned, the rootless OCI backend chosen and recorded, and cgroup memory and pid limits observed on it; proof is the isolation suite and a real Semgrep scan run on that host |
@@ -170,7 +170,7 @@ Status: Planned; implementation not established by this snapshot.
 
 | Task | Phase | Depends | Owner role | Deliverable / acceptance evidence |
 |---|---|---|---|---|
-| C1 | Phase 4 | T1 | Backend/Web | history, dispositions, notifications and PDF; TEST-009/015 |
+| C1 | Phase 4 | T1 | Backend/Web | history, dispositions, notifications (withdrawn by the owner 12 December 2026) and PDF; TEST-009/015 |
 | F1 | Phase 4 | C1 | AppSec/Backend | patch preview, separate copy, comparable recheck; TEST-009 |
 | F2 | Phase 4 | F1 | Integrations | separate write approval, idempotent PR and merge verification; TEST-009 |
 
@@ -195,7 +195,7 @@ three checks that need a real deployment, written as work with what each needs a
 | Task | Phase | Depends | Owner role | Deliverable / acceptance evidence |
 |---|---|---|---|---|
 | M1 | Phase 6 | D2 | Platform/Backend | schedules and advisory refresh; TEST-011 |
-| TM1 | Phase 6 | C1/D2 | Backend/Security | team roles, invitations, revocation; TEST-011/012 |
+| TM1 | Phase 6 | C1/D2 | Backend/Security | team roles, invitations, revocation (withdrawn by the owner 12 December 2026); TEST-011/012 |
 | X1 | Phase 6 | P3/E1 | AppSec/AI | integrated language/provider packs; document unsupported candidates |
 | O1 | Phase 6 | M1/TM1/X1 | Platform/QA | operational readiness and recovery: queue limits, rollback, cumulative regression; TEST-014 |
 | O2 | Phase 6 | P3/Q1 | Platform/Security | the dedicated analyzer host with rootless OCI isolation verified on it |

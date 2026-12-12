@@ -150,7 +150,7 @@ Appended with the traceability rows in `docs/requirements-traceability.md`. Each
   web pages do not render it, so the finding page shows a locator and a digest and points at the report you can download
   for the code.
 - REQ-011: OpenAPI import and sanitized observation intake do not exist. An asset URL registers an asset and nothing else, which is what the Blueprint requires before Phase 5.
-- REQ-012, REQ-013, REQ-015, REQ-016, REQ-017, REQ-018, REQ-020: the Phase 3 to Phase 6 features (internal policy, Ask TraceX, notifications, patch preview, draft pull requests, live review, team roles) are planned and not built. Phase 2 to Phase 6 remain planned (`docs/status.md`).
+- REQ-012, REQ-013, REQ-016, REQ-017: the Phase 3 and Phase 4 features (internal policy, Ask TraceX, patch preview, draft pull requests) are not built, so their rows have no proof yet. REQ-018, live review, is deferred by decision until a customer asks for it and signs a target grant: that is a decision, not a gap. REQ-015, notifications on review completion, and REQ-020, team roles with invitations and a role matrix, were withdrawn by the owner on 12 December 2026 and are neither gaps nor future work ([the delivery chapter](blueprint/07-delivery.md)). That chapter holds the design-versus-build table; this section is the requirements that have no proof, not a second copy of it.
 - REQ-014: the missing-finding state across runs and the priority override exist; the comparison export and the PDF do not.
 - REQ-019: the advisory refresh is scheduled and verified; scheduled reviews are not built.
 - REQ-021: coverage, providers and tools expand one check at a time, and the registered scope is the Express/npm/PyPI pipeline with Flask and Django checks recorded implemented (ADR-017).
