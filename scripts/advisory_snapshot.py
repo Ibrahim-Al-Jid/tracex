@@ -126,6 +126,14 @@ def verify(ecosystem: str = ECOSYSTEM) -> list[str]:
         # The default ecosystem's archive is the module constant, so verification compares the file a caller can see
         # and point elsewhere - the tamper test does exactly that - instead of a second path built from the same parts.
         archive = ZIP
+    # A copy of the tree without the committed snapshot used to end in a FileNotFoundError traceback, which says what
+    # Python could not open and nothing about what to do. The absence is an answer here, and it names the command that
+    # produces the file: a person runs it (it fetches the export), reviews the result and commits it.
+    absent = [path for path in (manifest, archive) if not path.exists()]
+    if absent:
+        message = (f"no advisory snapshot at {absent[0]}; build it with `python scripts/advisory_snapshot.py build` "
+                   f"(network, run by a person) and commit the result")
+        return [message]
     meta = json.loads(manifest.read_text(encoding="utf-8"))
     data = archive.read_bytes()
     if meta["ecosystem"] != ecosystem or not meta["records"]:

@@ -26,7 +26,10 @@ def tool_reason(*binaries: str, bubblewrap: bool = False, root: Path = DEFAULT_T
     if not binaries:
         raise ValueError("tool_reason needs at least one binary to look for")
     if not root.is_dir():
-        return f"tool root {root} missing: {', '.join(binaries)} not on PATH"
+        # The reason names the command that fixes it, because a skip a person cannot act on is a skip they will read
+        # past. `make install-analyzers` installs the same versions and digests the product pins.
+        return (f"tool root {root} missing: {', '.join(binaries)} not on PATH; run `make install-analyzers` "
+                f"to install them")
     missing = [name for name in binaries if not (root / "bin" / name).exists()]
     if missing:
         return f"{' and '.join(missing)} is not in {root}/bin"

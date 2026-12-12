@@ -621,6 +621,10 @@ jobs:
       # The generated types are checked by the `contract` job, which runs for a frontend change too, so the pair
       # (contract, types) is proved in one place instead of one half here and one half there.
       - run: npm test
+      # The unit suite again, with V8 coverage, because `npm test` measures nothing: a screen whose logic changed and
+      # whose test was deleted with it passed both checks. The floors live in `vite.config.ts` and are the numbers this
+      # job printed the first time it ran the suite, so the gate cannot drift below what the suite already covers.
+      - run: npm run test:coverage
       - run: npm run build
   # The security catalogue is a projection, not a source: catalog/weaknesses/*.json and catalog/checks/*/check.json are
   # what a change edits, and frontend/src/generated/security-catalog.ts is the checked-in result the web build reads.

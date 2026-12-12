@@ -120,6 +120,21 @@ def test_advisory_snapshot_matches_its_pin_and_detects_tampering(tmp_path, monke
     assert any("digest" in e for e in mod.verify())
 
 
+def test_a_missing_advisory_snapshot_is_named_with_the_command_that_builds_it(tmp_path, monkeypatch):
+    """A copy without the committed snapshot says what is missing and how to build it, not a traceback."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("advisory_snapshot", REPO / "scripts" / "advisory_snapshot.py")
+    mod = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
+    spec.loader.exec_module(mod)  # type: ignore[union-attr]
+    monkeypatch.setattr(mod, "META", tmp_path / "SNAPSHOT.json")
+    monkeypatch.setattr(mod, "ZIP", tmp_path / "all.zip")
+    errors = mod.verify()
+    assert len(errors) == 1
+    # The command, because the fix is a person's: it fetches the export and the result is committed.
+    assert "scripts/advisory_snapshot.py build" in errors[0]
+    assert str(tmp_path) in errors[0]
+
+
 def _dep(identity, adv):
     return {"weakness_id": "WK-002", "rule_id": "osv.npm.advisory-match", "identity": identity,
             "locator": {"path": "package-lock.json", "package": "a", "version": "1", "advisory_id": adv}}
