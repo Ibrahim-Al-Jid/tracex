@@ -95,9 +95,9 @@ port 8000.
 | Semgrep | application source: framework configuration and code patterns |
 | flow-checks | request-to-sink flows in application source |
 | internal-checks | npm and PyPI packaging: `package.json`, lockfiles, `.npmrc`, `pip.conf`, `setup.py`, `pyproject.toml` and requirements files |
-| OSV-Scanner | npm, PyPI and Go lockfiles, against pinned offline advisory snapshots |
+| OSV-Scanner | lockfiles: npm, PyPI, Go, Yarn, pnpm, Poetry, Cargo and Maven, against pinned offline advisory snapshots |
 | Gitleaks | credential shapes in the source tree |
-| Trivy | Kubernetes and cloud configuration |
+| Trivy | Kubernetes and cloud configuration, and Dockerfile instructions (root user, image tags, secrets in build arguments) |
 | dockerfile-checks | Dockerfile instructions that fetch and run remote content |
 
 How many checks there are and what state each one is in comes from the registry, and is not repeated here:

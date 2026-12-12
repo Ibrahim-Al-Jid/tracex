@@ -27,12 +27,14 @@ which is the thing that moves.
 A path whose first segment is a root is checked whether or not that root still exists, so a document left pointing at a
 folder that moved (``apps/web`` after the rename to ``frontend``) fails instead of quietly resolving to nothing.
 
-Three things are read differently, and the run prints how many files each one covered, so nothing is skipped silently:
+Two things are read differently, and the run prints how many files each one covered, so nothing is skipped silently.
+A design chapter is not one of them: its code spans are read like any other page's, because a chapter names the layout
+the product is meant to have *and* the files it is built from, and the paths it names are the ones a reader goes looking
+for. The exemption it used to have let a deleted test file and a document that never existed sit in chapters unnoticed.
+The marker below is the only exemption, and it has to be written on purpose:
 
 * ``tests/...`` is the shorthand the docs use for ``backend/tests/...``, and is resolved there. It is not a root, so a
   document that says ``tests/`` is not claiming a folder at the top of the tree.
-* The design chapters (``TraceX_Blueprint/``, and ``docs/blueprint/`` after the move) name the layout the product is
-  meant to have, not the one it has: what is true of the code lives in ``gaps.md``. Their links are still checked.
 * A document that opens with the marker ``<!-- docs-paths: historical -->`` is a record of what happened (a changelog,
   a report of deletions) and its code spans name paths that existed when it was written. Its links are still checked.
 * The same marker on a line of its own marks the paragraph under it the same way, and only that paragraph: a living page
@@ -68,8 +70,6 @@ ROOTS = frozenset({
 #: Where a root-less shorthand in the docs really points. `tests/test_api_flow.py` is `backend/tests/test_api_flow.py`.
 PREFIX_ALIASES = {"tests": ("backend/tests",)}
 
-#: The design chapters: a picture of the intended layout, kept apart from what the code is (see docs/gaps.md).
-DESIGN_DIRS = ("TraceX_Blueprint", "docs/blueprint")
 
 #: A file that opens with this is a record of what happened, not a claim about the tree.
 HISTORICAL_MARKER = "docs-paths: historical"
@@ -169,11 +169,6 @@ def resolves(root: Path, token: str) -> bool:
         return True
     head, _, rest = token.partition("/")
     return any((root / alias / rest).exists() for alias in PREFIX_ALIASES.get(head, ()))
-
-
-def is_design(path: Path, root: Path) -> bool:
-    rel = path.relative_to(root).as_posix()
-    return any(rel == d or rel.startswith(d + "/") for d in DESIGN_DIRS)
 
 
 def is_historical(text: str) -> bool:

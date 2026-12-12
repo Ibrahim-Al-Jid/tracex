@@ -163,8 +163,8 @@ requirement is withdrawn with it.
 One row per requirement, in [traceability](../requirements-traceability.md), naming the module or the test file that
 proves it, with a status of proved, partial or unproven. `scripts/check_traceability.py` checks the shape of that table
 and nothing else: that every requirement in this chapter and in the product chapter has a row, that a row names a
-requirement and a file that exist, that its status is one of the three, and that a partial or unproven row names what is
-missing. It does not read the body of the test a row points at, so a row can name a test that does not prove the claim;
+requirement and a file that exist, that its status is one of the three, and that an `unproven` row names the gap ledger it is
+recorded in. It does not read the body of the test a row points at, so a row can name a test that does not prove the claim;
 that is what reading the row is for.
 
 That is the mechanism that keeps this chapter honest: a phase 1 or 2 item is a claim, and a claim without a row that names

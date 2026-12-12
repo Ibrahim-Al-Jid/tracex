@@ -33,7 +33,7 @@ Migration head recorded at 0023; a local 0021→0020→0021 rollback was recorde
 3. One live journey now exists: a scan in which the source specialist completed and its claim was validated, with the report committed as evidence. The reviewer schema, the dependency specialist path, provider errors, cancellation and budget persistence are covered offline and have still not run together in one live run, which is E2 in Phase 3.
 4. Code and config alignment with the revised Blueprint landed with the project cleanup (#204): registry states, profile metadata, CI and Makefile.
 
-Phase 2–5 remain planned. Phase 2 carries the three Phase 1 follow-ons above and the Blueprint's E1; Phase 5 carries O1–O4. See [roadmap](status.md).
+Phase 2–5 remain planned. Phase 2 carries the three Phase 1 follow-ons above and E5; Phase 3 carries E1 to E4, starting with the Blueprint's E1; Phase 5 carries O1–O4. See [roadmap](status.md).
 
 ## Roadmap
 
@@ -106,7 +106,7 @@ Every task has planned/in_progress/blocked/reviewed/done state. Done records imp
 - G1: read-only intake and ZIP parity implemented. Both halves have run against real GitHub on 6 Dec 2026: the App client path (3 live tests, see [GitHub live check](foundation/github-live-check.md)) and the API intake route on top of it, which read a real repository at a real commit through `POST /v1/projects/{id}/github-intakes` ([intake route record](records/live-runs/2026-12-06-github-intake-route.md)).
 - Q1: bounded parallel execution, concurrency and Chromium checks recorded; the SEC-002, SEC-004 and SEC-010 gaps are closed by the tests added on 5 December. Accessibility is a manual audit with no automated check (known gaps).
 
-Phase 5 carries the three checks that need a real deployment, as work: O2 the dedicated analyzer host with rootless OCI isolation verified on it, O3 the backup and restore drill against a real deployment, and O4 wiring a real S3 bucket. Each names what it needs and what proves it in the work packages above and in [phase 6](status.md).
+Phase 5 carries the three checks that need a real deployment, as work: O2 the dedicated analyzer host with rootless OCI isolation verified on it, O3 the backup and restore drill against a real deployment, and O4 wiring a real S3 bucket. Each names what it needs and what proves it in the work packages above.
 
 See [project status](status.md) for evidence and [known gaps](gaps.md) for detailed engineering defects. Phase completion means implemented behavior, integration, relevant functional tests and updated documentation. No dates or owners are assumed.
 
