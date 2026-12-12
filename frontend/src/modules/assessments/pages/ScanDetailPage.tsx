@@ -14,7 +14,7 @@ import { AgentActivity, runTone } from "../execution/AgentActivity";
 import { ToolRuns } from "../execution/ToolRuns";
 import { ScanProgress } from "../execution/ScanProgress";
 import { formatDate } from "../../../shared/utilities/date";
-import { describeError } from "../../../shared/utilities/errors";
+import { describeDisplayError } from "../../../shared/utilities/errors";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 export function ScanDetailPage() {
@@ -51,12 +51,17 @@ export function ScanDetailPage() {
   if (q.error instanceof ApiError && q.error.status === 404) {
     return <ErrorNotice message="This scan does not exist or you do not have access." live="status" />;
   }
-  if (q.isError) return <ErrorNotice message={describeError(q.error)} />;
+  if (q.isError) return <ErrorNotice message={describeDisplayError(q.error)} />;
 
   const s = q.data;
   const failureCode = s.failure?.code ?? s.failure?.reason_code;
-  // The human label lives on the stage row, not on the failure object, so the stage is named by looking it up.
+  // The human label lives on the stage row, not on the failure object, so the stage is named by looking it up. An older
+  // payload carries a reason code and no stage at all, and then the sentence names no stage rather than an invented one.
   const failedStage = s.stages.find((stage) => stage.stage === s.failure?.stage);
+  const stageName = failedStage?.label ?? s.failure?.stage;
+  const failureSentence = `The review failed${stageName ? ` at ${stageName}` : ""}${
+    s.failure?.message ? `: ${s.failure.message}` : "."
+  }`;
   const live = s.state === "queued" || s.state === "running";
 
   return (
@@ -125,11 +130,7 @@ export function ScanDetailPage() {
         // The stage and the message are what the run said; the code stays as the technical reference it is, instead of
         // being the only thing a reader is given.
         <div className="mt-4 rounded-md border border-danger/40 bg-danger-soft px-3 py-2 text-xs text-danger">
-          <p>
-            The review failed at{" "}
-            <span className="font-medium">{failedStage?.label ?? s.failure?.stage ?? "an unnamed stage"}</span>
-            {s.failure?.message ? `: ${s.failure.message}` : "."}
-          </p>
+          <p>{failureSentence}</p>
           <p className="mt-1 text-fg-subtle">
             Reference <span className="font-mono">{failureCode}</span>
           </p>

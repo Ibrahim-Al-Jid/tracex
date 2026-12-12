@@ -13,7 +13,7 @@ import { PreferredModelCatalogue } from "../ModelCatalogue";
 import { useConnectionMutations, useConnections } from "../hooks";
 import { useAccount } from "../../account";
 import { formatDate } from "../../../shared/utilities/date";
-import { describeError } from "../../../shared/utilities/errors";
+import { describeDisplayError } from "../../../shared/utilities/errors";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 const statusTone: Record<string, BadgeTone> = {
@@ -44,7 +44,7 @@ export function ModelsSection() {
     try {
       await rotate.mutateAsync({ id, body: { api_key: apiKey } });
     } catch (error) {
-      setRotationError(describeError(error));
+      setRotationError(describeDisplayError(error));
       return;
     } finally {
       form.reset();
@@ -62,7 +62,7 @@ export function ModelsSection() {
         </h2>
 
         {q.isPending && <LoadingBlock label="Loading the model connections…" rows={3} className="px-4 py-3" />}
-        {q.isError && <ErrorNotice className="px-4 py-3 text-sm" message={describeError(q.error)} />}
+        {q.isError && <ErrorNotice className="px-4 py-3 text-sm" message={describeDisplayError(q.error)} />}
         {q.isSuccess && q.data.items.length === 0 && <p className="px-4 py-4 text-sm text-fg-muted">No model connections.</p>}
 
         {q.isSuccess && q.data.items.length > 0 && (
@@ -147,8 +147,8 @@ export function ModelsSection() {
           </ul>
         )}
 
-        {verify.isError && <ErrorNotice className="px-4 py-2 text-xs" message={describeError(verify.error)} />}
-        {revoke.isError && <ErrorNotice className="px-4 py-2 text-xs" message={describeError(revoke.error)} />}
+        {verify.isError && <ErrorNotice className="px-4 py-2 text-xs" message={describeDisplayError(verify.error)} />}
+        {revoke.isError && <ErrorNotice className="px-4 py-2 text-xs" message={describeDisplayError(revoke.error)} />}
       </section>
 
       <section aria-labelledby="add-connection-h" className="tx-panel p-5">

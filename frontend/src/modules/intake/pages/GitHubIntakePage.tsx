@@ -5,7 +5,7 @@ import { ApiError } from "../../../shared/api/errors";
 import { LoadingBlock } from "../../../shared/ui/feedback/loading-block";
 import { PageHeader } from "../../../shared/ui/data-display/page-header";
 import { cn } from "../../../shared/utilities/utils";
-import { describeError } from "../../../shared/utilities/errors";
+import { describeDisplayError } from "../../../shared/utilities/errors";
 import { useProject } from "../../projects";
 import { ProjectTabs } from "../../projects";
 import { UploadPanel } from "../archive/UploadPanel";
@@ -26,7 +26,7 @@ export function GitHubIntakePage() {
   if (project.error instanceof ApiError && project.error.status === 404) {
     return <ErrorNotice message="This project does not exist or you do not have access." live="status" />;
   }
-  if (project.isError) return <ErrorNotice message={describeError(project.error)} />;
+  if (project.isError) return <ErrorNotice message={describeDisplayError(project.error)} />;
 
   return (
     <section aria-labelledby="intake-h">

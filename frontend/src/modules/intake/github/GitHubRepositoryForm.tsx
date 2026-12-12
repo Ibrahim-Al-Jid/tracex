@@ -1,7 +1,7 @@
 import { GitBranch, Lock, PlayCircle } from "lucide-react";
 import { useId } from "react";
 import { formatDate } from "../../../shared/utilities/date";
-import { describeError } from "../../../shared/utilities/errors";
+import { describeDisplayError } from "../../../shared/utilities/errors";
 import { Button } from "../../../shared/ui/forms/button";
 import { Label } from "../../../shared/ui/forms/label";
 import { GitHubImportSummary } from "./GitHubImportSummary";
@@ -95,11 +95,11 @@ export function GitHubRepositoryForm({ projectId, state }: { projectId: string; 
             ))}
           </select>
           <p id={`${refId}-hint`} className="mt-1 text-xs text-fg-subtle">The branch or tag to read. The commit it names is resolved before anything is imported.</p>
-          {refs.isError && <ErrorNotice className="mt-1 text-xs" message={describeError(refs.error)} />}
+          {refs.isError && <ErrorNotice className="mt-1 text-xs" message={describeDisplayError(refs.error)} />}
           {selectedRepository !== null && resolved.isPending && (
             <p role="status" className="mt-1 text-xs text-fg-muted">Resolving the commit…</p>
           )}
-          {resolved.isError && <ErrorNotice className="mt-1 text-xs" message={describeError(resolved.error)} />}
+          {resolved.isError && <ErrorNotice className="mt-1 text-xs" message={describeDisplayError(resolved.error)} />}
           {resolved.isSuccess && (
             // The date is the committer date GitHub reports; a payload without one says the commit and nothing else.
             <p className="mt-1 text-xs text-fg-muted">

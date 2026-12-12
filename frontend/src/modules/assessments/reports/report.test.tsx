@@ -9,8 +9,13 @@ import { json } from "../../../testing/http";
 
 function setup(path: string, handlers: Record<string, Response>) {
   const f = vi.fn(async (url: string, init: RequestInit) => {
-    const key = `${init.method} ${url}`;
+    // A document read (an export) sends no method, which is a GET.
+    const key = `${init.method ?? "GET"} ${url}`;
     const h = key === "GET /v1/session" && !handlers[key] ? json(200, { account_id: "acc-1", csrf_token: "tok" }) : handlers[key];
+    // A review's decisions and tool runs are read beside its report. Empty is the honest default: nobody has decided
+    // about these findings and no tool ran, so a fixture that says nothing about them stays as it was.
+    if (h === undefined && /^GET .*\/findings$/.test(key)) return json(200, { items: [], next_cursor: null, scan_state: "completed" });
+    if (h === undefined && /^GET .*\/tools$/.test(key)) return json(200, { items: [] });
     if (h === undefined) throw new Error(`unexpected request ${key}`);
     return h.clone();
   });
@@ -89,7 +94,7 @@ describe("report screen (B3)", () => {
     expect(screen.getAllByText("high").length).toBeGreaterThan(0);
     const rows = screen.getByRole("table", { name: "Findings" });
     expect(within(rows).getAllByRole("columnheader").map((h) => h.textContent?.trim()))
-      .toEqual(["Severity", "Finding", "File and line", "State", "Priority"]);
+      .toEqual(["Severity", "Finding", "File and line", "State", "Priority", "Decision"]);
     expect(within(rows).getByRole("row", { selected: true })).toHaveTextContent("Session cookie without the Secure attribute");
     const pane = screen.getByRole("complementary", { name: "Finding detail" });
     expect(within(pane).getByText("Set secure: true on the session cookie.")).toBeInTheDocument();
@@ -342,5 +347,75 @@ describe("report screen (B3)", () => {
     for (const name of ["Not applicable", "Exclusions", "Model use"]) {
       expect(screen.queryByRole("heading", { name })).not.toBeInTheDocument();
     }
+  });
+});
+
+describe("a degraded review", () => {
+  const fallback = {
+    unit: "agent:specialist-1", reason: "model_unreachable",
+    message: "The model was unreachable, so the static answer stood in for it.",
+    degraded: true, model_calls: 2, charged_tokens: 1450,
+  };
+
+  it("says so above the findings, with the unit, the reason and what the failed request cost", async () => {
+    setup("/projects/p1/reviews/s1", {
+      "GET /v1/projects/p1/scans/s1/report": json(200, { ...report, fallbacks: [fallback] }),
+    });
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("This review is degraded");
+    expect(alert).toHaveTextContent("agent:specialist-1");
+    expect(alert).toHaveTextContent("model_unreachable");
+    expect(alert).toHaveTextContent("2 model calls, 1,450 tokens charged");
+    // The copy names the affected unit rather than claiming every finding is deterministic.
+    expect(alert).toHaveTextContent("units not named here may have completed their model work");
+    // And it is above the findings, because it changes how they are read.
+    const findings = screen.getByRole("table", { name: "Findings" });
+    expect(alert.compareDocumentPosition(findings) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("shows the accounting even when the failed request cost nothing", async () => {
+    // A zero is information: it says the model was unreachable before any call was charged.
+    setup("/projects/p1/reviews/s1", {
+      "GET /v1/projects/p1/scans/s1/report": json(200, { ...report, fallbacks: [{ ...fallback, model_calls: 0, charged_tokens: 0 }] }),
+    });
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("0 model calls, 0 tokens charged");
+  });
+
+  it("says nothing at all for a review that ran as configured", async () => {
+    setup("/projects/p1/reviews/s1", { "GET /v1/projects/p1/scans/s1/report": json(200, { ...report, fallbacks: [] }) });
+    await screen.findByRole("heading", { name: "Report summary" });
+    expect(screen.queryByText(/This review is degraded/)).toBeNull();
+  });
+});
+
+describe("an export the server refuses", () => {
+  it("shows the server's own message and offers no retry", async () => {
+    setup("/projects/p1/reviews/s1", {
+      "GET /v1/projects/p1/scans/s1/report": json(200, report),
+      "GET /v1/projects/p1/scans/s1/export": json(409, {
+        code: "report_integrity",
+        message: "Two code blocks could not be proved, so the export is refused.",
+        retryable: false,
+        request_id: "req-9",
+      }),
+    });
+    await userEvent.click(await screen.findByRole("button", { name: /Export JSON/ }));
+    const line = await screen.findByText(/could not be proved, so the export is refused/);
+    expect(line).toBeInTheDocument();
+    // A refusal is not a flake: no retry button, and no generic advice about trying again.
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(line).toHaveTextContent("(ref req-9)");
+  });
+
+  it("offers a retry when the server says the failure is retryable", async () => {
+    setup("/projects/p1/reviews/s1", {
+      "GET /v1/projects/p1/scans/s1/report": json(200, report),
+      "GET /v1/projects/p1/scans/s1/export": json(503, {
+        code: "store_unavailable", message: "The object store did not answer.", retryable: true,
+      }),
+    });
+    await userEvent.click(await screen.findByRole("button", { name: /Export JSON/ }));
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 });

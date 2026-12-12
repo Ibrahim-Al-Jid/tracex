@@ -11,7 +11,7 @@ import { Input } from "../../shared/ui/forms/input";
 import { Label } from "../../shared/ui/forms/label";
 import { useApiClient } from "../../shared/api/useApiClient";
 import { clearAccountData, sessionKey } from "./session-cache";
-import { describeError } from "../../shared/utilities/errors";
+import { describeDisplayError } from "../../shared/utilities/errors";
 import { ErrorNotice } from "../../shared/ui/feedback/error-notice";
 
 // Client validation is feedback only. The server enforces the rules (12 to 128 characters).
@@ -119,7 +119,7 @@ export function AuthPanel({ mode, onModeChange }: { mode: Mode; onModeChange: (m
             : mode === "register" && <p id="auth-password-hint" className="mt-1 text-xs text-fg-muted">12 to 128 characters.</p>}
         </div>
       )}
-      {error !== null && <ErrorNotice className="mt-1 text-sm" message={describeError(error)} />}
+      {error !== null && <ErrorNotice className="mt-1 text-sm" message={describeDisplayError(error)} />}
       {notice !== null && <p role="status" className="mt-1 text-sm">{notice}</p>}
       <Button type="submit" className="auth-submit" disabled={isSubmitting}>
         {isSubmitting ? { signin: "Signing in…", register: "Creating account…", reset: "Sending request…" }[mode] : title}

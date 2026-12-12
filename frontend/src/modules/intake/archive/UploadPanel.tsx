@@ -2,7 +2,7 @@ import "./upload.css";
 import { FileArchive, UploadCloud } from "lucide-react";
 import { useRef, useState, type DragEvent } from "react";
 import { Button } from "../../../shared/ui/forms/button";
-import { describeError } from "../../../shared/utilities/errors";
+import { describeDisplayError } from "../../../shared/utilities/errors";
 import { formatBytes, validateArchive } from "../validation/upload-validation";
 import { useUploadArchive, type UploadStage } from "./hooks";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
@@ -157,7 +157,7 @@ export function UploadPanel({ projectId, embedded = false }: { projectId: string
         {upload.isError && (
           <ErrorNotice
             className="mt-2 text-xs"
-            message={`${stage ? `${stageLabel[stage]}: ` : ""}${describeError(upload.error)}`}
+            message={`${stage ? `${stageLabel[stage]}: ` : ""}${describeDisplayError(upload.error)}`}
           />
         )}
         {upload.isSuccess && (

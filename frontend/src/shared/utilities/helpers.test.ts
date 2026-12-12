@@ -2,7 +2,7 @@ import { ApiError } from "../api/errors";
 import { cn } from "./utils";
 import { formatDate } from "./date";
 import { sha256Hex } from "./digest";
-import { describeError } from "./errors";
+import { describeDisplayError } from "./errors";
 import { formatBytes, MAX_ARCHIVE_BYTES, validateArchive } from "../../modules/intake/validation/upload-validation";
 
 const fileOf = (name: string, size: number) => {
@@ -56,19 +56,25 @@ describe("formatDate (B7)", () => {
   });
 });
 
-describe("describeError (B7)", () => {
+describe("describeDisplayError (B7)", () => {
   it("shows the server's message and its request reference", () => {
-    expect(describeError(new ApiError(409, "conflict", "That name is taken.", "req-7", false))).toBe("That name is taken. (ref req-7)");
+    expect(describeDisplayError(new ApiError(409, "conflict", "That name is taken.", "req-7", false))).toBe("That name is taken. (ref req-7)");
   });
 
-  it("says n/a when the server sent no request reference", () => {
-    expect(describeError(new ApiError(500, "internal", "Something failed.", null, true))).toBe("Something failed. (ref n/a)");
+  it("leaves the reference out when the server sent none", () => {
+    // "ref n/a" reads as a reference and sends a reader looking for an id that does not exist.
+    const error = new ApiError(500, "internal_error", "Something failed.", null, true);
+    expect(describeDisplayError(error)).toBe("Something failed.");
   });
 
-  it("never shows the text of an error that did not come from the API", () => {
-    expect(describeError(new Error("ECONNREFUSED 10.0.0.5:5432"))).toBe("Something went wrong.");
-    expect(describeError("boom")).toBe("Something went wrong.");
-    expect(describeError(undefined)).toBe("Something went wrong.");
+  it("generalises anything a screen was not told to print", () => {
+    // A screen prints the API's message, or one this application wrote to be read. A runtime Error's text can carry a
+    // module path or a host, so it is generalised here and kept in describeError for the log.
+    expect(describeDisplayError(new Error("Failed to fetch dynamically imported module: http://h/src/x.tsx"))).toBe(
+      "Something went wrong.",
+    );
+    expect(describeDisplayError("boom")).toBe("Something went wrong.");
+    expect(describeDisplayError(undefined)).toBe("Something went wrong.");
   });
 });
 

@@ -18,7 +18,7 @@ import { FindingEvidence } from "../findings/FindingEvidence";
 import { locatorText } from "../evidence/locator";
 import { formatDate } from "../../../shared/utilities/date";
 import { ruleMeaning, ruleTitle } from "../findings/rule-names";
-import { describeError } from "../../../shared/utilities/errors";
+import { describeDisplayError } from "../../../shared/utilities/errors";
 import { ProjectTabs } from "../../projects";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
@@ -75,7 +75,7 @@ export function FindingDetailPage() {
 
       {scanId === "" && scans.isPending && <p role="status" className="mt-4 text-sm text-fg-muted">Loading reviews…</p>}
       {scanId === "" && scans.isError && (
-        <ErrorNotice className="tx-panel mt-4 p-4 text-sm" message={describeError(scans.error)} />
+        <ErrorNotice className="tx-panel mt-4 p-4 text-sm" message={describeDisplayError(scans.error)} />
       )}
       {scanId === "" && scans.isSuccess && (
         <p className="tx-panel mt-4 p-4 text-sm text-fg-muted">
@@ -90,7 +90,7 @@ export function FindingDetailPage() {
       )}
 
       {finding.isError && !(finding.error instanceof ApiError && finding.error.status === 404) && (
-        <ErrorNotice variant="banner" className="mt-4" message={describeError(finding.error)} onRetry={() => void finding.refetch()} />
+        <ErrorNotice variant="banner" className="mt-4" message={describeDisplayError(finding.error)} onRetry={() => void finding.refetch()} />
       )}
 
       {finding.isSuccess && (

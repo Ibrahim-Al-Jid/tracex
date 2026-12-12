@@ -6,7 +6,7 @@ import { z } from "zod";
 import { Button } from "../../shared/ui/forms/button";
 import { Input } from "../../shared/ui/forms/input";
 import { Label } from "../../shared/ui/forms/label";
-import { describeError } from "../../shared/utilities/errors";
+import { describeDisplayError } from "../../shared/utilities/errors";
 import { useConnectionMutations, useModelProviders } from "./hooks";
 import { ErrorNotice } from "../../shared/ui/feedback/error-notice";
 
@@ -35,7 +35,7 @@ export function ConnectionForm({ onReady }: { onReady?: (id: string) => void }) 
         const result = await verify.mutateAsync(saved.id);
         if (result.status === "ready") onReady?.(saved.id);
       } catch (error) {
-        setSaveError(describeError(error));
+        setSaveError(describeDisplayError(error));
       } finally {
         create.reset();
       }
@@ -62,7 +62,7 @@ export function ConnectionForm({ onReady }: { onReady?: (id: string) => void }) 
         {providers.isError && (
           <ErrorNotice
             className="mt-1 text-xs"
-            message={`The provider list could not be read, so no provider can be chosen: ${describeError(providers.error)}`}
+            message={`The provider list could not be read, so no provider can be chosen: ${describeDisplayError(providers.error)}`}
           />
         )}
         {errors.provider && <ErrorNotice className="mt-1 text-xs" message={errors.provider.message} />}

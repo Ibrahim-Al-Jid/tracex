@@ -85,8 +85,8 @@ export function useSetDisposition(projectId: string, scanId: string, findingId: 
 
 /**
  * The decision in force on each finding of a review, read from the findings route rather than inferred from the report:
- * the report is the assessment as it was stored, and a decision is a person's, taken after it. A finding nobody has
- * decided about is absent, which the table reads as open.
+ * the report is the assessment as it was stored, and a decision is a person's, taken after it. The map has an entry for
+ * every finding the answer carried, null included.
  */
 export function useDecisions(projectId: string, scanId: string) {
   const client = useApiClient();
@@ -95,8 +95,10 @@ export function useDecisions(projectId: string, scanId: string) {
     queryKey: findingKeys.decisions(account_id, projectId, scanId),
     queryFn: async ({ signal }) => {
       const items = await readEveryPage((cursor) => listFindings(client, projectId, scanId, { cursor }, signal));
-      const out = new Map<string, Disposition>();
-      for (const item of items) if (item.disposition !== null) out.set(item.finding_id, item.disposition);
+      // Every row the API returned gets an entry, and an explicit null keeps one: `has()` then separates "the answer had
+      // no decision for this finding" from "the answer did not cover this finding", which are different claims.
+      const out = new Map<string, Disposition | null>();
+      for (const item of items) out.set(item.finding_id, item.disposition ?? null);
       return out;
     },
     enabled: projectId !== "" && scanId !== "",

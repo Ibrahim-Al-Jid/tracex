@@ -1,7 +1,7 @@
 import { FileCode2 } from "lucide-react";
 import { Button } from "../../../shared/ui/forms/button";
 import { LoadingBlock } from "../../../shared/ui/feedback/loading-block";
-import { describeError } from "../../../shared/utilities/errors";
+import { describeDisplayError } from "../../../shared/utilities/errors";
 import type { useEvidenceRows } from "./hooks";
 import { locatorText } from "./locator";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
@@ -18,7 +18,7 @@ export function EvidenceRecords({ rows, selected, registerRow, select }: {
       {rows.isPending && <LoadingBlock label="Loading the evidence…" rows={5} />}
 
       {rows.isError && (
-        <ErrorNotice variant="banner" className="mt-4" message={describeError(rows.error)} onRetry={() => void rows.refetch()} />
+        <ErrorNotice variant="banner" className="mt-4" message={describeDisplayError(rows.error)} onRetry={() => void rows.refetch()} />
       )}
 
       {rows.isSuccess && loaded.length === 0 && (

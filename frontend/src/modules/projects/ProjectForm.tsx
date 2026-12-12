@@ -6,7 +6,7 @@ import { Button } from "../../shared/ui/forms/button";
 import { Dialog } from "../../shared/ui/overlays/dialog";
 import { Input } from "../../shared/ui/forms/input";
 import { Label } from "../../shared/ui/forms/label";
-import { describeError } from "../../shared/utilities/errors";
+import { describeDisplayError } from "../../shared/utilities/errors";
 import { validateArchive } from "../intake";
 import { cn } from "../../shared/utilities/utils";
 import { useUploadArchive } from "../intake";
@@ -46,7 +46,7 @@ export function ProjectForm({ initialInput = "source", onClose }: { initialInput
       onClose();
       await navigate(`/projects/${id}/${kind === "github" ? "intake" : file === null ? "input" : "overview"}`);
     } catch (err) {
-      setError(describeError(err));
+      setError(describeDisplayError(err));
     } finally {
       setBusy(false);
       setProgress(null);

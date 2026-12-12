@@ -65,8 +65,26 @@ describe("the decision column", () => {
     expect(td).not.toHaveTextContent("Open");
   });
 
-  it("shows Open only when the API answered and had no decision for the finding", async () => {
+  it("shows Open when the API answered with an explicit null decision", async () => {
     setup(json(200, { items: [{ ...finding, disposition: null }], next_cursor: null, scan_state: "completed" }));
+    const td = await cell();
+    expect(await within(td).findByText("Open")).toBeInTheDocument();
+  });
+
+  it("does not call a row the answer omitted open", async () => {
+    // A successful answer that never mentions this finding says nothing about it. Mapping absence to Open would claim a
+    // state the API did not give, which is the same fault as guessing while the read is in flight.
+    setup(json(200, { items: [], next_cursor: null, scan_state: "completed" }));
+    const td = await cell();
+    expect(await within(td).findByText("Not returned")).toBeInTheDocument();
+    expect(td).not.toHaveTextContent("Open");
+  });
+
+  it("keeps an explicit open reading Open", async () => {
+    setup(json(200, {
+      items: [{ ...finding, disposition: { state: "open", reason: "reopened after the fix", expires_at: null, cause: "owner", at: "2026-12-12T09:00:00Z" } }],
+      next_cursor: null, scan_state: "completed",
+    }));
     const td = await cell();
     expect(await within(td).findByText("Open")).toBeInTheDocument();
   });

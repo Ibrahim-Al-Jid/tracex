@@ -78,7 +78,7 @@ test("a false positive is recorded and is still there after a reload", async ({ 
 
   // The displayed state is a definition, not the option in the select that carries the same words.
   await expect(panel.getByTestId("decision-state")).toHaveText("False positive");
-  await expect(panel.getByTestId("decision-cause")).toHaveText("A person set this decision on this screen.");
+  await expect(panel.getByTestId("decision-cause")).toHaveText("Set by the owner of this project.");
   await expect(panel.getByText("the framework sets this cookie, it is not our code")).toBeVisible();
 
   // The page keeps nothing in memory: a reload reads the decision back from the API.
@@ -86,7 +86,7 @@ test("a false positive is recorded and is still there after a reload", async ({ 
   const reloaded = page.getByRole("region", { name: "Decision" });
   await expect(reloaded.getByTestId("decision-state")).toHaveText("False positive");
   await expect(reloaded.getByText("the framework sets this cookie, it is not our code")).toBeVisible();
-  await expect(reloaded.getByTestId("decision-cause")).toHaveText("A person set this decision on this screen.");
+  await expect(reloaded.getByTestId("decision-cause")).toHaveText("Set by the owner of this project.");
 });
 
 test("an accepted risk past its date reads as open", async ({ page }) => {
@@ -105,16 +105,37 @@ test("an accepted risk past its date reads as open", async ({ page }) => {
 
 test("the findings table says it is still checking a decision, not Open", async ({ page }) => {
   await review(page, null);
-  // The decisions read is held open long enough for the column to be looked at before it answers.
+  // The decisions read is held open long enough for the column to be looked at before it answers. The answer covers the
+  // finding and records no decision, which is what Open means.
   await page.route("**/v1/projects/p1/scans/s1/findings**", async (r) => {
     await new Promise((resolve) => setTimeout(resolve, 1500));
-    await r.fulfill(json(200, { items: [], next_cursor: null, scan_state: "completed" }));
+    await r.fulfill(json(200, {
+      items: [{
+        finding_id: "f1", occurrence_id: "o1", weakness_id: "WK-014", validation_state: "needs_review",
+        observation_state: "observed", severity: "high", priority: "P1", confidence: "medium", score: 62.5,
+        evidence: [], disposition: null,
+      }],
+      next_cursor: null, scan_state: "completed",
+    }));
   });
   await page.goto("/projects/p1/reviews/s1");
 
   const cell = page.getByTestId("decision-f1");
   await expect(cell).toHaveText("Checking…");
   await expect(cell).not.toHaveText("Open");
-  // And once the read answers with no decision, the cell says what that means.
   await expect(cell).toHaveText("Open", { timeout: 10_000 });
+});
+
+test("a row the answer did not cover is not called Open", async ({ page }) => {
+  await review(page, null);
+  // A successful answer that never mentions the finding says nothing about it: the cell must not fill that in.
+  await page.route("**/v1/projects/p1/scans/s1/findings**", async (r) => {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await r.fulfill(json(200, { items: [], next_cursor: null, scan_state: "completed" }));
+  });
+  await page.goto("/projects/p1/reviews/s1");
+
+  const cell = page.getByTestId("decision-f1");
+  await expect(cell).toHaveText("Not returned", { timeout: 10_000 });
+  await expect(cell).not.toHaveText("Open");
 });

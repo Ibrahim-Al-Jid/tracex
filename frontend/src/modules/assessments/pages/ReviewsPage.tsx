@@ -9,7 +9,7 @@ import { ProjectTabs } from "../../projects";
 import { useProject } from "../../projects";
 import { useScans } from "../execution/hooks";
 import { ReviewTable } from "../history/ReviewTable";
-import { describeError } from "../../../shared/utilities/errors";
+import { describeDisplayError } from "../../../shared/utilities/errors";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 export function ReviewsPage() {
@@ -50,7 +50,7 @@ export function ReviewsPage() {
       {scans.isPending && <p role="status" className="mt-4 text-sm text-fg-muted">Loading reviews…</p>}
 
       {scans.isError && (
-        <ErrorNotice variant="banner" className="mt-4" message={describeError(scans.error)} onRetry={() => void scans.refetch()} />
+        <ErrorNotice variant="banner" className="mt-4" message={describeDisplayError(scans.error)} onRetry={() => void scans.refetch()} />
       )}
 
       {scans.isSuccess && reviews.length === 0 && (

@@ -11,7 +11,7 @@ import { Button } from "../../../shared/ui/forms/button";
 import { Input } from "../../../shared/ui/forms/input";
 import { Label } from "../../../shared/ui/forms/label";
 import { useApiClient } from "../../../shared/api/useApiClient";
-import { describeError } from "../../../shared/utilities/errors";
+import { describeDisplayError } from "../../../shared/utilities/errors";
 import { AuthLayout } from "./AuthLayout";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
@@ -27,7 +27,7 @@ function resetError(e: unknown): { message: string; requestNew: boolean } {
     return { message: "This reset link is invalid or has expired.", requestNew: true };
   }
   if (e instanceof ApiError && e.code === "weak_password") return { message: e.message, requestNew: false };
-  return { message: describeError(e), requestNew: false };
+  return { message: describeDisplayError(e), requestNew: false };
 }
 
 export function ResetConfirmPage() {

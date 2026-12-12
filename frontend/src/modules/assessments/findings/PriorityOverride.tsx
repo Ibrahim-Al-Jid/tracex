@@ -8,7 +8,7 @@ import { Button } from "../../../shared/ui/forms/button";
 import { Input } from "../../../shared/ui/forms/input";
 import { Label } from "../../../shared/ui/forms/label";
 import { useToast } from "../../../shared/ui/feedback/toast";
-import { describeError } from "../../../shared/utilities/errors";
+import { describeDisplayError } from "../../../shared/utilities/errors";
 import { useOverrideFinding, type PriorityChoice } from "./hooks";
 import type { OverrideResult } from "./api";
 
@@ -67,7 +67,7 @@ export function PriorityOverride({
       setChoice("");
       setReason("");
     } catch (e) {
-      setError(describeError(e));
+      setError(describeDisplayError(e));
     }
   }
 

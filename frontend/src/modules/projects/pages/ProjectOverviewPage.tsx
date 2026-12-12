@@ -6,7 +6,7 @@ import { Badge } from "../../../shared/ui/data-display/badge";
 import { LoadingBlock } from "../../../shared/ui/feedback/loading-block";
 import { Button } from "../../../shared/ui/forms/button";
 import { formatDate } from "../../../shared/utilities/date";
-import { describeError } from "../../../shared/utilities/errors";
+import { describeDisplayError } from "../../../shared/utilities/errors";
 import { useScans } from "../../assessments";
 import { useSession } from "../../authentication";
 import { useArtifacts } from "../../intake";
@@ -56,7 +56,7 @@ function ProjectOverview({ projectId }: { projectId: string }) {
   if (project.error instanceof ApiError && project.error.status === 404) {
     return <ErrorNotice message="This project does not exist or you do not have access." live="status" />;
   }
-  if (project.isError) return <ErrorNotice message={describeError(project.error)} />;
+  if (project.isError) return <ErrorNotice message={describeDisplayError(project.error)} />;
 
   const p = project.data;
   const uploads = artifacts.data?.items ?? [];

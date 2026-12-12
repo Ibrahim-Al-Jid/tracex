@@ -1,0 +1,102 @@
+{
+  "artifact_version_id": "av-fixture",
+  "asset": {
+    "id": "a-fixture",
+    "identifier": "express-app.zip"
+  },
+  "code_index": {
+    "files": 3
+  },
+  "comparison": {
+    "new": 1,
+    "not_comparable": [
+      {
+        "finding_id": "f-old2",
+        "fingerprint": "fp-old2",
+        "path": "src/b.js",
+        "reason": "not_in_snapshot",
+        "weakness_id": "WK-002"
+      }
+    ],
+    "not_observed": [
+      {
+        "finding_id": "f-old",
+        "fingerprint": "fp-old",
+        "path": "src/a.js",
+        "weakness_id": "WK-001"
+      }
+    ],
+    "persisting": 2,
+    "previous_run_id": "r-previous",
+    "reopened": 0
+  },
+  "coverage": {
+    "counts": {
+      "executed": 1
+    },
+    "records": [
+      {
+        "check_id": "CAP-WK-014-session-cookie-httponly",
+        "eligible_count": 1,
+        "reason": null,
+        "reviewed_count": 1,
+        "state": "executed"
+      }
+    ]
+  },
+  "exclusions": [],
+  "fallbacks": [
+    {
+      "charged_tokens": 1450,
+      "degraded": true,
+      "message": "The model was unreachable, so the static answer stood in for it.",
+      "model_calls": 2,
+      "reason": "model_unreachable",
+      "unit": "agent:specialist-1"
+    }
+  ],
+  "findings": [],
+  "generated_at": "2026-12-03T10:20:00+00:00",
+  "limitations": [
+    "code blocks: 1 finding(s) show no block (digest_mismatch)"
+  ],
+  "manifest": {
+    "budgets": {
+      "model_calls_per_review": 12
+    },
+    "classifier_version": "classifier-1",
+    "config_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "id": "m-1",
+    "schema_version": "manifest-1",
+    "versions": {
+      "semgrep": "1.99.0"
+    }
+  },
+  "model": {
+    "calls": 3,
+    "charged_tokens": 900,
+    "models": [
+      "m"
+    ],
+    "provider": "openrouter",
+    "stopped": false
+  },
+  "not_applicable": [],
+  "partial": false,
+  "project": {
+    "id": "p-fixture",
+    "name": "Alpha"
+  },
+  "run_id": "r-fixture",
+  "scan_id": "s-fixture",
+  "schema_version": "report-3",
+  "scopes": [
+    {
+      "asset_id": "a-fixture",
+      "perspective": "source",
+      "scope_id": "sc-fixture"
+    }
+  ],
+  "snapshot_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "status": "completed"
+}

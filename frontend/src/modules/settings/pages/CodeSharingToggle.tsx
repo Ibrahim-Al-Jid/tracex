@@ -3,7 +3,7 @@ import { Code2 } from "lucide-react";
 import { useId } from "react";
 import { Badge } from "../../../shared/ui/data-display/badge";
 import { Label } from "../../../shared/ui/forms/label";
-import { describeError } from "../../../shared/utilities/errors";
+import { describeDisplayError } from "../../../shared/utilities/errors";
 import { useCodeSharing, useCodeSharingMutation } from "../privacy/hooks";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
@@ -48,8 +48,8 @@ export function CodeSharingToggle() {
 
       {setting.isPending && <p role="status" className="mt-2 text-xs text-fg-muted">Loading the current value…</p>}
       {update.isPending && <p role="status" className="mt-2 text-xs text-fg-muted">Saving…</p>}
-      {setting.isError && <ErrorNotice className="mt-2 text-xs" message={describeError(setting.error)} />}
-      {update.isError && <ErrorNotice className="mt-2 text-xs" message={describeError(update.error)} />}
+      {setting.isError && <ErrorNotice className="mt-2 text-xs" message={describeDisplayError(setting.error)} />}
+      {update.isError && <ErrorNotice className="mt-2 text-xs" message={describeDisplayError(update.error)} />}
     </section>
   );
 }

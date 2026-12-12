@@ -1,7 +1,39 @@
 import { ReportLimitations } from "./ReportLimitations";
 import { AlertTriangle, ArrowUpRight, ScrollText } from "lucide-react";
+import type { ReportFallback } from "./api";
 import { Link } from "react-router";
 import type { TracexReport } from "./api";
+
+/**
+ * What a degraded review has to say for itself, taken from the report's own `fallbacks` list and never inferred: each
+ * entry is a unit whose model was unreachable, the reason code the API published, the fixed message a reader is shown,
+ * and the accounting of the failed request. An empty list renders nothing at all, so a review that ran as configured
+ * looks like one.
+ */
+function DegradedRun({ fallbacks }: { fallbacks: readonly ReportFallback[] }) {
+  return (
+    <div role="alert" className="mt-4 rounded-lg border border-danger/40 bg-danger-soft p-3 text-xs text-danger">
+      <p className="flex items-center gap-2 font-semibold">
+        <AlertTriangle size={16} aria-hidden="true" className="shrink-0" />
+        This review is degraded: a model was unreachable and a static answer stood in for it.
+      </p>
+      <ul className="mt-2 space-y-1">
+        {fallbacks.map((f) => (
+          <li key={f.unit}>
+            {/* The accounting is shown even when it is zero: a failed request that cost nothing is information. */}
+            <span className="font-mono">{f.unit}</span>: {f.message || f.reason} (reason <span className="font-mono">{f.reason}</span>
+            {`; ${f.model_calls} model call${f.model_calls === 1 ? "" : "s"}, ${f.charged_tokens.toLocaleString()} tokens charged`}
+            )
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2">
+        What this affects is the unit named above: its answer is a static one, not a model's. The findings below are what
+        stands for that unit, and units not named here may have completed their model work.
+      </p>
+    </div>
+  );
+}
 
 export function ReportSummary({ projectId, scanId, report }: { projectId: string; scanId: string; report: TracexReport }) {
   const needsReview = report.findings.filter((f) => f.needs_review).length;
@@ -11,6 +43,8 @@ export function ReportSummary({ projectId, scanId, report }: { projectId: string
 
   return (
     <>
+      {(report.fallbacks?.length ?? 0) > 0 && <DegradedRun fallbacks={report.fallbacks ?? []} />}
+
       {report.partial && (
         <div className="mt-4 flex gap-2 rounded-lg border border-warn/40 bg-warn-soft p-3 text-xs text-warn">
           <AlertTriangle size={16} aria-hidden="true" className="mt-0.5 shrink-0" />

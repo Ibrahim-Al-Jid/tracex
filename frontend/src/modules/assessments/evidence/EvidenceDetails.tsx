@@ -2,7 +2,7 @@ import { Fingerprint } from "lucide-react";
 import type { Ref } from "react";
 import { ApiError } from "../../../shared/api/errors";
 import { Button } from "../../../shared/ui/forms/button";
-import { describeError } from "../../../shared/utilities/errors";
+import { describeDisplayError } from "../../../shared/utilities/errors";
 import type { useEvidenceRow } from "./hooks";
 import { locatorText } from "./locator";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
@@ -26,7 +26,7 @@ export function EvidenceDetails({ detail, panelRef, onClose, copy }: {
         <ErrorNotice className="mt-2 text-sm" tone="muted" live="status" message="This evidence row does not belong to this review." />
       )}
       {detail.isError && !(detail.error instanceof ApiError && detail.error.status === 404) && (
-        <ErrorNotice className="mt-2 text-sm" message={describeError(detail.error)} />
+        <ErrorNotice className="mt-2 text-sm" message={describeDisplayError(detail.error)} />
       )}
       {detail.isSuccess && (
         <dl className="mt-3 space-y-3 rounded-lg bg-canvas p-4 text-xs">

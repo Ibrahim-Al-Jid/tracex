@@ -3,7 +3,7 @@ import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 import { Cpu } from "lucide-react";
 import { useEffect, useId } from "react";
 import { Label } from "../../../shared/ui/forms/label";
-import { describeError } from "../../../shared/utilities/errors";
+import { describeDisplayError } from "../../../shared/utilities/errors";
 import { useConnections } from "../../models";
 
 /**
@@ -64,7 +64,7 @@ export function ModelConnectionPicker({
             : "The scan keeps this connection for its whole run."}
       </p>
       {connections.isError && (
-        <ErrorNotice className="mt-1 text-xs" message={describeError(connections.error)} />
+        <ErrorNotice className="mt-1 text-xs" message={describeDisplayError(connections.error)} />
       )}
     </div>
   );

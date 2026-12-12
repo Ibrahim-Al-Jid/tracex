@@ -17,7 +17,7 @@ import { ReviewSelector, useSelectedReview } from "../history/ReviewSelector";
 import { useReport } from "../reports/hooks";
 import { coverageSentence } from "../coverage/coverage-summary";
 import { checkLabel } from "../findings/rule-names";
-import { describeError } from "../../../shared/utilities/errors";
+import { describeDisplayError } from "../../../shared/utilities/errors";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 export function CoveragePage() {
   const { projectId = "" } = useParams();
@@ -53,7 +53,7 @@ export function CoveragePage() {
 
       {scans.isPending && scanId === "" && <p role="status" className="mt-5 text-sm text-fg-muted">Loading reviews…</p>}
       {scans.isError && scanId === "" && (
-        <ErrorNotice className="tx-panel mt-5 p-4 text-sm" message={describeError(scans.error)} />
+        <ErrorNotice className="tx-panel mt-5 p-4 text-sm" message={describeDisplayError(scans.error)} />
       )}
       {scans.isSuccess && items.length === 0 && scanId === "" && (
         <EmptyState
@@ -79,7 +79,7 @@ export function CoveragePage() {
         </div>
       )}
       {report.isError && !missingReport && !pendingReport && (
-        <ErrorNotice variant="banner" className="mt-6" message={describeError(report.error)} onRetry={() => void report.refetch()} />
+        <ErrorNotice variant="banner" className="mt-6" message={describeDisplayError(report.error)} onRetry={() => void report.refetch()} />
       )}
 
       {report.isSuccess && (

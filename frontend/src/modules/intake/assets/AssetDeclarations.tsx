@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { Button } from "../../../shared/ui/forms/button";
 import { EmptyState } from "../../../shared/ui/feedback/empty-state";
-import { describeError } from "../../../shared/utilities/errors";
+import { describeDisplayError } from "../../../shared/utilities/errors";
 import { useAssets, useDeclareAsset } from "./hooks";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
@@ -55,7 +55,7 @@ export function AssetDeclarations({ projectId, embedded = false }: { projectId: 
             delete next[k];
             return next;
           });
-          setFailed((f) => ({ ...f, [k]: describeError(error) }));
+          setFailed((f) => ({ ...f, [k]: describeDisplayError(error) }));
         },
       },
     );
@@ -78,7 +78,7 @@ export function AssetDeclarations({ projectId, embedded = false }: { projectId: 
       )}
 
       {assets.isPending && <p role="status" className="px-4 py-3 text-sm text-fg-muted">Loading assets…</p>}
-      {assets.isError && <ErrorNotice className="px-4 py-3 text-sm" message={describeError(assets.error)} />}
+      {assets.isError && <ErrorNotice className="px-4 py-3 text-sm" message={describeDisplayError(assets.error)} />}
       {assets.isSuccess && items.length === 0 && (
         <EmptyState
           icon={<Package size={20} />}

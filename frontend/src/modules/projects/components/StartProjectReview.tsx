@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate } from "react-router";
 import { Button } from "../../../shared/ui/forms/button";
 import { Label } from "../../../shared/ui/forms/label";
 import { LoadingBlock } from "../../../shared/ui/feedback/loading-block";
-import { describeError } from "../../../shared/utilities/errors";
+import { describeDisplayError } from "../../../shared/utilities/errors";
 import { useAccount } from "../../account";
 import { useCreateScan } from "../../assessments";
 import { ModelConnectionPicker } from "../../assessments";
@@ -83,7 +83,7 @@ export function StartProjectReview({ projectId, artifacts, assets, sources }: {
         <h3 className="text-sm font-semibold">Review settings</h3>
 
         {artifacts.isPending && <LoadingBlock label="Loading the uploads…" rows={2} className="py-3" />}
-        {artifacts.isError && <ErrorNotice className="py-3 text-sm" message={describeError(artifacts.error)} />}
+        {artifacts.isError && <ErrorNotice className="py-3 text-sm" message={describeDisplayError(artifacts.error)} />}
         {artifacts.isSuccess && sources.size === 0 && (
           <p className="pt-3 text-sm text-fg-muted">
             Nothing uploaded yet. <Link className="text-accent underline" to={`/projects/${projectId}/input`}>Add input</Link>
@@ -149,7 +149,7 @@ export function StartProjectReview({ projectId, artifacts, assets, sources }: {
                 </Button>
               </div>
             )}
-            {startScan.isError && <ErrorNotice className="text-xs" message={describeError(startScan.error)} />}
+            {startScan.isError && <ErrorNotice className="text-xs" message={describeDisplayError(startScan.error)} />}
           </div>
         )}
       </div>

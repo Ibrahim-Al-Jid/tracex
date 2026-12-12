@@ -8,7 +8,7 @@ import { Input } from "../../../shared/ui/forms/input";
 import { Label } from "../../../shared/ui/forms/label";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 import { useToast } from "../../../shared/ui/feedback/toast";
-import { describeError } from "../../../shared/utilities/errors";
+import { describeDisplayError } from "../../../shared/utilities/errors";
 import { formatDate } from "../../../shared/utilities/date";
 import { useSetDisposition } from "./hooks";
 import type { DecisionState, Disposition } from "./api";
@@ -20,6 +20,16 @@ const STATES: { value: string; label: string }[] = [
   { value: "accepted_risk", label: "Accepted risk" },
   { value: "fixed", label: "Fixed" },
 ];
+
+/**
+ * The instant as UTC, to the second. It is parsed rather than sliced: the API may answer with an offset, and cutting the
+ * text and calling the remainder UTC would relabel a local time as a UTC one.
+ */
+function recordedInstant(value: string): string {
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+  return `${parsed.toISOString().slice(0, 10)} ${parsed.toISOString().slice(11, 19)}`;
+}
 
 /** The words a reader sees for a state, in one place so the badge, the panel and the toast agree. */
 export const DISPOSITION_LABEL: Record<string, string> = {
@@ -70,7 +80,7 @@ export function DispositionControl({
       setReason("");
       setExpires("");
     } catch (e) {
-      setError(describeError(e));
+      setError(describeDisplayError(e));
     }
   }
 
@@ -95,7 +105,8 @@ export function DispositionControl({
               {/* The cutoff is the end of the chosen day in UTC, which is the day the API compares against, so the date
                   a reader is shown is the date that applies rather than the start of it in another timezone. */}
               <dd className="text-fg-muted" data-testid="decision-expiry">
-                the end of {decision.expires_at.slice(0, 10)} (UTC)
+                {/* The recorded instant, shown as recorded: the API may carry any moment, not only the end of a day. */}
+                {recordedInstant(decision.expires_at)} UTC
               </dd>
             </div>
           )}
@@ -105,7 +116,7 @@ export function DispositionControl({
               {decision.cause === "regressed"
                 ? "The review observed this finding again after it was marked fixed."
                 : decision.cause === "owner"
-                  ? "A person set this decision on this screen."
+                  ? "Set by the owner of this project."
                   : decision.cause}
             </dd>
           </div>

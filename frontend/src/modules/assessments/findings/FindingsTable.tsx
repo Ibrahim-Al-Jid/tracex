@@ -11,7 +11,7 @@ import { DispositionBadge, PriorityBadge, SeverityBadge } from "./FindingBadges"
 export type DecisionColumn =
   | { state: "loading" }
   | { state: "unavailable" }
-  | { state: "ready"; map: ReadonlyMap<string, Disposition> };
+  | { state: "ready"; map: ReadonlyMap<string, Disposition | null> };
 import { FindingTitle } from "./FindingTitle";
 
 export function FindingsTable({ rows, selectedId, pick, decisions }: {
@@ -81,6 +81,11 @@ function DecisionCell({ column, findingId }: { column: DecisionColumn | undefine
   if (column.state === "unavailable") {
     return <span className="text-xs text-fg-subtle">Not available</span>;
   }
-  // The read covers this review, so a finding absent from it is one nobody has decided about: that is what open means.
-  return <DispositionBadge value={column.map.get(findingId)?.state ?? "open"} />;
+  // A key that is present with null is a finding the answer covered and nobody has decided about: open. A key that is
+  // absent is a finding the answer did not cover, and saying "open" for it would be a claim the API never made.
+  if (!column.map.has(findingId)) {
+    return <span className="text-xs text-fg-subtle">Not returned</span>;
+  }
+  const decision = column.map.get(findingId);
+  return <DispositionBadge value={decision?.state ?? "open"} />;
 }

@@ -357,4 +357,18 @@ describe("model connection picker (B7)", () => {
     expect(text).not.toHaveTextContent("static_analysis:");
     expect(screen.getByText("tool_timeout")).toBeInTheDocument();
   });
+
+  it("names no stage when the payload carries only a reason code", async () => {
+    setup("/projects/p1/scans/s1", {
+      "GET /v1/projects/p1/scans/s1/status": json(200, {
+        ...running,
+        state: "failed",
+        message: "The review failed.",
+        // An older payload: a reason code and a message, and no stage field at all.
+        failure: { reason_code: "tool_timeout", message: "The analysis tool ran out of time." },
+      }),
+    });
+    expect(await screen.findByText("The review failed: The analysis tool ran out of time.")).toBeInTheDocument();
+    expect(screen.queryByText(/unnamed stage/)).toBeNull();
+  });
 });

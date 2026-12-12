@@ -71,10 +71,11 @@ export function FindingsSection({ findings, partial, records, projectId, scanId 
   // and printed beside the stored assessment rather than being expected inside it.
   const decisions = useDecisions(projectId, scanId);
   // Three states, because two of them are not "nobody has decided": a read in flight and a read that failed say so.
-  const decisionColumn: DecisionColumn = decisions.isSuccess
-    ? { state: "ready", map: decisions.data }
-    : decisions.isError
-      ? { state: "unavailable" }
+  // A refresh in flight is not current: cached rows are not shown as today's answer while a newer one is on its way.
+  const decisionColumn: DecisionColumn = decisions.isError
+    ? { state: "unavailable" }
+    : decisions.isSuccess && !decisions.isFetching
+      ? { state: "ready", map: decisions.data }
       : { state: "loading" };
 
   return (

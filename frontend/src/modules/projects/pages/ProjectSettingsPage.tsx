@@ -10,7 +10,7 @@ import { useProject } from "../hooks";
 import { ProjectTabs } from "../ProjectTabs";
 import { RenameProjectDialog } from "../RenameProjectDialog";
 import { AssetDeclarations } from "../../intake";
-import { describeError } from "../../../shared/utilities/errors";
+import { describeDisplayError } from "../../../shared/utilities/errors";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 export function ProjectSettingsPage() {
@@ -20,7 +20,7 @@ export function ProjectSettingsPage() {
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   if (project.isPending) return <p role="status">Loading this project…</p>;
-  if (project.isError) return <ErrorNotice message={describeError(project.error)} />;
+  if (project.isError) return <ErrorNotice message={describeDisplayError(project.error)} />;
   const p = project.data;
 
   return (

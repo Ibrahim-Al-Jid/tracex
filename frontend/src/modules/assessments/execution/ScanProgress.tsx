@@ -1,6 +1,6 @@
 import "./progress.css";
 import { Ban, CheckCircle2, CircleDashed, Loader2, MinusCircle, XCircle } from "lucide-react";
-import { describeError } from "../../../shared/utilities/errors";
+import { describeDisplayError } from "../../../shared/utilities/errors";
 import type { ScanStatus, StageState } from "./api";
 import { formatDuration, stageDurationMs } from "./stage-timeline";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
@@ -43,7 +43,7 @@ export function ScanProgress({ scan: s, live, cancellationError }: { scan: ScanS
         <p role="status" className="mt-3 max-w-prose text-sm text-fg-muted">
           {current ? `${current.label}: ${current.message ?? current.state}${currentMs === null ? "" : ` · ${formatDuration(currentMs)}`}` : s.message}
         </p>
-        {cancellationError !== null && <ErrorNotice className="mt-2 text-xs" message={describeError(cancellationError)} />}
+        {cancellationError !== null && <ErrorNotice className="mt-2 text-xs" message={describeDisplayError(cancellationError)} />}
       </section>
 
       <details className="tx-panel mt-4" open={!live}>
