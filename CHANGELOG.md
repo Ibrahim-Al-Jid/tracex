@@ -1,6 +1,27 @@
 <!-- docs-paths: historical — a changelog records what happened; the paths in it are the ones that existed then. -->
 # Changelog
 
+## Unreleased: the design is five phases, and three claims it made were not true of the code
+
+The blueprint was rewritten as design and the roadmap followed it: there are five phases, not six, and `ADR-053`
+records the model and supersedes the placement in ADR-018. Two requirements were withdrawn by the product owner on
+12 December 2026 and are neither gaps nor future work: notifications on review completion (REQ-015), and team roles with
+invitations and a role matrix (REQ-020), whose story is marked withdrawn with it. The chapters `04-intelligence`,
+`05-security-analysis`, `07-testing` and `08-delivery` were deleted and replaced by `04-detection`,
+`05-evidence-and-risk` and `07-delivery`.
+
+Three claims the chapters made were corrected rather than kept. The raw-diagnostic window is enforced: the maintenance
+pass reads `raw_diagnostic_ttl_seconds` and deletes the stored tool output past it, which `test_raw_diagnostics.py`
+pins, so what remains unproven is that the pass has run against a populated deployment, not that it reads the value.
+Encryption at rest and CVSS v4 severity are targets the build does not meet: artifacts are written in plaintext and the
+S3 adapter asks for no server-side encryption, and severity is the weakness record's `default_severity` with the score,
+vector and CVSS version columns left null. Both are now rows in the divergence table and entries in the gaps ledger.
+
+The pages that had lagged the model were carried across at the same time: `status.md` on the five phases with the
+capability-promotion programme named as such instead of being called phase 5, the traceability rows on the phase each
+requirement belongs to, and the phase numbers in `gaps.md`, `security.md`, `operations.md`, `quality.md` and
+`foundation/phase-boundary.md`. The dated records under `docs/records/` are left as they were written.
+
 ## Unreleased: the layers are a rule table, and the model call's types live where both sides can reach them (owner 4)
 The backend boundary test described four rules in prose and pinned an allowlist that is now empty, so the edges that
 remain were invisible to it. It is now one rule table over nine layers (core, seam, security, infrastructure,

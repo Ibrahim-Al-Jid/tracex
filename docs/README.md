@@ -4,9 +4,9 @@ The map. Every document in this folder, one line each, so a reader can tell what
 
 ## Start here
 
-- [Blueprint](blueprint/README.md): the design baseline, seven chapters. What the product is meant to be. Every chapter
-  opens by saying that implementation status must be verified in the product repository, and that is the point: design
-  lives here, what is true of the code lives in [gaps.md](gaps.md) and [requirements-traceability.md](requirements-traceability.md).
+- [Blueprint](blueprint/README.md): the design baseline, seven chapters. What the product is meant to be. Each chapter
+  says what it owns, and the design lives here: what is true of the code today lives in [gaps.md](gaps.md) and
+  [requirements-traceability.md](requirements-traceability.md), never in a chapter.
 - [architecture.md](architecture.md): how the system is built. The backend layout and what each module owns, then the
   agent layer that reads what the deterministic pipeline finds.
 - [status.md](status.md): where the work stands. A dated snapshot, the roadmap, and what each of the five phases carries.
@@ -26,8 +26,8 @@ The map. Every document in this folder, one line each, so a reader can tell what
 
 ## Decisions
 
-- [adr/README.md](adr/README.md): the architecture decision records, 47 of them, numbered and append-only. The index says
-  which numbers are vacant and why.
+- [adr/README.md](adr/README.md): the architecture decision records, numbered and append-only. The index lists them and
+  says which numbers are vacant and why.
 
 ## Records
 
@@ -38,6 +38,15 @@ Dated, and meant to grow. Each file is named with the day it was written and say
 - [records/ci-failures/](records/ci-failures/): what a red CI run was, what was measured, and what was done about it.
 - [records/reviews/](records/reviews/): what a green check, a run, or a claim about a branch proved when it was read,
   and what it did not.
+- [records/be-04-05-document-status.md](records/be-04-05-document-status.md): the document status of the BE-04 and BE-05
+  work.
+- [records/phase5-close.md](records/phase5-close.md) and [records/phase5-step-zero.md](records/phase5-step-zero.md):
+  the two records of the capability-promotion programme, which is phase 3 work.
+
+## Testing pages
+
+- [testing/skip-guards.md](testing/skip-guards.md): what a green run skips, and what guards each skip.
+- [testing/validation-families.md](testing/validation-families.md): how the validation families are pinned.
 
 ## Subsystem pages
 
@@ -77,6 +86,11 @@ file.
 - [foundation/version-manifest.json](foundation/version-manifest.json): every dependency's version and licence, generated
   and checked by `scripts/version_manifest.py`.
 - [foundation/dead-files.md](foundation/dead-files.md): the report that had to exist before anything was deleted.
+- [foundation/frontend.md](foundation/frontend.md): the frontend's rules: layout, components, tokens and the colour
+  system.
+- [foundation/measuring-jobs.md](foundation/measuring-jobs.md): how a job is measured, and the numbers it leaves.
+- [foundation/rule-licences.md](foundation/rule-licences.md): where each rule set comes from and what its licence
+  allows.
 
 ## How this stays true
 

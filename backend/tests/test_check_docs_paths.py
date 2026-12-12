@@ -158,7 +158,39 @@ def test_a_marked_paragraph_does_not_exempt_the_next_one(tree: Path) -> None:
 
 
 def test_a_design_chapter_names_the_intended_layout(tree: Path) -> None:
-    write(tree, "TraceX_Blueprint/02-architecture.md", "The layout is `sandbox/images/` and `catalog/checks/`.\n")
+    """A chapter's code spans are claims about this tree now: the exemption let a deleted test file sit in one."""
+    write(tree, "TraceX_Blueprint/02-architecture.md", "The layout is `catalog/tools/` and `backend/tests/`.\n")
+    assert run(tree) == 0
+
+
+def test_a_design_chapter_naming_a_path_that_does_not_exist_fails(tree: Path) -> None:
+    """The two paths the audit found in the chapters: a test file that was renamed and a document that never existed."""
+    write(tree, "docs/blueprint/04-detection.md",
+          "The sandbox is proved by `backend/tests/test_isolation_suite.py`.\n")
+    assert run(tree) == 1
+    write(tree, "docs/blueprint/04-detection.md", "The scan is documented in `image-scan.md`.\n")
+    assert run(tree) == 1
+    write(tree, "docs/blueprint/04-detection.md", "The sandbox is proved by `sandbox/tests/test_isolation.py`.\n")
+    write(tree, "sandbox/tests/test_isolation.py", "")
+    assert run(tree) == 0
+
+
+def test_a_document_with_no_line_in_the_map_fails(tree: Path) -> None:
+    """The map says it is every document in the folder, one line each; a page added without one was invisible."""
+    write(tree, "docs/README.md", "- [a page](page.md)\n")
+    write(tree, "docs/page.md", "A page.\n")
+    assert docs.map_problems(tree) == []
+    write(tree, "docs/unlisted.md", "A page nobody linked.\n")
+    assert [p.reference for p in docs.map_problems(tree)] == ["docs/unlisted.md"]
+
+
+def test_a_record_and_a_decision_are_covered_by_their_folder(tree: Path) -> None:
+    """The two growing collections are listed by directory, which is what the map itself does."""
+    write(tree, "docs/README.md", "- [records](records/)\n- [adr](adr/README.md)\n")
+    assert docs.map_problems(tree) == []
+    write(tree, "docs/records/2026-01-01-a-run.md", "A dated record.\n")
+    write(tree, "docs/adr/README.md", "- [001 a decision](001-a-decision.md)\n")
+    write(tree, "docs/adr/001-a-decision.md", "A decision.\n")
     assert run(tree) == 0
 
 

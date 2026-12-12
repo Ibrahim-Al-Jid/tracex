@@ -47,7 +47,7 @@ REQ-028.
 | The catalogue | one folder per check, its record, its rules, its four fixture kinds, its config by digest | `catalog/checks/`, `backend/src/tracex/deterministic/catalog.py`, `backend/tests/test_check_folder_rules.py` |
 | The registry | validation at load, the promotion bar enforced at load | `backend/tests/test_catalog_promotion.py`, `test_registry_manifests.py` |
 | The tools | seven definitions, pinned versions, adapters inside the sandbox | `catalog/tools/`, `sandbox/`, `backend/tests/test_tool_error_policy.py` |
-| The sandbox | no network, bounded resources, bubblewrap or rootless Podman | `sandbox/runner/`, `backend/tests/test_isolation_suite.py` |
+| The sandbox | no network, bounded resources, bubblewrap or rootless Podman | `sandbox/runner/`, `sandbox/tests/test_isolation.py`, and the `isolation` job in `.github/workflows/ci.yml` |
 | Evidence adjudication | families as predicates, evidence levels, append-only decisions | `deterministic/adjudicate/`, `backend/tests/test_r15_gate.py` |
 | Coverage | one writer, per check and per target, with a reason for every non-run | `modules/reviews/coverage.py`, `backend/tests/test_coverage_rows.py`, `test_one_coverage_writer.py` |
 | The seam | one interface for model work, a pinned connection, consent read at dispatch | `seam.py`, `bootstrap/model_seam.py`, `backend/tests/test_backend_boundaries.py` |
@@ -112,6 +112,7 @@ divergence - an item that ships is an item of its phase, listed above as though 
 | The purge and the maintenance pass run under the statement bound | both run under the 15-second default, and one project's purge has not been measured against it | [gaps](../gaps.md) |
 | Severity comes from CVSS v4, with a missing mandatory metric named rather than guessed | the severity is the reviewed weakness record's `default_severity`, and the assessment is written with no score, no vector and no CVSS version | [gaps](../gaps.md); the owner decides whether to withdraw the claim or implement CVSS |
 | Artifacts are encrypted at rest with a key held in the deployment's secret store | the bytes are written as they are: the local store writes them in plaintext and the S3 adapter sets no server-side encryption | [gaps](../gaps.md); a phase 5 decision |
+| Weakness ids WK-017 to WK-032 keep the numbers an earlier design chapter gave them | the catalogue's ids stand and are not renumbered, because findings, rules and records already carry them | [gaps](../gaps.md) |
 
 ## Withdrawn by the product owner
 
@@ -160,9 +161,11 @@ requirement is withdrawn with it.
 ## Traceability
 
 One row per requirement, in [traceability](../requirements-traceability.md), naming the module or the test file that
-proves it, with a status of proved, partial or unproven. `scripts/check_traceability.py` fails when a requirement in this
-chapter or in the product chapter has no row, when a row names a requirement or a file that does not exist, or when a row
-claims a proof it does not have.
+proves it, with a status of proved, partial or unproven. `scripts/check_traceability.py` checks the shape of that table
+and nothing else: that every requirement in this chapter and in the product chapter has a row, that a row names a
+requirement and a file that exist, that its status is one of the three, and that an `unproven` row names the gap ledger it is
+recorded in. It does not read the body of the test a row points at, so a row can name a test that does not prove the claim;
+that is what reading the row is for.
 
 That is the mechanism that keeps this chapter honest: a phase 1 or 2 item is a claim, and a claim without a row that names
 its proof is a claim this repository does not accept.

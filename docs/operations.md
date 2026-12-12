@@ -43,10 +43,10 @@ Labels are bounded by construction rather than by convention: `metrics.py` refus
 `scripts/smoke.sh <base-url>` runs 11 checks and creates nothing. The request id check accepts any well-formed id, because the web proxy sets its own; a server that echoes a malformed id still fails. The script was reviewed with shellcheck and run against a stand-in server in four modes (echoing, proxy-style, echoing everything, no id); it has not run against the real nginx here. CI runs it in the `docker` job against `http://localhost:8080`. For staging: `scripts/smoke.sh https://<staging host>` after each deploy; a deploy is not accepted until it prints `SMOKE OK`.
 
 ### Backup and restore
-`scripts/backup_restore_smoke.sh 'postgresql://user:pass@host:5432/tracex' /data/objects` dumps the database, restores it into a scratch database beside it, compares the row count of every public table and checks the object archive, then drops the scratch database. It never writes to the live database. Use the `pg_dump` that matches the server's major version (a mismatch is refused by pg_dump). It handles table names with spaces (an earlier version split them on spaces and failed). Row counts are only stable on a quiet database: a busy one can differ between the dump and the check. CI now runs it in `migration-rollback` against the migrated schema (an empty database, so it proves the mechanics and the schema, not production data); that step's first run is on a PR. Row counts show that data came back, not that it is correct. `backup_retention_days` (30) is still declared but not enforced; nothing creates or prunes backups on a schedule.
+`scripts/backup_restore_smoke.sh 'postgresql://user:pass@host:5432/tracex' /data/objects` dumps the database, restores it into a scratch database beside it, compares the row count of every public table and checks the object archive, then drops the scratch database. It never writes to the live database. Use the `pg_dump` that matches the server's major version (a mismatch is refused by pg_dump). It handles table names with spaces (an earlier version split them on spaces and failed). Row counts are only stable on a quiet database: a busy one can differ between the dump and the check. CI now runs it in `migration-rollback` against the migrated schema (an empty database, so it proves the mechanics and the schema, not production data); that step's first run is on a PR. Row counts show that data came back, not that it is correct. `backup_retention_days` (35, set 2026-12-05) is still declared but not enforced; nothing creates or prunes backups on a schedule.
 
 ### Container image scan
-`scripts/image_scan.sh` (pinned Trivy, checksum-verified) lists fixable HIGH and CRITICAL findings in the four images the stack uses. The CI `image-scan` job runs it in report mode and shows the table in the job summary. It does not block a merge until `TRACEX_IMAGE_SCAN_GATE=1` is set. See `image-scan.md`. At the first local run the base images had fixable findings (python:3.12-slim 7, postgres:16 34, node:22-slim 37, nginx:1.27-alpine 80). The web image moved to nginx:1.30-alpine, which scans at 13 with none critical.
+`scripts/image_scan.sh` (pinned Trivy, checksum-verified) lists fixable HIGH and CRITICAL findings in the four images the stack uses. CI runs it as a step of the `docker` job, in report mode, and shows the table in the job summary. It does not block a merge until `TRACEX_IMAGE_SCAN_GATE=1` is set. See the `image-scan` step in `.github/workflows/ci.yml`. At the first local run the base images had fixable findings (python:3.12-slim 7, postgres:16 34, node:22-slim 37, nginx:1.27-alpine 80). The web image moved from `nginx:1.27-alpine` to `1.30-alpine`, which scans at 13 with none critical; the Dockerfile now starts from `nginx:1.31-alpine`, which has not been measured.
 
 ### CI file checks
 `python scripts/lint_ci_files.py` parses the workflow and compose file, rejects repeated keys and runs `bash -n` on every `run:` block. CI runs it with shellcheck first, because an invalid workflow file means no job runs at all.
@@ -450,7 +450,7 @@ findings with the fixed version, and a table on the CI job summary. Trivy is the
 project's GitHub release and refused unless its SHA-256 matches the one in the script. It is not taken from a marketplace
 action. Accepted findings go in `.trivyignore` with an `exp:` date. Nothing is accepted today.
 
-The CI job `image-scan` builds the compose images and runs the script with no arguments, so it scans the images the stack uses.
+The `docker` job in CI builds the compose images and then runs the script with no arguments as a step of its own, so it scans the images the stack uses without building them a second time.
 
 ### Report-only, on purpose
 The script exits 0 on findings and when a scan cannot run (no network for the advisory database, a registry outage). So
@@ -461,20 +461,22 @@ It stays report-only until the base images are pinned and refreshed on a schedul
 rebuild brings the count to zero, or each remaining finding is in `.trivyignore` with a reason and an expiry.
 
 ### What it says today
-Measured on 4 Dec 2026 against the registry images the Dockerfiles start from, with Trivy 0.77.0 and its advisory database of
-that day. These are the base images only: the images CI builds also hold our code and Python packages, which this run did not scan.
+Measured on 4 Dec 2026 against the registry images the Dockerfiles started from that day, with Trivy 0.77.0 and its
+advisory database of that day. The tags have moved since (the web build stage is `node:26-slim` and the web image is
+`nginx:1.31-alpine`), so the numbers below are what those earlier tags scanned at, not what today's do. These are the base images only: the images CI builds also hold our code and Python packages, which this run did not scan.
 
 | Base image | Used by | Fixable HIGH/CRITICAL | Critical |
 |---|---|---|---|
 | `python:3.12-slim` | API, migrate, maintenance, alerts, worker | 7 | 0 |
 | `postgres:16.16` | database | 34 | 1 |
-| `node:22-slim` | web build stage only (not in the final image) | 37 | 1 |
-| `nginx:1.30-alpine` | web | 13 | 0 |
+| `node:22-slim` (now `node:26-slim`, unmeasured) | web build stage only (not in the final image) | 37 | 1 |
+| `nginx:1.30-alpine` (now `1.31-alpine`, unmeasured) | web | 13 | 0 |
 
 - The python findings are `openssl`, `libssl3t64`, `libzstd1` and `openssl-provider-legacy`, fixed in Debian packages that the
   image has not picked up yet. A rebuild picks them up when the upstream image does.
-- The nginx image was the outlier: `1.27-alpine` had 80 fixable findings (3 critical). The web image now uses `1.30-alpine`
-  (nginx.org's stable line on 4 Dec 2026), which scans at 13 and 0 critical (mostly `libxml2`, fixed in a newer Alpine package).
+- The nginx image was the outlier: `1.27-alpine` had 80 fixable findings (3 critical). `1.30-alpine` (nginx.org's stable
+  line on 4 Dec 2026) scanned at 13 and 0 critical (mostly `libxml2`, fixed in a newer Alpine package). The Dockerfile has
+  since moved to `1.31-alpine`, which nobody has scanned.
   The web image build was not run here (no Docker), so the CI `docker` job is the first real check of it.
 - The postgres and node numbers are mostly OS libraries and the Go standard library of tools bundled in the image.
 

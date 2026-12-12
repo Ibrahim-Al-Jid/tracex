@@ -4,8 +4,10 @@ TraceX is an evidence-first security review tool for source code. You give it a 
 inside a sandbox, and every finding points at evidence (file, line, digest) and at a coverage record that says what was
 checked, what was not, and why.
 
-It is built for developers and small teams who want a reviewable report for covered JavaScript, TypeScript and Python
-packaging and their npm or PyPI dependencies, instead of a list of alerts.
+It is built for the developer who reviews their own code: one person, their own projects, and a reviewable report for
+covered JavaScript, TypeScript and Python packaging and their npm or PyPI dependencies instead of a list of alerts. One
+account owns a project; there is no membership, no invitation and no second person on it, and team roles were withdrawn
+by the product owner on 12 December 2026.
 
 This file describes the repository as it is. Where the work stands is [docs/status.md](docs/status.md), and what has
 never run or is known to be wrong is [docs/gaps.md](docs/gaps.md).
@@ -88,18 +90,21 @@ port 8000.
 
 ## What it checks for
 
-| Tool | What it reads | Checks |
-|---|---|---|
-| Semgrep | Express, Flask, Django, Fastify, NestJS and Koa source | 15 |
-| internal-checks | npm and PyPI packaging: `package.json`, lockfiles, `.npmrc`, `pip.conf`, `setup.py`, `pyproject.toml` and requirements files | 10 |
-| OSV-Scanner | npm and PyPI lockfiles, against pinned offline advisory snapshots | 2 |
-| Gitleaks | credential shapes in the source tree | 2 |
-| Trivy | Dockerfile configuration | 1 |
+| Tool | What it reads |
+|---|---|
+| Semgrep | application source: framework configuration and code patterns |
+| flow-checks | request-to-sink flows in application source |
+| internal-checks | npm and PyPI packaging: `package.json`, lockfiles, `.npmrc`, `pip.conf`, `setup.py`, `pyproject.toml` and requirements files |
+| OSV-Scanner | lockfiles: npm, PyPI, Go, Yarn, pnpm, Poetry, Cargo and Maven, against pinned offline advisory snapshots |
+| Gitleaks | credential shapes in the source tree |
+| Trivy | Kubernetes and cloud configuration, and Dockerfile instructions (root user, image tags, secrets in build arguments) |
+| dockerfile-checks | Dockerfile instructions that fetch and run remote content |
 
-Thirty checks in all. Two are promoted to `supported`, an Express session cookie rule and the PyPI lockfile check; the
-other 28 are `implemented`, which means they run and are tested but are not advertised as supported coverage. The
-counts and the state of each check come from the registry: [docs/security.md](docs/security.md) is generated from it,
-and a committed page that disagrees with the registry fails the coverage-matrix check.
+How many checks there are and what state each one is in comes from the registry, and is not repeated here:
+[docs/security.md](docs/security.md) is generated from it, and a committed page that disagrees with the registry fails
+the coverage-matrix check. A check is `implemented` when it runs and is tested, and `supported` when it has also earned
+promotion with its four fixtures, its stated limitation and a recorded scan; the generated page names the state of
+every one.
 
 ## The checks in this repository
 

@@ -17,9 +17,9 @@ Both Phase 1 proofs are closed: a live run in which the source specialist comple
 | Package | Recorded implementation | Remaining engineering work |
 |---|---|---|
 | P2 | Accounts, projects, ZIP, purge, UI | None open. The reset-confirm screen and the full journey are built and covered (#207). |
-| P3 | Source index, Semgrep, OSV, internal checks, reports | Tool errors are classified and Semgrep `PartialParsing` and `Timeout` keep valid results as a coverage limitation (`test_tool_error_policy.py`). A failed sandbox start is retried once and then fails closed (`test_sandbox_start_retry.py`). Open: the OSV ecosystem-data gaps, which E5 in Phase 2 closes with a refresh, and the Semgrep exit 2 on loaded CI runners, which E4 in Phase 2 measures and decides (gaps.md). |
+| P3 | Source index, Semgrep, OSV, internal checks, reports | Tool errors are classified and Semgrep `PartialParsing` and `Timeout` keep valid results as a coverage limitation (`test_tool_error_policy.py`). A failed sandbox start is retried once and then fails closed (`test_sandbox_start_retry.py`). Open: the OSV ecosystem-data gaps, which E5 in Phase 2 closes with a refresh, and the Semgrep exit 2 on loaded CI runners, which E4 in Phase 3 measures and decides (gaps.md). |
 | P4 | BYOK, provider adapters, budgets | Provider failure paths are covered by the outage tests (`test_d4_outage.py`). The privacy decisions are recorded in ADR-019; region and hosting are O2-O4 in Phase 5. |
-| P5 | Specialists, reviewer, persisted activity, model opt-in | Covered offline (`test_d5_specialists.py`), and live: `2026-12-06-live-run-specialist-completed.md` records a scan in which the source specialist completed and the claim it read was `validated` at E3. `CAP-WK-001-express-session` is `supported`, which is what makes E3 reachable (validation-ceiling.md). The live run that also exercises the reviewer and the dependency specialist is E2 in Phase 2, and promotion of the other nine capabilities is E3. |
+| P5 | Specialists, reviewer, persisted activity, model opt-in | Covered offline (`test_d5_specialists.py`), and live: `2026-12-06-live-run-specialist-completed.md` records a scan in which the source specialist completed and the claim it read was `validated` at E3. `CAP-WK-001-express-session` is `supported`, which is what makes E3 reachable (validation-ceiling.md). The live run that also exercises the reviewer and the dependency specialist is E2 in Phase 3, and promotion of the other nine capabilities is E3. |
 | G1 | GitHub App, pinned commit, ZIP parity | Both halves have run against real GitHub on 6 Dec 2026. The App client path: 3 live tests (installation read-only and active, a pinned snapshot fetched and normalised, an unknown ref reported). The API intake route: the app running against a containerised database registered the real installation and imported a real repository at a real commit through `POST /v1/projects/{id}/github-intakes`, with the idempotent replay and the byte reuse (`docs/records/live-runs/2026-12-06-github-intake-route.md`). |
 | Q1 | Parallel analysis, Chromium checks, CI | The SEC-002, SEC-004 and SEC-010 gaps are closed by the tests added on 5 December. Accessibility is a manual audit; no automated check runs. |
 
@@ -28,12 +28,12 @@ Recorded real source-model journey: OpenRouter development-only path, 2 calls, o
 Migration head recorded at 0023; a local 0021→0020→0021 rollback was recorded with 56 rows preserved. CI is not recorded in this snapshot; read the Actions runs for the commit you care about.
 
 ### Immediate defects
-1. Semgrep partial parsing and timeouts no longer fail the review (coverage limitation, valid results kept); unavailable OSV ecosystem data may still fail the entire review. A Semgrep exit 2 on CI runners still fails a run and its cause is unknown (see gaps.md and the measured rate in ci-failures/2026-12-05-semgrep-exit-2.md); E4 in Phase 2 carries the measurement and the decision it triggers. `ToolFailure` carries the tool id and its log line names it.
+1. Semgrep partial parsing and timeouts no longer fail the review (coverage limitation, valid results kept); unavailable OSV ecosystem data may still fail the entire review. A Semgrep exit 2 on CI runners still fails a run and its cause is unknown (see gaps.md and the measured rate in ci-failures/2026-12-05-semgrep-exit-2.md); E4 in Phase 3 carries the measurement and the decision it triggers. `ToolFailure` carries the tool id and its log line names it.
 2. A failed sandbox start is now retried once and then fails closed as `sandbox_unavailable` (Z2, `test_sandbox_start_retry.py`). Per-task resource limits on a real analyzer host are O2 in Phase 5.
-3. One live journey now exists: a scan in which the source specialist completed and its claim was validated, with the report committed as evidence. The reviewer schema, the dependency specialist path, provider errors, cancellation and budget persistence are covered offline and have still not run together in one live run, which is E2 in Phase 2.
+3. One live journey now exists: a scan in which the source specialist completed and its claim was validated, with the report committed as evidence. The reviewer schema, the dependency specialist path, provider errors, cancellation and budget persistence are covered offline and have still not run together in one live run, which is E2 in Phase 3.
 4. Code and config alignment with the revised Blueprint landed with the project cleanup (#204): registry states, profile metadata, CI and Makefile.
 
-Phase 2–5 remain planned. Phase 2 carries the three Phase 1 follow-ons above and the Blueprint's E1; Phase 5 carries O1–O4. See [roadmap](status.md).
+Phase 2–5 remain planned. Phase 2 carries the three Phase 1 follow-ons above and E5; Phase 3 carries E1 to E4, starting with the Blueprint's E1; Phase 5 carries O1–O4. See [roadmap](status.md).
 
 ## Roadmap
 
@@ -45,6 +45,7 @@ Read against the tree at `7203409f`, without running anything.
 - Every file and test this page cites is there: the three live-run records, the Semgrep exit-2 record, `test_tool_error_policy.py`, `test_sandbox_start_retry.py`, `test_d4_outage.py`, `test_d5_specialists.py`, `test_code_index_duplicate_edges.py`, `test_validation_ceiling.py`, and the three foundation pages.
 - The migration head is 0026, not the 0023 recorded above. The 0021 to 0020 to 0021 rollback is a record of that schema, not of the head, and no rollback of the head is recorded.
 - Migration head at 8 December 2026 is 0029. The 0023 of the first snapshot and the 0026 of the second were the heads of those moments; 0027, 0028 and 0029 came after the second snapshot and no line here described them. Nothing was rolled back at the head.
+- Migration head at the audit snapshot of 12 December 2026 is 0037, `0037_finding_dispositions.py`, which adds `finding_dispositions`. The head is whatever `backend/migrations/versions/` holds; the dated heads below are the heads of those moments and are left as written.
 - Migration head at 9 December 2026 is 0030, which adds the check `ck_accounts_username_shape` (a username is NULL or 3 to 32 lowercase letters, digits, periods, dashes or underscores, starting with a letter or digit: the rule `identity.service.normalise_username` already applies). It is added NOT VALID and then validated, so a row that breaks the rule fails the migration and no username is edited. No production data was available to test against; run `SELECT count(*) FROM accounts WHERE username IS NOT NULL AND username !~ '^[a-z0-9][a-z0-9_.-]{2,31}$'` before applying it to a real database.
 - The capability records were 24 `implemented` and one `supported`, `CAP-WK-001-express-session`, at the 8 December
   read; the 9 December line below carries the count the tree holds now. E3 names nine records to promote; the tree now carries more families than that list, WK-025 secrets and WK-026 Dockerfile root user among them, so what E3 covers needs re-scoping before it is worked.
@@ -99,20 +100,20 @@ Every task has planned/in_progress/blocked/reviewed/done state. Done records imp
 
 ### Current work
 - P2: project lifecycle, upload, account and UI paths implemented, including the password-reset completion screen (#207).
-- P3: deterministic pipeline and inventory implemented; tool errors are classified and partial reports are preserved. The Semgrep exit-2 flake on loaded CI runners is open and is E4 in Phase 2 (known gaps); the advisory snapshot is one dated export with no refresh, which is E5.
+- P3: deterministic pipeline and inventory implemented; tool errors are classified and partial reports are preserved. The Semgrep exit-2 flake on loaded CI runners is open and is E4 in Phase 3 (known gaps); the advisory snapshot is one dated export with no refresh, which is E5.
 - P4: four provider adapters and shared budgets implemented; provider failure paths are covered by the outage tests. The privacy decisions are recorded in ADR-019; region and hosting are O2-O4 in Phase 5.
-- P5: specialists, reviewer, validation and activity integrated and covered offline; the live run in which a specialist completes and its claim is validated is closed (live-runs/2026-12-06-live-run-specialist-completed.md). The live run that also exercises the reviewer and the dependency specialist is E2 in Phase 2, with the fixture it needs (validation-ceiling.md).
+- P5: specialists, reviewer, validation and activity integrated and covered offline; the live run in which a specialist completes and its claim is validated is closed (live-runs/2026-12-06-live-run-specialist-completed.md). The live run that also exercises the reviewer and the dependency specialist is E2 in Phase 3, with the fixture it needs (validation-ceiling.md).
 - G1: read-only intake and ZIP parity implemented. Both halves have run against real GitHub on 6 Dec 2026: the App client path (3 live tests, see [GitHub live check](foundation/github-live-check.md)) and the API intake route on top of it, which read a real repository at a real commit through `POST /v1/projects/{id}/github-intakes` ([intake route record](records/live-runs/2026-12-06-github-intake-route.md)).
 - Q1: bounded parallel execution, concurrency and Chromium checks recorded; the SEC-002, SEC-004 and SEC-010 gaps are closed by the tests added on 5 December. Accessibility is a manual audit with no automated check (known gaps).
 
-Phase 5 carries the three checks that need a real deployment, as work: O2 the dedicated analyzer host with rootless OCI isolation verified on it, O3 the backup and restore drill against a real deployment, and O4 wiring a real S3 bucket. Each names what it needs and what proves it in the work packages above and in [phase 6](status.md).
+Phase 5 carries the three checks that need a real deployment, as work: O2 the dedicated analyzer host with rootless OCI isolation verified on it, O3 the backup and restore drill against a real deployment, and O4 wiring a real S3 bucket. Each names what it needs and what proves it in the work packages above.
 
 See [project status](status.md) for evidence and [known gaps](gaps.md) for detailed engineering defects. Phase completion means implemented behavior, integration, relevant functional tests and updated documentation. No dates or owners are assumed.
 
 ## Phase 1
 
 Status: Complete, as the roadmap table above says. The two follow-ons this section used to leave open - the live run for
-the reviewer and the dependency specialist - are work in Phase 2 as E2, not work left in Phase 1; see
+the reviewer and the dependency specialist - are work in Phase 3 as E2, not work left in Phase 1; see
 [project status](status.md).
 
 | Task | Phase | Depends | Owner role | Deliverable / acceptance evidence |

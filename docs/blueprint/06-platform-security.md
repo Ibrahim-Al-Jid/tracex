@@ -44,9 +44,12 @@ The design takes the strongest version that is true on a single-operator deploym
    project. The owner sees it on their own project, and the record closes when the access ends. An access the customer
    cannot see does not exist. This buys: the access is never silent. It does not buy prevention, because the operator
    holds the credentials; the record governs conduct, not capability. The record and the owner's view of it are phase 5.
-3. **Encryption at rest.** Artifacts are encrypted with a key held in the deployment's secret store, not stored beside
-   them. This buys: a copied bucket, a stolen backup or a leaked database is not the source. It does not buy protection
-   from the operator, who holds the key.
+3. **Encryption at rest is a target, not a property of the build.** The design is that artifacts are encrypted with a
+   key held in the deployment's secret store, not stored beside them, so that a copied bucket, a stolen backup or a
+   leaked database is not the source; it never buys protection from the operator, who would hold the key. The build does
+   not do it: the local store writes the bytes as they are and the S3 adapter asks for no server-side encryption. The
+   divergence is recorded in [the delivery chapter](07-delivery.md) and in [gaps](../gaps.md), and it is a phase 5
+   decision rather than work in flight.
 4. **The residual risk, named.** Whoever holds the database and object-store credentials can read the bytes. Removing that
    needs a key the operator does not hold, and the worker needs the plaintext during a review, so the key would have to be
    unwrapped inside a trust domain the operator does not control - a customer-managed KMS authorizing each review, or
@@ -125,5 +128,5 @@ row. Deleting a project keeps its audit rows with the project reference cleared.
 | SEC-009 | A write requires the fenced current lease | a stale worker cannot publish |
 | SEC-010 | Security checks fail closed, and cancellation stops outstanding work | an enforcement outage denies the side effect |
 
-SEC-006 and SEC-007 are phase 4 and phase 5. Everything else is enforced in phase 1 and 2, and
+SEC-006 is phase 4, SEC-007 and SEC-008 are phase 5, and everything else is enforced in phase 1 and 2.
 [quality](../quality.md) maps each invariant to the tests that hold it.

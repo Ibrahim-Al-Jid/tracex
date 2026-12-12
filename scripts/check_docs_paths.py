@@ -27,12 +27,14 @@ which is the thing that moves.
 A path whose first segment is a root is checked whether or not that root still exists, so a document left pointing at a
 folder that moved (``apps/web`` after the rename to ``frontend``) fails instead of quietly resolving to nothing.
 
-Three things are read differently, and the run prints how many files each one covered, so nothing is skipped silently:
+Two things are read differently, and the run prints how many files each one covered, so nothing is skipped silently.
+A design chapter is not one of them: its code spans are read like any other page's, because a chapter names the layout
+the product is meant to have *and* the files it is built from, and the paths it names are the ones a reader goes looking
+for. The exemption it used to have let a deleted test file and a document that never existed sit in chapters unnoticed.
+The marker below is the only exemption, and it has to be written on purpose:
 
 * ``tests/...`` is the shorthand the docs use for ``backend/tests/...``, and is resolved there. It is not a root, so a
   document that says ``tests/`` is not claiming a folder at the top of the tree.
-* The design chapters (``TraceX_Blueprint/``, and ``docs/blueprint/`` after the move) name the layout the product is
-  meant to have, not the one it has: what is true of the code lives in ``gaps.md``. Their links are still checked.
 * A document that opens with the marker ``<!-- docs-paths: historical -->`` is a record of what happened (a changelog,
   a report of deletions) and its code spans name paths that existed when it was written. Its links are still checked.
 * The same marker on a line of its own marks the paragraph under it the same way, and only that paragraph: a living page
@@ -53,6 +55,7 @@ import json
 import re
 import subprocess
 import sys
+from functools import lru_cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -67,8 +70,6 @@ ROOTS = frozenset({
 #: Where a root-less shorthand in the docs really points. `tests/test_api_flow.py` is `backend/tests/test_api_flow.py`.
 PREFIX_ALIASES = {"tests": ("backend/tests",)}
 
-#: The design chapters: a picture of the intended layout, kept apart from what the code is (see docs/gaps.md).
-DESIGN_DIRS = ("TraceX_Blueprint", "docs/blueprint")
 
 #: A file that opens with this is a record of what happened, not a claim about the tree.
 HISTORICAL_MARKER = "docs-paths: historical"
@@ -170,11 +171,6 @@ def resolves(root: Path, token: str) -> bool:
     return any((root / alias / rest).exists() for alias in PREFIX_ALIASES.get(head, ()))
 
 
-def is_design(path: Path, root: Path) -> bool:
-    rel = path.relative_to(root).as_posix()
-    return any(rel == d or rel.startswith(d + "/") for d in DESIGN_DIRS)
-
-
 def is_historical(text: str) -> bool:
     """A document that opens with the marker is a record of what happened, before any prose of its own.
 
@@ -270,6 +266,12 @@ def record_problems(root: Path, rel: Path, text: str) -> list[Problem]:
     return out
 
 
+@lru_cache(maxsize=8)
+def document_names(root: Path) -> frozenset[str]:
+    """Every document file name in this tree, so a record named from another folder resolves."""
+    return frozenset(path.name for path in markdown_files(root))
+
+
 def check_file(root: Path, path: Path) -> list[Problem]:
     rel = path.relative_to(root)
     try:
@@ -279,7 +281,10 @@ def check_file(root: Path, path: Path) -> list[Problem]:
 
     problems: list[Problem] = []
     problems.extend(record_problems(root, rel, text))
-    spans_are_claims = not is_design(path, root) and not is_historical(text)
+    # A design chapter's code spans are claims about this tree like any other: the exemption it used to have let
+    # `backend/tests/test_isolation_suite.py` sit in a chapter after the file was gone. The marker on a document or
+    # on the paragraph under it is the only way a path here is not read, and it has to be written on purpose.
+    spans_are_claims = not is_historical(text)
     marked_paragraph = False
     for number, line in prose_lines(text):
         if PARAGRAPH_MARKER.match(line):
@@ -298,13 +303,72 @@ def check_file(root: Path, path: Path) -> list[Problem]:
             continue
         for span in INLINE_CODE.findall(line):
             for token in re.split(r"[\s,()\[\]]+", span):
-                if is_checkable(token) and not resolves(root, strip_decorations(token)):
+                if "<" in token or ">" in token:
+                    continue  # a placeholder, not a name
+                cleaned = strip_decorations(token)
+                if resolves(root, cleaned):
+                    continue
+                # A document is named from another folder as often as from its own: a record by `live-runs/<name>.md`,
+                # an ADR by its file name. A name that is a document somewhere in this tree is a reference, not a
+                # missing path. `image-scan.md` was neither, which is what this check is for.
+                if cleaned.endswith(".md") and Path(cleaned).name in document_names(root):
+                    continue
+                if is_checkable(token) or cleaned.endswith(".md"):
                     problems.append(Problem(rel, number, token, "named path does not exist"))
         # A document path in plain prose is the same claim as one in backticks, and the one this check used to miss.
         prose = LINK.sub(" ", LINK_DEFINITION.sub(" ", INLINE_CODE.sub(" ", line)))
         for token in BARE_DOC.findall(prose):
             if not resolves(root, strip_decorations(token)):
                 problems.append(Problem(rel, number, token, "named path does not exist (bare prose path)"))
+    return problems
+
+
+#: The map every document under docs/ has to appear in.
+MAP = "docs/README.md"
+#: Collections that grow a file at a time and are listed by directory: a dated record, a numbered decision. The map
+#: names the folder once, and the folder's own index is the list. Every other document is named on its own line.
+LISTED_BY_DIRECTORY = ("docs/adr/", "docs/records/")
+
+
+def map_problems(root: Path) -> list[Problem]:
+    """A document under docs/ that the map does not name is a document nobody will find.
+
+    The rule is what the map promises: it is "every document in this folder, one line each". A page added without a line
+    was invisible, and three of them were added that way before this check existed. The two growing collections are the
+    exception the map itself makes, because their index is the list: a dated record and a numbered decision are covered
+    by the folder line.
+    """
+    map_path = root / MAP
+    if not map_path.is_file():
+        # A tree with no map has nothing for a document to be missing from: `--root` points at small test trees.
+        return []
+    try:
+        text = map_path.read_text(encoding="utf-8")
+    except OSError as exc:
+        return [Problem(Path(MAP), 0, "", f"unreadable: {exc}")]
+    named = set()
+    for line in text.splitlines():
+        for target in LINK.findall(line) + LINK_DEFINITION.findall(line):
+            cleaned = strip_decorations(target)
+            if cleaned:
+                named.add((Path(MAP).parent / cleaned).as_posix().lstrip("./"))
+    problems: list[Problem] = []
+    for path in markdown_files(root):
+        rel = path.relative_to(root).as_posix()
+        if not rel.startswith("docs/") or rel == MAP:
+            continue
+        if any(rel.startswith(prefix) for prefix in LISTED_BY_DIRECTORY):
+            continue
+        if rel in named:
+            continue
+        # A folder the map links through its index page is covered the same way: the index is that folder's list, which
+        # is how the seven design chapters are reached from one line.
+        index = Path(rel).parent / "README.md"
+        if (root / index).is_file() and any(
+                (Path(rel).parent / strip_decorations(target)).as_posix().lstrip("./") == rel
+                for target in LINK.findall((root / index).read_text(encoding="utf-8"))):
+            continue
+        problems.append(Problem(Path(rel), 0, rel, "no line for this document in docs/README.md"))
     return problems
 
 
@@ -326,20 +390,22 @@ def main(argv: list[str]) -> int:
         return 2
     targets = files or markdown_files(root)
     problems = [p for f in targets for p in check_file(root, f if f.is_absolute() else root / f)]
+    if not files and root == ROOT:
+        # The whole-tree run of this repository is the one that can answer for the map: a single-file run checks that
+        # file, and a `--root` at a test tree has no map to be complete.
+        problems.extend(map_problems(root))
     for problem in problems:
         print(f"FAIL {problem}")
     def as_path(f: Path) -> Path:
         return f if f.is_absolute() else root / f
 
-    design = sum(1 for f in targets if is_design(as_path(f), root))
-    historical = sum(1 for f in targets if not is_design(as_path(f), root)
-                     and is_historical(as_path(f).read_text(encoding="utf-8", errors="replace")))
+    historical = sum(1 for f in targets if is_historical(as_path(f).read_text(encoding="utf-8", errors="replace")))
     if problems:
         print(f"{len(problems)} stale reference(s) in {len({p.path for p in problems})} file(s)")
         return 1
     records = sum(record_block_count(as_path(f).read_text(encoding="utf-8", errors="replace")) for f in targets)
     print(f"ok: {len(targets)} document(s), every repository path they name exists "
-          f"(code spans not read as claims: {design} design chapter(s), {historical} historical record(s); "
+          f"(code spans read in every chapter; {historical} historical record(s) exempt; "
           f"links read in all {len(targets)}; record blocks compared: {records})")
     return 0
 
