@@ -4,7 +4,7 @@
   "cwe": [
     "CWE-862"
   ],
-  "category": "rule",
+  "category": "access-control",
   "description": "A route accepts POST, PUT, PATCH or DELETE and its handler proves the caller is signed in, then performs the change without asking whether this caller may make it: no permission, role or ownership check, and no refusal of a caller who lacks the right. Any signed-in account can perform the change, which is the escalation a missing authorization check gives an ordinary user. The check reads the authorization guard the same way it reads the authentication guard, and it stays disjoint from WK-085 by reporting only handlers that authenticate.",
   "evidence_predicates": [
     "a Python route in the extracted source was read by the route-guard check, its handler accepts a state-changing method, and it carries an authentication guard",

@@ -309,8 +309,10 @@ def require_valid(reg: Registry) -> Registry:
 
 #: The categories a weakness record sorts by. A category is what a reader groups by; the family that decides how a
 #: weakness is judged lives in ``catalog/families.json`` and is a different vocabulary (rule, advisory, iac_setting...),
-#: which is why the record no longer carries one under the name ``family``.
-WEAKNESS_CATEGORIES = ("access-control", "configuration", "dependency", "injection", "misconfiguration", "rule", "secrets")
+#: which is why the record no longer carries one under the name ``family``. The two vocabularies share no word, and a
+#: test holds them apart: a category named after a family is how the field came to mean two things in the first place.
+WEAKNESS_CATEGORIES = ("access-control", "configuration", "dependency", "injection", "misconfiguration",
+                       "secrets")
 
 SUPPORT_STATES = ("planned", "implemented", "integrated", "functionally_verified", "supported", "unsupported")
 CAPABILITY_FIELDS = ("id", "version", "weakness_id", "languages", "tool_id", "tool_version", "rule_id",

@@ -5889,7 +5889,7 @@
       "capability_refs": [
         "CAP-WK-085-route-without-auth-guard"
       ],
-      "category": "rule",
+      "category": "access-control",
       "cwe": [
         "CWE-306"
       ],
@@ -5918,7 +5918,7 @@
       "capability_refs": [
         "CAP-WK-086-route-without-authz-check"
       ],
-      "category": "rule",
+      "category": "access-control",
       "cwe": [
         "CWE-862"
       ],

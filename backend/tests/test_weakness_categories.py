@@ -56,3 +56,14 @@ def test_the_shipped_catalogue_names_a_category_and_no_family() -> None:
     reg = catalog.require_valid(catalog.load_registry())
     assert not [wk for wk in reg.weaknesses.values() if "family" in wk]
     assert all(wk["category"] in catalog.WEAKNESS_CATEGORIES for wk in reg.weaknesses.values())
+
+
+def test_the_two_vocabularies_share_no_word() -> None:
+    """A category is what a reader groups by, a family is how the weakness is judged, and no word may mean both.
+
+    ``rule`` did: it was a family, and it was also a category on the two records whose family is ``rule``, so the closed
+    set had been fitted to the data instead of the records being corrected. This is the test that would have said so.
+    """
+    families = set(json.loads((repo_root() / "catalog" / "families.json").read_text(encoding="utf-8"))["families"])
+    shared = families & set(catalog.WEAKNESS_CATEGORIES)
+    assert not shared, f"these words are both a category and a family: {sorted(shared)}"
