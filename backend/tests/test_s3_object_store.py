@@ -18,6 +18,7 @@ import uuid
 import pytest
 from botocore.exceptions import ClientError
 
+from tracex.infrastructure.storage.checksums import sha256_bytes
 from tracex.infrastructure.storage.objects import LocalObjectStore, ObjectStoreError
 from tracex.infrastructure.storage.s3 import S3ObjectStore
 
@@ -121,6 +122,20 @@ def test_a_streamed_put_matches_a_buffered_one(store) -> None:
     buffered = store.put(KEY, body)
     assert streamed.digest == buffered.digest and streamed.size == len(body)
     assert store.get(OTHER, streamed.version) == body
+
+
+def test_the_digest_both_adapters_record_is_the_sha256_of_the_bytes(store) -> None:
+    """The one digest the two adapters share, against a known vector rather than against itself.
+
+    A version is named and identified by this digest, and ``head`` recomputes it from what is stored, so an adapter that
+    recorded a different algorithm, or trusted the version name instead of the bytes, has to fail here. Asserting only
+    that both sides call the same helper would pass after a change to that helper.
+    """
+    assert sha256_bytes(b"") == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    body = b"the bytes a review proves itself against"
+    stored = store.put(KEY, body)
+    assert stored.digest == sha256_bytes(body) == hashlib.sha256(body).hexdigest()
+    assert store.head(KEY, stored.version).digest == sha256_bytes(store.get(KEY, stored.version))
 
 
 def test_deleting_a_key_removes_every_version_once(store) -> None:

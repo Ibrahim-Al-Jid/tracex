@@ -1,0 +1,8 @@
+# The sandbox suite has its own configuration because it is not the backend suite: it runs from the repository root, it
+# needs bubblewrap and podman on the host rather than a database, and its marker has to be registered here or every run
+# reports it as a typo.
+[tool.pytest.ini_options]
+addopts = "--strict-markers"
+markers = [
+  "isolation: needs bubblewrap and podman on the host",
+]

@@ -14,8 +14,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
+from tracex.core.snapshot import SnapshotFile
 from tracex.deterministic.plan import file_matches
-from tracex.modules.ingestion.snapshot import SnapshotFile
 
 
 @dataclass(frozen=True)

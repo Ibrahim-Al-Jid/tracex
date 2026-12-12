@@ -6,7 +6,7 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable, Iterable
 from contextlib import ExitStack
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from decimal import Decimal
 from functools import partial
 from time import monotonic
@@ -30,11 +30,12 @@ from tracex.agents.models.providers import (
     normalize_error,
     retry_after,
 )
-from tracex.agents.models.selector import ModelProfile, ModelSelector, ProviderProfile
+from tracex.agents.models.selector import ModelSelector, ProviderProfile
 from tracex.agents.models.verify import ConnectionVerification
 from tracex.core.errors import Unavailable, Unprocessable
 from tracex.core.limits import Limits
-from tracex.core.model_contracts import ErrorCode, GatewayError, GenerationRequest, GenerationResponse, Usage
+from tracex.core.model_connections import ModelConnection, ModelUsageRecord
+from tracex.core.model_contracts import ErrorCode, GatewayError, GenerationRequest, GenerationResponse, ModelProfile, Usage
 from tracex.infrastructure.observability.logging import protect
 from tracex.infrastructure.secrets.store import SecretStore, SecretStoreDenied
 
@@ -48,39 +49,6 @@ USAGE_WRITE_ATTEMPTS = 3
 
 class ReviewCancelled(Exception):
     pass
-
-
-@dataclass(frozen=True)
-class ModelConnection:
-    """An account-scoped connection read by trusted application code."""
-
-    provider: str
-    secret_ref: str = field(repr=False)
-    status: str
-    id: UUID | None = None
-    account_id: UUID | None = None
-    selected_model: str | None = None
-    selected_profile: ModelProfile | None = None
-
-
-@dataclass(frozen=True)
-class ModelUsageRecord:
-    """One dispatched provider call in the shape the model_usage table stores: tokens and cost, never prompts.
-
-    A logical request that retried writes one record per dispatched attempt, so the records of a review
-    sum to the tokens the budget charged and their count equals the calls the budget counted.
-    """
-
-    request_id: UUID
-    provider: str
-    model: str | None
-    status: Literal["completed", "error", "cancelled"]
-    error_code: str | None
-    input_tokens: int | None
-    output_tokens: int | None
-    charged_tokens: int
-    cost: Decimal | None
-    duration_seconds: float
 
 
 @dataclass(frozen=True)

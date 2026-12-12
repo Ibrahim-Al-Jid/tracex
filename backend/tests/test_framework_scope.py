@@ -4,8 +4,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from tracex.core.snapshot import SnapshotFile
 from tracex.deterministic.catalog import load_registry, record_path
-from tracex.modules.ingestion.snapshot import SnapshotFile
 from tracex.modules.reviews.coverage import compute_coverage, detected_frameworks
 
 CAP = json.loads(record_path(Path(__file__).parents[2], "CAP-WK-001-express-session").read_text())

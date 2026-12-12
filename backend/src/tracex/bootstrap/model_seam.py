@@ -30,8 +30,9 @@ from uuid import UUID
 
 from sqlalchemy import Engine, text
 
-from tracex.agents.models.gateway import ModelConnection, ModelGateway
+from tracex.agents.models.gateway import ModelGateway
 from tracex.agents.runtime import RunModel
+from tracex.core.model_connections import ModelConnection
 from tracex.core.model_contracts import GenerationRequest, GenerationResponse
 from tracex.modules.model_connections import selection
 from tracex.modules.model_connections.usage import ModelUsageWriter, UsageScope

@@ -29,7 +29,12 @@ class Relay(threading.Thread):
         self.messages: list[str] = []
 
     def run(self) -> None:
-        conn, _ = self.sock.accept()
+        # One connection, then the listening socket goes: it is the server's, and a test that leaves it open leaks a
+        # socket the interpreter reports at collection.
+        try:
+            conn, _ = self.sock.accept()
+        finally:
+            self.sock.close()
         with conn, conn.makefile("rwb") as f:
             def say(line: str) -> None:
                 f.write(line.encode() + b"\r\n")

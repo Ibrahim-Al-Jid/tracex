@@ -17,7 +17,7 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from conftest import alembic_config
 from helpers import make_world  # noqa: F401  (fixture helpers live next to the tests)
 from tracex.infrastructure.database import schema
-from tracex.modules.reviews import report_pdf
+from tracex.infrastructure.render import pdf as report_pdf
 
 # Migration 0023 partitions audit_events and security_events by month. The monthly children are created by the
 # migration and the maintenance pass and are not tables schema.py declares: the parent is the declared table.

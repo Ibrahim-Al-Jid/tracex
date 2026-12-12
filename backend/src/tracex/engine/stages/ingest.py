@@ -12,13 +12,14 @@ from pathlib import Path
 from typing import Any
 
 from tracex.core.limits import Limits
+from tracex.core.snapshot import Snapshot
 from tracex.deterministic.catalog import Registry
 from tracex.deterministic.dispatch.failure import ToolFailure
 from tracex.deterministic.plan import ScanPlan, plan_scan
 from tracex.infrastructure.storage.objects import ObjectStore
 from tracex.modules.code_intelligence.indexer import index_snapshot
 from tracex.modules.code_intelligence.model import CodeIndex
-from tracex.modules.ingestion.snapshot import Snapshot, extract_zip
+from tracex.modules.ingestion.snapshot import extract_zip
 
 
 def load_snapshot(store: ObjectStore, scope: Any, limits: Limits, workdir: Path) -> Snapshot:

@@ -10,7 +10,7 @@ from sqlalchemy import text
 from tests.test_api_flow import env, setup_project, zip_bytes  # noqa: F401  (fixtures used as arguments)
 
 from tracex.agents.models.gateway import ModelGateway
-from tracex.agents.models.selector import ModelProfile
+from tracex.core.model_contracts import ModelProfile
 from tracex.modules.model_connections.selection import pinned_for_run
 
 

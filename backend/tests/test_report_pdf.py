@@ -17,7 +17,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from tracex.modules.reviews import report_pdf
+from tracex.infrastructure.render import pdf as report_pdf
 from tracex.modules.reviews.report import build_export, load_report
 from tracex.modules.reviews.snippets import attach_snippets
 

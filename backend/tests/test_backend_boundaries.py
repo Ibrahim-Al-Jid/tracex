@@ -17,7 +17,8 @@ The layers, bottom to top, and the sentence each rule keeps true:
   is inside this layer by code rather than by folder, because the risk policy is the deterministic side's own arithmetic
   that happens to be filed under a feature package.
 * `modules` may use `core`, `seam`, `deterministic`, `security` and `infrastructure`. A feature may not import the agent
-  side (the model layer is reached through the seam) and may not import the engine (the driver drives features).
+  side (the model layer is reached through the seam) and may not import the engine (the driver drives features). This
+  rule holds with no exception.
 * `agents` may use `core`, `seam`, `deterministic`, `security` and `infrastructure`, and may not import the engine or a
   feature module. The agents return typed answers; the engine decides what is persisted.
 * `engine` may use every layer below it, and `agents` only through the seam. The edges it makes into the agent side
@@ -29,9 +30,10 @@ Count A is zero for `core`, `seam`, `security` and `infrastructure`: those rules
 rules have exceptions, and each one is a line in `COUNT_B` naming the importer, the imported module, why it is there and
 what removes it. `COUNT_B` is pinned by size per rule, so it may shrink and may not grow; a test fails if an entry names
 an edge that no longer exists, and another fails if the graph holds an edge no entry names. The numbers in it are the
-AST walk's, measured on this tree, not estimates: 16 pairs across 4 files for the engine's reach into the agents, 5 for
-the features' reach into the agents, 5 for the agents' reach into the features, 3 for the deterministic side's reach
-into the features.
+AST walk's, measured on this tree, not estimates: 16 pairs across 4 files for the engine's reach into the agents, 0 for
+the features' reach into the agents, 3 for the agents' reach into the features, 0 for the deterministic side's reach
+into the features. The features' rule was five exceptions until the connection shapes moved to core; it holds with no
+exception now, and `test_no_feature_module_reaches_into_the_model_layer` keeps it that way.
 
 Nothing here reads the tree through git or a package index: the graph is the AST of `backend/src/tracex`, so it covers a
 module nobody has imported yet, which is exactly the module that would otherwise drift.
@@ -124,34 +126,15 @@ COUNT_B: dict[tuple[str, str, str], tuple[str, str]] = {
         ("the engine restores the budget it stored", "the budget behind the seam"),
     ("engine->agents", "tracex.engine.state", "tracex.agents.runtime"):
         ("the engine reads the agent run's outcome type", "the seam's own contract types"),
-    # The features' reach into the agent side: the connection routes and their services ask the model layer directly.
-    ("modules->agents", "tracex.modules.model_connections.selection", "tracex.agents.models.selector"):
-        ("connection selection picks a profile with the model layer's selector", "a selector type in the seam"),
-    ("modules->agents", "tracex.modules.model_connections.selection", "tracex.agents.models.gateway"):
-        ("connection selection builds the gateway", "a gateway factory in bootstrap"),
-    ("modules->agents", "tracex.modules.model_connections.usage", "tracex.agents.models.gateway"):
-        ("the usage writer names the gateway's record type", "the usage record in core"),
-    ("modules->agents", "tracex.modules.model_connections.verification", "tracex.agents.models.contracts"):
-        ("the verification service builds the model layer's result type", "the result type in core"),
-    ("modules->agents", "tracex.modules.model_connections.verification", "tracex.agents.models.gateway"):
-        ("the verification service asks the gateway to verify", "a gateway factory in bootstrap"),
     # The agents' reach into the features: the snapshot and index the agents read are built by feature packages.
-    ("agents->modules", "tracex.agents.context", "tracex.modules.ingestion.snapshot"):
-        ("the context builder reads the snapshot", "a snapshot type in core"),
     ("agents->modules", "tracex.agents.context", "tracex.modules.code_intelligence.model"):
         ("the context builder reads the code model", "a code model type in core"),
-    ("agents->modules", "tracex.agents.models.scope", "tracex.modules.ingestion.snapshot"):
-        ("the scope planner walks the snapshot", "a snapshot type in core"),
     ("agents->modules", "tracex.agents.models.scope", "tracex.modules.code_intelligence.indexer"):
         ("the scope planner reads the index", "an index type in core"),
     ("agents->modules", "tracex.agents.models.wiring", "tracex.modules.model_connections.verification"):
         ("the agent wiring verifies a connection", "a gateway factory in bootstrap"),
     # The deterministic side's reach into the features. `modules.risk.signals` is not one of these: it is the
     # deterministic layer's own arithmetic by code, and the allowlist above says so.
-    ("deterministic->modules", "tracex.deterministic.dispatch.runner", "tracex.modules.dependencies.lockfiles"):
-        ("the tool runner reads lockfiles", "lockfile reading below the deterministic side"),
-    ("deterministic->modules", "tracex.deterministic.plan", "tracex.modules.ingestion.snapshot"):
-        ("the plan reads the snapshot", "a snapshot type in core"),
 }
 
 #: Pinned sizes, one per rule, so an exception cannot be added by editing a set: the number is what review reads.
@@ -160,7 +143,7 @@ COUNT_B: dict[tuple[str, str, str], tuple[str, str]] = {
 #: model types moved was 18; the ten names in `tracex.core.model_contracts` took two of those pairs with them, because
 #: `engine/state.py` and `engine/stages/specialist.py` read `StaticFallback` from the agent side and read it from core
 #: now. A number the instrument reproduces beats a number the plan wrote, so the pin follows the walk.
-COUNT_B_SIZE = {"engine->agents": 16, "modules->agents": 5, "agents->modules": 5, "deterministic->modules": 2}
+COUNT_B_SIZE = {"engine->agents": 16, "modules->agents": 0, "agents->modules": 3, "deterministic->modules": 0}
 
 #: A resolver that silently stops resolving would make every rule pass, so the graph is checked for size as well.
 MINIMUM_MODULES = 150
@@ -272,6 +255,45 @@ def test_no_count_b_entry_is_stale() -> None:
         f"  {rule}: {src} -> {dst}" for rule, src, dst in stale)
 
 
+def test_no_deterministic_module_reaches_into_a_feature() -> None:
+    """The deterministic side imports no feature package, with no exceptions left: the rule it states holds as written.
+
+    The one exception was `is_lockfile`, read by the tool runner out of `modules.dependencies.lockfiles`. The predicate
+    is arithmetic over the ecosystem vocabulary and that vocabulary is already below the deterministic side, so it lives
+    in `tracex.deterministic.vocabulary` now and the feature package imports it from there.
+    """
+    broke = sorted(edge for edge in VIOLATIONS if edge[0] == "deterministic->modules")
+    assert not broke, "a deterministic module imports a feature package:\n" + "\n".join(
+        f"  {src} -> {dst}" for _rule, src, dst in broke)
+
+
+def test_the_snapshot_shapes_are_reachable_without_a_feature_package() -> None:
+    """No layer imports the ingestion package for a snapshot type: the shapes are in core, and every layer may reach them.
+
+    Three of the pinned exceptions were this: the context builder, the scope planner and the deterministic plan imported
+    `modules.ingestion.snapshot` for `Snapshot` and `SnapshotFile`. They are in `tracex.core.snapshot` now, so the four
+    packages that name a snapshot - ingestion, engine, deterministic and agents - reach one leaf instead of one feature.
+    """
+    broke = sorted(edge for edge in VIOLATIONS if edge[2] == "tracex.modules.ingestion.snapshot")
+    assert not broke, "a layer imports the ingestion package for a snapshot type:\n" + "\n".join(
+        f"  {src} -> {dst}" for _rule, src, dst in broke)
+    assert "tracex.core.snapshot" in MODULES
+    shapes = _imported_names(MODULES["tracex.core.snapshot"], "tracex.core.snapshot")
+    assert not {name for name in shapes if name.startswith("tracex.")} - {"tracex.core"}, "core is a leaf"
+
+
+def test_no_feature_module_reaches_into_the_model_layer() -> None:
+    """A feature package imports no agent module, with no exceptions left: a COUNT_B edit cannot satisfy this one.
+
+    The five exceptions this rule used to carry were the model connection shapes - the connection, the usage record and
+    the verification result - read by the module that stores them and by the routes that show them. They are in
+    `tracex.core.model_connections` now, which is a leaf, so both sides reach them without reaching each other.
+    """
+    broke = sorted(edge for edge in VIOLATIONS if edge[0] == "modules->agents")
+    assert not broke, "a feature module imports the model layer:\n" + "\n".join(
+        f"  {src} -> {dst}" for _rule, src, dst in broke)
+
+
 def test_count_b_is_pinned_by_size_and_cannot_grow() -> None:
     """The size of each rule's exception list is a number in this file, so adding one is a decision, not an edit."""
     sizes = {rule: sum(1 for edge in COUNT_B if edge[0] == rule) for rule in COUNT_B_SIZE}
@@ -345,3 +367,60 @@ def test_the_agents_write_only_the_model_accounting_and_the_seam_writes_nothing(
              if _layer_of(name) == "agents" for table in _written_tables(path)}
     assert found == AGENT_WRITES, (f"the agent side writes {sorted(found)}, pinned at {sorted(AGENT_WRITES)}")
     assert not _written_tables(MODULES["tracex.seam"]), "the seam issues a write"
+
+
+# --- the duplicate rule: one plain sha256 helper, not one per package ----------------------------------------------
+
+#: A plain-bytes sha256 helper: a single return of a hash of the argument, no salt, no encoding, no streaming. Two of
+#: these is a duplicate, and the cache and the object store each had one until they were made to share the store's.
+PLAIN_SHA = re.compile(r"^\s*return hashlib\.sha256\([a-z_][a-z0-9_]*\)\.hexdigest\(\)\s*$")
+
+
+def _plain_sha_helpers() -> set[str]:
+    """Every module that defines a plain-bytes sha256 helper."""
+    found: set[str] = set()
+    for name, path in MODULES.items():
+        source = path.read_text(encoding="utf-8")
+        for node in ast.walk(ast.parse(source, filename=str(path))):
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            if len(node.body) != 1 or not isinstance(node.body[0], ast.Return):
+                continue
+            segment = ast.get_source_segment(source, node.body[0])
+            if segment and PLAIN_SHA.match(segment):
+                found.add(name)
+    return found
+
+
+def test_the_tree_defines_the_plain_sha256_helper_once() -> None:
+    """One implementation of the plain-bytes digest, so the cache key and the stored object's digest cannot drift."""
+    helpers = _plain_sha_helpers()
+    assert helpers == {"tracex.infrastructure.storage.checksums"}, (
+        f"plain sha256 helpers are defined in {sorted(helpers)}; there is one, in "
+        "tracex.infrastructure.storage.checksums, and every caller imports it")
+
+
+# --- the connection rule: one engine factory, so every pooled connection carries the bounds -------------------------
+
+#: The one module that may build an engine. Every other caller gets its engine from ``make_engine``, which is what puts
+#: the statement and idle-in-transaction bounds on every connection (ADR-035).
+ENGINE_FACTORY = "tracex.infrastructure.database.session"
+
+
+def _engine_callers() -> set[str]:
+    """Every module that calls ``create_engine`` itself."""
+    callers: set[str] = set()
+    for name, path in MODULES.items():
+        source = path.read_text(encoding="utf-8")
+        for node in ast.walk(ast.parse(source, filename=str(path))):
+            if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "create_engine":
+                callers.add(name)
+    return callers
+
+
+def test_only_the_session_module_builds_an_engine() -> None:
+    """A second call site would open connections without the statement bound, and no other test would notice."""
+    callers = _engine_callers()
+    assert callers == {ENGINE_FACTORY}, (
+        f"engines are built in {sorted(callers)}; every engine comes from {ENGINE_FACTORY}.make_engine, "
+        "which is where the statement and idle-in-transaction bounds are applied")

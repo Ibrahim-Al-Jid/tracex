@@ -17,7 +17,7 @@ from uuid import UUID
 
 from sqlalchemy import Engine
 
-from tracex.agents.models.gateway import ModelUsageRecord
+from tracex.core.model_connections import ModelUsageRecord
 from tracex.infrastructure.database.schema import model_usage
 
 

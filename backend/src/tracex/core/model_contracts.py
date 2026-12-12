@@ -5,6 +5,9 @@ They live in core because both sides need them and neither may import the other:
 (``modules/reviews/status.py``) reads the fixed messages. Core is a leaf, so this module imports nothing of
 ours except ``Contract``.
 
+``ModelProfile`` is here for the same reason: it is the provider's shape and prices, the agents price a call with it,
+and a feature module names it in the type of a stored connection, so neither side may own it.
+
 What is here is data and the checks that keep it safe: no provider text can reach a report, because every
 message is looked up in ``GATEWAY_ERROR_MESSAGES`` and the validators refuse anything else.
 """
@@ -12,7 +15,7 @@ message is looked up in ``GATEWAY_ERROR_MESSAGES`` and the validators refuse any
 from __future__ import annotations
 
 from collections.abc import Mapping
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from types import MappingProxyType
 from typing import Literal, Self
 
@@ -178,3 +181,41 @@ class GenerationResponse(Contract):
             # Provider text must not ride out on a degraded or failed answer, where a caller may print it.
             raise ValueError("Only a completed answer carries content.")
         return self
+
+
+class ModelProfile(Contract):
+    max_output_tokens: int = Field(ge=16)
+    timeout_seconds: float = Field(gt=0, le=120)
+    temperature: float | None = Field(default=None, ge=0, le=1)
+    allow_temperature: bool = True
+    openrouter_upstream: str | None = Field(default=None, min_length=1, max_length=100)
+    thinking_budget: int | None = Field(default=None, ge=0)
+    thinking_level: Literal["MINIMAL", "LOW", "MEDIUM", "HIGH"] | None = None
+    # Deployment-set prices. Unset means the model is not priced here and no cost is recorded,
+    # which is different from a cost of zero.
+    input_cost_per_million_tokens: Decimal | None = Field(default=None, ge=0)
+    output_cost_per_million_tokens: Decimal | None = Field(default=None, ge=0)
+
+    @property
+    def free(self) -> bool:
+        return self.input_cost_per_million_tokens == 0 and self.output_cost_per_million_tokens == 0
+
+    @model_validator(mode="after")
+    def validate_options(self) -> Self:
+        if self.thinking_budget is not None and self.thinking_level is not None:
+            raise ValueError("Set a thinking level or a token allowance, but not both.")
+        if (self.input_cost_per_million_tokens is None) != (self.output_cost_per_million_tokens is None):
+            raise ValueError("Set both input and output prices for a model, or neither.")
+        return self
+
+    def cost_for(self, input_tokens: int | None, output_tokens: int | None) -> Decimal | None:
+        """Cost of one call at the configured prices, or None when unpriced or usage is unknown."""
+        if input_tokens is None or output_tokens is None:
+            return None
+        if self.input_cost_per_million_tokens is None or self.output_cost_per_million_tokens is None:
+            return None
+        total = (
+            Decimal(input_tokens) * self.input_cost_per_million_tokens
+            + Decimal(output_tokens) * self.output_cost_per_million_tokens
+        ) / Decimal(1_000_000)
+        return total.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)

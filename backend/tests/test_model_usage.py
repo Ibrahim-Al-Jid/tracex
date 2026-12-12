@@ -15,11 +15,12 @@ from sqlalchemy import text
 from tests.helpers import make_world
 
 from tracex.agents.models.budget import ReviewBudget
-from tracex.agents.models.gateway import ModelConnection, ModelGateway
+from tracex.agents.models.gateway import ModelGateway
 from tracex.agents.models.providers import ProviderOutput
-from tracex.agents.models.selector import ModelProfile, ModelSelector, ProviderProfile
+from tracex.agents.models.selector import ModelSelector, ProviderProfile
 from tracex.core.limits import load_limits
-from tracex.core.model_contracts import GenerationRequest, Usage
+from tracex.core.model_connections import ModelConnection
+from tracex.core.model_contracts import GenerationRequest, ModelProfile, Usage
 from tracex.infrastructure.database.schema import model_usage
 from tracex.modules.model_connections.usage import ModelUsageWriter, UsageScope
 

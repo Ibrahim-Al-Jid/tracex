@@ -13,7 +13,7 @@ from tracex.agents.models.providers import (
     OpenRouterProvider,
     Provider,
 )
-from tracex.agents.models.selector import ModelProfile
+from tracex.core.model_contracts import ModelProfile
 
 log = logging.getLogger(__name__)
 

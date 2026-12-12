@@ -7,6 +7,7 @@ attached to).
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 
@@ -167,8 +168,10 @@ def register(app: FastAPI, d: Deps) -> None:
     async def put_content(project_id: str, intent_id: str, request: Request,
                           idempotency_key: idempotency.IdempotencyKey,
                           p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> Response:
-        proj = project_for(conn, p, project_id)
-        intent = ingestion.find_intent(conn, project_id=proj.id, intent_id=intent_id)
+        # The handler is async for the body, which arrives as chunks, and for nothing else: every database call below
+        # runs in a thread, so one worker is not serialising concurrent uploads behind its own queries.
+        proj = await asyncio.to_thread(lambda: project_for(conn, p, project_id))
+        intent = await asyncio.to_thread(lambda: ingestion.find_intent(conn, project_id=proj.id, intent_id=intent_id))
         # The body is spooled as it arrives and hashed on the way, never held in one piece in memory. The cap is the
         # declared size bounded by the archive limit, enforced while reading, so one upload cannot make the server
         # buffer more than the spool threshold plus one chunk.
@@ -177,15 +180,18 @@ def register(app: FastAPI, d: Deps) -> None:
         try:
             # The bytes are the payload, so the digest is taken after reading them. A retry of a completed upload
             # replays the 204 before the intent-state check, which is why the state is checked after this point.
-            done = idempotency.begin(conn, secret=secret, account_id=p.account_id, action="upload_content.put",
-                                     key=idempotency_key, project_id=proj.id,
-                                     payload={"intent_id": str(intent.intent_id), "size": body.size,
-                                              "sha256": body.digest})
-            if (stored := done.stored()) is not None:
-                return done.replay(stored)
-            if ingestion.store_content(conn, intent=intent, body=body, store=store, now=now()):
-                done.record(status_code=204)
-            return Response(status_code=204)
+            def store_it() -> Response:
+                done = idempotency.begin(conn, secret=secret, account_id=p.account_id, action="upload_content.put",
+                                         key=idempotency_key, project_id=proj.id,
+                                         payload={"intent_id": str(intent.intent_id), "size": body.size,
+                                                  "sha256": body.digest})
+                if (stored := done.stored()) is not None:
+                    return done.replay(stored)
+                if ingestion.store_content(conn, intent=intent, body=body, store=store, now=now()):
+                    done.record(status_code=204)
+                return Response(status_code=204)
+
+            return await asyncio.to_thread(store_it)
         finally:
             body.file.close()
 

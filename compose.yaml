@@ -3,7 +3,8 @@
 # Verification status: docs/gaps.md records what the `docker` CI job proves. The job builds and starts this whole stack on every pull request and runs the smoke tests against it.
 services:
   postgres:
-    image: postgres:16
+    # The same patch release CI runs the suite against, so a local run and a CI run are the same server.
+    image: postgres:16.16
     environment:
       POSTGRES_USER: tracex
       POSTGRES_PASSWORD: tracex

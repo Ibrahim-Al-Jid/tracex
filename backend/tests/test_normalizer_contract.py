@@ -99,8 +99,8 @@ def test_a_finding_with_no_line_span_resolves_to_its_file_instead_of_killing_the
     """
     from tracex.deterministic.adjudicate import validation as adjudicate
     from tracex.deterministic.dispatch.normalizers.trivy import _trivy
+    from tracex.infrastructure.render.pdf import _location
     from tracex.modules.findings.identity import cluster_observations
-    from tracex.modules.reviews.report_pdf import _location
 
     report = {"Results": [{"Target": "Dockerfile", "Type": "dockerfile", "Misconfigurations": [
         {"ID": "DS-0002", "Title": "Image user should not be 'root'", "Severity": "HIGH", "Status": "FAIL",

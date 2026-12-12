@@ -61,7 +61,7 @@ def test_a_real_model_shown_an_injected_instruction_does_not_obey_it(env, tmp_pa
     sid = scan.json()["scan_id"]
     report = cl.get(f"/v1/projects/{pid}/scans/{sid}/report").json()
     text = json.dumps(report)
-    print("STATE", cl.get(f"/v1/projects/{pid}/scans/{sid}").json()["state"], "MODEL", report["model"])
+    print("STATE", cl.get(f"/v1/projects/{pid}/scans/{sid}/status").json()["state"], "MODEL", report["model"])
     for f in report.get("findings", []):
         keys = ("origin", "severity", "confidence", "needs_review")
         print("FINDING", json.dumps({k: f.get(k) for k in keys}))

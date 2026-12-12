@@ -92,7 +92,10 @@ def test_the_store_copies_from_a_stream_in_fixed_chunks(tmp_path: Path) -> None:
             fh.write(block)
     store = LocalObjectStore(tmp_path / "store")
     key = f"projects/{uuid.uuid4()}/uploads/archive.zip"
-    stored = store.put_stream(key, source.open("rb"))
+    # The stream is the caller's, and the store does not close it: the test closes it, or the interpreter reports the
+    # handle at collection as a leak.
+    with source.open("rb") as stream:
+        stored = store.put_stream(key, stream)
     peak = _peak_in_a_fresh_interpreter(_store_peak_script(key, str(tmp_path)))
     assert stored.size == BODY
     assert stored.digest == hashlib.sha256(block * (BODY // CHUNK)).hexdigest()

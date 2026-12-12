@@ -74,7 +74,7 @@ def test_a_second_download_of_one_format_keeps_one_row(engine) -> None:  # type:
 
 def test_the_pdf_is_drawn_once_and_served_from_the_store_after(engine, tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     """Two downloads of one report are the same file, drawn once."""
-    from tracex.modules.reviews import report_pdf
+    from tracex.infrastructure.render import pdf as report_pdf
 
     world = _world(engine)
     store = LocalObjectStore(tmp_path / "obj")

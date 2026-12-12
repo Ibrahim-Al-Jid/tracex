@@ -90,7 +90,6 @@ EXPECTED: dict[tuple[str, str], int] = {
     # Scans
     ("POST", "/v1/projects/{project_id}/scans"): 202,
     ("GET", "/v1/projects/{project_id}/scans"): 200,
-    ("GET", "/v1/projects/{project_id}/scans/{scan_id}"): 200,
     ("GET", "/v1/projects/{project_id}/scans/{scan_id}/status"): 200,
     ("POST", "/v1/projects/{project_id}/scans/{scan_id}/cancel"): 202,
     ("GET", "/v1/projects/{project_id}/scans/{scan_id}/report"): 200,
@@ -213,7 +212,7 @@ def _run_walk(w: World) -> dict[tuple[str, str], int]:
                      "/v1/projects/{project_id}", "/v1/projects/{project_id}/assets",
                      "/v1/projects/{project_id}/artifacts",
                      "/v1/projects/{project_id}/artifacts/{artifact_version_id}/inventory",
-                     "/v1/projects/{project_id}/scans", "/v1/projects/{project_id}/scans/{scan_id}",
+                     "/v1/projects/{project_id}/scans",
                      "/v1/projects/{project_id}/scans/{scan_id}/status",
                      "/v1/projects/{project_id}/scans/{scan_id}/report",
                      "/v1/projects/{project_id}/scans/{scan_id}/report.pdf",

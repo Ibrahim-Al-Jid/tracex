@@ -9,32 +9,16 @@ from __future__ import annotations
 import hashlib
 import io
 import zipfile
-from dataclasses import dataclass
 from pathlib import Path
 
 from tracex.core.limits import Limits
+from tracex.core.snapshot import Snapshot, SnapshotFile
 from tracex.modules.ingestion.languages import languages
 from tracex.modules.ingestion.validators.archive import STREAM_CHUNK, ValidatedArchive, validate_zip
 
 #: Extension to language, from ``catalog/languages.json`` rather than from this module: a language the vocabulary names
 #: is inventoried without a code change, and a tree whose vocabulary cannot be read does not start on a guess.
 LANGUAGES = languages().by_extension
-
-
-@dataclass(frozen=True)
-class SnapshotFile:
-    path: str
-    digest: str
-    size: int
-    language: str | None
-
-
-@dataclass(frozen=True)
-class Snapshot:
-    root: Path
-    normalized_digest: str
-    files: list[SnapshotFile]
-    exclusions: list[dict[str, str]]
 
 
 def snapshot_digest(files: list[SnapshotFile]) -> str:

@@ -122,15 +122,6 @@ def run_fk(t: sa.Table, col: str, parent: str) -> None:
     )
 
 
-def snapshot_fk(t: sa.Table, col: str, parent: str) -> None:
-    t.append_constraint(
-        sa.ForeignKeyConstraint(
-            ["project_id", "snapshot_id", col], [f"{parent}.project_id", f"{parent}.snapshot_id", f"{parent}.id"],
-            ondelete="RESTRICT", name=_fk_name(t.name, ["project_id", "snapshot_id", col], parent),
-        )
-    )
-
-
 def account_fk(col: str = "account_id", nullable: bool = False) -> sa.Column[Any]:
     return sa.Column(col, UUID, sa.ForeignKey("accounts.id", ondelete="RESTRICT"), nullable=nullable)
 

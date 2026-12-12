@@ -134,9 +134,9 @@ from tests.test_d5_specialists import _proposing  # noqa: E402
 from tests.test_model_usage import CONNECTION, _gateway  # noqa: E402
 
 from tracex.agents.models.providers import ProviderOutput  # noqa: E402
-from tracex.agents.models.selector import ModelProfile, ModelSelector, ProviderProfile  # noqa: E402
+from tracex.agents.models.selector import ModelSelector, ProviderProfile  # noqa: E402
 from tracex.agents.runtime import RunModel  # noqa: E402
-from tracex.core.model_contracts import Usage  # noqa: E402
+from tracex.core.model_contracts import ModelProfile, Usage  # noqa: E402
 from tracex.modules.model_connections.usage import ModelUsageWriter, UsageScope  # noqa: E402
 from tracex.seam import SpecialistSeam  # noqa: E402
 

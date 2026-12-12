@@ -17,15 +17,20 @@ from functools import partial
 from time import monotonic
 from typing import TYPE_CHECKING
 
-from tracex.agents.models.contracts import VerificationErrorCode, VerificationResult, VerificationStatus, verification_message
 from tracex.agents.models.providers import Provider, normalize_error, retry_after
+from tracex.core.model_connections import (
+    VerificationErrorCode,
+    VerificationResult,
+    VerificationStatus,
+    verification_message,
+)
 from tracex.core.model_contracts import ErrorCode
 from tracex.infrastructure.observability.logging import protect
 from tracex.infrastructure.secrets.store import SecretStore, SecretStoreDenied, SecretStoreUnavailable
 
 if TYPE_CHECKING:
-    from tracex.agents.models.gateway import ModelConnection
     from tracex.agents.models.selector import ProviderProfile
+    from tracex.core.model_connections import ModelConnection
 
 log = logging.getLogger(__name__)
 

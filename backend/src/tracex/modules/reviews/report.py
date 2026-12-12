@@ -17,8 +17,8 @@ from typing import Any
 from sqlalchemy import Connection, text
 
 from tracex.core.errors import Conflict, DomainError
+from tracex.infrastructure.render import pdf as report_pdf
 from tracex.infrastructure.storage.objects import ObjectStore, ObjectStoreError
-from tracex.modules.reviews import report_pdf
 from tracex.modules.reviews.snippets import SNIPPET_REDACTION_VERSION
 from tracex.security import audit
 

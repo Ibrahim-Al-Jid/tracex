@@ -27,12 +27,13 @@ from tests.test_d6_recovery import NEEDS_TOOLS, Crash, _reclaim
 from tests.test_pipeline_e2e import _setup
 from tests.test_r15_resume import _run
 
-from tracex.agents.models.gateway import ModelConnection, ModelGateway
+from tracex.agents.models.gateway import ModelGateway
 from tracex.agents.models.providers import ProviderOutput
-from tracex.agents.models.selector import ModelProfile, ModelSelector
+from tracex.agents.models.selector import ModelSelector
 from tracex.agents.runtime import RunModel
 from tracex.core.limits import load_limits
-from tracex.core.model_contracts import Usage
+from tracex.core.model_connections import ModelConnection
+from tracex.core.model_contracts import ModelProfile, Usage
 from tracex.infrastructure.observability import logging as obslog
 from tracex.modules.model_connections.usage import ModelUsageWriter, UsageScope
 from tracex.seam import SpecialistSeam
