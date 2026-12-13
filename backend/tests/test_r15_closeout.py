@@ -13,7 +13,7 @@ import pytest
 from sqlalchemy import text
 from tests.conftest import run_attempt
 from tests.test_api_flow import env, fixture_zip, zip_bytes  # noqa: F401
-from tests.test_d5_specialists import _generate_for, _interp, _proposing
+from tests.test_d5_specialists import _generate_for, _interp, _proposing, _proposing_per_file
 from tests.test_foundation_units import NOW
 from tests.test_status_contract import SEMGREP, _scan
 
@@ -212,7 +212,10 @@ def test_l4_the_reviewer_row_is_cancelled_not_completed_when_a_stop_breaks_befor
     eng, w, store, job = _setup(fresh_db_url, tmp_path, HTTPONLY_FIXTURE)
     calls: Counter = Counter()
     stop = _stop_after(1)  # the specialist task runs; the reviewer's first unit sees the stop
-    assert _run(eng, job, store, _seam(_interp, calls, after_call=stop.dispatched), stop=stop) == "cancelled"
+    # A candidate the model raised: since TX-042 a rule-origin one never reaches the reviewer, so an abstaining world
+    # would leave the loop at the empty-todo return instead of inside it.
+    assert _run(eng, job, store, _seam(_proposing("uncertain", weakness="WK-014"), calls, after_call=stop.dispatched),
+                stop=stop) == "cancelled"
     assert calls["AGT-001"] == 1 and calls["AGT-003"] == 0, "the stop broke the loop before any reviewer call"
     reviewer = [r for r in _agent_rows(eng) if r.agent_id == "AGT-003"]
     assert [(r.state, r.reason) for r in reviewer] == [("cancelled", None)]
@@ -239,7 +242,10 @@ def test_stop_after_some_reviews_cancels_the_run_and_never_reports_the_reviewer_
 
     monkeypatch.setattr(validation_stage, "validate", spy)
     stop = _stop_after(2)  # specialist task, then the first reviewer unit; the second reviewer unit is stopped
-    assert _run(eng, job, store, _seam(_interp, calls, after_call=stop.dispatched), stop=stop) == "cancelled"
+    # One candidate per file: since TX-042 only a candidate the model raised reaches the reviewer, so an abstaining world
+    # would give the loop nothing to stop inside.
+    assert _run(eng, job, store, _seam(_proposing_per_file("uncertain"), calls, after_call=stop.dispatched),
+                stop=stop) == "cancelled"
     assert calls["AGT-003"] == 1, "one review ran before the stop"
     assert _count(eng, "reports") == 0
     reviewer = [r for r in _agent_rows(eng) if r.agent_id == "AGT-003"]
@@ -263,6 +269,7 @@ def test_m1_validation_is_running_while_the_reviewer_runs_and_a_resumed_attempt_
     seen: list[dict] = []
     calls: Counter = Counter()
     crash = {"left": 1}
+    proposal = _proposing("uncertain", weakness="WK-014")  # a candidate the model raised, so the reviewer runs
 
     def make(_rid, _budget):
         async def gen(request, _rid2, _cancel):
@@ -274,7 +281,7 @@ def test_m1_validation_is_running_while_the_reviewer_runs_and_a_resumed_attempt_
                 if crash["left"]:
                     crash["left"] -= 1
                     raise Crash()
-            return GenerationResponse(provider="fake", model="m", content=_interp(agent, request.messages[-1].content),
+            return GenerationResponse(provider="fake", model="m", content=proposal(agent, request.messages[-1].content),
                                       status="completed", duration_seconds=0.0, charged_tokens=100, model_calls=1)
         return gen
     seam = SpecialistSeam(make, RunModel("fake", "m"), share_code=True)
@@ -289,6 +296,13 @@ def test_m1_validation_is_running_while_the_reviewer_runs_and_a_resumed_attempt_
         states = dict(c.execute(text("SELECT stage_id, state FROM stage_runs")).all())
     assert set(states.values()) == {"completed"}, states
     assert calls["AGT-001"] == 1, "the resumed attempt reloaded the specialist"
+    # The crash and the single call the resumed attempt re-issued for the same candidate: the reviewer is charged for
+    # one review, not two, and the candidate it died on is the one it then judged.
+    assert calls["AGT-003"] == 2, calls
+    with eng.connect() as c:
+        rep = json.loads(c.execute(text("SELECT payload_ref FROM reports")).scalar_one().removeprefix("inline:"))
+    cov = {r["check_id"]: r for r in rep["coverage"]["records"]}["agent:AGT-003"]
+    assert (cov["eligible_count"], cov["reviewed_count"]) == (1, 1), cov
 
 
 @NEEDS_TOOLS
@@ -334,8 +348,9 @@ def test_l2_reviewer_not_available_is_emitted_when_every_specialist_ended_becaus
         rep = json.loads(c.execute(text("SELECT payload_ref FROM reports")).scalar_one().removeprefix("inline:"))
     cov = {r["check_id"]: r for r in rep["coverage"]["records"]}
     assert (cov["agent:AGT-003"]["state"], cov["agent:AGT-003"]["reason"]) == ("skipped", "reviewer_not_available")
-    assert cov["agent:AGT-003"]["eligible_count"] == 1 and cov["agent:AGT-003"]["reviewed_count"] == 0
-    assert any("AGT-003 did not run" in x for x in rep["limitations"])
+    assert cov["agent:AGT-003"]["eligible_count"] == 0 and cov["agent:AGT-003"]["reviewed_count"] == 0
+    assert ("AGT-003 did not run: the model could not be reached, so the rule-origin findings keep their "
+            "deterministic decisions") in rep["limitations"], rep["limitations"]
     assert rep["findings"], "the deterministic finding stands"
     # The specialist that hit the outage is named in the report's own fallbacks block, with the fixed words for the
     # reason and the degraded flag a reader needs. This is the surviving path's non-empty fallbacks assertion: the one
@@ -490,7 +505,7 @@ def test_l5_a_stop_before_the_first_specialist_task_cancels_with_no_call_and_no_
     eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
     calls: Counter = Counter()
     stop = _stop_after(0)
-    assert _run(eng, job, store, _seam(_interp, calls), stop=stop) == "cancelled"
+    assert _run(eng, job, store, _seam(_proposing_per_file("uncertain"), calls), stop=stop) == "cancelled"
     assert sum(calls.values()) == 0
     assert not [r for r in _agent_rows(eng) if r.agent_id == "AGT-001" and r.state != "skipped"]
     assert _count(eng, "reports") == 0
@@ -569,7 +584,10 @@ def test_l5_a_failed_specialist_alone_makes_the_run_partial_and_keeps_the_static
     """The reviewer answers fine here, so only the specialist's failure can make the run partial (the older test also
     had a failing reviewer and could not tell the two apart).
 
-    Mutation: in analysis.run_specialists replace ``partial = True`` under ``if outcome.state == "failed":`` with ``pass``."""
+    Mutation: in analysis.run_specialists replace ``partial = True`` under ``if outcome.state == "failed":`` with ``pass``.
+
+    The reviewer is skipped, not completed: since TX-042 a rule-origin candidate is decided by policy alone, so with the
+    specialist failed there is nothing a reviewer call could move and it is not asked."""
     eng, w, store, job = _setup(fresh_db_url, tmp_path, HTTPONLY_FIXTURE)
 
     def script(agent, body):
@@ -577,7 +595,8 @@ def test_l5_a_failed_specialist_alone_makes_the_run_partial_and_keeps_the_static
 
     assert _run(eng, job, store, _seam(script, Counter())) == "partial"
     rows = {r.agent_id: (r.state, r.reason) for r in _agent_rows(eng)}
-    assert rows["AGT-001"] == ("failed", "invalid_model_output") and rows["AGT-003"][0] == "completed"
+    assert rows["AGT-001"] == ("failed", "invalid_model_output")
+    assert rows["AGT-003"] == ("skipped", "no_unresolved_candidates"), "no candidate the model raised, so no reviewer call"
     with eng.connect() as c:
         rep = json.loads(c.execute(text("SELECT payload_ref FROM reports")).scalar_one().removeprefix("inline:"))
     assert rep["partial"] and [f["origin"] for f in rep["findings"]] == ["rule"]
@@ -615,7 +634,9 @@ def test_a_real_stop_request_written_between_two_reviews_stops_the_second_review
         return real_load(engine, j, unit)
 
     monkeypatch.setattr(analysis, "load_committed", load_then_stop_before_the_second_review)
-    assert _run(eng, job, store, _seam(_interp, calls), stop=stop) == "cancelled"
+    # One candidate per file, so there is a second review unit for the stop to land before: since TX-042 an abstaining
+    # specialist leaves the todo empty and the loop never runs.
+    assert _run(eng, job, store, _seam(_proposing_per_file("uncertain"), calls), stop=stop) == "cancelled"
     assert len(looked_up) == 2
     assert calls["AGT-003"] == 1, "the second review was not dispatched after the stop"
     assert _count(eng, "reports") == 0
@@ -665,7 +686,7 @@ def test_an_agent_claim_the_policy_rejects_at_e0_is_stored_but_never_published(f
     assert [(r.origin, r.disposition) for r in cands] == [("agent", "rejected"), ("rule", "needs_review")]
     assert [(m.method, m.status, m.evidence_level) for m in methods] == [("deterministic_policy", "rejected", "E0")]
     assert occ == 1
-    assert calls["AGT-003"] == 1, "only the rule finding was left unresolved for the reviewer"
+    assert calls["AGT-003"] == 0, "the only other finding is rule-origin, which the policy decides without the reviewer"
     rep = _report(eng)
     assert [f["origin"] for f in rep["findings"]] == ["rule"]
     assert any("1 model-only claim(s) were rejected" in x for x in rep["limitations"])

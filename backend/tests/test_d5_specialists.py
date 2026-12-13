@@ -211,13 +211,17 @@ def test_specialist_run_shows_agents_persists_them_and_validates_the_supported_f
     by = {x["agent_id"]: x for x in st["agents"]}
     assert by["AGT-001"]["state"] == "completed" and by["AGT-001"]["model_calls"] == 1 and by["AGT-001"]["tokens"] == 100
     assert by["AGT-002"]["state"] == "skipped" and by["AGT-002"]["reason_code"] == "no_supported_input"
-    # the rule finding reaches E3 and is validated, so nothing is left unresolved and the reviewer is not called
-    assert "AGT-003" not in by
+    # The rule finding reaches E3 and is validated, so nothing is left unresolved and the reviewer is not called. The
+    # reviewer still appears in the run's agents: since the empty-todo skip is recorded, a scan with nothing to review
+    # shows AGT-003 skipped with the reason that says why, instead of omitting the stage.
+    assert (by["AGT-003"]["state"], by["AGT-003"]["reason_code"]) == ("skipped", "no_unresolved_candidates")
     assert st["agents"] == a.get(f"/v1/projects/{pid}/scans/{sid}/status").json()["agents"]  # reload shows the same
     rep = a.get(f"/v1/projects/{pid}/scans/{sid}/report").json()
     f = rep["findings"][0]
     assert f["validation_state"] == "validated" and f["validation"]["evidence_level"] == "E3" and f["agent_notes"]
     assert any(r["check_id"] == "agent:AGT-001" and r["state"] == "executed" for r in rep["coverage"]["records"])
+    skipped = {r["check_id"]: r for r in rep["coverage"]["records"]}["agent:AGT-003"]
+    assert (skipped["state"], skipped["reason"], skipped["eligible_count"]) == ("skipped", "no_unresolved_candidates", 0)
     with eng.begin() as c:
         rows = c.execute(text("SELECT method,status,evidence_level FROM validation_decisions ORDER BY created_at")).all()
     assert [r.method for r in rows] == ["deterministic_rule"] and {r.status for r in rows} == {"validated"}
@@ -341,6 +345,31 @@ def _a_candidate_the_reviewer_is_asked_about(agent, body):
                                        "evidence_refs": refs[:1],
                                        "locator": {"path": "app.js", "start_line": 4, "end_line": 4},
                                        "rationale": "a setting read at startup"}]})
+
+
+def _proposing_per_file(reviewer_verdict, weakness="WK-014"):
+    """One candidate per evidence file, each citing that file's own observation.
+
+    Since TX-042 the reviewer is only asked about candidates the model raised, so a test that needs the reviewer to have
+    work has to propose it: a specialist that abstains leaves the reviewer nothing to do and the test stops exercising
+    it. The prompt names every ref with the file and lines it came from, so a candidate's locator is the one its own
+    evidence sits on rather than a guess.
+    """
+    def script(agent, body):
+        if agent == "AGT-003":
+            return json.dumps({"verdict": reviewer_verdict, "rationale": "the line does not set cookie.secure"})
+        found = re.findall(r'ref=(E-[0-9a-f]{12}) weakness=\S+ rule=\S+ file="([^"]+)" lines=(\d+)-(\d+)', body)
+        seen: set[str] = set()
+        candidates = []
+        for ref, path, start, end in found:
+            if path in seen:  # identity is the weakness and the enclosing symbol, so one file is one candidate
+                continue
+            seen.add(path)
+            candidates.append({"weakness_id": weakness, "claim": "another session option", "evidence_refs": [ref],
+                               "locator": {"path": path, "start_line": int(start), "end_line": int(end)},
+                               "rationale": "a similar setting nearby"})
+        return json.dumps({"disposition": "candidates", "candidates": candidates})
+    return script
 
 
 def _a_call_that_outlives_the_review(script, seen, spent):

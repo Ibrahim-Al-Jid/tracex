@@ -12,9 +12,10 @@ from pathlib import Path
 import pytest
 from sqlalchemy import text
 from tests.conftest import run_attempt
-from tests.test_d5_specialists import _interp, _proposing
+from tests.test_d5_specialists import _proposing, _proposing_per_file
 from tests.test_d6_recovery import NEEDS_TOOLS, Crash, _reclaim
 from tests.test_pipeline_e2e import _setup
+from tests.test_r15_closeout import _two_files
 
 from tracex.agents.runtime import RunModel
 from tracex.core.limits import load_limits
@@ -22,8 +23,9 @@ from tracex.core.model_contracts import GenerationResponse
 from tracex.engine.run import process_job
 from tracex.seam import SpecialistSeam
 
-#: A WK-014 fixture: its capability is still `implemented`, so the rule candidate stays `needs_review` and the
-#: reviewer has two units to resume through, which is what this file is about.
+#: A WK-014 fixture: its capability is still `implemented`, so the rule candidate stays `needs_review`. Since TX-042 the
+#: reviewer is only asked about candidates the model raised, so the specialist proposes one per file (see
+#: `_proposing_per_file`) and the two-file fixture is what gives it two units to resume through.
 HTTPONLY = Path(__file__).parent / "fixtures" / "pipeline" / "httponly"
 
 
@@ -52,25 +54,25 @@ def _run(eng, job, store, seam, stop=None):
 
 @NEEDS_TOOLS
 def test_h1_a_crash_after_the_specialist_stage_does_not_re_dispatch_a_specialist(fresh_db_url, tmp_path):
-    eng, w, store, job = _setup(fresh_db_url, tmp_path, HTTPONLY)
+    eng, w, store, job = _setup(fresh_db_url, tmp_path, _two_files(tmp_path))
     calls: Counter = Counter()
-    seam = _seam(_proposing("uncertain", weakness="WK-014"), calls, crash_on="AGT-003")
+    seam = _seam(_proposing_per_file("uncertain"), calls, crash_on="AGT-003")
     with pytest.raises(Crash):
         _run(eng, job, store, seam)
     assert calls["AGT-001"] == 1 and calls["AGT-003"] == 0
     assert any(r.agent_id == "AGT-003" and r.state == "running" for r in _rows(eng)), "the dead reviewer row is open"
     assert _run(eng, _reclaim(eng), store, seam) == "completed"
     assert calls["AGT-001"] == 1, "the specialist was reloaded from its checkpoint, not run again"
-    # the rule finding and the specialist's own candidate both need review: one call each, both made by the resumed attempt
-    # (the call that died with the first worker is counted under 'crashed')
+    # two candidates the model raised, one per file: one call each, both made by the resumed attempt (the call that died
+    # with the first worker is counted under 'crashed')
     assert calls["AGT-003"] == 2
 
 
 @NEEDS_TOOLS
 def test_h2_a_crash_then_complete_leaves_no_running_row_and_one_closed_attempt_per_dead_unit(fresh_db_url, tmp_path):
-    eng, w, store, job = _setup(fresh_db_url, tmp_path, HTTPONLY)
+    eng, w, store, job = _setup(fresh_db_url, tmp_path, _two_files(tmp_path))
     calls: Counter = Counter()
-    seam = _seam(_proposing("uncertain", weakness="WK-014"), calls, crash_on="AGT-003")
+    seam = _seam(_proposing_per_file("uncertain"), calls, crash_on="AGT-003")
     with pytest.raises(Crash):
         _run(eng, job, store, seam)
     assert _run(eng, _reclaim(eng), store, seam) == "completed"
@@ -85,7 +87,7 @@ def test_h2_a_crash_then_complete_leaves_no_running_row_and_one_closed_attempt_p
 def test_h1_the_resumed_run_spends_no_more_calls_than_the_limit_across_both_attempts(fresh_db_url, tmp_path):
     eng, w, store, job = _setup(fresh_db_url, tmp_path, HTTPONLY)
     calls: Counter = Counter()
-    seam = _seam(_interp, calls, crash_on="AGT-003")
+    seam = _seam(_proposing("uncertain", weakness="WK-014"), calls, crash_on="AGT-003")
     with pytest.raises(Crash):
         _run(eng, job, store, seam)
     assert _run(eng, _reclaim(eng), store, seam) == "completed"

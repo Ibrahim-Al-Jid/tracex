@@ -377,6 +377,16 @@ def apply_review(decision: Decision, subject: Subject, review: ReviewerOutput | 
                     reviewer=summary)
 
 
-def needs_reviewer(decision: Decision) -> bool:
-    """A candidate is worth a reviewer call only when the policy left it unresolved. Never for a rejected or validated one."""
-    return decision.state == "needs_review"
+def needs_reviewer(decision: Decision, subject: Subject) -> bool:
+    """Whether this candidate is worth a reviewer call: the policy left it unresolved **and** a reviewer can move it.
+
+    Two conditions, and the second is the owner's decision of 13 December 2026 (TX-042). A candidate the policy
+    validated or rejected is settled and never sent. A candidate it left ``needs_review`` is sent only when the model
+    raised it: a rule-origin candidate is the deterministic layer's own finding, the reviewer's answer cannot change its
+    state, and up to four reviewer calls - a third of a review's twelve-call budget - were buying an annotation nothing
+    can act on. Paying that for a comment nobody can act on is the wrong trade.
+
+    The cost, recorded with the decision: those candidates lose their reviewer annotation, and a future reader who wants
+    it back needs a cheaper path than a full model call.
+    """
+    return decision.state == "needs_review" and subject.origin == "agent"
