@@ -3,7 +3,11 @@ import { cn } from "./utils";
 import { formatDate } from "./date";
 import { sha256Hex } from "./digest";
 import { describeDisplayError } from "./errors";
-import { formatBytes, MAX_ARCHIVE_BYTES, validateArchive } from "../../modules/intake/validation/upload-validation";
+import { formatBytes, mib, validateArchive } from "../../modules/intake/validation/upload-validation";
+
+//: The limit these cases are written against. It comes from the account at runtime; here it is a fixture, which is
+//: the point: the function holds no limit of its own to drift from the server's.
+const LIMIT = 50 * 1024 * 1024;
 
 const fileOf = (name: string, size: number) => {
   const f = new File(["x"], name);
@@ -13,24 +17,33 @@ const fileOf = (name: string, size: number) => {
 
 describe("validateArchive (B7)", () => {
   it("accepts a .zip of ordinary size, whatever the case of the extension", () => {
-    expect(validateArchive(fileOf("src.zip", 10))).toBeNull();
-    expect(validateArchive(fileOf("SRC.ZIP", 10))).toBeNull();
+    expect(validateArchive(fileOf("src.zip", 10), LIMIT)).toBeNull();
+    expect(validateArchive(fileOf("SRC.ZIP", 10), LIMIT)).toBeNull();
   });
 
   it("accepts an archive of exactly the maximum size and rejects one byte more", () => {
-    expect(validateArchive(fileOf("a.zip", MAX_ARCHIVE_BYTES))).toBeNull();
-    expect(validateArchive(fileOf("a.zip", MAX_ARCHIVE_BYTES + 1))).toMatch(/larger than 50 MiB/);
+    expect(validateArchive(fileOf("a.zip", LIMIT), LIMIT)).toBeNull();
+    expect(validateArchive(fileOf("a.zip", LIMIT + 1), LIMIT)).toMatch(/larger than 50 MiB/);
+  });
+
+  it("measures against the limit it is handed, and says that limit in its own words", () => {
+    // The client used to compare against a constant of its own, so a server configured lower refused an archive this
+    // check had passed and the message quoted the wrong size. Both halves follow the argument now.
+    expect(validateArchive(fileOf("a.zip", 6 * 1024 * 1024), 5 * 1024 * 1024)).toBe(
+      "This archive is larger than 5 MiB. Split it or upload a smaller snapshot.",
+    );
+    expect(validateArchive(fileOf("a.zip", 6 * 1024 * 1024), 10 * 1024 * 1024)).toBeNull();
   });
 
   it("rejects an empty file and anything that is not a .zip", () => {
-    expect(validateArchive(fileOf("a.zip", 0))).toBe("This file is empty.");
-    expect(validateArchive(fileOf("a.tar.gz", 10))).toMatch(/Upload a .zip archive/);
-    expect(validateArchive(fileOf("zip", 10))).toMatch(/Upload a .zip archive/);
-    expect(validateArchive(fileOf("a.zip.txt", 10))).toMatch(/Upload a .zip archive/);
+    expect(validateArchive(fileOf("a.zip", 0), LIMIT)).toBe("This file is empty.");
+    expect(validateArchive(fileOf("a.tar.gz", 10), LIMIT)).toMatch(/Upload a .zip archive/);
+    expect(validateArchive(fileOf("zip", 10), LIMIT)).toMatch(/Upload a .zip archive/);
+    expect(validateArchive(fileOf("a.zip.txt", 10), LIMIT)).toMatch(/Upload a .zip archive/);
   });
 
   it("checks the extension before the size, so a large non-zip names the real problem", () => {
-    expect(validateArchive(fileOf("a.txt", MAX_ARCHIVE_BYTES + 1))).toMatch(/Upload a .zip archive/);
+    expect(validateArchive(fileOf("a.txt", LIMIT + 1), LIMIT)).toMatch(/Upload a .zip archive/);
   });
 });
 
@@ -41,7 +54,14 @@ describe("formatBytes (B7)", () => {
     expect(formatBytes(1024)).toBe("1.0 KB");
     expect(formatBytes(1536)).toBe("1.5 KB");
     expect(formatBytes(1024 * 1024)).toBe("1.0 MB");
-    expect(formatBytes(MAX_ARCHIVE_BYTES)).toBe("50.0 MB");
+    expect(formatBytes(LIMIT)).toBe("50.0 MB");
+  });
+});
+
+describe("mib (B7)", () => {
+  it("states a byte count in MiB, keeping a fraction only when there is one", () => {
+    expect(mib(50 * 1024 * 1024)).toBe("50 MiB");
+    expect(mib(1536 * 1024)).toBe("1.5 MiB");
   });
 });
 

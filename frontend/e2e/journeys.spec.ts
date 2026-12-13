@@ -8,11 +8,22 @@ const json = (status: number, body: unknown) => ({
 
 const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-12-01T09:14:00Z" };
 
+/**
+ * The account the screens read. The archive limit is on it because the intake screens state the limit the server
+ * enforces rather than holding their own copy: without this the panel never learns a limit and its size check does not
+ * run, which is exactly the state a signed-out browser would be in.
+ */
+const account = {
+  id: "acc-1", name: "Test Analyst", username: "analyst", email: "analyst@example.test",
+  created_at: project.created_at, avatar_url: null, default_model: null, zip_max_compressed_bytes: 50 * 1024 * 1024,
+};
+
 /** The signed-in shell with the API the journeys need. Each test starts from this state. */
 async function signedIn(page: Page, overrides: { sessionStatus?: number } = {}) {
   await page.route("**/v1/session", (r) =>
     r.fulfill(json(overrides.sessionStatus ?? 200, { account_id: "acc-1", csrf_token: "csrf" })),
   );
+  await page.route("**/v1/account", (r) => r.fulfill(json(200, account)));
   await page.route("**/v1/projects", (r) =>
     r.request().method() === "POST" ? r.fulfill(json(201, project)) : r.fulfill(json(200, { items: [project], next_cursor: null })),
   );
@@ -106,6 +117,21 @@ test("rejects a non-zip archive before uploading", async ({ page }) => {
   await page.goto("/projects/p1/input");
   await page.locator("#archive").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("not a zip") });
   await expect(page.getByText(/Upload a .zip archive/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Upload archive" })).toBeDisabled();
+});
+
+test("states and enforces the archive limit the account serves", async ({ page }) => {
+  await signedIn(page);
+  // Registered after the helper, so Playwright answers with this one first: a limit that is not the deployed 50 MiB.
+  await page.route("**/v1/account", (r) =>
+    r.fulfill(json(200, { ...account, zip_max_compressed_bytes: 5 * 1024 * 1024 })),
+  );
+  await page.goto("/projects/p1/input");
+  await expect(page.getByText("One ZIP archive, up to 5 MiB.")).toBeVisible();
+  await page.locator("#archive").setInputFiles({
+    name: "big.zip", mimeType: "application/zip", buffer: Buffer.alloc(6 * 1024 * 1024),
+  });
+  await expect(page.getByText(/larger than 5 MiB/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Upload archive" })).toBeDisabled();
 });
 

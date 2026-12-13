@@ -1,19 +1,22 @@
 import { ArrowRight, FileArchive, FileCode, Folder, GitBranch, Layers } from "lucide-react";
 import { Link } from "react-router";
 import { useAccount } from "../../account";
+import { mib, useArchiveLimit } from "../../intake";
 import { useProjects } from "../../projects";
 import { formatDate } from "../../../shared/utilities/date";
 import "./workspace-home.css";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 const inputs = [
-  { kind: "source", title: "Scan source code", description: "Upload a ZIP archive of your codebase.", detail: "ZIP · up to 50 MiB", icon: FileArchive },
+  { kind: "source", title: "Scan source code", description: "Upload a ZIP archive of your codebase.", detail: "ZIP archive", icon: FileArchive },
   { kind: "github", title: "GitHub repository", description: "Import a repository from your connected account.", detail: "Read-only · branch or tag", icon: GitBranch },
 ] as const;
 
 export function WorkspaceHomePage() {
   const { data: account } = useAccount();
   const projects = useProjects();
+  // The size comes from the account, so the tile states the limit this server enforces rather than the deployed one.
+  const archiveLimit = useArchiveLimit();
   const email = account?.email?.trim().toLowerCase();
   const displayName = account?.name?.trim();
   const displayNameKey = displayName?.toLowerCase();
@@ -47,7 +50,9 @@ export function WorkspaceHomePage() {
               <div className="min-w-0 flex-1">
                 <h3 className="text-base font-semibold sm:text-lg">{title}</h3>
                 <p className="mt-1 text-sm text-fg-muted">{description}</p>
-                <p className="mt-3 text-xs font-medium text-fg-subtle">{detail}</p>
+                <p className="mt-3 text-xs font-medium text-fg-subtle">
+                  {kind === "source" && archiveLimit !== undefined ? `ZIP · up to ${mib(archiveLimit)}` : detail}
+                </p>
               </div>
               <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent-soft text-accent sm:size-10">
                 <ArrowRight size={16} aria-hidden="true" />

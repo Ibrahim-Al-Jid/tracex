@@ -72,6 +72,10 @@
               }
             ],
             "title": "Username"
+          },
+          "zip_max_compressed_bytes": {
+            "title": "Zip Max Compressed Bytes",
+            "type": "integer"
           }
         },
         "required": [
@@ -81,7 +85,8 @@
           "avatar_url",
           "username",
           "created_at",
-          "default_model"
+          "default_model",
+          "zip_max_compressed_bytes"
         ],
         "title": "AccountOut",
         "type": "object"

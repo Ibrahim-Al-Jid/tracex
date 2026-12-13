@@ -5,7 +5,7 @@ import { RouterProvider } from "react-router";
 import { createApiClient } from "../modules/authentication/api";
 import { AppProviders, createQueryClient } from "./providers/providers";
 import { createTestRouter } from "./router/router.eager";
-import { json } from "../testing/http";
+import { accountBody, json, MIB } from "../testing/http";
 
 type Handler = (init: RequestInit) => Response;
 const SESSION = json(200, { account_id: "acc-1", csrf_token: "tok" });
@@ -15,7 +15,10 @@ function setup(path: string, handlers: Record<string, Handler | Response>) {
   const f = vi.fn(async (url: string, init: RequestInit) => {
     const key = `${init.method} ${url}`;
     calls.push(key);
-    const h = key === "GET /v1/session" && !handlers[key] ? SESSION.clone() : handlers[key];
+    // Every screen that holds an archive input reads the account for the size limit it states, so this answers by
+    // default and a test that cares about the limit overrides it.
+    const fallback = key === "GET /v1/session" ? SESSION.clone() : key === "GET /v1/account" ? json(200, accountBody()) : undefined;
+    const h = !handlers[key] ? fallback : handlers[key];
     if (h === undefined) throw new Error(`unexpected request ${key}`);
     return typeof h === "function" ? h(init) : h.clone();
   });
@@ -124,6 +127,16 @@ describe("projects", () => {
     await userEvent.click(screen.getByText("Create project", { selector: "button" }));
     expect(await screen.findByText("Enter a project name.")).toBeInTheDocument();
     expect(calls.some((c) => c.startsWith("POST"))).toBe(false);
+  });
+});
+
+describe("workspace home", () => {
+  it("states the archive limit the account serves on the scan target, not a copy of it", async () => {
+    setup("/home", {
+      "GET /v1/projects": json(200, { items: [], next_cursor: null }),
+      "GET /v1/account": json(200, accountBody(5 * MIB)),
+    });
+    expect(await screen.findByText("ZIP · up to 5 MiB")).toBeInTheDocument();
   });
 });
 

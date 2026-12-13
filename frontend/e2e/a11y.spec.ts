@@ -27,7 +27,8 @@ async function answered(page: Page) {
   // Playwright invokes the most recently registered match first, so register the fallback first.
   await page.route("**/v1/**", (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
   await page.route("**/v1/account", (r) => r.fulfill(json(200, {
-    id: "acc-1", name: "Test Analyst", username: "analyst", email: "analyst@example.test", created_at: project.created_at, default_model: null,
+    id: "acc-1", name: "Test Analyst", username: "analyst", email: "analyst@example.test", created_at: project.created_at,
+    default_model: null, avatar_url: null, zip_max_compressed_bytes: 50 * 1024 * 1024,
   })));
   await page.route("**/v1/projects/p1/scans/s1/report", (r) => r.fulfill(json(200, {
     scan_id: "s1", run_id: "r1", status: "completed", generated_at: scan.ended_at, snapshot_digest: "a".repeat(64),

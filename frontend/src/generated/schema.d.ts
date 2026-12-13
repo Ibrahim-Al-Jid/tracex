@@ -989,6 +989,8 @@ export interface components {
             name: string;
             /** Username */
             username: string | null;
+            /** Zip Max Compressed Bytes */
+            zip_max_compressed_bytes: number;
         };
         /** ActivityOut */
         ActivityOut: {

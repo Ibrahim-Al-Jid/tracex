@@ -4,7 +4,7 @@ import { RouterProvider } from "react-router";
 import { createApiClient } from "../../../modules/authentication/api";
 import { AppProviders, createQueryClient } from "../../../app/providers/providers";
 import { createTestRouter } from "../../../app/router/router.eager";
-import { json } from "../../../testing/http";
+import { accountBody, json } from "../../../testing/http";
 
 type Handler = (init: RequestInit) => Response;
 
@@ -18,6 +18,7 @@ const handlers: Record<string, Handler | Response> = {
   "GET /v1/projects/p1/artifacts": json(200, { items: [], next_cursor: null }),
   "GET /v1/projects/p1/assets": json(200, { items: [], next_cursor: null }),
   "GET /v1/model-connections": json(200, { items: [] }),
+  "GET /v1/account": json(200, accountBody()),
   "GET /v1/account/code-sharing": json(200, { share_code_with_models: false }),
 };
 
