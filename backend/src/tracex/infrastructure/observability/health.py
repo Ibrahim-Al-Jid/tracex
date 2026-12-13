@@ -13,7 +13,7 @@ different processes and the thing that has gone wrong is usually the one that is
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 
 from sqlalchemy import Connection, Engine, text
 
@@ -32,14 +32,24 @@ def liveness() -> dict[str, str]:
     return {"status": "ok"}
 
 
-def readiness(engine: Engine) -> bool:
-    """True when the database answers a trivial query. Never raises; the caller turns False into a 503."""
+def readiness(engine: Engine) -> str | None:
+    """None when this process can do its work now, or the reason it cannot. Never raises.
+
+    The database answering is necessary and was the whole test. It is not sufficient: `audit_events` is partitioned by
+    month (migration 0023), and an insert for a month with no partition fails, so a deployment whose maintenance pass
+    stopped is up, answers reads, and refuses every audited request - a sign-in among them. The probe asks for the
+    current month's partition too, so that state is "not ready" with the partition named rather than a working-looking
+    service that fails on use (TX-039).
+    """
     try:
         with engine.connect() as c:
             c.execute(text("SELECT 1"))
-        return True
-    except Exception:  # noqa: BLE001 - any failure means not ready, and the reason belongs in the log, not the probe
-        return False
+            partition = f"audit_events_{datetime.now(UTC):%Y_%m}"
+            if c.execute(text("SELECT to_regclass(:n)"), {"n": partition}).scalar() is None:
+                return f"{partition} does not exist; the maintenance pass creates it"
+        return None
+    except Exception as exc:  # noqa: BLE001 - any failure means not ready, and the reason belongs in the log
+        return f"the database did not answer: {type(exc).__name__}"
 
 
 def queue_alerts(conn: Connection, now: datetime, limits: Limits) -> list[Alert]:

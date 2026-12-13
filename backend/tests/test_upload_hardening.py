@@ -19,7 +19,7 @@ from tests.test_foundation_units import NOW
 from tracex.api.app import create_app
 from tracex.core.limits import Limits, load_limits, repo_root
 from tracex.core.settings import Settings
-from tracex.infrastructure.storage.objects import LocalObjectStore
+from tracex.infrastructure.storage.objects import LocalObjectStore, ObjectUnavailable
 from tracex.modules.identity import sessions
 from tracex.modules.ingestion.validators.archive import ArchiveRejected, validate_zip
 from tracex.security.session_policy import COOKIE_NAME, csrf_for, hash_token
@@ -409,3 +409,57 @@ def test_stored_object_is_read_only(env) -> None:
     keys = store.list_keys(f"projects/{pid}")
     files = [p for p in (store.root / keys[0]).iterdir() if p.is_file()]
     assert files and all(not (p.stat().st_mode & (stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH)) for p in files)
+
+
+# --- a store that cannot answer is not a rejected upload (TX-033) ---------------------------------
+
+
+def test_a_store_that_cannot_take_the_bytes_leaves_the_intent_open(env, monkeypatch) -> None:  # noqa: F811
+    """The store failing was a 422 and nothing else, so an upload the store could not take read as a refused one.
+
+    Nothing was written and nothing is wrong with the upload: the answer is 503, retryable, and the intent is still
+    ``pending`` so the same bytes can be sent again. A 422 would have told the person their archive was rejected.
+    """
+    _, store, login = env
+    client, headers = login("store-put")
+    pid, aid = project_with_asset(client, headers)
+    data = b"PK-not-really"
+
+    def unavailable(*_a: object, **_k: object) -> None:
+        raise ObjectUnavailable("object store call failed: SlowDown")
+
+    monkeypatch.setattr(store, "put_stream", unavailable)
+    r = client.post(f"/v1/projects/{pid}/upload-intents", headers=headers,
+                    json={"asset_id": aid, "expected_size": len(data), "expected_digest": hashlib.sha256(data).hexdigest()})
+    assert r.status_code == 201, r.text
+    intent_id, upload_url = r.json()["id"], r.json()["upload_url"]
+    put = client.put(upload_url, headers=headers, content=data)
+    assert put.status_code == 503, put.text
+    assert put.json().get("retryable") is True
+    with env[0].connect() as c:
+        state = c.execute(text("SELECT state FROM upload_intents WHERE id=CAST(:i AS uuid)"), {"i": intent_id}).scalar_one()
+    assert state == "pending"
+
+
+def test_a_store_that_cannot_be_read_does_not_reject_the_intent(env, monkeypatch) -> None:  # noqa: F811
+    """The worse half: a throttled read closed the intent as rejected, and a rejected intent can never be reused.
+
+    The bytes were uploaded and are fine; the store simply would not answer. The finalize answers 503 and the intent
+    stays ``pending``.
+    """
+    _, store, login = env
+    client, headers = login("store-get")
+    pid, aid = project_with_asset(client, headers)
+    data = b"PK-not-really-either"
+    intent_id = start_upload(client, headers, pid, aid, data)
+
+    def unavailable(*_a: object, **_k: object) -> bytes:
+        raise ObjectUnavailable("object store call failed: SlowDown")
+
+    monkeypatch.setattr(store, "get", unavailable)
+    final = client.post(f"/v1/projects/{pid}/artifacts/finalize", headers=headers, json={"intent_id": intent_id})
+    assert final.status_code == 503, final.text
+    assert final.json().get("retryable") is True
+    with env[0].connect() as c:
+        state = c.execute(text("SELECT state FROM upload_intents WHERE id=CAST(:i AS uuid)"), {"i": intent_id}).scalar_one()
+    assert state == "pending", "a store that could not be read closed the intent as rejected"

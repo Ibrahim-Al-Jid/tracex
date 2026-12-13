@@ -16,7 +16,7 @@ from tracex.core.snapshot import Snapshot
 from tracex.deterministic.catalog import Registry
 from tracex.deterministic.dispatch.failure import ToolFailure
 from tracex.deterministic.plan import ScanPlan, plan_scan
-from tracex.infrastructure.storage.objects import ObjectStore
+from tracex.infrastructure.storage.objects import ObjectStore, ObjectUnavailable
 from tracex.modules.code_intelligence.indexer import index_snapshot
 from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.ingestion.snapshot import extract_zip
@@ -28,7 +28,12 @@ def load_snapshot(store: ObjectStore, scope: Any, limits: Limits, workdir: Path)
     The digest is checked here rather than trusted from the row: the bytes publication proves a code block against are
     the bytes this run read, and an artifact that no longer hashes to what the scope pinned is a failure of the run.
     """
-    data = store.get(scope.object_key, scope.object_version)
+    try:
+        data = store.get(scope.object_key, scope.object_version)
+    except ObjectUnavailable as exc:
+        # The store could not answer. That is not a run that broke and not an artifact that changed: the bytes are
+        # where the scope says they are, so the run carries a named, retryable reason instead of internal_error.
+        raise ToolFailure("object_store_unavailable", detail="the object store could not be read") from exc
     if hashlib.sha256(data).hexdigest() != scope.digest:
         raise ToolFailure("artifact_digest_mismatch")
     return extract_zip(data, workdir / "src", limits)

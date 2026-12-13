@@ -27,12 +27,13 @@ from tracex.core.errors import (
     Conflict,
     NotFound,
     PayloadTooLarge,
+    Unavailable,
     Unprocessable,
 )
 from tracex.core.ids import new_id, parse_id
 from tracex.core.limits import Limits
 from tracex.core.pagination import decode_cursor, paginate, ts_key
-from tracex.infrastructure.storage.objects import ObjectStore, ObjectStoreError
+from tracex.infrastructure.storage.objects import ObjectStore, ObjectStoreError, ObjectUnavailable
 from tracex.modules.ingestion.spool import SpooledBody
 from tracex.modules.ingestion.validators.archive import SIZE_LIMIT_CODES, ArchiveRejected, validate_zip
 
@@ -167,6 +168,10 @@ def store_content(conn: Connection, *, intent: UploadIntent, body: SpooledBody, 
     key = intent.object_key.split("@")[0]
     try:
         stored_object = store.put_stream(key, body.file)
+    except ObjectUnavailable as exc:
+        # The store refused the call or could not be reached. Nothing was written and nothing is wrong with the
+        # upload: the intent stays open and the same bytes can be sent again, which a 422 would have forbidden.
+        raise Unavailable("The object store could not be reached. Try the upload again.") from exc
     except ObjectStoreError as exc:
         raise Unprocessable("Object could not be stored.") from exc
     conn.execute(text("UPDATE upload_intents SET object_key=:k, updated_at=:n WHERE id=:i"),
@@ -209,6 +214,10 @@ def finalize(conn: Connection, *, intent: UploadIntent, store: ObjectStore, limi
         raise Conflict("No content was uploaded for this intent.")
     try:
         data = store.get(key, version)
+    except ObjectUnavailable as exc:
+        # A store that could not answer is not a rejected archive. Closing the intent as rejected here would tell the
+        # person their upload was refused when nothing was read at all, and the intent can never be reused after that.
+        raise Unavailable("The object store could not be read. Try again.") from exc
     except ObjectStoreError as exc:
         raise reject("object_missing") from exc
     digest = hashlib.sha256(data).hexdigest()

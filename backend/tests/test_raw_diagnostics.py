@@ -13,11 +13,11 @@ from sqlalchemy import text
 
 from helpers import make_world
 from tracex.api.routes import diagnostics
-from tracex.core.errors import NotFound
+from tracex.core.errors import NotFound, Unavailable
 from tracex.core.limits import load_limits
 from tracex.deterministic.dispatch.runner import record_of
 from tracex.engine import checkpoints
-from tracex.infrastructure.storage.objects import LocalObjectStore, ObjectStoreError
+from tracex.infrastructure.storage.objects import LocalObjectStore, ObjectStoreError, ObjectUnavailable
 from tracex.modules.maintenance.service import expire_raw_diagnostics
 from tracex.modules.reviews import stages as stage_rows
 
@@ -88,3 +88,26 @@ def test_the_window_closes_and_the_output_goes(engine, tmp_path) -> None:  # typ
     key, _, version = ref.partition("@")
     with pytest.raises(ObjectStoreError):
         store.get(key, version)
+
+
+def test_a_store_that_cannot_answer_is_a_503_not_a_404(engine, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """TX-033: the row names the output and the store could not read it.
+
+    The two answers mean opposite things to the person reading: 404 says the output was purged and they should stop
+    looking, 503 says it is still there and the store was busy. Only the second is true here.
+    """
+    world = make_world(engine, with_artifact_version=True)
+    kept = _tool_run(engine, world)
+    store = LocalObjectStore(tmp_path / "obj")
+    with engine.begin() as c:
+        checkpoints.store_raw_output(c, store, project_id=world["project_id"], run_id=world["run_id"],
+                                     tool_run_id=kept, tool_id="semgrep", raw_output=TOOL_TEXT)
+
+    class Busy:
+        def get(self, _key: str, _version: str) -> bytes:
+            raise ObjectUnavailable("object store call failed: SlowDown")
+
+    with engine.begin() as c, pytest.raises(Unavailable) as raised:
+        diagnostics.raw_output(c, Busy(), project_id=world["project_id"], run_id=world["run_id"],  # type: ignore[arg-type]
+                               tool_run_id=str(kept))
+    assert raised.value.retryable is True

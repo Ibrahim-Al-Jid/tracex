@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
+import sys
 import uuid
+from pathlib import Path
 
 import pytest
 from alembic import command
@@ -450,3 +453,20 @@ def test_0030_downgrade_drops_the_check(fresh_db_url: str) -> None:
     with eng.begin() as conn:
         _insert_account(conn, "any@x.test", "Anything Goes")
     eng.dispose()
+
+
+def test_the_generator_refuses_to_replace_the_frozen_baseline() -> None:
+    """TX-040: a plain run rewrote 0001, the first migration every database is built from, and nothing failed.
+
+    The guard is what makes the file history rather than a build artefact, so the test runs the real script and checks
+    the file it would have replaced. The flag path is deliberately not exercised here: it rewrites a tracked file, and a
+    test that has to dirty the source tree to prove a refusal is worth less than the plain run it guards.
+    """
+    script = Path(__file__).resolve().parents[2] / "scripts" / "generate_initial_migration.py"
+    baseline = Path(__file__).resolve().parents[1] / "migrations" / "versions" / "0001_r1_core.py"
+    before = baseline.read_text(encoding="utf-8")
+    run = subprocess.run([sys.executable, str(script)], capture_output=True, text=True, check=False)
+    assert run.returncode == 1, run.stdout + run.stderr
+    assert "frozen baseline" in run.stderr
+    assert "--rewrite-frozen-baseline" in run.stderr
+    assert baseline.read_text(encoding="utf-8") == before

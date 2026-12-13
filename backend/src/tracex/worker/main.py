@@ -203,10 +203,27 @@ def serve(engine: Engine, settings: Settings, limits: Limits, store: ObjectStore
     log.info("worker stopped", extra={"fields": {"worker_id": worker_id}})
 
 
+def require_configuration(settings: Settings) -> None:
+    """Refuse to start on a setting the pipeline cannot run without, and name it.
+
+    A worker missing its analyzer root used to start, claim a job, raise inside the claim's transaction and be caught
+    by the loop's own handler, so it logged a failure every few seconds and rotated the same job's lease forever: the
+    container looked healthy while nothing could ever run. A setting that is missing is not a transient fault, so it is
+    answered once, before the loop, and the process exits non-zero with the name of the setting it needs.
+    """
+    missing: list[str] = []
+    if settings.analyzer_tool_root is None:
+        missing.append("TRACEX_ANALYZER_TOOL_ROOT")
+    if missing:
+        raise SystemExit(f"worker cannot start: set {', '.join(missing)} to the directory the analyzer binaries live "
+                         f"in. A worker without it would claim jobs it cannot run.")
+
+
 def main() -> None:
     install_safe_excepthooks()  # a crash before logging is configured must not print an unscrubbed traceback
     settings = get_settings()
     configure_logging(settings.log_level)
+    require_configuration(settings)  # a misconfigured worker exits here, before it can claim anything
     engine = make_engine(
         settings.database_url,
         statement_timeout_ms=settings.statement_timeout_ms,

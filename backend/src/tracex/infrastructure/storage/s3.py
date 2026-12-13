@@ -19,13 +19,16 @@ import base64
 import hashlib
 import logging
 import tempfile
-from collections.abc import Iterator
+import time
+from collections.abc import Callable, Iterator
+from functools import partial
+from secrets import randbelow
 from typing import IO, Any
 
 from botocore.exceptions import ClientError
 
 from tracex.infrastructure.storage.checksums import sha256_bytes
-from tracex.infrastructure.storage.objects import _KEY, ObjectStoreError, StoredObject
+from tracex.infrastructure.storage.objects import _KEY, ObjectNotFound, ObjectStoreError, ObjectUnavailable, StoredObject
 
 log = logging.getLogger("tracex.objects.s3")
 
@@ -35,6 +38,18 @@ _COPY_CHUNK = 1 << 20
 # What the service answers for a version that is not there: gone is gone, and a retry does not change it.
 _MISSING = frozenset({"NoSuchKey", "NoSuchVersion", "404", "NotFound"})
 _NO_SUCH_BUCKET = frozenset({"NoSuchBucket"})
+
+# What the service answers when it could not serve the call *now*: throttling, a server fault, a connection that was
+# dropped. These are the only ones worth retrying, and they are the only ones the retry loop touches.
+_TRANSIENT = frozenset({"SlowDown", "Throttle", "Throttling", "ThrottlingException", "RequestTimeout",
+                        "RequestTimeoutException", "RequestTimeTooSkewed", "InternalError", "ServiceUnavailable",
+                        "500", "502", "503", "504", "ConnectionClosedError", "EndpointConnectionError",
+                        "ReadTimeoutError", "ConnectTimeoutError"})
+
+#: Attempts one call may make, and the wall time it may spend doing so. Both are small on purpose: a caller waiting on
+#: an upload is waiting on the request, and a store that is down for seconds is the caller's to retry, not ours to hide.
+_RETRY_ATTEMPTS = 3
+_RETRY_BUDGET_SECONDS = 2.0
 
 
 class S3ObjectStore:
@@ -86,11 +101,9 @@ class S3ObjectStore:
 
     def get(self, key: str, version: str) -> bytes:
         self._check(key)
-        try:
-            result = self.client.get_object(Bucket=self.bucket, Key=key, VersionId=version)
-            body: bytes = result["Body"].read()
-        except ClientError as exc:
-            raise self._error(exc, "object version not found") from None
+        result = self._retrying(lambda: self.client.get_object(Bucket=self.bucket, Key=key, VersionId=version),
+                                "object version not found")
+        body: bytes = result["Body"].read()
         expected = self._digest_of(result)
         actual = sha256_bytes(body)
         if expected is not None and expected != actual:
@@ -99,10 +112,8 @@ class S3ObjectStore:
 
     def head(self, key: str, version: str) -> StoredObject:
         self._check(key)
-        try:
-            result = self.client.head_object(Bucket=self.bucket, Key=key, VersionId=version)
-        except ClientError as exc:
-            raise self._error(exc, "object version not found") from None
+        result = self._retrying(lambda: self.client.head_object(Bucket=self.bucket, Key=key, VersionId=version),
+                                "object version not found")
         digest = self._digest_of(result)
         if digest is None:
             raise ObjectStoreError("object carries no digest, so its bytes cannot be verified")
@@ -122,10 +133,8 @@ class S3ObjectStore:
             targets = [{"Key": key, "VersionId": v["VersionId"]} for v in versions + markers if v.get("VersionId")]
             if not targets:
                 continue
-            try:
-                self.client.delete_objects(Bucket=self.bucket, Delete={"Objects": targets, "Quiet": False})
-            except ClientError as exc:
-                raise self._error(exc, "object version not found") from None
+            self._retrying(partial(self.client.delete_objects, Bucket=self.bucket,
+                                   Delete={"Objects": targets, "Quiet": False}), "object version not found")
             removed += len(versions)
         return removed
 
@@ -140,11 +149,12 @@ class S3ObjectStore:
             if token:
                 kwargs["ContinuationToken"] = token
             try:
-                page = self.client.list_objects_v2(**kwargs)
-            except ClientError as exc:
-                if self._code(exc) in _NO_SUCH_BUCKET:
+                page = self._retrying(partial(self.client.list_objects_v2, **kwargs),
+                                      "the object store could not be listed")
+            except ObjectStoreError as exc:  # a missing bucket is an empty listing, not a failure
+                if exc.code in _NO_SUCH_BUCKET:
                     return []
-                raise self._error(exc, "the object store could not be listed") from None
+                raise
             for item in page.get("CommonPrefixes", []) or []:
                 name = (item.get("Prefix") or "").rstrip("/")
                 if name:
@@ -156,14 +166,10 @@ class S3ObjectStore:
     # --- internals --------------------------------------------------------------------------------------------
 
     def _put(self, key: str, body: Any, size: int, digest: str) -> StoredObject:
-        try:
-            result = self.client.put_object(
-                Bucket=self.bucket, Key=key, Body=body, ContentLength=size,
-                ChecksumSHA256=base64.b64encode(bytes.fromhex(digest)).decode("ascii"),
-                Metadata={"sha256": digest},
-            )
-        except ClientError as exc:
-            raise self._error(exc, "the object could not be written") from None
+        result = self._retrying(lambda: self.client.put_object(
+            Bucket=self.bucket, Key=key, Body=body, ContentLength=size,
+            ChecksumSHA256=base64.b64encode(bytes.fromhex(digest)).decode("ascii"),
+            Metadata={"sha256": digest}), "the object could not be written")
         version = result.get("VersionId") if isinstance(result, dict) else None
         if not isinstance(version, str) or not version or version == "null":
             raise ObjectStoreError("the bucket is not versioned, so a version cannot be immutable")
@@ -175,10 +181,7 @@ class S3ObjectStore:
             kwargs: dict[str, Any] = {"Bucket": self.bucket, "Prefix": key}
             if token:
                 kwargs["KeyMarker"] = token
-            try:
-                page = self.client.list_object_versions(**kwargs)
-            except ClientError as exc:
-                raise self._error(exc, "object version not found") from None
+            page = self._retrying(partial(self.client.list_object_versions, **kwargs), "object version not found")
             yield page
             token = page.get("NextKeyMarker")
             if not page.get("IsTruncated") or not token:
@@ -195,8 +198,45 @@ class S3ObjectStore:
         return str(exc.response.get("Error", {}).get("Code", "")) if getattr(exc, "response", None) else ""
 
     def _error(self, exc: ClientError, missing: str) -> ObjectStoreError:
+        """The failure this call answers with: missing, transient, or anything else.
+
+        The distinction is the point of the port's two subclasses. A 404 that becomes a retryable 503 makes a person
+        wait for an answer that will never change, and a throttled read that becomes a 404 tells them their data is
+        gone when it is not.
+        """
         code = self._code(exc)
-        return ObjectStoreError(missing if code in _MISSING else f"object store call failed: {code or 'unknown error'}")
+        if code in _MISSING:
+            failure: ObjectStoreError = ObjectNotFound(missing)
+        elif code in _TRANSIENT:
+            failure = ObjectUnavailable(f"object store call failed: {code}")
+        else:
+            failure = ObjectStoreError(f"object store call failed: {code or 'unknown error'}")
+        failure.code = code
+        return failure
+
+    def _retrying(self, call: Callable[[], Any], missing: str) -> Any:
+        """Run one store call, retrying only the failures that are worth retrying.
+
+        Bounded twice over: a few attempts, and a wall-time budget, with jitter between them so a store that is
+        throttling a whole fleet does not get every worker back at the same moment. When the budget or the attempts run
+        out the last transient failure is raised, which is ``ObjectUnavailable``: the caller answers "try again",
+        never "it is gone".
+        """
+        deadline = time.monotonic() + _RETRY_BUDGET_SECONDS
+        attempt = 0
+        while True:  # every way out of this loop is a return or a raise: there is no fall-through to write
+            attempt += 1
+            try:
+                return call()
+            except ClientError as exc:
+                failure = self._error(exc, missing)
+                if not isinstance(failure, ObjectUnavailable) or attempt >= _RETRY_ATTEMPTS \
+                        or time.monotonic() >= deadline:
+                    raise failure from None
+                # Jitter comes from the OS, not from a seeded generator: two workers restarted together must not back
+                # off in step. Nothing here is a secret, so the source is only about not sharing a stream.
+                jitter = 0.5 + randbelow(1000) / 1000
+                time.sleep(min(0.05 * (2 ** attempt) * jitter, max(0.0, deadline - time.monotonic())))
 
     @staticmethod
     def _check(key: str) -> None:

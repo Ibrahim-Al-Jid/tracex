@@ -48,10 +48,17 @@ def test_liveness_never_touches_the_database() -> None:
     assert health.liveness() == {"status": "ok"}
 
 
-def test_readiness_false_when_the_database_is_unreachable() -> None:
+def test_readiness_is_not_ready_and_says_why_when_the_database_is_unreachable() -> None:
+    """TX-039: readiness answers a reason rather than False, so a probe can say what is wrong.
+
+    The reason is what the health route reports, and it names the failure without quoting the driver's own text.
+    """
     from sqlalchemy import create_engine
     dead = create_engine("postgresql+psycopg://u:p@127.0.0.1:1/none", connect_args={"connect_timeout": 1})
-    assert health.readiness(dead) is False
+    reason = health.readiness(dead)
+    assert reason, "an unreachable database is not ready"
+    assert "database" in reason.lower()
+    assert reason == "the database did not answer: OperationalError"
 
 
 NOW = datetime(2026, 12, 4, 12, 0, tzinfo=UTC)
