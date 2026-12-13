@@ -42,6 +42,8 @@ from tracex.infrastructure.observability.logging import (
 KEY = "unshaped-provider-key-7f3a9c21"  # matches no secret pattern on purpose
 PROMPT = "Review this handler: app.get('/admin', (req, res) => res.send(process.env.INTERNAL_TOKEN_VALUE_5521))"
 SOURCE = "const customerRecord = loadPrivateCustomer('TXCANARY-source-9988');"
+#: The model every request in this file names: the selector no longer picks one for a caller that names none (TX-006).
+MODEL = next(iter(ModelSelector.load().profiles["openai"].models))
 CONNECTION = ModelConnection("openai", "secret://test", "ready")
 
 
@@ -219,7 +221,8 @@ def _gateway(adapter_generate, sink=None):  # type: ignore[no-untyped-def]
 
 def _request() -> GenerationRequest:
     return GenerationRequest.model_validate({
-        "provider": "openai", "messages": [{"role": "system", "content": "You judge findings."}, {"role": "user", "content": PROMPT}],
+        "provider": "openai", "model": MODEL,
+        "messages": [{"role": "system", "content": "You judge findings."}, {"role": "user", "content": PROMPT}],
         "max_output_tokens": 16,
     })
 

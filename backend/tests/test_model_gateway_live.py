@@ -102,8 +102,13 @@ def _prompt(provider: str, **overrides) -> GenerationRequest:
     # Nvidia endpoint answered empty content with finish_reason=length, which the gateway rightly reads as a malformed
     # response. The ceiling leaves room for the thinking and the word, so the live cases exercise generation rather
     # than the ceiling.
+    # The model comes from the same selector the gateway is built with, not from the committed catalogue, so a run that
+    # swaps one in through TRACEX_TEST_OPENROUTER_MODEL names the swapped model. A request naming the catalogue's model
+    # while the selector holds the override is a KeyError and an invalid_request, which would have broken the free
+    # endpoint this file exists to exercise. Skip-gated without provider keys, so it was never red either way.
     return GenerationRequest.model_validate({
         "provider": provider,
+        "model": next(iter(_selector(provider).profiles[provider].models)),
         "messages": [{"role": "user", "content": "Reply with the single word: ok"}],
         "max_output_tokens": 256, **overrides,
     })

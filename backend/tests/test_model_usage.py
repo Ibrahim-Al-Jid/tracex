@@ -25,6 +25,8 @@ from tracex.infrastructure.database.schema import model_usage
 from tracex.modules.model_connections.usage import ModelUsageWriter, UsageScope
 
 CANARY = "synthetic-private-value-654321"
+#: The model every request in this file names: the selector no longer picks one for a caller that names none (TX-006).
+MODEL = next(iter(ModelSelector.load().profiles["openai"].models))
 CONNECTION = ModelConnection("openai", "secret://test", "ready")
 
 
@@ -58,7 +60,7 @@ def _gateway(selector=None, sink=None, **overrides):
 
 def _request(**overrides):
     return GenerationRequest.model_validate({
-        "provider": "openai", "messages": [{"role": "user", "content": "review this file"}],
+        "provider": "openai", "model": MODEL, "messages": [{"role": "user", "content": "review this file"}],
         "max_output_tokens": 16, **overrides,
     })
 
