@@ -2,16 +2,23 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import signal
 import socket
 import threading
 import time
+import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from sqlalchemy import text
+from tests.test_api_flow import env, setup_project, zip_bytes  # noqa: F401  the API world the run-once case drives
 
+from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
+from tracex.infrastructure.jobs import leases
 from tracex.worker import main as worker
 
 
@@ -102,3 +109,61 @@ def test_the_worker_that_holds_a_claim_is_the_process_not_just_its_host() -> Non
     assert identity.startswith(socket.gethostname())
     assert identity.endswith(f":{os.getpid()}")
     assert identity != socket.gethostname()
+
+
+def test_a_lost_claim_is_one_info_line_naming_the_run_and_no_backoff(caplog) -> None:
+    """A claim that lapsed before the attempt used it is a race lost, not a fault.
+
+    It reached the loop's generic handler, which logged it at ERROR with a traceback and then waited five seconds, so a
+    normal outcome read as a broken worker in the log and idled a worker that had nothing to back off from. The line
+    names the job, because the loop is the last place that knows which run it was for.
+    """
+    worker._shutdown.clear()
+    job_id = uuid.uuid4()
+    calls: list[int] = []
+
+    def once(*_a: object, **_k: object) -> None:
+        calls.append(1)
+        if len(calls) == 1:
+            raise leases.StaleLease("the claim was lost while this attempt was working", job_id=job_id)
+        worker._shutdown.set()
+        return None
+
+    caplog.set_level(logging.INFO)
+    started = time.monotonic()
+    worker.serve(None, None, None, None, "w1", once=once)  # type: ignore[arg-type]
+    elapsed = time.monotonic() - started
+    worker._shutdown.clear()
+
+    errors = [r for r in caplog.records if r.levelno >= logging.ERROR]
+    assert errors == [], f"a lost claim was logged as a failure: {[r.getMessage() for r in errors]}"
+    line = next(r for r in caplog.records if "lost its claim" in r.getMessage())
+    assert line.levelno == logging.INFO
+    assert line.exc_info is None, "a race that was lost is not a traceback"
+    assert str(job_id) in line.getMessage(), "the line does not name the run"
+    assert elapsed < 4.9, f"the worker waited {elapsed:.1f}s after a lost claim; it should claim again at once"
+
+
+def test_a_claim_lost_inside_the_attempt_carries_its_job_out(env, monkeypatch, tmp_path) -> None:  # noqa: F811
+    """The attempt attaches the job id to the StaleLease it lets out, so the loop can name the run.
+
+    The loop that catches it has no job in scope, and the per-job log context is cleared in the attempt's own
+    ``finally`` before the exception reaches the loop. This is the half that carries the id; the case above is the
+    half that logs it.
+    """
+    eng, store, login = env
+    cl, h = login("a")
+    pid, aid, _, _ = setup_project(cl, h, zip_bytes({"a.js": b"1"}))
+    assert cl.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid},
+                   headers={**h, "Idempotency-Key": "lost-claim-1"}).status_code == 202
+
+    def lost(*_args: object, **_kwargs: object) -> None:
+        raise leases.StaleLease("the claim was lost while this attempt was working")
+
+    monkeypatch.setattr(worker, "process_job", lost)
+    with pytest.raises(leases.StaleLease) as refused:
+        worker.run_once(eng, Settings(analyzer_tool_root=Path("/tmp/sg")), load_limits(), store, "w1",
+                        now=lambda: datetime(2026, 1, 1, tzinfo=UTC))
+    assert refused.value.job_id is not None, "the attempt did not name the job the lost claim was for"
+    with eng.connect() as c:
+        assert str(c.execute(text("SELECT id FROM jobs")).scalar_one()) == str(refused.value.job_id)

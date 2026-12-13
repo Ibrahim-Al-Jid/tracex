@@ -16,7 +16,16 @@ from sqlalchemy import Connection, text
 
 
 class StaleLease(Exception):
-    """The caller no longer holds the current lease for this job."""
+    """The caller no longer holds the current lease for this job.
+
+    ``job_id`` is the job the refusal was about, where the raiser knew it. The worker's loop catches this to say which
+    run lost its claim, and by the time it does, the per-job log context has been cleared, so the id has to travel on
+    the exception or the line names no run at all.
+    """
+
+    def __init__(self, message: str, job_id: uuid.UUID | None = None) -> None:
+        super().__init__(message)
+        self.job_id = job_id
 
 
 # A job that kills its worker before finishing is reclaimed when the lease expires, and nothing else stops it
@@ -107,7 +116,7 @@ def require_current(conn: Connection, job: ClaimedJob | None) -> None:
         text("SELECT lease_generation, state FROM jobs WHERE id=:id FOR UPDATE"), {"id": job.job_id}
     ).first()
     if row is None or row.state != "leased" or row.lease_generation != job.generation:
-        raise StaleLease(f"job {job.job_id} generation {job.generation} is no longer current")
+        raise StaleLease(f"job {job.job_id} generation {job.generation} is no longer current", job_id=job.job_id)
 
 
 def heartbeat(conn: Connection, job: ClaimedJob, now: datetime, lease_seconds: int) -> None:
