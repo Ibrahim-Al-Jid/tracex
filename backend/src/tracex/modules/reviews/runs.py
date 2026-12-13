@@ -60,6 +60,19 @@ def mark_cancelled(conn: Connection, run_id: Any, now: datetime) -> None:
     )
 
 
+def cancel_all_for_project(conn: Connection, project_id: Any, now: datetime) -> int:
+    """Cancel every run of a project that has not ended, for a project being deleted. Answers how many moved.
+
+    The bulk form of :func:`mark_cancelled`, for the one caller that cancels a project's runs rather than a run: a
+    project deletion names no run. It belongs here for the same reason the single one does, so a change to what
+    ``cancelled`` means for a run reaches both.
+    """
+    return conn.execute(
+        text("UPDATE review_runs SET state='cancelled', ended_at=COALESCE(ended_at,:n), updated_at=:n "
+             "WHERE project_id=:p AND state NOT IN ('completed','partial','failed','cancelled')"),
+        {"n": now, "p": project_id}).rowcount
+
+
 def mark_failed(conn: Connection, run_id: Any, now: datetime) -> bool:
     """Make the run terminal as failed, and say whether this call is the one that did it."""
     return bool(conn.execute(

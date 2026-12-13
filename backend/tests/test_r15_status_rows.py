@@ -86,6 +86,36 @@ def _att(attempt, state, reason=None, created=None, updated=None):
                            created_at=created or t, updated_at=updated or t)
 
 
+def test_a_cancelled_run_does_not_show_an_agent_still_running(env):  # noqa: F811
+    """TX-069: cancel closed the run, the stages and the job, and the agent rows kept saying ``running``.
+
+    Nothing writes those rows after the cancel: the worker's next write for the unit is the one that would have said
+    it stopped, and there is no next write once the run is cancelled. So the status a person reads straight after
+    cancelling, before any heartbeat, showed a specialist running inside a cancelled scan. The projection settles them
+    from the run's own cancel, and the rows on disk stay as the engine wrote them.
+    """
+    from tests.test_api_flow import setup_project, zip_bytes  # noqa: PLC0415
+
+    eng, _store, login = env
+    a, ha = login("c")
+    pid, aid, _, _ = setup_project(a, ha, zip_bytes({"a.js": b"x=1"}))
+    sid = a.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid},
+                 headers={**ha, "Idempotency-Key": "r15-cancel-0001"}).json()["scan_id"]
+    with eng.begin() as c:
+        job = leases.claim_next(c, "w1", NOW, 60)
+    _row(eng, job, "specialist_analysis", agent_id="AGT-001", unit_id="d5:AGT-001", state="running")
+    _row(eng, job, "validation", unit_id="d6:reviewer", state="running")
+    assert a.post(f"/v1/projects/{pid}/scans/{sid}/cancel", headers=ha).status_code == 202
+    body = a.get(f"/v1/projects/{pid}/scans/{sid}/status").json()
+    assert body["state"] == "cancelled"
+    assert [x["state"] for x in body["agents"]] == ["cancelled"]
+    assert [x["state"] for x in body["activity"]] == ["cancelled"]
+    assert all(x["ended_at"] for x in body["agents"] + body["activity"])
+    with eng.begin() as c:  # the rows themselves are untouched: the engine owns them, the projection reads them
+        assert c.execute(text("SELECT state FROM agent_runs WHERE run_id=:r"), {"r": job.run_id}).scalars().all() == \
+            ["running", "running"]
+
+
 def test_unit_view_reports_the_newest_attempt_and_the_count():
     """Kills `latest = rows[-1]` -> `rows[0]`, and `started_at` taken from the newest instead of the first attempt."""
     view = pub.unit_view("u", [_att(1, "failed", "model_unavailable"), _att(2, "completed")])

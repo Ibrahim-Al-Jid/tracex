@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import re
 import uuid
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -25,7 +26,7 @@ from tracex.deterministic.adjudicate import validation
 from tracex.deterministic.catalog import load_registry
 from tracex.engine.run import Attempt, process_job
 from tracex.infrastructure.jobs import leases
-from tracex.seam import ReviewerOutput, SpecialistSeam
+from tracex.seam import ReviewerOutput, SpecialistSeam, WallClock
 
 # ---------- profiles ----------
 
@@ -327,3 +328,70 @@ def test_candidates_with_an_unlisted_ref_or_a_weakness_outside_the_task_are_drop
     rep = a.get(f"/v1/projects/{pid}/scans/{sid}/report").json()
     assert [f["origin"] for f in rep["findings"]] == ["rule"]
     assert any("dropped by the evidence check" in x for x in rep["limitations"])
+
+
+def _a_candidate_the_reviewer_is_asked_about(agent, body):
+    """A specialist that raises one candidate, so the reviewer is the next call the review makes."""
+    refs = sorted(set(re.findall(r"E-[0-9a-f]{12}", body)))
+    if agent == "AGT-003":
+        return json.dumps({"verdict": "uncertain", "rationale": "cannot tell from the shown lines"})
+    return json.dumps({"disposition": "candidates",
+                       "interpretations": [{"evidence_ref": refs[0], "text": "looks like a real setting in this file"}],
+                       "candidates": [{"weakness_id": "WK-001", "claim": "the value looks sensitive",
+                                       "evidence_refs": refs[:1],
+                                       "locator": {"path": "app.js", "start_line": 4, "end_line": 4},
+                                       "rationale": "a setting read at startup"}]})
+
+
+def _a_call_that_outlives_the_review(script, seen, spent):
+    """A dispatch that moves the review's clock past its deadline while its first call is in flight.
+
+    The clock is the test's, so the bound is reached at a moment the test chooses rather than after however long the
+    static stage took: the first call runs, and from the moment it is recorded the review has no time left.
+    """
+    def make(_rid, _budget=None):
+        async def gen(request, _rid2, _cancel):
+            if seen is not None:
+                seen.append(request)
+            spent["yes"] = True  # the review's clock is past its deadline from here on
+            return GenerationResponse(provider="fake", model="m",
+                                      content=script(request.metadata["agent"], request.messages[-1].content),
+                                      status="completed", duration_seconds=0.0, charged_tokens=100, model_calls=1)
+        return gen
+    return make
+
+
+@SEMGREP
+def test_a_review_whose_wall_clock_runs_out_mid_review_stops_before_the_next_call(env):  # noqa: F811
+    """TX-031, end to end: the bound the seam reads is the one the run actually has.
+
+    A call that outlives the review's clock used to be followed by the next one, which was dispatched, answered and
+    charged inside a review with no time left. Here the clock passes the deadline while the specialist's call is in
+    flight, so the reviewer's call is never made: the run ends `failed` for the wall clock, not for the provider, and
+    the scripted provider is asked once.
+
+    This is also the test that catches a broken bind: if the driver stopped pointing the seam's clock at the run's
+    deadline, the seam's clock would keep its unbound answer, nothing would refuse the second call, and the run would
+    finish instead of failing.
+    """
+    spent: dict[str, bool] = {}
+    seen: list = []
+    limits = load_limits()
+
+    def clock():  # the review's clock: at its start until the first call, past the deadline after it
+        return NOW + timedelta(seconds=limits.review_wall_seconds + 5 if spent.get("yes") else 0)
+
+    eng, store, a, ha, pid, sid = _scan(env, fixture_zip("positive"), "key-d5-clock-0001")
+    with eng.begin() as c:
+        job = leases.claim_next(c, "w1", NOW, 60)
+    seam = SpecialistSeam(_a_call_that_outlives_the_review(_a_candidate_the_reviewer_is_asked_about, seen, spent),
+                          RunModel("fake", "m"), share_code=True, wall_clock=WallClock())
+    state = process_job(Attempt(
+        engine=eng, job=job, store=store, reg=load_registry(), limits=limits, tool_root=Path("/tmp/sg"),
+        now=NOW, specialists=seam, clock=clock,
+    ))
+    assert state == "failed:review_wall_seconds_exceeded", state
+    assert len(seen) == 1, "the reviewer was dispatched inside a review that had no time left"
+    status = a.get(f"/v1/projects/{pid}/scans/{sid}/status").json()
+    assert status["state"] == "failed"
+    assert status["failure"]["code"] == "review_wall_seconds_exceeded"
