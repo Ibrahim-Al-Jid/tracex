@@ -236,18 +236,6 @@ cannot demonstrate.
   capability record would be an ecosystem claimed with no fixture that produces an advisory offline, which is the plan's
   own failing condition. A parser without data is not proven coverage.
 
-## The S3 retry covers throttling and 5xx, not a connection that never opened (13 December 2026)
-
-`S3ObjectStore._retrying` retries what the service *answers* with a transient code, and it catches `ClientError`. A
-connection that never opened is not that: `EndpointConnectionError`, `ConnectTimeoutError` and `ReadTimeoutError` are
-`BotoCoreError`s, so the connection codes listed in `_TRANSIENT` are unreachable and a genuinely unreachable store
-escapes as a raw botocore exception, which the API answers as a 500 instead of `ObjectUnavailable` and a 503. The same
-change moved `get()`'s `Body.read()` outside the `try`, so a `ClientError` raised while the body is being read is no
-longer classified either. Both are recorded rather than fixed here: the fix is to catch `BotoCoreError` alongside
-`ClientError`, bring the body read back inside the classified region, and prove each with a client that raises the
-connection error the SDK raises. TX-033's own proof - throttle once then succeed, always-failing store, missing version -
-holds for what it covers.
-
 ## A model selector that still picks for the caller (13 December 2026)
 
 `ModelSelector.select` falls back to the first model in the provider's profile when a request carries none. No review

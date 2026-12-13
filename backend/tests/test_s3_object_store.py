@@ -17,7 +17,17 @@ import uuid
 from pathlib import Path
 
 import pytest
-from botocore.exceptions import ClientError
+from botocore.exceptions import (
+    BotoCoreError,
+    ClientError,
+    ConnectTimeoutError,
+    EndpointConnectionError,
+    IncompleteReadError,
+    NoCredentialsError,
+    ParamValidationError,
+    ReadTimeoutError,
+    ResponseStreamingError,
+)
 
 from tracex.infrastructure.storage.checksums import sha256_bytes
 from tracex.infrastructure.storage.objects import (
@@ -300,3 +310,97 @@ def test_a_call_the_service_refuses_outright_is_not_retried() -> None:
     with pytest.raises(ObjectStoreError):
         store.put(KEY, b"payload")
     assert client.attempts == 1  # a refusal is not worth a second call
+
+
+class UnreachableS3(FakeS3):
+    """A client that never reaches the service: the SDK raises a connection error, not a ClientError."""
+
+    def __init__(self, error: Exception, failures: int = 99) -> None:
+        super().__init__()
+        self.error, self.failures, self.attempts = error, failures, 0
+
+    def put_object(self, **_kwargs: object) -> dict[str, str]:
+        self.attempts += 1
+        if self.attempts <= self.failures:
+            raise self.error
+        return super().put_object(**_kwargs)  # type: ignore[arg-type]
+
+
+def test_a_store_that_cannot_be_reached_is_unavailable_and_retried() -> None:
+    """TX-033's gap: a connection error is a ``BotoCoreError``, so the retry never saw it and the caller got a 500.
+
+    The store was not reached, which says nothing about the bytes: the answer is ``ObjectUnavailable`` (a 503 upstream),
+    after the same bounded number of attempts as any other transient failure.
+    """
+    client = UnreachableS3(EndpointConnectionError(endpoint_url="https://s3.example.test"))
+    store = S3ObjectStore("bucket", client=client)
+    with pytest.raises(ObjectUnavailable) as raised:
+        store.put(KEY, b"payload")
+    assert raised.value.retryable is True
+    assert "EndpointConnectionError" in str(raised.value)
+    assert client.attempts == 3
+
+
+def test_a_connection_that_comes_back_is_retried_and_then_succeeds() -> None:
+    client = UnreachableS3(ConnectTimeoutError(endpoint_url="https://s3.example.test"), failures=1)
+    store = S3ObjectStore("bucket", client=client)
+    assert store.put(KEY, b"payload").size == 7
+    assert client.attempts == 2
+
+
+class BodyThatFails(FakeS3):
+    """A get whose body read fails once: the read is part of the call that can be retried."""
+
+    def __init__(self, error: Exception) -> None:
+        super().__init__()
+        self.error, self.reads = error, 0
+
+    def get_object(self, **kwargs: object) -> dict[str, object]:
+        result = super().get_object(**kwargs)  # type: ignore[arg-type]
+        outer = self
+
+        class Body:
+            def read(self) -> bytes:
+                outer.reads += 1
+                if outer.reads == 1:
+                    raise outer.error
+                return result["Body"].read()  # type: ignore[union-attr]
+
+        return {**result, "Body": Body()}
+
+
+@pytest.mark.parametrize("error", [
+    ReadTimeoutError(endpoint_url="https://s3.example.test"),
+    # A connection reset while the body is arriving, and a body shorter than its declared length: the two a dropped
+    # body actually raises, and neither is a ReadTimeoutError.
+    ResponseStreamingError(error=ConnectionResetError("reset by peer")),
+    IncompleteReadError(actual_bytes=3, expected_bytes=7),
+], ids=["read-timeout", "stream-reset", "incomplete-read"])
+def test_a_body_read_that_fails_is_classified_and_retried(error) -> None:
+    """The read used to sit outside the classified region: a drop mid-body escaped as a raw SDK exception.
+
+    All three are "try again", not "it is gone": before this the read failure was a plain ``ObjectStoreError`` after one
+    attempt, which ingestion turns into a rejected upload and the diagnostics route into a 404.
+    """
+    client = BodyThatFails(error)
+    store = S3ObjectStore("bucket", client=client)
+    store.put(KEY, b"payload")
+    assert store.get(KEY, store.head(KEY, "v1").version) == b"payload"
+    assert client.reads == 2
+
+
+@pytest.mark.parametrize("error", [NoCredentialsError(), ParamValidationError(report="Invalid type for parameter")],
+                         ids=["no-credentials", "param-validation"])
+def test_a_fault_in_our_own_call_is_not_a_store_fault(error) -> None:
+    """A deployment with no credentials must not be told its upload was rejected or its output purged.
+
+    Neither of these says anything about the store: they are our own call being wrong. They keep the 500 they had
+    before the retry existed, rather than being swept into "the store is unavailable" - which ingestion turns into a
+    rejected upload and the diagnostics route into a 404.
+    """
+    client = UnreachableS3(error)
+    store = S3ObjectStore("bucket", client=client)
+    with pytest.raises(BotoCoreError) as raised:
+        store.put(KEY, b"payload")
+    assert not isinstance(raised.value, ObjectStoreError)
+    assert client.attempts == 1
