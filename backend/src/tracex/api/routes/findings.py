@@ -6,7 +6,7 @@ Every answer carries a locator and a digest. The code a finding points at is in 
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, Query
@@ -63,7 +63,7 @@ class OverrideIn(BaseModel):
 class DispositionIn(BaseModel):
     state: Literal["open", "false_positive", "accepted_risk", "fixed"]
     reason: str = Field(min_length=3, max_length=500)
-    expires_at: str | None = None  # only an accepted risk carries one, as an ISO-8601 instant
+    expires_at: str | None = None  # only an accepted risk carries one: an ISO-8601 instant with its offset
 
 
 class OverrideOut(BaseModel):
@@ -75,14 +75,23 @@ class OverrideOut(BaseModel):
 
 def _expiry(value: str | None) -> datetime | None:
     """The instant an accepted risk stops applying. A client sends ISO-8601; a value that is not one is refused rather
-    than silently dropped, because an accepted risk with no expiry is the thing the owner did not ask for."""
+    than silently dropped, because an accepted risk with no expiry is the thing the owner did not ask for.
+
+    A value with no offset is refused too. It used to be read as UTC, which is a guess about which timezone the caller
+    meant, and a wrong one by up to fourteen hours at the extremes: ``2027-01-01T00:00:00`` sent from Cairo, meaning
+    midnight there, was read as midnight UTC - two hours later than the instant it names - so a risk the owner ended at
+    midnight kept applying until 02:00. Every client this repository ships sends an offset - the dispositions control
+    sends a ``Z`` instant - so nothing that works today stops working, and a direct API caller is told to say which
+    timezone they meant instead of being guessed at."""
     if value is None:
         return None
     try:
         parsed = datetime.fromisoformat(value)
     except ValueError as exc:
         raise Unprocessable("expires_at must be an ISO-8601 instant") from exc
-    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
+    if parsed.tzinfo is None:
+        raise Unprocessable("expires_at must carry a timezone offset, such as 2027-01-01T00:00:00Z")
+    return parsed
 
 
 def register(app: FastAPI, d: Deps) -> None:
