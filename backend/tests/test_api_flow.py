@@ -213,6 +213,7 @@ def test_a_scan_records_the_config_it_ran_with(env):
         assert run.config_digest == config_digest(reg, run.tool_id, checks_here)
 
 
+@needs_semgrep
 def test_the_report_names_the_artifact_version_the_scan_read(env):
     """Nothing linked a scan to the artifact version it reviewed: the report carried the normalized digest, which is a
     different key from the one inventory uses, so a coverage screen could not name the source version.

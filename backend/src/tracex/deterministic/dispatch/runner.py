@@ -27,7 +27,7 @@ from tracex.deterministic.dispatch.failure import (
     ToolFailure,
     classify_failure,
 )
-from tracex.deterministic.dispatch.normalizers import NORMALIZERS, _tool_error_notes
+from tracex.deterministic.dispatch.normalizers import NORMALIZERS, AccountingBroken, _tool_error_notes
 from tracex.deterministic.vocabulary import is_lockfile
 from tracex.infrastructure.observability.redaction import redact_shapes
 
@@ -128,6 +128,20 @@ def _poll_process(proc: subprocess.Popen[str], should_stop: Callable[[], bool] |
     except BaseException:
         _stop(proc)
         raise
+
+
+def adapt_output(normalizer: Any, data: Any, tool: dict[str, Any], tool_id: str) -> Any:
+    """Run one tool's normaliser and answer what a broken answer from it means for the run.
+
+    A normaliser that cannot make the tool's own count add up raises ``AccountingBroken``, which is the tool's report
+    disagreeing with itself rather than a bug in the pipeline. It used to escape as an unhandled error, so the run read
+    as `internal_error`: the customer was told something went wrong on our side, and coverage recorded no failed tool.
+    It is a failed tool run with a code of its own, named against the tool that produced the report.
+    """
+    try:
+        return normalizer(data, tool)
+    except AccountingBroken as exc:
+        raise ToolFailure("output_accounting_broken", detail=str(exc), tool=tool_id) from exc
 
 
 def _start_runner(runner: Path, request_name: str) -> subprocess.Popen[str]:
@@ -361,7 +375,7 @@ def run_registered_tool(
             data = json.loads(raw_text)
             # The normaliser reads the report first: not every tool writes an object (gitleaks writes a list), and
             # asking a list for "errors" before the normaliser saw it turned every gitleaks run into invalid_output.
-            adapted = normalizer(data, tool)
+            adapted = adapt_output(normalizer, data, tool, tool_id)
             observations, scanned = adapted.observations, adapted.scanned
             notes = _tool_error_notes(tool_id, data.get("errors")) if isinstance(data, dict) else []
         except (ValueError, OSError, AttributeError, KeyError, TypeError):

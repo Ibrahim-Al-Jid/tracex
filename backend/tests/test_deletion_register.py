@@ -56,6 +56,20 @@ def _git(*args: str) -> str:
     return done.stdout.strip() if done.returncode == 0 else ""
 
 
+def _history_reason() -> str:
+    """Why this copy cannot answer a question about history, or "" when it can.
+
+    A shallow clone and a tree with no `.git` at all are the two ways a copy cannot look: both are about how the copy was
+    made, not about the register. A full clone answers, and a row that then resolves to nothing is a stale row, which is
+    the failure this check exists for - so the skip below is narrow on purpose.
+    """
+    if not (REPO / ".git").exists():
+        return f"this copy has no git history ({REPO} is not a checkout)"
+    if _git("rev-parse", "--is-shallow-repository") != "false":
+        return "this is a shallow clone, so a removal commit cannot be found"
+    return ""
+
+
 def _removal_commit(row: dict[str, str]) -> str:
     """The commit that removed the row's symbols, found in history rather than typed into the table.
 
@@ -211,8 +225,11 @@ def test_no_row_is_stale() -> None:
         if commit == "git:removal":
             assert not present, f"{label}: marked removed in history but the symbol is still in the tree"
             resolved = _removal_commit(row)
-            assert resolved, (f"{label}: cannot resolve the removing commit (shallow history, git unavailable, or "
-                              "no commit in history removes it)")
+            if not resolved:
+                reason = _history_reason()
+                if reason:
+                    pytest.skip(reason)
+                pytest.fail(f"{label}: no commit in history removes the symbol")
             continue
         assert COMMIT.match(commit), f"{label}: removing commit {commit!r} is neither pending, git:removal nor a SHA"
         assert not present, f"{label}: marked removed at {commit} but the symbol is still in the tree"

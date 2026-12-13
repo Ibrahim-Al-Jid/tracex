@@ -4442,6 +4442,11 @@
         "--no-resolve",
         "{lockfiles}"
       ],
+      "binary": {
+        "installed_by": "backend/Dockerfile.worker",
+        "sha256": "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8",
+        "url": "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64"
+      },
       "builtin_rules": {
         "osv.crates.io.advisory-match": "WK-002",
         "osv.go.advisory-match": "WK-002",
@@ -4485,6 +4490,13 @@
         "1",
         "{targets}"
       ],
+      "binary": {
+        "installed_as": "pip install --no-cache-dir semgrep==1.187.0",
+        "installed_by": "backend/Dockerfile.worker",
+        "note": "Semgrep ships as a Python package rather than a tarball, so the pin is the version the image installs and the wheel's digest is PyPI's. A sha256 here would name a file this repository never fetches.",
+        "sha256": null,
+        "url": "https://pypi.org/project/semgrep/1.187.0/"
+      },
       "id": "semgrep",
       "license": "LGPL-2.1 (engine); rules in this repository are TraceX-authored",
       "name": "Semgrep Community Edition",

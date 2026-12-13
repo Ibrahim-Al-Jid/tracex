@@ -21,13 +21,29 @@
       "license": "MIT",
       "version": "7.29.7"
     },
+    "@babel/helper-string-parser": {
+      "license": "MIT",
+      "version": "7.29.17"
+    },
     "@babel/helper-validator-identifier": {
       "license": "MIT",
-      "version": "7.29.7"
+      "version": "7.29.17"
+    },
+    "@babel/parser": {
+      "license": "MIT",
+      "version": "7.29.19"
     },
     "@babel/runtime": {
       "license": "MIT",
       "version": "7.29.16"
+    },
+    "@babel/types": {
+      "license": "MIT",
+      "version": "7.29.18"
+    },
+    "@bcoe/v8-coverage": {
+      "license": "MIT",
+      "version": "1.0.2"
     },
     "@cacheable/memory": {
       "license": "MIT",
@@ -509,6 +525,18 @@
       "license": "MIT",
       "version": "6.3.1"
     },
+    "@vitest/coverage-v8": {
+      "license": "MIT",
+      "version": "5.1.2"
+    },
+    "@vitest/istanbul-lib-coverage": {
+      "license": "MIT",
+      "version": "2.1.2"
+    },
+    "@vitest/istanbul-lib-report": {
+      "license": "MIT",
+      "version": "2.1.2"
+    },
     "@vitest/mocker": {
       "license": "MIT",
       "version": "5.1.2"
@@ -560,6 +588,10 @@
     "assertion-error": {
       "license": "MIT",
       "version": "2.0.1"
+    },
+    "ast-v8-to-istanbul": {
+      "license": "MIT",
+      "version": "1.1.1"
     },
     "axe-core": {
       "license": "MPL-2.0",
@@ -929,6 +961,10 @@
       "license": "MIT",
       "version": "1.4.5"
     },
+    "magicast": {
+      "license": "MIT",
+      "version": "0.5.5"
+    },
     "min-indent": {
       "license": "MIT",
       "version": "1.0.1"
@@ -1152,6 +1188,10 @@
     "tinyglobby": {
       "license": "MIT",
       "version": "0.2.17"
+    },
+    "tinyrainbow": {
+      "license": "MIT",
+      "version": "3.2.1"
     },
     "tldts": {
       "license": "MIT",
@@ -1589,62 +1629,62 @@
     "python": "3.12"
   },
   "tool_licences": {
-    "semgrep": {
-      "licence": "LGPL-2.1 (Semgrep Community Edition engine)",
-      "used_as": "unmodified command-line tool run in the sandbox, installed from PyPI with a pinned version",
-      "rules": "Only rules written by TraceX in rules/ are used (TraceX-authored). Rules from the Semgrep Registry or the semgrep-rules repository are NOT used or bundled: they are under Semgrep Rules License v1.0, which allows internal business use only and forbids use in competing products or SaaS offerings.",
-      "source": "https://docs.semgrep.dev/licensing",
-      "pin": "PyPI, installed by CI at the version in `.github/workflows/ci.yml`",
-      "verified_by": "that version line in `.github/workflows/ci.yml` and the hash-pinned entry in `backend/requirements.lock`"
-    },
-    "osv-scanner": {
-      "licence": "Apache-2.0",
-      "used_as": "unmodified release binary run offline in the sandbox, version pinned in CI with a SHA-256 check",
-      "source": "https://github.com/google/osv-scanner/blob/main/LICENSE",
-      "pin": "the release tarball CI downloads at the version in `.github/workflows/ci.yml`",
-      "verified_by": "the sha256 line beside that download in `.github/workflows/ci.yml`"
-    },
-    "internal-checks": {
-      "licence": "TraceX-authored (sandbox/checks/internal_checks.py)",
-      "used_as": "standard-library Python script run in the sandbox",
+    "dockerfile-checks": {
+      "licence": "TraceX-authored (sandbox/checks/dockerfile_checks.py)",
+      "pin": "this repository, `sandbox/checks/dockerfile_checks.py`",
       "source": "this repository",
-      "pin": "this repository, `sandbox/checks/internal_checks.py`",
+      "used_as": "standard-library Python script run in the sandbox, reading the Dockerfile the plan extracted",
       "verified_by": "the rule digests in each check record, checked by `scripts/rules_manifest.py --check`"
     },
     "flow-checks": {
       "licence": "TraceX-authored (sandbox/checks/flow_checks.py)",
-      "used_as": "standard-library Python script run in the sandbox, reading the source the plan extracted",
-      "source": "this repository",
       "pin": "this repository, `sandbox/checks/flow_checks.py`",
-      "verified_by": "the rule digests in each check record, checked by `scripts/rules_manifest.py --check`"
-    },
-    "dockerfile-checks": {
-      "licence": "TraceX-authored (sandbox/checks/dockerfile_checks.py)",
-      "used_as": "standard-library Python script run in the sandbox, reading the Dockerfile the plan extracted",
       "source": "this repository",
-      "pin": "this repository, `sandbox/checks/dockerfile_checks.py`",
+      "used_as": "standard-library Python script run in the sandbox, reading the source the plan extracted",
       "verified_by": "the rule digests in each check record, checked by `scripts/rules_manifest.py --check`"
     },
     "gitleaks": {
       "licence": "MIT",
-      "used_as": "unmodified release binary run offline in the sandbox, version pinned in CI with a SHA-256 check",
-      "source": "https://github.com/gitleaks/gitleaks/blob/master/LICENSE",
       "pin": "the release tarball CI downloads at the version in `.github/workflows/ci.yml`",
+      "source": "https://github.com/gitleaks/gitleaks/blob/master/LICENSE",
+      "used_as": "unmodified release binary run offline in the sandbox, version pinned in CI with a SHA-256 check",
       "verified_by": "the sha256 line beside that download in `.github/workflows/ci.yml`"
     },
-    "trivy": {
+    "internal-checks": {
+      "licence": "TraceX-authored (sandbox/checks/internal_checks.py)",
+      "pin": "this repository, `sandbox/checks/internal_checks.py`",
+      "source": "this repository",
+      "used_as": "standard-library Python script run in the sandbox",
+      "verified_by": "the rule digests in each check record, checked by `scripts/rules_manifest.py --check`"
+    },
+    "osv-scanner": {
       "licence": "Apache-2.0",
-      "used_as": "unmodified release binary run offline in the sandbox, version pinned in CI with a SHA-256 check",
-      "source": "https://github.com/aquasecurity/trivy/blob/main/LICENSE",
       "pin": "the release tarball CI downloads at the version in `.github/workflows/ci.yml`",
+      "source": "https://github.com/google/osv-scanner/blob/main/LICENSE",
+      "used_as": "unmodified release binary run offline in the sandbox, version pinned in CI with a SHA-256 check",
       "verified_by": "the sha256 line beside that download in `.github/workflows/ci.yml`"
     },
     "pip-audit": {
       "licence": "Apache-2.0",
-      "used_as": "unmodified command-line tool run by CI against the environment the backend lock installs and against the npm lock",
-      "source": "https://github.com/pypa/pip-audit/blob/main/LICENSE",
       "pin": "PyPI, installed by CI at the version in `.github/workflows/ci.yml`",
+      "source": "https://github.com/pypa/pip-audit/blob/main/LICENSE",
+      "used_as": "unmodified command-line tool run by CI against the environment the backend lock installs and against the npm lock",
       "verified_by": "that version line in `.github/workflows/ci.yml`, the manifest's `tools` entry, and this record"
+    },
+    "semgrep": {
+      "licence": "LGPL-2.1 (Semgrep Community Edition engine)",
+      "pin": "PyPI, installed by CI at the version in `.github/workflows/ci.yml`",
+      "rules": "Only rules written by TraceX in rules/ are used (TraceX-authored). Rules from the Semgrep Registry or the semgrep-rules repository are NOT used or bundled: they are under Semgrep Rules License v1.0, which allows internal business use only and forbids use in competing products or SaaS offerings.",
+      "source": "https://docs.semgrep.dev/licensing",
+      "used_as": "unmodified command-line tool run in the sandbox, installed from PyPI with a pinned version",
+      "verified_by": "that version line in `.github/workflows/ci.yml` and the hash-pinned entry in `backend/requirements.lock`"
+    },
+    "trivy": {
+      "licence": "Apache-2.0",
+      "pin": "the release tarball CI downloads at the version in `.github/workflows/ci.yml`",
+      "source": "https://github.com/aquasecurity/trivy/blob/main/LICENSE",
+      "used_as": "unmodified release binary run offline in the sandbox, version pinned in CI with a SHA-256 check",
+      "verified_by": "the sha256 line beside that download in `.github/workflows/ci.yml`"
     }
   },
   "tools": {

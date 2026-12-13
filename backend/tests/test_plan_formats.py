@@ -10,6 +10,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from tracex.core.snapshot import SnapshotFile
 from tracex.deterministic.catalog import ANY_LANGUAGE
 from tracex.deterministic.plan import ScanPlan, plan_scan
@@ -80,3 +82,26 @@ def test_a_named_file_route_still_wins_over_the_language(tmp_path: Path) -> None
     files = [_file("Dockerfile", None), _file("deploy/app.dockerfile", "dockerfile")]
     plan = _plan(tmp_path, capability, files)
     assert plan.capabilities["CAP-TEST-dockerfile"].eligible == ("Dockerfile",)
+
+
+@pytest.mark.parametrize("state", ["planned", "unsupported"])
+def test_a_check_the_engine_cannot_run_is_not_planned_at_all(tmp_path: Path, state: str) -> None:
+    """REQ-025: the plan carries the checks the engine can run, and a check it cannot run is not in it.
+
+    Left to the applicability rules, such a check came out `not_applicable` with a reason about languages or packages,
+    which reads as "considered and found inapplicable" rather than "this check cannot run". The exclusion is named for
+    the two states that mean that, and it does not reach `implemented`: a check that is implemented but not yet proved
+    is planned, because it runs.
+    """
+    files = [_file("src/app.js", "javascript")]
+    capability = _capability("CAP-X", ["javascript"], requires_any_file_matching=["*.js"])
+    capability["support_state"] = state
+    assert _plan(tmp_path, capability, files).capabilities == {}
+
+
+def test_an_implemented_check_is_still_planned(tmp_path: Path) -> None:
+    files = [_file("src/app.js", "javascript")]
+    capability = _capability("CAP-Y", ["javascript"], requires_any_file_matching=["*.js"])
+    capability["support_state"] = "implemented"
+    plan = _plan(tmp_path, capability, files)
+    assert plan.capabilities["CAP-Y"].state == "applicable"

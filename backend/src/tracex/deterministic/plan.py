@@ -30,6 +30,10 @@ from tracex.core.snapshot import SnapshotFile
 from tracex.deterministic.catalog import ANY_LANGUAGE, Registry
 from tracex.deterministic.vocabulary import ecosystems, languages
 
+#: The support states a scan does not plan. `planned` is a check the catalogue names and the engine cannot run yet;
+#: `unsupported` is one it has withdrawn. Everything from `implemented` up is planned, so the exclusion is named here
+#: rather than written as "anything below implemented", which would quietly drop a state added later.
+UNPLANNED_STATES = ("planned", "unsupported")
 MAX_READ_BYTES = 2 * 1024 * 1024  # a larger source file is still analysed; it is just not read for import detection
 MINIFIED = re.compile(r"\.min\.(js|mjs|cjs)$", re.IGNORECASE)
 
@@ -126,7 +130,12 @@ def plan_scan(reg: Registry, files: list[Any], root: Path, modules: set[str] | N
             plan.exclusions.append({"path": f.path, "reason": why})
         else:
             analysable.append(f)
-    declared = _declared_packages(root, [f.path for f in files if exclusion_reason(f.path) is None])
+    # The project's declared dependencies, which a dependency check is applicable on. It is a different set from the
+    # languages a capability names, and the two were the same variable name until a check could no longer be found by
+    # the package it needs (TX-041): the loop below rebound this one to the capability's languages, so `d in declared`
+    # compared a package against a list of languages and every dependency check reported not_applicable with a reason
+    # that named the package it had just failed to see.
+    project_packages = _declared_packages(root, [f.path for f in files if exclusion_reason(f.path) is None])
     wanted = {d for c in reg.capabilities.values() for d in c.get("applicability", {}).get("requires_any_dependency", [])}
     imported = {specifier.split(".", 1)[0] for specifier in modules or ()}
     for f in analysable:
@@ -136,14 +145,19 @@ def plan_scan(reg: Registry, files: list[Any], root: Path, modules: set[str] | N
     vocabulary = languages()
     read_only = set(vocabulary.declared) - set(vocabulary.analysed) - {ANY_LANGUAGE}
     for cap_id, cap in sorted(reg.capabilities.items()):
+        if cap.get("support_state") in UNPLANNED_STATES:
+            # A check the catalogue has not implemented, or has withdrawn, is not planned at all (REQ-025). Leaving it to
+            # the applicability rules below would have made it "not_applicable" with a reason about languages or
+            # packages, which says the check was considered and found inapplicable rather than that it cannot run.
+            continue
         app = cap.get("applicability", {})
         named = app.get("requires_any_file_named", [])
-        declared = set(app.get("requires_languages", cap.get("languages", [])))
+        cap_languages = set(app.get("requires_languages", cap.get("languages", [])))
         # A check that names a format the scanner reads but does not analyse - a Dockerfile, a Terraform file - is
         # planned against the snapshot files carrying that format. The analysed-source list decides what the source
         # scanner is pointed at and what a model request may contain, not which files a check may read (step 1.1).
-        reads_every_file = ANY_LANGUAGE in declared
-        candidates = files if named or declared & read_only or reads_every_file else analysable
+        reads_every_file = ANY_LANGUAGE in cap_languages
+        candidates = files if named or cap_languages & read_only or reads_every_file else analysable
         eligible = tuple(file.path for file in candidates if file_matches(cap, file))
         deps = app.get("requires_any_dependency", [])
         missing = app.get("when_missing", {})
@@ -153,7 +167,7 @@ def plan_scan(reg: Registry, files: list[Any], root: Path, modules: set[str] | N
             else:
                 plan.capabilities[cap_id] = CapabilityPlan(
                     cap_id, "not_applicable", app.get("not_applicable_reason", NA_NO_LANGUAGE), ())
-        elif deps and not any(d in declared or d in imported for d in deps):
+        elif deps and not any(d in project_packages or d in imported for d in deps):
             plan.capabilities[cap_id] = CapabilityPlan(
                 cap_id, "not_applicable", f"{' or '.join(deps)} is neither declared in a package.json nor imported by a source file", ())
         else:

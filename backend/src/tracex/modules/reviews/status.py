@@ -88,6 +88,9 @@ _RAW_TO_REASON = {
     "runner_protocol_error": "tool_unavailable",
     "missing_output": "tool_failed",
     "invalid_output": "tool_failed",
+    # A tool whose own count and the observations built from it disagree. The tool's report is what is broken, so it is
+    # a failed tool run and not an internal error (TX-087).
+    "output_accounting_broken": "tool_failed",
     "unsafe_output": "tool_failed",
     "tool_reported_errors": "tool_failed",
     "error": "tool_failed",

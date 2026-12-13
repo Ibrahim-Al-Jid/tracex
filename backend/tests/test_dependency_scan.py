@@ -120,6 +120,21 @@ def test_advisory_snapshot_matches_its_pin_and_detects_tampering(tmp_path, monke
     assert any("digest" in e for e in mod.verify())
 
 
+def test_a_missing_advisory_snapshot_is_named_with_the_command_that_builds_it(tmp_path, monkeypatch):
+    """A copy without the committed snapshot says what is missing and how to build it, not a traceback."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("advisory_snapshot", REPO / "scripts" / "advisory_snapshot.py")
+    mod = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
+    spec.loader.exec_module(mod)  # type: ignore[union-attr]
+    monkeypatch.setattr(mod, "META", tmp_path / "SNAPSHOT.json")
+    monkeypatch.setattr(mod, "ZIP", tmp_path / "all.zip")
+    errors = mod.verify()
+    assert len(errors) == 1
+    # The command, because the fix is a person's: it fetches the export and the result is committed.
+    assert "scripts/advisory_snapshot.py build" in errors[0]
+    assert str(tmp_path) in errors[0]
+
+
 def _dep(identity, adv):
     return {"weakness_id": "WK-002", "rule_id": "osv.npm.advisory-match", "identity": identity,
             "locator": {"path": "package-lock.json", "package": "a", "version": "1", "advisory_id": adv}}
@@ -449,3 +464,23 @@ def test_a_file_the_scanner_does_not_accept_is_still_refused(tmp_path):
         runner.run_registered_tool(load_registry(), "osv-scanner", src, TOOL_ROOT, load_limits(),
                                    targets=["notes.txt"])
     assert exc.value.status == "invalid_dependency_target"
+
+
+def test_a_tool_whose_own_count_does_not_add_up_is_a_failed_tool_run_not_an_internal_error():
+    """TX-087: `AccountingBroken` escaped the normaliser as an unhandled error, so a report that disagreed with itself
+    read as something going wrong on our side and coverage recorded no failed tool."""
+    from tracex.deterministic.dispatch import runner
+    from tracex.deterministic.dispatch.failure import ToolFailure
+    from tracex.deterministic.dispatch.normalizers import AccountingBroken
+    from tracex.modules.reviews import status
+
+    def broken(_data, _tool):  # noqa: ANN001, ANN202
+        raise AccountingBroken("5 result(s) reported, 4 observation(s) built and 0 excluded")
+
+    with pytest.raises(ToolFailure) as caught:
+        runner.adapt_output(broken, {}, {"id": "osv-scanner"}, "osv-scanner")
+    assert caught.value.status == "output_accounting_broken"
+    # Named against the tool, so a failed coverage record can say which one produced the report.
+    assert caught.value.tool == "osv-scanner"
+    # And it reads as a failed tool to a customer, never as an internal error.
+    assert status.reason_code("output_accounting_broken") == "tool_failed"

@@ -18,6 +18,7 @@ from sqlalchemy import create_engine, text
 from tests.conftest import alembic_config, run_attempt
 from tests.test_api_flow import NOW, ORIGIN, SECRET
 from tests.test_pipeline_e2e import _setup
+from tests.tool_requirements import tool_reason
 
 from tracex.api.app import create_app
 from tracex.core.limits import load_limits
@@ -122,6 +123,13 @@ def _project_with_asset(client: TestClient, headers: dict[str, str]) -> tuple[st
     return pid, asset.json()["id"]
 
 
+#: These three run the pipeline, which starts the pinned analyzers. Without them the run fails rather than skips, so the
+#: absence is named the way every other tool-backed test names it (tests/tool_requirements.py), and the assertions below
+#: are untouched when the tools are there.
+needs_analyzers = pytest.mark.skipif(bool(tool_reason("semgrep", "osv-scanner", bubblewrap=True)),
+                                     reason=tool_reason("semgrep", "osv-scanner", bubblewrap=True) or "")
+
+
 def test_an_asset_starts_undeclared_and_the_owner_declares_it(api):  # type: ignore[no-untyped-def]
     eng, login = api
     client, headers = login("owner")
@@ -188,6 +196,7 @@ def test_another_account_cannot_declare_an_asset_it_does_not_own(api):  # type: 
 
 # ---- what the pipeline does with it ----------------------------------------------------------------------------
 
+@needs_analyzers
 def test_a_run_records_the_declaration_it_read_and_does_not_escalate_needs_review(fresh_db_url, tmp_path):
     """The declaration reaches the assessment, and a needs_review finding is not escalated by it (Blueprint 05)."""
     eng, w, store, job = _setup(fresh_db_url, tmp_path, NEEDS_REVIEW_FIXTURE)
@@ -207,6 +216,7 @@ def test_a_run_records_the_declaration_it_read_and_does_not_escalate_needs_revie
     assert any("declared exposure" in x for x in report["limitations"])
 
 
+@needs_analyzers
 def test_an_undeclared_asset_records_unknown_and_claims_nothing(fresh_db_url, tmp_path):
     eng, _w, store, job = _setup(fresh_db_url, tmp_path, NEEDS_REVIEW_FIXTURE)
     assert process_job(run_attempt(eng, job, store)) == "completed"
@@ -217,6 +227,7 @@ def test_an_undeclared_asset_records_unknown_and_claims_nothing(fresh_db_url, tm
     assert all("needs a validated finding" in r.rationale for r in rows)
 
 
+@needs_analyzers
 def test_a_validated_finding_is_escalated_by_the_declared_exposure(fresh_db_url, tmp_path):
     """The other side of the same gate: once the capability behind a finding is `supported` and the finding is
     `validated`, the asset's declared exposure and criticality do escalate it, which is what the declaration is for."""
