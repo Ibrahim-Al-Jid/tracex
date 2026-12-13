@@ -118,6 +118,21 @@ def heartbeat(conn: Connection, job: ClaimedJob, now: datetime, lease_seconds: i
     )
 
 
+def cancel_for_run(conn: Connection, project_id: Any, run_id: Any) -> None:
+    """Cancel the job a cancelled run was queued or leased under, in the transaction that cancels the run.
+
+    A queued job that is cancelled is never claimable: :func:`claim_next` takes ``queued`` rows and expired ``leased``
+    ones only, so the row leaves the queue without a sweeper and without a claim being spent on it.
+
+    A job a worker already holds is cancelled too, and that makes the worker's own completion a no-op rather than a
+    second write: every write that belongs to a claim goes through :func:`require_current`, which refuses a row that is
+    no longer ``leased``, so the ending the worker would write is the ending this transaction already wrote.
+    """
+    conn.execute(text("UPDATE jobs SET state='cancelled', lease_until=NULL "
+                      "WHERE project_id=:p AND run_id=:r AND state IN ('queued','leased')"),
+                 {"p": project_id, "r": run_id})
+
+
 def fail_by_id(conn: Connection, job_id: Any) -> None:
     """Close a job that will never run again, by its id, in the transaction that decided so.
 
