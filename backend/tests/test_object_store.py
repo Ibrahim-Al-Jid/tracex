@@ -7,36 +7,50 @@ not a failure. The test drives two threads at one key, which is the shape the pu
 from __future__ import annotations
 
 import threading
+from pathlib import Path
 
 from tracex.infrastructure.storage.objects import LocalObjectStore
 
 KEY = "projects/00000000-0000-0000-0000-000000000001/uploads/intent.zip"
 
 
-def race(store: LocalObjectStore, key: str) -> list[int]:
+def race(store: LocalObjectStore, key: str) -> list[int | BaseException]:
+    """Both workers run, and each records what it got: a count, or the exception it raised.
+
+    A worker that raised used to vanish into nothing - the list only grew when the call returned - so the assertion
+    below failed as `[1] == [0, 1]` and said nothing about why. A race test that swallows the race is worse than none:
+    the next reader sees a red shard under load and learns only that a number is missing.
+    """
     barrier = threading.Barrier(2)
-    removed: list[int] = []
+    outcomes: list[int | BaseException] = []
 
     def worker() -> None:
         barrier.wait()
-        removed.append(store.delete_all_versions(key))
+        try:
+            outcomes.append(store.delete_all_versions(key))
+        except BaseException as exc:  # noqa: BLE001 - recorded here, asserted on below with its own text
+            outcomes.append(exc)
 
     threads = [threading.Thread(target=worker) for _ in range(2)]
     for thread in threads:
         thread.start()
     for thread in threads:
         thread.join()
-    return removed
+    return outcomes
 
 
 def test_two_workers_deleting_one_key_remove_it_once_and_do_not_raise(tmp_path) -> None:
     store = LocalObjectStore(tmp_path / "obj")
     store.put(KEY, b"archive")
 
-    removed = race(store, KEY)
+    outcomes = race(store, KEY)
 
+    # A worker that raised is named with its own message: this test exists to catch a delete that raises when another
+    # worker got there first, and a missing count does not say which.
+    failures = [outcome for outcome in outcomes if isinstance(outcome, BaseException)]
+    assert failures == [], f"a worker raised inside the race: {[repr(failure) for failure in failures]}"
     # Each version is removed by exactly one worker, so the counts add up to the versions that were there.
-    assert sorted(removed) == [0, 1]
+    assert sorted(outcomes) == [0, 1]
     assert store.list_keys("projects/00000000-0000-0000-0000-000000000001") == []
 
 
@@ -47,4 +61,22 @@ def test_deleting_a_key_that_is_already_gone_is_a_no_op(tmp_path) -> None:
 
     store.put(KEY, b"archive")
     assert store.delete_all_versions(KEY) == 1
+    assert store.delete_all_versions(KEY) == 0
+
+
+def test_a_key_that_goes_between_the_check_and_the_listing_is_skipped_not_raised(tmp_path, monkeypatch) -> None:
+    """The directory can disappear after ``is_dir()`` and before ``iterdir()``, and that listing raised.
+
+    ``rmdir`` and each ``unlink`` were already guarded, but the listing between them was not: two workers on one key
+    could leave one of them with a ``FileNotFoundError`` from ``iterdir()``, which is the failure the race test above
+    reported as a missing count rather than as an exception. The window is a few instructions wide, which is why it
+    only ever appeared on a loaded shard.
+    """
+    store = LocalObjectStore(tmp_path / "obj")
+    store.put(KEY, b"archive")
+
+    def gone(_self: Path) -> list[Path]:
+        raise FileNotFoundError(2, "No such file or directory", KEY)
+
+    monkeypatch.setattr(Path, "iterdir", gone)
     assert store.delete_all_versions(KEY) == 0
