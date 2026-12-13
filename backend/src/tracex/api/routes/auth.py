@@ -82,12 +82,26 @@ def register(app: FastAPI, d: Deps, delivery: reset.ResetDelivery) -> None:
             raise Forbidden("Origin not allowed.")
         limiter.check(bucket, client_key(request, settings.trusted_proxies))
 
-    @app.post("/auth/register", status_code=201)
-    def register_account(body: RegisterIn, request: Request) -> dict[str, str]:
+    @app.post("/auth/register", status_code=201, responses={
+        201: {"description": "The account exists and is signed in: the session cookie is set and the body is its id.",
+              "headers": {"Set-Cookie": {"description": f"`{COOKIE_NAME}`: the session, httpOnly, SameSite=Lax.",
+                                         "schema": {"type": "string"}}}},
+    })
+    def register_account(body: RegisterIn, request: Request, response: Response) -> dict[str, str]:
+        """Create the account and its first session in one transaction.
+
+        Sign-up used to be two calls: this route made the account and returned its id with no session, and the client
+        then called ``/auth/login`` for the cookie. When the second call failed - a rate limit, a database that
+        hiccuped, a password the person had retyped differently - the account existed and the person could not get
+        into it, and pressing Create account again answered that the email was taken. An account and the session it
+        starts with are one thing, so they are made together and the response keeps the shape it had.
+        """
         _pre_session(request, "register")
         with engine.begin() as c:
             account_id = service.register(c, email=body.email, password=body.password,
                                           display_name=body.display_name, username=body.username, settings=settings)
+            token = sessions.create_session(c, account_id, now(), settings.session_ttl_seconds)
+        _cookie(response, token)
         return {"account_id": str(account_id)}
 
     @app.post("/auth/login", status_code=204, responses={

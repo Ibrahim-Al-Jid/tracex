@@ -79,6 +79,20 @@ describe("sign-in panel, the cases B5 and B6 left out (B7)", () => {
     expect(calls.filter((c) => c === "POST /auth/login")).toHaveLength(0);
   });
 
+  it("registers with one request, because the account and its session are made together (TX-097)", async () => {
+    // Sign-up used to be two calls: register, then sign-in for the cookie. A failure in the second left an account
+    // nobody could enter, and a second press of Create account answered that the email was taken.
+    const { calls } = setup({ "POST /auth/register": json(201, { account_id: "acc-9" }) });
+    await click("Create an account");
+    await userEvent.type(await screen.findByLabelText("Email"), "new@example.test");
+    await userEvent.type(screen.getByLabelText("Username"), "new.user");
+    await userEvent.type(screen.getByLabelText("Password"), "a long enough password");
+    await click("Create account");
+    await waitFor(() => expect(calls).toContain("POST /auth/register"));
+    expect(calls.filter((c) => c === "POST /auth/login")).toHaveLength(0);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("drops the notice and the other mode's fields when the person switches mode", async () => {
     setup({ "POST /auth/password-reset/request": json(202, { status: "accepted" }) });
     await click("Forgot password");

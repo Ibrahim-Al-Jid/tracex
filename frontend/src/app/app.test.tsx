@@ -328,7 +328,8 @@ describe("email and password sign-in", () => {
     await userEvent.type(screen.getByLabelText("Password"), "a long enough password");
     await userEvent.click(screen.getByRole("button", { name: "Create account" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/home"));
-    expect(calls.slice(0, 2)).toEqual(["POST /auth/register", "POST /auth/login"]);
+    // Registering signs the account in, so the next call is the session read rather than a sign-in.
+    expect(calls.slice(0, 2)).toEqual(["POST /auth/register", "GET /v1/session"]);
   });
 
   it("requests a password reset and says a link was sent", async () => {
