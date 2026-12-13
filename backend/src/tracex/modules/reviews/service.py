@@ -24,6 +24,7 @@ from tracex.core.errors import Conflict, NotFound, QuotaExceeded, Unprocessable
 from tracex.core.ids import parse_id
 from tracex.core.limits import Limits
 from tracex.core.pagination import decode_cursor, paginate, ts_key
+from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.observability.logging import request_id_var
 from tracex.modules.model_connections import selection
 from tracex.modules.reviews import runs
@@ -265,6 +266,9 @@ def cancel(conn: Connection, *, project_id: Any, scan: Scan, now: datetime, acto
     runs.mark_cancelled(conn, scan.run_id, now)
     # The stages say the same thing as the run: nothing that has not finished is left queued or running.
     stage_rows.cancel_open(conn, project_id, scan.run_id, now)
+    # And so does the job: a cancelled scan leaves no claimable row behind, and a worker that already holds the claim
+    # finds it cancelled and writes nothing more.
+    leases.cancel_for_run(conn, project_id, scan.run_id)
     audit.record(conn, event_type="scan.cancel", outcome="allowed", actor_id=actor_id, project_id=project_id,
                  target_id=str(scan.review_id))
 
