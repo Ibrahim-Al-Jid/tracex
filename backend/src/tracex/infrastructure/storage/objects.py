@@ -154,7 +154,11 @@ class LocalObjectStore:
         if not directory.is_dir():
             return 0
         count = 0
-        for f in directory.iterdir():
+        try:
+            entries = list(directory.iterdir())
+        except FileNotFoundError:
+            return 0  # the other worker removed the directory between the check above and this listing
+        for f in entries:
             try:
                 f.chmod(0o640)
                 f.unlink()
