@@ -107,7 +107,8 @@ def test_a_changed_advisory_snapshot_misses(fake_repo):
     assert _key(reg, fake_repo) not in {base, after_manifest}
 
 
-@pytest.mark.parametrize("what", ["artifact", "project", "limits", "targets", "tool_version", "argv", "runner", "dispatcher", "normalizer"])
+@pytest.mark.parametrize("what", ["artifact", "project", "limits", "targets", "tool_version", "binary_digest", "argv",
+                                   "runner", "dispatcher", "normalizer"])
 def test_every_other_input_that_changes_a_result_misses(fake_repo, what):
     reg = load_registry()
     base = _key(reg, fake_repo, tool="semgrep")
@@ -124,6 +125,12 @@ def test_every_other_input_that_changes_a_result_misses(fake_repo, what):
     elif what == "tool_version":
         r = copy.deepcopy(reg)
         r.tools["semgrep"]["version"] = "0.0.0"
+    elif what == "binary_digest":
+        # The binary the record pins, rebuilt at the same version: the version alone would call it the same tool, and a
+        # hit would come back from a tool that no longer exists. The record carries the digest, so the record's digest
+        # in the key carries it too (ADR-038, "What the key does not hash").
+        r = copy.deepcopy(reg)
+        r.tools["semgrep"]["binary"] = {**r.tools["semgrep"]["binary"], "sha256": "0" * 64}
     elif what == "argv":
         r = copy.deepcopy(reg)
         r.tools["semgrep"]["argv"] = [*r.tools["semgrep"]["argv"], "--extra"]

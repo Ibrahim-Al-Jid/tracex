@@ -1,6 +1,6 @@
 # ADR-038: A per-project cache of deterministic tool results
 
-Status: **accepted** (2026-12-09), Phase 1.6. Default off.
+Status: **accepted** (2026-12-09), Phase 1.6. Default on since the phase 2 update at the end of this record.
 
 ## Context
 A scan runs every deterministic tool (Semgrep, OSV-Scanner and the rest) from scratch, even when the archive, the rules
@@ -70,3 +70,22 @@ What has and has not been shown: `tests/test_tool_cache_setting.py` pins the def
 run with the cache on yields the same findings as a cold run is covered by `test_a_second_review_of_the_same_archive_reuses_the_result_and_reports_the_same`
 in `tests/test_tool_cache.py`, which needs a database and the real tool binaries. It was not run by the author of this
 change. The first scans with the cache on, and the hit rate the stats report records, are still the live proof.
+
+## Update (the binary the key does not hash)
+
+The Limits section says the tool binary is identified by the version pinned in its definition, not hashed. That is still
+true of the bytes on disk, and it used to be the whole story: the same version string was written in the record and in
+every installer, so nothing connected the record to the binary a run actually executed.
+
+Two things changed since. Each record now carries its binary's `sha256` and `url` (`catalog/tools/<id>.json`), and
+`backend/Dockerfile.worker` verifies that digest at build time from the generated `catalog/tools/tool-pins.env`, so the
+image the product runs holds exactly the bytes the record names. And the key hashes the whole tool record
+(`cache.inputs`, the `tool_definition` input), not its version field, so a record whose binary digest changes at an
+unchanged version is a miss: `tests/test_tool_cache.py::test_every_other_input_that_changes_a_result_misses[binary_digest]`.
+
+What stays outside the key, written down so it is not assumed: an analyzer image built by something other than
+`backend/Dockerfile.worker`. ADR-040 lets `TRACEX_ANALYZER_IMAGE` name any image holding the tools at
+`TRACEX_ANALYZER_IMAGE_TOOL_ROOT`, and nothing in the key or at run time hashes what sits there. A run served from such
+an image, whose binary differs at the same version, would be a hit from a tool this run never executed. The mitigation is
+the image rather than the cache: build the analyzer image from the Dockerfile in this repository, which refuses a
+download whose digest is not the record's.
