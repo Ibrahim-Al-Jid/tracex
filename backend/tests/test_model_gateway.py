@@ -282,6 +282,26 @@ def test_dispatch_rejects_unverified_connections_unknown_models_and_bad_counts()
     adapter.generate.assert_not_awaited()
 
 
+def test_a_request_that_names_no_model_is_an_invalid_request_and_reaches_no_adapter():
+    """TX-006's last layer: the selector used to answer with the first model in the provider's profile, so a request
+    that named none was sent on a model the caller never chose. The response body alone would not prove the fix - a
+    silent pick that failed later for another reason answers the same way - so this asserts the adapter was never
+    reached.
+    """
+    model_gateway, adapter = gateway()
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(model=None), model_gateway.new_budget(), uuid4()))
+    assert result.error.code == "invalid_request"
+    adapter.generate.assert_not_awaited()
+    adapter.count_tokens.assert_not_awaited()
+
+
+def test_a_selector_refuses_a_request_that_names_no_model():
+    selector = ModelSelector.load()
+    unnamed = GenerationRequest(provider="openai", messages=(Message(role="user", content="review this"),))
+    with pytest.raises(ValueError, match="must name the model"):
+        selector.select(unnamed)
+
+
 def test_timeout_covers_the_full_attempt_and_leaves_no_background_retry():
     model_gateway, adapter = gateway(generate=AsyncMock(side_effect=lambda *args: None))
 

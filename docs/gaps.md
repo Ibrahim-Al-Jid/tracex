@@ -236,13 +236,6 @@ cannot demonstrate.
   capability record would be an ecosystem claimed with no fixture that produces an advisory offline, which is the plan's
   own failing condition. A parser without data is not proven coverage.
 
-## A model selector that still picks for the caller (13 December 2026)
-
-`ModelSelector.select` falls back to the first model in the provider's profile when a request carries none. No review
-path reaches it now: TX-006 refuses a scan that names no model, and a run with no `selected_model` gets no seam, so the
-gateway is never called without one. It is still the exact fallback TX-006 removed one layer up, in a place a future
-caller can reach, so it is named here rather than left for someone to rediscover.
-
 ## Retention prose that outlived the table it named (13 December 2026)
 
 `security_events` was partitioned by month in migration 0023 and dropped in `0035_drop_unused_tables.py`. The code
