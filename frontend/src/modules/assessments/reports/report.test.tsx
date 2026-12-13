@@ -95,7 +95,8 @@ describe("report screen (B3)", () => {
     const rows = screen.getByRole("table", { name: "Findings" });
     expect(within(rows).getAllByRole("columnheader").map((h) => h.textContent?.trim()))
       .toEqual(["Severity", "Finding", "File and line", "State", "Priority", "Decision"]);
-    expect(within(rows).getByRole("row", { selected: true })).toHaveTextContent("Session cookie without the Secure attribute");
+    // `aria-current`, not `aria-selected`: a row of a plain table has no selected state to carry.
+    expect(within(rows).getByRole("row", { current: true })).toHaveTextContent("Session cookie without the Secure attribute");
     const pane = screen.getByRole("complementary", { name: "Finding detail" });
     expect(within(pane).getByText("Set secure: true on the session cookie.")).toBeInTheDocument();
     // The confidence band, the digests and the record ids sit behind the provenance disclosure, not on the card.
@@ -131,7 +132,7 @@ describe("report screen (B3)", () => {
     await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(2));
     expect(screen.getByRole("status")).toHaveTextContent("1 of 2 shown");
     expect(screen.getByLabelText("Severity")).toHaveValue("low");
-    expect(within(table).getByRole("row", { selected: true })).toHaveTextContent("src/app.js");
+    expect(within(table).getByRole("row", { current: true })).toHaveTextContent("src/app.js");
 
     // Clearing them puts every finding back and empties the controls that carried them.
     await userEvent.click(screen.getByRole("button", { name: "Reset filters" }));
