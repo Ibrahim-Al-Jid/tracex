@@ -249,7 +249,9 @@ def test_same_snapshot_gives_the_same_report(pg_admin_url, tmp_path, cap_id, kin
 #: each fires on its own corrected or near-miss tree, so a user who fixed the pattern or wrote code that only looks like
 #: it is still told the check found something. They are named here with the fact rather than dropped from the
 #: parametrization, and each is a false positive to fix in the check's own change - not by editing the fixture until the
-#: rule stops matching, which would hide the false positive behind a test that passes.
+#: rule stops matching, which would hide the false positive behind a test that passes. The finding itself lives in
+#: `docs/gaps.md` ("Two analyzer checks are not quiet on their own quiet tree"), which is where a reader who is not
+#: looking at this file will find it.
 NOT_QUIET = {
     ("CAP-WK-030-dockerfile-do-not-pass-secrets", "near_miss"):
         "fires on `ENV API_TOKEN=abcd1234efgh5678`, a value that is not a credential",
