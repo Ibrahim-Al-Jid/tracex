@@ -137,8 +137,11 @@ def test_when_nothing_is_unresolved_the_reviewer_is_skipped_without_a_run(monkey
 
 
 @pytest.mark.parametrize("state,origin,expected", [
+    # The whole space, not the interesting half: a rule-origin candidate can also be validated or rejected, and those
+    # two rows are reachable - a rule candidate whose predicates the policy resolves never reaches a reviewer either.
     ("needs_review", "agent", True), ("needs_review", "rule", False),
-    ("validated", "agent", False), ("rejected", "agent", False),
+    ("validated", "agent", False), ("validated", "rule", False),
+    ("rejected", "agent", False), ("rejected", "rule", False),
 ])
 def test_needs_reviewer_is_true_only_for_an_unresolved_candidate_the_model_raised(state, origin, expected):
     """TX-042: a rule-origin candidate the policy left open is not sent, because a reviewer cannot move it."""

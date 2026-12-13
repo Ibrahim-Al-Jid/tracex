@@ -62,7 +62,8 @@ REASON_MESSAGES = {
     "model_rejected": "The model provider refused the request. The deterministic findings are unchanged.",
     "budget_exhausted": "The model budget for this review ran out before this step finished.",
     "invalid_model_output": "The model's answer did not match the required format and was discarded.",
-    "no_unresolved_candidates": "Every finding was already decided by the deterministic policy, so no reviewer was needed.",
+    "no_unresolved_candidates": "The open findings were decided by policy, and the reviewer is not asked about policy "
+                                "decisions, so it was not needed.",
     "reviewer_not_available": "No model was available for the conditional reviewer. The deterministic decisions stand.",
     "source_not_shown": "No source code was shared with the model, so it judged the tool evidence alone.",
     "partial_source_shown": "Only part of the eligible source was shown to the model, because of limits or sharing rules.",
