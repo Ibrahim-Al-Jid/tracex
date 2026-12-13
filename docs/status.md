@@ -8,11 +8,10 @@ not here.
 
 This document is a reconstruction from the supplied source archive and its recorded checks, not a new execution result. The revised documentation does not modify runtime code.
 
-### Foundation 0
-Complete as an initial engineering package. Local runtime, schema, API contracts, identity, durable jobs, storage interfaces and initial analysis exist and are covered by the test suite. Three checks need a real deployment and are Phase 5 work items in the [roadmap](status.md): O2 the dedicated analyzer host with rootless OCI isolation verified on it, O3 the backup and restore drill against a real deployment, and O4 wiring a real S3 bucket.
-
 ### Phase 1
-Both Phase 1 proofs are closed: a live run in which the source specialist completed and its claim was validated at E3 (`docs/records/live-runs/2026-12-06-live-run-specialist-completed.md`), and the GitHub App intake route read end to end against real GitHub (`docs/records/live-runs/2026-12-06-github-intake-route.md`). What those runs did not exercise is named where it belongs: the dependency specialist and the conditional reviewer have not run in a live run, because the fixture gives them nothing to work on. Everything below is implemented, integrated and covered by tests; what each package still owes is named.
+Delivered. Phase 1 was built on the groundwork recorded here: the architecture, the contracts, the schema, the local runtime, identity, durable jobs, storage interfaces and initial analysis, all covered by the test suite. That work is Phase 1's groundwork, not a phase of its own.
+
+Both Phase 1 proofs are closed: a live run in which the source specialist completed and its claim was validated at E3 (`docs/records/live-runs/2026-12-06-live-run-specialist-completed.md`), and the GitHub App intake route read end to end against real GitHub (`docs/records/live-runs/2026-12-06-github-intake-route.md`). What those runs did not exercise is named where it belongs: the dependency specialist and the conditional reviewer have not run in a live run, because the fixture gives them nothing to work on. Everything below is implemented, integrated and covered by tests; what each package still owes is named. Three checks need a real deployment and are Phase 5 work items in the roadmap table below: O2 the dedicated analyzer host with rootless OCI isolation verified on it, O3 the backup and restore drill against a real deployment, and O4 wiring a real S3 bucket.
 
 | Package | Recorded implementation | Remaining engineering work |
 |---|---|---|
@@ -33,7 +32,7 @@ Migration head recorded at 0023; a local 0021→0020→0021 rollback was recorde
 3. One live journey now exists: a scan in which the source specialist completed and its claim was validated, with the report committed as evidence. The reviewer schema, the dependency specialist path, provider errors, cancellation and budget persistence are covered offline and have still not run together in one live run, which is E2 in Phase 3.
 4. Code and config alignment with the revised Blueprint landed with the project cleanup (#204): registry states, profile metadata, CI and Makefile.
 
-Phase 2–5 remain planned. Phase 2 carries the three Phase 1 follow-ons above and E5; Phase 3 carries E1 to E4, starting with the Blueprint's E1; Phase 5 carries O1–O4. See [roadmap](status.md).
+Phases 2 to 5 are where the rest of the work sits: Phase 2 carries the three Phase 1 follow-ons above and E5; Phase 3 carries E1 to E4, starting with the Blueprint's E1; Phase 5 carries O1–O4. See the roadmap table below.
 
 ## Roadmap
 
@@ -48,7 +47,7 @@ Read against the tree at `7203409f`, without running anything.
 - Migration head at the audit snapshot of 12 December 2026 is 0037, `0037_finding_dispositions.py`, which adds `finding_dispositions`. The head is whatever `backend/migrations/versions/` holds; the dated heads below are the heads of those moments and are left as written.
 - Migration head at 9 December 2026 is 0030, which adds the check `ck_accounts_username_shape` (a username is NULL or 3 to 32 lowercase letters, digits, periods, dashes or underscores, starting with a letter or digit: the rule `identity.service.normalise_username` already applies). It is added NOT VALID and then validated, so a row that breaks the rule fails the migration and no username is edited. No production data was available to test against; run `SELECT count(*) FROM accounts WHERE username IS NOT NULL AND username !~ '^[a-z0-9][a-z0-9_.-]{2,31}$'` before applying it to a real database.
 - The capability records were 24 `implemented` and one `supported`, `CAP-WK-001-express-session`, at the 8 December
-  read; the 9 December line below carries the count the tree holds now. E3 names nine records to promote; the tree now carries more families than that list, WK-025 secrets and WK-026 Dockerfile root user among them, so what E3 covers needs re-scoping before it is worked.
+  read; the 9 December line below carries the count the tree held at that read. E3 names nine records to promote; the tree now carries more families than that list, WK-025 secrets and WK-026 Dockerfile root user among them, so what E3 covers needs re-scoping before it is worked.
 - The advisory refresh exists as code: `scripts/advisory_snapshot.py`, the weekly `advisory-refresh` workflow, and a report body that names each ecosystem's advisory snapshot version, export date and digest in its limitations. The P3 row and immediate defect 1 still say the snapshot is one dated export with no refresh, and that missing OSV ecosystem data may fail a whole review. Both statements are older than the code. Whether that closes E5 is a status decision, not a re-read.
 - Capability records at 10 December 2026, counted from `support_state` in `catalog/checks/*/check.json` at `53630c7c`: 65 records over 40 concepts, 45 `implemented` and 20 `supported`. The line below is the count at 9 December and is left as written.
 - Capability records at 9 December 2026, counted from `support_state` in `catalog/checks/*/check.json` at `8b3be7c` plus the BE-04 batch: 30 records, 25 `implemented` and 5 `supported` (`CAP-WK-001-express-session`, `CAP-WK-002-pypi-lockfile`, `CAP-WK-016-cors-any-origin-credentials`, `CAP-WK-017-npm-non-registry-dependency`, `CAP-WK-025-aws-access-token`). The 24 and 1 above were the count at `7203409f` and are left as written. This line counts files; it does not say which promotions E3 has closed, and E3 is not edited here.
@@ -56,20 +55,22 @@ Read against the tree at `7203409f`, without running anything.
 
 Not re-checked, because it needs a run: what the live runs actually did, the Actions results, the rollback drill and the accessibility audit.
 
+The five phases, named as the [Blueprint](blueprint/README.md) names them.
+
 | Phase | Status | Scope |
 |---|---|---|
-| Foundation 0 | Complete | Architecture, contracts, schema, runtime |
-| Phase 1 | Complete: both proofs closed on 6 December (a live run where the source specialist completed and its claim was validated, and the GitHub App intake route against real GitHub). The dependency specialist and the reviewer have not run live | Hybrid source security |
-| Phase 2 | Complete | The engine: the detection catalogue, the tools, the evidence adjudication, the coverage, the model layer and its specialists, and the OSV advisory refresh (E5) |
-| Phase 3 | In progress | Evidence beyond the source tree and the engine's own proof work: E1 API evidence, E2 the live specialist run, E3 capability promotion, E4 the Semgrep measurement, P6 policies and links, and S1 SARIF |
-| Phase 4 | Planned | The finding lifecycle and action: C1 comparison, Ask TraceX, F1 patch preview and F2 GitHub fixes |
-| Phase 5 | Planned | Live targets, schedules, the operator and the deployment: D1-D2, M1, X1, O1-O4, and the three checks that need a real deployment (O2-O4) |
-| Capability promotion (phase 3) | In progress, and no longer planned: step zero and scope 5.1 are merged on `main` at `53630c7c`, and scope 5.2 is open in its own pull request. Read at 10 December 2026 from `catalog/checks/*/check.json`: 65 capability records over 40 concepts, 20 `supported` and 45 `implemented` | Authorized dynamic analysis, delivered in four pull requests: step zero with scope 5.1, then 5.2, then 5.3 |
+| Phase 1 | Delivered: both proofs closed on 6 December (a live run where the source specialist completed and its claim was validated, and the GitHub App intake route against real GitHub). The dependency specialist and the reviewer have not run live | The review product: one person's project, a pinned source, a review that runs, and a report that cites its evidence |
+| Phase 2 | Delivered | The engine: the detection catalogue, the tools, the evidence adjudication, the coverage, the model layer and its specialists |
+| Phase 3 | Not built, except where an item says otherwise: E3 capability promotion is under way and E4 is partly measured | Evidence beyond the source tree - API assets, contracts, imported observations, policies and verified links - and the engine's own proof work, plus the SARIF export |
+| Phase 4 | Not built, except where an item says otherwise | The finding lifecycle and action: comparison between reviews, Ask TraceX, patch preview, an approved GitHub draft PR and the comparable recheck |
+| Phase 5 | Not built, except where an item says otherwise | Live targets, deferred until a customer asks and signs a target grant; schedules; the operator's break-glass; and the deployment that makes it real |
+
+Capability promotion is Phase 3 work, not a phase: authorized dynamic analysis, delivered in four pull requests: step zero with scope 5.1, then 5.2, then 5.3. As it stood on 10 December: step zero and scope 5.1 merged on `main` at `53630c7c`, scope 5.2 open in its own pull request, and the counts read at that moment - 65 capability records over 40 concepts, 20 `supported` and 45 `implemented`. Scope 5.2 merged that evening (PR #320, `7edb874d`) and closed the catalogue phase at 50 concepts, which is what the registry holds now: 78 records over 50 concepts, 75 rules, 20 `supported` and 58 `implemented`. Scope 5.3 was dropped by the owner rather than left to start, as `docs/records/phase5-close.md` records.
 
 ### Work packages
 | Task | phase | Depends | Owner role | Deliverable / acceptance evidence |
 |---|---|---|---|---|
-| P1 | Foundation 0 | none | Architecture/Platform | spikes, exact versions, contracts, schema, license and isolation decisions |
+| P1 | Phase 1 | none | Architecture/Platform | spikes, exact versions, contracts, schema, license and isolation decisions |
 | P2 | Phase 1 | P1 | Web/Backend | React shell, email and password sign-in, private projects, uploads; TEST-001/002/015 |
 | P3 | Phase 1 | P2 | AppSec/Backend | ZIP-to-report deterministic pipeline, catalog, tools, code index, risk; TEST-005/006 |
 | P4 | Phase 1 | P1 | AI/Backend | model gateway, BYOK, profiles, budget; TEST-003 |
@@ -108,13 +109,12 @@ Every task has planned/in_progress/blocked/reviewed/done state. Done records imp
 
 Phase 5 carries the three checks that need a real deployment, as work: O2 the dedicated analyzer host with rootless OCI isolation verified on it, O3 the backup and restore drill against a real deployment, and O4 wiring a real S3 bucket. Each names what it needs and what proves it in the work packages above.
 
-See [project status](status.md) for evidence and [known gaps](gaps.md) for detailed engineering defects. Phase completion means implemented behavior, integration, relevant functional tests and updated documentation. No dates or owners are assumed.
+See the phase tables above for evidence and [known gaps](gaps.md) for detailed engineering defects. Phase completion means implemented behavior, integration, relevant functional tests and updated documentation. No dates or owners are assumed.
 
 ## Phase 1
 
-Status: Complete, as the roadmap table above says. The two follow-ons this section used to leave open - the live run for
-the reviewer and the dependency specialist - are work in Phase 3 as E2, not work left in Phase 1; see
-[project status](status.md).
+Status: Delivered, as the roadmap table above says. The two follow-ons this section used to leave open - the live run for
+the reviewer and the dependency specialist - are work in Phase 3 as E2, not work left in Phase 1.
 
 | Task | Phase | Depends | Owner role | Deliverable / acceptance evidence |
 |---|---|---|---|---|
@@ -125,13 +125,13 @@ the reviewer and the dependency specialist - are work in Phase 3 as E2, not work
 | G1 | Phase 1 | P3 | Integrations | GitHub read-only parity and revoked access tests |
 | Q1 | Phase 1 | P5 | QA/Platform | concurrency, cache, security and frontend regression |
 
-Use the [Blueprint](blueprint/07-delivery.md) for detailed requirements. Record implementation, actual functional tests, integration and limitations in the [roadmap](status.md).
+Use the [Blueprint](blueprint/07-delivery.md) for detailed requirements. Record implementation, actual functional tests, integration and limitations in the roadmap table above.
 
 ## Phase 2
 
-Status: Complete. The engine's remaining item was the OSV advisory refresh (E5), which exists as code: `scripts/advisory_snapshot.py`, the weekly `advisory-refresh` workflow, and a report body that names each ecosystem's snapshot version, export date and digest.
-follow-ons that belong here, as work: a live run for the reviewer and the dependency specialist, capability promotion,
-the Semgrep exit-2 measurement, and the OSV advisory refresh.
+Status: Delivered. The engine's remaining item was the OSV advisory refresh (E5), which exists as code: `scripts/advisory_snapshot.py`, the weekly `advisory-refresh` workflow, and a report body that names each ecosystem's snapshot version, export date and digest.
+
+The work that follows from it, and where it lives: a live run for the reviewer and the dependency specialist (E2, Phase 3), capability promotion (E3, Phase 3), the Semgrep exit-2 measurement (E4, Phase 3), and the OSV advisory refresh (E5, Phase 2, above).
 
 | Task | Phase | Depends | Owner role | Deliverable / acceptance evidence |
 |---|---|---|---|---|
@@ -143,11 +143,11 @@ the Semgrep exit-2 measurement, and the OSV advisory refresh.
 |---|---|---|
 | E5 | an advisory source that can be fetched again (the OSV export) and a place to record the snapshot's date and model version | a refresh that produces a new dated snapshot, a report that names the snapshot's date in its limitations, and [dependency-scan](foundation/dependency-scan.md) recording the refresh path instead of one export |
 
-Use the [Blueprint](blueprint/07-delivery.md) for detailed requirements. Record implementation, actual functional tests, integration and limitations in the [roadmap](status.md).
+Use the [Blueprint](blueprint/07-delivery.md) for detailed requirements. Record implementation, actual functional tests, integration and limitations in the roadmap table above.
 
 ## Phase 3
 
-Status: In progress. E3 capability promotion is under way, one capability at a time, and E4 is partly measured; E1, E2, P6 and S1 are not built.
+Status: In progress, and not built except where an item says otherwise. E3 capability promotion is under way, one capability at a time, and E4 is partly measured; E1, E2, P6 and S1 are not built.
 
 | Task | Phase | Depends | Owner role | Deliverable / acceptance evidence |
 |---|---|---|---|---|
@@ -157,7 +157,7 @@ Status: In progress. E3 capability promotion is under way, one capability at a t
 | E3 | Phase 3 | P5 | AI/AppSec | capability promotion, one capability at a time |
 | E4 | Phase 3 | P3/Q1 | QA/Platform | the Semgrep exit-2 flake measured and decided |
 
-Use the [Blueprint](blueprint/07-delivery.md) for detailed requirements. Record implementation, actual functional tests, integration and limitations in the [roadmap](status.md).
+Use the [Blueprint](blueprint/07-delivery.md) for detailed requirements. Record implementation, actual functional tests, integration and limitations in the roadmap table above.
 
 ### What each item needs, and what proves it
 
@@ -170,7 +170,7 @@ Use the [Blueprint](blueprint/07-delivery.md) for detailed requirements. Record 
 
 ## Phase 4
 
-Status: Planned; implementation not established by this snapshot.
+Status: Not built, except where an item says otherwise; implementation not established by this snapshot.
 
 | Task | Phase | Depends | Owner role | Deliverable / acceptance evidence |
 |---|---|---|---|---|
@@ -179,18 +179,17 @@ Status: Planned; implementation not established by this snapshot.
 | F2 | Phase 4 | F1 | Integrations | separate write approval, idempotent PR and merge verification; TEST-009 |
 | T1 | Phase 4 | P6 | AI/Web | read-only Ask TraceX and citations; TEST-008 |
 
-Use the [Blueprint](blueprint/07-delivery.md) for detailed requirements. Record implementation, actual functional tests, integration and limitations in the [roadmap](status.md).
+Use the [Blueprint](blueprint/07-delivery.md) for detailed requirements. Record implementation, actual functional tests, integration and limitations in the roadmap table above.
 
 ## Phase 5
 
-Status: Planned; implementation not established by this snapshot. O1 is the operational package; O2, O3 and O4 are the
+Status: Not built, except where an item says otherwise; implementation not established by this snapshot. O1 is the operational package; O2, O3 and O4 are the
 three checks that need a real deployment, written as work with what each needs and what proves it.
 
 | Task | Phase | Depends | Owner role | Deliverable / acceptance evidence |
 |---|---|---|---|---|
 | D1 | Phase 5 | F2 | Platform/Security | target grant and separate lab runtime; TEST-010/012 |
 | D2 | Phase 5 | D1 | AppSec/Backend | bounded authorized live integration and lab fixtures; TEST-010 |
-
 | M1 | Phase 5 | D2 | Platform/Backend | schedules and advisory refresh; TEST-011 |
 | TM1 | Phase 5 | C1/D2 | Backend/Security | team roles, invitations, revocation (withdrawn by the owner 12 December 2026); TEST-011/012 |
 | X1 | Phase 5 | P3/E1 | AppSec/AI | integrated language/provider packs; document unsupported candidates |
@@ -207,4 +206,4 @@ three checks that need a real deployment, written as work with what each needs a
 | O3 | a real deployment with backups taken on a schedule | a restore from a backup into a fresh deployment, with row counts and byte digests compared against the source, and the drill recorded |
 | O4 | a real S3 bucket with versioning configured and an IAM policy that grants only what the app needs | the S3 adapter's contract tests run against that bucket (versioning, IAM, eventual consistency), and the deployment constructing the S3 adapter instead of the local one |
 
-Use the [Blueprint](blueprint/07-delivery.md) for detailed requirements. Record implementation, actual functional tests, integration and limitations in the [roadmap](status.md).
+Use the [Blueprint](blueprint/07-delivery.md) for detailed requirements. Record implementation, actual functional tests, integration and limitations in the roadmap table above.
