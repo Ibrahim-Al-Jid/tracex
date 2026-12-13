@@ -8,6 +8,9 @@ branch_labels = None
 depends_on = None
 
 _NAME = "ck_accounts_username_shape"
+# Before applying this to a real database, count the rows that would fail it, because VALIDATE stops on the first one:
+#   SELECT count(*) FROM accounts WHERE username IS NOT NULL AND username !~ '^[a-z0-9][a-z0-9_.-]{2,31}$'
+
 # The same rule as identity.service.normalise_username: lowercase, 3 to 32 characters, starting with a letter or digit.
 _RULE = "username IS NULL OR username ~ '^[a-z0-9][a-z0-9_.-]{2,31}$'"
 

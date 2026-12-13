@@ -9,8 +9,9 @@ covered JavaScript, TypeScript and Python packaging and their npm or PyPI depend
 account owns a project; there is no membership, no invitation and no second person on it, and team roles were withdrawn
 by the product owner on 12 December 2026.
 
-This file describes the repository as it is. Where the work stands is [docs/status.md](docs/status.md), and what has
-never run or is known to be wrong is [docs/gaps.md](docs/gaps.md).
+This file describes the repository as it is. Where the work stands is the
+[delivery chapter](docs/blueprint/07-delivery.md) for the five phases and their work items, and what has never run or is
+known to be wrong is [docs/gaps.md](docs/gaps.md).
 
 ## What a review does
 
@@ -150,7 +151,6 @@ reads `catalog/` and nothing else.
 |---|---|
 | [docs/blueprint/README.md](docs/blueprint/README.md) | the design baseline, seven chapters |
 | [docs/architecture.md](docs/architecture.md) | how the system is built, module by module |
-| [docs/status.md](docs/status.md) | the dated snapshot and the roadmap |
 | [docs/gaps.md](docs/gaps.md) | what has never run, and what is known to be wrong |
 | [docs/requirements-traceability.md](docs/requirements-traceability.md) | one row per requirement, naming the module or the test that proves it |
 | [docs/security.md](docs/security.md) | the authorization matrix and the generated coverage table |

@@ -38,7 +38,8 @@ Rules that hold for every table:
 | Platform | `audit_events`, `idempotency_records`, `rate_limit_buckets`, `model_connections`, `model_connection_verification_history` | audit is append-only and partitioned by month; an idempotency key is unique per actor and action; a rate-limit bucket is shared across API processes |
 
 The physical schema is `backend/migrations/`; this table is the logical minimum a reader needs to understand the
-invariants. The migration head and any rollback evidence are in [status](../status.md).
+invariants. The migration head is whatever `backend/migrations/versions/` holds, and the one recorded rollback is in
+the [R1 live-run record](../records/live-runs/2026-12-05-r1-never-run-checks.md).
 
 ## Deletion and retention
 

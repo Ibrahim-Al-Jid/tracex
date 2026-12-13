@@ -9,7 +9,6 @@ The map. Every document in this folder, one line each, so a reader can tell what
   [requirements-traceability.md](requirements-traceability.md), never in a chapter.
 - [architecture.md](architecture.md): how the system is built. The backend layout and what each module owns, then the
   agent layer that reads what the deterministic pipeline finds.
-- [status.md](status.md): where the work stands. A dated snapshot, the roadmap, and what each of the five phases carries.
 - [gaps.md](gaps.md): the honest ledger. What has never run, what is known to be wrong, and what a claim elsewhere does
   not cover.
 - [requirements-traceability.md](requirements-traceability.md): one row per requirement, naming the module or test that
