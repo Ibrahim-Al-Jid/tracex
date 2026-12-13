@@ -257,6 +257,8 @@ NOT_QUIET = {
         "fires on `ENV API_TOKEN=abcd1234efgh5678`, a value that is not a credential",
     ("CAP-WK-039-aws-s3-no-public-access-with-acl", "fixed"):
         "fires on `acl = \"private\"`, a bucket the fix corrected",
+    ("CAP-WK-039-aws-s3-no-public-access-with-acl", "near_miss"):
+        "fires on a bucket with `acl = \"private\"` whose policy grants one named IAM role, which is not public",
 }
 QUIET_CASES = [(cap_id, kind) for cap_id in sorted(REGISTRY.capabilities)
                for kind in ("fixed", "near_miss")
