@@ -24,21 +24,19 @@ from typing import Any
 import yaml
 
 from tracex.core.limits import repo_root
+from tracex.deterministic.layout import (  # noqa: F401  (re-exported: callers and tests read these from the catalogue)
+    CONFIG_NAMES,
+    CONFIG_SUFFIXES,
+    DIGESTED_SUFFIXES,
+    ENGINE_DIR,
+    RULE_SUFFIXES,
+    engine_root,
+)
+from tracex.deterministic.licence import read_register
 from tracex.deterministic.taxonomy import CWE_FILE, TaxonomyUnavailable, taxonomies
 from tracex.deterministic.vocabulary import LANGUAGES_FILE, LanguagesUnavailable, languages
 
-ENGINE_DIR = "catalog"
 CHECK_RECORD = "check.json"
-# A tool's rule files are YAML, and a tool whose behaviour a config file changes keeps that file in the same folder:
-# gitleaks reads TOML. Both are digested, because a config change has to change the digest the cache keys on, while
-# only the YAML files define rules.
-RULE_SUFFIXES = (".yml", ".yaml")
-CONFIG_SUFFIXES = (".toml",)
-# A config file can also be a dotfile with no suffix at all: trivy reads .trivyignore, and a dotfile that changes
-# what a scanner reports is as much a part of the record as a TOML file is. Listed by name, because there is no
-# suffix to match on.
-CONFIG_NAMES = (".trivyignore",)
-DIGESTED_SUFFIXES = RULE_SUFFIXES + CONFIG_SUFFIXES
 
 #: The kinds of fixture a check record may declare. A kind is how the fixture is used, not a free label, and each one
 #: is named here with its meaning so a reader does not have to open a test to learn why it exists:
@@ -82,11 +80,6 @@ class Registry:
     tools: dict[str, dict[str, Any]] = field(default_factory=dict)
     rules: dict[str, dict[str, Any]] = field(default_factory=dict)  # rule id -> {check|pack, metadata, file}
     errors: list[str] = field(default_factory=list)
-
-
-def engine_root(root: Path) -> Path:
-    """The one folder the detection knowledge lives in."""
-    return root / ENGINE_DIR
 
 
 def record_path(root: Path, check_id: str) -> Path:
@@ -261,8 +254,6 @@ def validate_licences(reg: Registry, root: Path) -> None:
     Imported here rather than at the top because the register's reader reads the rule-file layout from this module: the
     import is one-way at load time and stays that way.
     """
-    from tracex.deterministic.licence import read_register
-
     _rows, errors = read_register(root)
     reg.errors.extend(errors)
 
