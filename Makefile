@@ -22,19 +22,16 @@ no-key-checks:
 	cd frontend && npm run check:types
 	@echo "No key needed for any of the above. Key-gated checks: docs/operations.md"
 
-# The analyzer binaries the fixture suite and the tool tests run, at the versions and digests the product pins. The
-# numbers here are the same ones in catalog/tools/*.json, backend/Dockerfile.worker and the tool-e2e job in
-# .github/workflows/ci.yml: a suite that ran a different semgrep would prove something about a tool the product does not
-# ship. `make install-analyzers` is what turns the tool-backed tests from skips into runs on a developer machine.
+# The analyzer binaries the fixture suite and the tool tests run, at the versions and digests the product pins. They are
+# not written here: `catalog/tools/<id>.json` is the record, `tool-pins.env` beside it is generated from those records,
+# and this file includes it - so a suite that ran a different semgrep than the product ships is not a state that can be
+# written down. `python scripts/tool_pins.py --check` fails when the two disagree. `make install-analyzers` is what turns
+# the tool-backed tests from skips into runs on a developer machine.
 ANALYZER_ROOT ?= /tmp/sg
 ANALYZER_DL ?= /tmp/dl
-SEMGREP_VERSION := 1.187.0
-OSV_VERSION := 2.7.1
-OSV_SHA256 := fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8
-GITLEAKS_VERSION := 8.30.1
-GITLEAKS_SHA256 := 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
-TRIVY_VERSION := 0.77.0
-TRIVY_SHA256 := c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+include catalog/tools/tool-pins.env
+OSV_VERSION = $(OSV_SCANNER_VERSION)
+OSV_SHA256 = $(OSV_SCANNER_SHA256)
 
 .PHONY: install-analyzers
 install-analyzers:

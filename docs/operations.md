@@ -90,7 +90,7 @@ The defect it caught: the API Dockerfile copied a `policies/` directory that exi
 - Volume ownership when the named volume already exists with different ownership (first create is covered by the CI run).
 
 ### The worker
-`worker` is in the stack (`backend/Dockerfile.worker`): the API's Python install plus bubblewrap, Semgrep 1.187.0 in `/opt/sg`, OSV-Scanner v2.7.1 (sha256 checked at build) and the pinned advisory snapshot. It claims scan jobs and runs the analysers in bubblewrap, so a scan started in the web app now finishes through Docker. Before this the stack had no worker and every scan stayed queued.
+`worker` is in the stack (`backend/Dockerfile.worker`): the API's Python install plus bubblewrap, the analyzer binaries in `/opt/sg` at the versions and digests `catalog/tools/*.json` pins (the image sources the generated `tool-pins.env`, so it cannot install a tool the record does not name), and the pinned advisory snapshot. It claims scan jobs and runs the analysers in bubblewrap, so a scan started in the web app now finishes through Docker. Before this the stack had no worker and every scan stayed queued.
 
 What it costs in isolation. bubblewrap has to create user, mount and PID namespaces and mount `/proc`. Docker's default seccomp profile, AppArmor profile and masked `/proc` paths forbid that, so the `worker` service (only it) sets `seccomp=unconfined`, `apparmor=unconfined` and `systempaths=unconfined`. It is not privileged and has no added capabilities. The analysers still run inside bubblewrap's own namespaces with no network, but the container around the worker is weaker than Docker's default. A custom seccomp profile that allows only the namespace calls would narrow this; it is not written. Run this stack on a development machine, not on a shared host, until it is.
 
@@ -450,7 +450,7 @@ Written 4 Dec 2026. What ran, what did not, and what the scan says today.
 ### What it does
 `scripts/image_scan.sh` scans container images with Trivy and counts HIGH and CRITICAL findings that have a fix available
 (`--ignore-unfixed`: a finding nobody can fix is not something this repository can act on). It prints one line per image, the
-findings with the fixed version, and a table on the CI job summary. Trivy is the pinned release (0.77.0) downloaded from the
+findings with the fixed version, and a table on the CI job summary. Trivy is the release `catalog/tools/trivy.json` pins, downloaded from the
 project's GitHub release and refused unless its SHA-256 matches the one in the script. It is not taken from a marketplace
 action. Accepted findings go in `.trivyignore` with an `exp:` date. Nothing is accepted today.
 

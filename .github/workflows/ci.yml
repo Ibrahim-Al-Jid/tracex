@@ -165,24 +165,31 @@ jobs:
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       # The same venv and the same two binaries in four shards, in the tool job and in the real-browser job: one cache
       # key for all of them, so the second run of any of them installs nothing.
+      - name: Read the tool pins the records hold
+        id: pins
+        run: |
+          python3 scripts/tool_pins.py --print >> "$GITHUB_ENV"
+          # The cache key is the pins file's own digest, so changing a pin in the record invalidates the cache without
+          # anyone remembering to edit a key.
+          echo "key=$(sha256sum catalog/tools/tool-pins.env | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with:
           path: |
             /tmp/sg
             /tmp/dl
-          key: analyzer-tools-${{ runner.os }}-semgrep-1.187.0-osv-2.7.1
+          key: analyzer-tools-${{ runner.os }}-${{ steps.pins.outputs.key }}
       - name: Install the analyzer binaries the tests import
         run: |
           set -e
           mkdir -p /tmp/sg/bin /tmp/dl
           if [ ! -x /tmp/sg/bin/semgrep ]; then
             /usr/bin/python3 -m venv /tmp/sg
-            /tmp/sg/bin/pip install semgrep==1.187.0
+            /tmp/sg/bin/pip install "semgrep==${SEMGREP_VERSION}"
           fi
           if [ ! -s /tmp/dl/osv-scanner ]; then
-            curl -fsSL -o /tmp/dl/osv-scanner https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
+            curl -fsSL -o /tmp/dl/osv-scanner "${OSV_SCANNER_URL}"
           fi
-          echo "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8  /tmp/dl/osv-scanner" | sha256sum -c -
+          echo "${OSV_SCANNER_SHA256}  /tmp/dl/osv-scanner" | sha256sum -c -
           install -m 0755 /tmp/dl/osv-scanner /tmp/sg/bin/osv-scanner
       # What a full run would collect depends on the tools present (some tests are skipped at import without Semgrep,
       # OSV-Scanner or bubblewrap), so the reference list is collected here, in the shards' own environment.
@@ -359,32 +366,34 @@ jobs:
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       # The download is the slow part, so it is cached under the exact versions. A cache that hands back the wrong
       # binary cannot pass, because the next step asks each one its version.
+      - name: Read the tool pins the records hold
+        id: pins
+        run: |
+          python3 scripts/tool_pins.py --print >> "$GITHUB_ENV"
+          echo "key=$(sha256sum catalog/tools/tool-pins.env | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with:
           path: |
             /tmp/sg
             /tmp/dl
-          key: analyzer-tools-${{ runner.os }}-semgrep-1.187.0-osv-2.7.1-gitleaks-8.30.1-trivy-0.77.0
-      # Every binary at the digest the product pins: the same numbers as catalog/tools/*.json and
-      # backend/Dockerfile.worker, so the scan in CI and the scan in the product are the same tools.
+          key: analyzer-tools-${{ runner.os }}-${{ steps.pins.outputs.key }}
+      # Every binary at the digest the product pins, read from the records rather than restated here, so the scan in CI
+      # and the scan in the product are the same tools.
       - name: Install the analyzer binaries
         run: |
           set -e
           mkdir -p /tmp/sg/bin /tmp/dl
           if [ ! -x /tmp/sg/bin/semgrep ]; then
             /usr/bin/python3 -m venv /tmp/sg
-            /tmp/sg/bin/pip install semgrep==1.187.0
+            /tmp/sg/bin/pip install "semgrep==${SEMGREP_VERSION}"
           fi
           fetch() {  # url digest dest
             if [ ! -s "$3" ]; then curl -fsSL -o "$3" "$1"; fi
             echo "$2  $3" | sha256sum -c -
           }
-          fetch https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64 \
-            fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8 /tmp/dl/osv-scanner
-          fetch https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz \
-            551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb /tmp/dl/gitleaks.tar.gz
-          fetch https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz \
-            c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6 /tmp/dl/trivy.tar.gz
+          fetch "${OSV_SCANNER_URL}" "${OSV_SCANNER_SHA256}" /tmp/dl/osv-scanner
+          fetch "${GITLEAKS_URL}" "${GITLEAKS_SHA256}" /tmp/dl/gitleaks.tar.gz
+          fetch "${TRIVY_URL}" "${TRIVY_SHA256}" /tmp/dl/trivy.tar.gz
           install -m 0755 /tmp/dl/osv-scanner /tmp/sg/bin/osv-scanner
           tar -xzf /tmp/dl/gitleaks.tar.gz -C /tmp/sg/bin gitleaks
           tar -xzf /tmp/dl/trivy.tar.gz -C /tmp/sg/bin trivy
@@ -392,9 +401,9 @@ jobs:
       - name: Every binary is the pinned version
         run: |
           set -e
-          /tmp/sg/bin/gitleaks version | grep -qx 8.30.1
-          /tmp/sg/bin/trivy --version | grep -q 'Version: 0.77.0'
-          /tmp/sg/bin/semgrep --version | grep -qx 1.187.0
+          /tmp/sg/bin/gitleaks version | grep -qx "${GITLEAKS_VERSION}"
+          /tmp/sg/bin/trivy --version | grep -q "Version: ${TRIVY_VERSION}"
+          /tmp/sg/bin/semgrep --version | grep -qx "${SEMGREP_VERSION}"
           /tmp/sg/bin/osv-scanner --version
       # Selected by what the tests ask for, so a new tool's tests join this job without editing it, then split
       # round-robin over the collected node list: every case goes to exactly one part, and the split rebalances itself as
@@ -484,30 +493,32 @@ jobs:
       - run: pip install --no-deps -e "backend[dev]"
       - run: scripts/install_bubblewrap.sh
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Read the tool pins the records hold
+        id: pins
+        run: |
+          python3 scripts/tool_pins.py --print >> "$GITHUB_ENV"
+          echo "key=$(sha256sum catalog/tools/tool-pins.env | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with:
           path: |
             /tmp/sg
             /tmp/dl
-          key: analyzer-tools-${{ runner.os }}-semgrep-1.187.0-osv-2.7.1-gitleaks-8.30.1-trivy-0.77.0
+          key: analyzer-tools-${{ runner.os }}-${{ steps.pins.outputs.key }}
       - name: Install the analyzer binaries
         run: |
           set -e
           mkdir -p /tmp/sg/bin /tmp/dl
           if [ ! -x /tmp/sg/bin/semgrep ]; then
             /usr/bin/python3 -m venv /tmp/sg
-            /tmp/sg/bin/pip install semgrep==1.187.0
+            /tmp/sg/bin/pip install "semgrep==${SEMGREP_VERSION}"
           fi
           fetch() {  # url digest dest
             if [ ! -s "$3" ]; then curl -fsSL -o "$3" "$1"; fi
             echo "$2  $3" | sha256sum -c -
           }
-          fetch https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64 \
-            fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8 /tmp/dl/osv-scanner
-          fetch https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz \
-            551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb /tmp/dl/gitleaks.tar.gz
-          fetch https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz \
-            c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6 /tmp/dl/trivy.tar.gz
+          fetch "${OSV_SCANNER_URL}" "${OSV_SCANNER_SHA256}" /tmp/dl/osv-scanner
+          fetch "${GITLEAKS_URL}" "${GITLEAKS_SHA256}" /tmp/dl/gitleaks.tar.gz
+          fetch "${TRIVY_URL}" "${TRIVY_SHA256}" /tmp/dl/trivy.tar.gz
           install -m 0755 /tmp/dl/osv-scanner /tmp/sg/bin/osv-scanner
           tar -xzf /tmp/dl/gitleaks.tar.gz -C /tmp/sg/bin gitleaks
           tar -xzf /tmp/dl/trivy.tar.gz -C /tmp/sg/bin trivy
@@ -544,30 +555,32 @@ jobs:
       - run: pip install --no-deps -e "backend[dev]"
       - run: scripts/install_bubblewrap.sh
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Read the tool pins the records hold
+        id: pins
+        run: |
+          python3 scripts/tool_pins.py --print >> "$GITHUB_ENV"
+          echo "key=$(sha256sum catalog/tools/tool-pins.env | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with:
           path: |
             /tmp/sg
             /tmp/dl
-          key: analyzer-tools-${{ runner.os }}-semgrep-1.187.0-osv-2.7.1-gitleaks-8.30.1-trivy-0.77.0
+          key: analyzer-tools-${{ runner.os }}-${{ steps.pins.outputs.key }}
       - name: Install the analyzer binaries
         run: |
           set -e
           mkdir -p /tmp/sg/bin /tmp/dl
           if [ ! -x /tmp/sg/bin/semgrep ]; then
             /usr/bin/python3 -m venv /tmp/sg
-            /tmp/sg/bin/pip install semgrep==1.187.0
+            /tmp/sg/bin/pip install "semgrep==${SEMGREP_VERSION}"
           fi
           fetch() {  # url digest dest
             if [ ! -s "$3" ]; then curl -fsSL -o "$3" "$1"; fi
             echo "$2  $3" | sha256sum -c -
           }
-          fetch https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64 \
-            fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8 /tmp/dl/osv-scanner
-          fetch https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz \
-            551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb /tmp/dl/gitleaks.tar.gz
-          fetch https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz \
-            c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6 /tmp/dl/trivy.tar.gz
+          fetch "${OSV_SCANNER_URL}" "${OSV_SCANNER_SHA256}" /tmp/dl/osv-scanner
+          fetch "${GITLEAKS_URL}" "${GITLEAKS_SHA256}" /tmp/dl/gitleaks.tar.gz
+          fetch "${TRIVY_URL}" "${TRIVY_SHA256}" /tmp/dl/trivy.tar.gz
           install -m 0755 /tmp/dl/osv-scanner /tmp/sg/bin/osv-scanner
           tar -xzf /tmp/dl/gitleaks.tar.gz -C /tmp/sg/bin gitleaks
           tar -xzf /tmp/dl/trivy.tar.gz -C /tmp/sg/bin trivy
@@ -776,24 +789,29 @@ jobs:
       - run: pip install --no-deps -e "backend[dev]"
       - run: scripts/install_bubblewrap.sh
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Read the tool pins the records hold
+        id: pins
+        run: |
+          python3 scripts/tool_pins.py --print >> "$GITHUB_ENV"
+          echo "key=$(sha256sum catalog/tools/tool-pins.env | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with:
           path: |
             /tmp/sg
             /tmp/dl
-          key: analyzer-tools-${{ runner.os }}-semgrep-1.187.0-osv-2.7.1
+          key: analyzer-tools-${{ runner.os }}-${{ steps.pins.outputs.key }}
       - name: Install the analyzer binaries the tests import
         run: |
           set -e
           mkdir -p /tmp/sg/bin /tmp/dl
           if [ ! -x /tmp/sg/bin/semgrep ]; then
             /usr/bin/python3 -m venv /tmp/sg
-            /tmp/sg/bin/pip install semgrep==1.187.0
+            /tmp/sg/bin/pip install "semgrep==${SEMGREP_VERSION}"
           fi
           if [ ! -s /tmp/dl/osv-scanner ]; then
-            curl -fsSL -o /tmp/dl/osv-scanner https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
+            curl -fsSL -o /tmp/dl/osv-scanner "${OSV_SCANNER_URL}"
           fi
-          echo "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8  /tmp/dl/osv-scanner" | sha256sum -c -
+          echo "${OSV_SCANNER_SHA256}  /tmp/dl/osv-scanner" | sha256sum -c -
           install -m 0755 /tmp/dl/osv-scanner /tmp/sg/bin/osv-scanner
       - run: cd backend && alembic upgrade head
       - name: Start the API and one worker
@@ -1025,11 +1043,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
-      GITLEAKS_VERSION: "8.30.1"
       GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
     steps:
       - uses: actions/checkout@v7
         with: {fetch-depth: 0}
+      - name: Read the tool pins the records hold
+        # The version and digest come from catalog/tools/gitleaks.json through the generated pins file, so this job and
+        # the worker image cannot pin different gitleaks binaries.
+        run: python3 scripts/tool_pins.py --print >> "$GITHUB_ENV"
       - name: Install gitleaks (version and checksum pinned)
         run: |
           set -e

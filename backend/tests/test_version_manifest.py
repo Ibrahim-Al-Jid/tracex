@@ -38,3 +38,24 @@ def test_stale_exception_is_detected(tmp_path, monkeypatch):
     p.write_text(json.dumps(pol))
     monkeypatch.setattr(vm, "POLICY", p)
     assert any("no longer matches" in e for e in vm.check())
+
+
+def test_the_manifest_reads_the_analyzer_versions_from_their_records(monkeypatch):
+    """The manifest used to scrape the workflow, so it read a copy of the pins and not the pins.
+
+    The records are the source every installer reads now, and the manifest has to read the same one: a record whose
+    version moved has to move the manifest's, or the two disagree and nothing notices until someone opens the workflow
+    looking for a number that is no longer written there.
+    """
+    record = json.loads((vm.TOOL_RECORDS / "gitleaks.json").read_text(encoding="utf-8"))
+    assert vm.ci_tool_pins()["gitleaks"] == record["version"]
+
+    monkeypatch.setitem(vm.ci_tool_pins.__globals__, "TOOL_RECORDS", vm.TOOL_RECORDS)
+    moved = dict(record, version="0.0.1")
+    original = vm.TOOL_RECORDS / "gitleaks.json"
+    text = original.read_text(encoding="utf-8")
+    try:
+        original.write_text(json.dumps(moved), encoding="utf-8")
+        assert vm.ci_tool_pins()["gitleaks"] == "0.0.1"
+    finally:
+        original.write_text(text, encoding="utf-8")
