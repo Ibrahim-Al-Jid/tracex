@@ -98,7 +98,11 @@ The worker's healthcheck starts the same bubblewrap sandbox. A host that cannot 
 
 `scripts/docker_scan_smoke.sh http://localhost:8080` registers an account, uploads the positive fixture, starts a scan, waits for it and checks the report holds WK-001. It fails when no worker runs. The `docker` CI job runs it.
 
-The `maintenance` service is in the stack and needs nothing from the host: one `python -m tracex.worker.maintenance`
+The `maintenance` service is **required**, not housekeeping: `audit_events` is partitioned by month (migration 0023),
+so a month with no partition refuses every audited insert - a sign-in among them - and `GET /v1/health/ready` answers
+`503` naming the missing partition while that is true (TX-039). The pass creates the current month and the two after it,
+which is why the probe can name the fault instead of the service failing on use. The `maintenance` service is in the
+stack and needs nothing from the host: one `python -m tracex.worker.maintenance`
 pass every `TRACEX_MAINTENANCE_INTERVAL_SECONDS` (900 by default), which purges projects whose restore window has
 closed, expires abandoned upload intents and deletes Idempotency-Key records past their retention (ADR-034). The
 service is built and started with the rest of the stack by the `docker` CI job on every pull request (`docker compose build`, then `up --detach --wait`). That job does not check what a maintenance pass deletes.

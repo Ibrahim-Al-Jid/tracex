@@ -1,10 +1,15 @@
 # Foundation 0 reference slice extended in Phase 1. See docs/foundation/phase-boundary.md
 """The driver: claim a job, move its stages, and hand each stage to the module that does it.
 
-Honest scope: one registered tool (Semgrep), one rule (WK-001), deterministic only, no model calls of its
-own. Every write that belongs to the job is fenced by
-``leases.require_current`` and the run is re-checked for cancellation before publication. Evidence stores
-locators and digests, never source snippets.
+Five stages, in order: ingest, static analysis, specialist analysis, validation, then publication. Static analysis
+runs the registered analyzers, deterministically; the specialist stage asks the models the scan pinned for what the
+deterministic layer cannot decide; validation applies the policy to what came back and sends its candidates to the
+reviewer; publication writes the report. A scan that pinned no connection stops after static analysis and says so, so
+its deterministic findings stand without a model call. No stage assumes a particular tool, rule or catalogue size:
+those come from the registry and the plan this run resolved.
+
+Every write that belongs to the job is fenced by ``leases.require_current`` and the run is re-checked for cancellation
+before publication. Evidence stores locators and digests, never source snippets.
 
 D6 added persisted activity and partial recovery on top of the spike flow: the static-analysis unit
 commits its tool runs and observations with an immutable checkpoint, a reclaimed job resumes from
@@ -49,18 +54,10 @@ from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import ObjectStore
 from tracex.modules.reviews import runs
 from tracex.modules.reviews import stages as stage_rows
-from tracex.seam import SpecialistSeam
+from tracex.seam import SpecialistSeam, WallClockExceeded
 
 log = logging.getLogger(__name__)
 
-
-class WallClockExceeded(Exception):
-    """The review used its whole wall clock (``review_wall_seconds``), so it stops before starting more work.
-
-    A reason code of its own, so a run stopped this way reads as the bound it hit rather than as an internal fault.
-    """
-
-    code = "review_wall_seconds_exceeded"
 
 def _require_within_wall_clock(deadline: datetime | None, clock: Callable[[], datetime]) -> None:
     """Stop before the next piece of work when the review's wall clock is spent.
@@ -70,6 +67,19 @@ def _require_within_wall_clock(deadline: datetime | None, clock: Callable[[], da
     """
     if deadline is not None and clock() > deadline:
         raise WallClockExceeded()
+
+def _bind_wall_clock(specialists: SpecialistSeam | None, deadline: datetime | None,
+                     clock: Callable[[], datetime]) -> None:
+    """Point the seam's clock at the review's deadline, so the model calls read the bound the run actually has.
+
+    The seam is built before the pipeline knows when the run started, and every dispatch asks this clock rather than
+    carrying a deadline of its own. A run with no start has no deadline and nothing is bound.
+    """
+    if specialists is None or specialists.wall_clock is None or deadline is None:
+        return
+    bound = deadline
+    specialists.wall_clock.bind(lambda: (bound - clock()).total_seconds())
+
 
 def _finish_cancelled(conn: Connection, job: leases.ClaimedJob, now: datetime) -> None:
     """Make the run row terminal as cancelled, close its open stages and close the job.
@@ -215,6 +225,7 @@ def process_job(attempt: Attempt) -> str:
             # of getting a fresh window: one review, one wall clock.
             started_at = runs.started_at(c, job.run_id)
         deadline = None if started_at is None else started_at + timedelta(seconds=limits.review_wall_seconds)
+        _bind_wall_clock(specialists, deadline, clock)
         _require_within_wall_clock(deadline, clock)
         with tempfile.TemporaryDirectory(prefix="tx-snap-") as td:
             # Extraction, indexing and planning are deterministic and local, so a resumed attempt rebuilds

@@ -16,6 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from tests.test_foundation_units import NOW
 from tests.test_maintenance import env  # noqa: F401,F811  the real-Postgres world this pass runs in
 
+from tracex.core.errors import Unavailable
 from tracex.core.limits import load_limits
 from tracex.modules.maintenance.service import (
     AUDIT_RETENTION_FLOOR_DAYS,
@@ -24,6 +25,7 @@ from tracex.modules.maintenance.service import (
     ensure_partitions,
     expire_audit_events,
 )
+from tracex.security import audit
 
 LIMITS = load_limits()
 
@@ -111,3 +113,73 @@ def test_the_pass_keeps_the_months_ahead_open(env) -> None:  # noqa: F811
         assert _partition_exists(engine, f"audit_events_{_month_start(NOW, offset):%Y_%m}")
     # Idempotent: everything it needs already exists, so a second call creates nothing.
     assert ensure_partitions(engine, NOW) == 0
+
+
+def _drop_current_month(engine) -> str:
+    """Drop this month's partition, the state a deployment reaches when the maintenance pass stops running."""
+    with engine.begin() as c:
+        now = c.execute(text("SELECT now()")).scalar_one()
+    name = f"audit_events_{now:%Y_%m}"
+    with engine.begin() as c:
+        c.execute(text(f"DROP TABLE IF EXISTS {name}"))
+    return name
+
+
+def test_readiness_says_not_ready_when_the_current_partition_is_gone(env) -> None:  # noqa: F811
+    """TX-039: the probe used to answer "ready" for a deployment that refuses every audited request.
+
+    `SELECT 1` succeeds whether or not the month's partition exists, so the service looked healthy and then failed on
+    use - a sign-in among them, because a sign-in is audited.
+    """
+    from tracex.infrastructure.observability import health as health_mod
+
+    eng, _store, login = env
+    client, headers = login("ready")
+    assert client.get("/v1/health/ready").status_code == 200
+    name = _drop_current_month(eng)
+    answer = client.get("/v1/health/ready")
+    assert answer.status_code == 503
+    body = answer.json()
+    assert body["status"] == "not_ready"
+    assert name in body["reason"] and "maintenance" in body["reason"], body
+    # And the reason is the one the module gives, so the probe and the pass cannot disagree about what is missing.
+    assert health_mod.readiness(eng) == body["reason"]
+
+
+def test_an_audited_request_with_no_partition_answers_503_and_not_a_database_error(env) -> None:  # noqa: F811
+    """The request that meets the fault is refused in the API's own words, not with PostgreSQL's."""
+    eng, _store, login = env
+    client, headers = login("audit")
+    _drop_current_month(eng)
+    # A write that records its own audit event in the request's transaction, so the insert meets the missing partition.
+    answer = client.put("/v1/account/code-sharing", json={"share_code_with_models": True}, headers=headers)
+    assert answer.status_code == 503, answer.text
+    body = answer.json()
+    assert body["code"] == "unavailable", body
+    assert body["retryable"] is True, body
+    assert "partition" in body["message"], body
+
+
+def test_an_insert_that_finds_no_partition_is_refused_in_the_apis_words() -> None:
+    """TX-039's second half, at the one place that writes: PostgreSQL's own error never reaches the caller.
+
+    The route-level test proves the answer a person sees; this proves the branch that decides it, including that any
+    other database failure still propagates untouched rather than being reported as a missing partition.
+    """
+    from sqlalchemy.exc import DBAPIError  # noqa: PLC0415 - only this test builds one by hand
+
+    class NoPartition:
+        def execute(self, *_a: object, **_k: object) -> None:
+            raise DBAPIError("INSERT INTO audit_events", {},
+                             Exception('no partition of relation "audit_events_2026_12" found for row'))
+
+    with pytest.raises(Unavailable) as raised:
+        audit.record(NoPartition(), event_type="scan.create", outcome="allowed")  # type: ignore[arg-type]
+    assert "partition" in str(raised.value)
+
+    class OtherFault:
+        def execute(self, *_a: object, **_k: object) -> None:
+            raise DBAPIError("INSERT INTO audit_events", {}, Exception("connection lost"))
+
+    with pytest.raises(DBAPIError):
+        audit.record(OtherFault(), event_type="scan.create", outcome="allowed")  # type: ignore[arg-type]

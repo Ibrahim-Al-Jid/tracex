@@ -1,4 +1,8 @@
-"""R1 core schema (frozen DDL generated from schema.py by scripts/generate_initial_migration.py).
+"""R1 core schema: the frozen baseline, generated once from schema.py by scripts/generate_initial_migration.py.
+
+Every database starts here and is brought forward by the migrations after it, so this file is history rather than
+a description of the schema: a change belongs in a new migration, and the generator refuses to rewrite this one
+without an explicit flag and an untouched baseline (TX-040).
 
 Revision ID: 0001
 Revises:

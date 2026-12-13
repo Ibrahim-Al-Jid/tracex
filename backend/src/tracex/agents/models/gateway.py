@@ -104,7 +104,8 @@ class ModelGateway(ConnectionVerification):
 
     async def generate(self, connection: ModelConnection, request: GenerationRequest, budget: ReviewBudget,
                        request_id: UUID, cancelled: asyncio.Event | None = None,
-                       usage_sink: Callable[[ModelUsageRecord], None] | None = None) -> GenerationResponse:
+                       usage_sink: Callable[[ModelUsageRecord], None] | None = None,
+                       timeout_cap: float | None = None) -> GenerationResponse:
         """Run one logical generation request and record its usage.
 
         The same ``request_id`` may be retried after a failed attempt; a duplicate of an in-flight or
@@ -114,11 +115,16 @@ class ModelGateway(ConnectionVerification):
         one process (the review worker): each agent's dispatch is recorded under its own ``agent_runs`` row, which
         is what a resumed attempt restores the budget from. It defaults to the sink the gateway was built with, so a
         caller that runs one request at a time keeps the old behaviour.
+
+        ``timeout_cap`` is the longest this call may take, in seconds, when the caller has a deadline of its own that
+        is nearer than the model's: the review's wall clock. The attempt's deadline is the nearer of the two, so a call
+        can never outlive the review that asked for it.
         """
         # The prompt, and below it the key, are protected in the log scrubber while the request is in flight.
         with ExitStack() as guard:
             guard.enter_context(protect(*(message.content for message in request.messages)))
-            dispatched = await self._dispatch(connection, request, budget, request_id, cancelled, guard, usage_sink)
+            dispatched = await self._dispatch(connection, request, budget, request_id, cancelled, guard, usage_sink,
+                                              timeout_cap)
         try:
             await self._write_all(dispatched.attempts, budget, usage_sink)
         except asyncio.CancelledError:
@@ -166,7 +172,8 @@ class ModelGateway(ConnectionVerification):
 
     async def _dispatch(self, connection: ModelConnection, request: GenerationRequest, budget: ReviewBudget,
                         request_id: UUID, cancelled: asyncio.Event | None, guard: ExitStack,
-                        usage_sink: Callable[[ModelUsageRecord], None] | None = None) -> _Dispatch:
+                        usage_sink: Callable[[ModelUsageRecord], None] | None = None,
+                        timeout_cap: float | None = None) -> _Dispatch:
         started = monotonic()
         model = request.model
         # What this logical request has cost the review, across every attempt it made.
@@ -242,7 +249,7 @@ class ModelGateway(ConnectionVerification):
                 # No count request is worth making when the output cap alone no longer fits.
                 return failure("budget_exceeded")
 
-            deadline = started + timeout
+            deadline = started + timeout if timeout_cap is None else started + min(timeout, timeout_cap)
             async def readiness() -> ErrorCode | None:
                 """The code to answer with when the connection is not usable, or None when it is.
 

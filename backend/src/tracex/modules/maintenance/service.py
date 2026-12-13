@@ -139,9 +139,11 @@ def _month_start(moment: datetime, offset: int = 0) -> datetime:
 def ensure_partitions(engine: Engine, now: datetime, *, months_ahead: int = PARTITION_MONTHS_AHEAD) -> int:
     """Create the month partitions from this month to ``months_ahead`` that do not exist yet. Returns how many.
 
-    Audit and security events are partitioned by month (migration 0023), so an insert for a month with no partition
-    fails. This is the step that keeps that from happening: every pass makes sure the current month and the two after
-    it exist, and a pass runs every 15 minutes (ADR-034), so a deployment is never a month late.
+    Audit events are partitioned by month (migration 0023), so an insert for a month with no partition fails.
+    ``security_events`` was partitioned the same way and the table was dropped (migration 0035), so the table this
+    covers is the one that is still there. This is the step that keeps that from happening: every pass makes sure the
+    current month and the two after it exist, and a pass runs every 15 minutes (ADR-034), so a deployment is never a
+    month late.
     """
     created = 0
     with engine.begin() as conn:
@@ -192,7 +194,11 @@ def drop_expired_partitions(engine: Engine, limits: Limits, now: datetime, *, ta
 
 
 def expire_audit_events(engine: Engine, limits: Limits, now: datetime) -> int:
-    """Retention for audit and security events: drop the month partitions wholly outside the window."""
+    """Retention for audit events: drop the month partitions wholly outside the window.
+
+    The name is the history: this used to expire ``security_events`` too, and that table no longer exists (migration
+    0035). It keeps its name because the retention value, the maintenance pass and the operation's own runbook name it.
+    """
     return sum(drop_expired_partitions(engine, limits, now, table=table) for table in PARTITIONED)
 
 

@@ -235,3 +235,40 @@ cannot demonstrate.
   an advisory: advisory coverage for those three awaits the snapshot extension described above, and until it lands a
   capability record would be an ecosystem claimed with no fixture that produces an advisory offline, which is the plan's
   own failing condition. A parser without data is not proven coverage.
+
+## The S3 retry covers throttling and 5xx, not a connection that never opened (13 December 2026)
+
+`S3ObjectStore._retrying` retries what the service *answers* with a transient code, and it catches `ClientError`. A
+connection that never opened is not that: `EndpointConnectionError`, `ConnectTimeoutError` and `ReadTimeoutError` are
+`BotoCoreError`s, so the connection codes listed in `_TRANSIENT` are unreachable and a genuinely unreachable store
+escapes as a raw botocore exception, which the API answers as a 500 instead of `ObjectUnavailable` and a 503. The same
+change moved `get()`'s `Body.read()` outside the `try`, so a `ClientError` raised while the body is being read is no
+longer classified either. Both are recorded rather than fixed here: the fix is to catch `BotoCoreError` alongside
+`ClientError`, bring the body read back inside the classified region, and prove each with a client that raises the
+connection error the SDK raises. TX-033's own proof - throttle once then succeed, always-failing store, missing version -
+holds for what it covers.
+
+## A model selector that still picks for the caller (13 December 2026)
+
+`ModelSelector.select` falls back to the first model in the provider's profile when a request carries none. No review
+path reaches it now: TX-006 refuses a scan that names no model, and a run with no `selected_model` gets no seam, so the
+gateway is never called without one. It is still the exact fallback TX-006 removed one layer up, in a place a future
+caller can reach, so it is named here rather than left for someone to rediscover.
+
+## Retention prose that outlived the table it named (13 December 2026)
+
+`security_events` was partitioned by month in migration 0023 and dropped in `0035_drop_unused_tables.py`. The code
+followed: `maintenance.PARTITIONED` holds `audit_events` alone, so the pass creates and drops partitions for the one
+table that is still there. The prose did not follow, and it is the part a reader trusts when they check what retention
+covers:
+
+- `configs/limits.json`'s `_unenforced` note said the maintenance pass drops the month partitions of `audit_events` and
+  `security_events`. It names `audit_events` only now.
+- Two docstrings in `backend/src/tracex/modules/maintenance/service.py` (`ensure_partitions`, `expire_audit_events`)
+  described the same two tables. They name the one table and say when the other went.
+
+What is deliberately left: `docs/adr/016-numeric-limits.md` still describes both tables in its decision text. An ADR's
+decision is history and is corrected by a later decision, not by editing it, and the same holds for the dated live-run
+record under `docs/records/`. `0035_drop_unused_tables.py` and its tests are the record of the deletion and stay as
+they are. The name `expire_audit_events` also stays, because the retention value, the maintenance pass and the runbook
+all call it that.

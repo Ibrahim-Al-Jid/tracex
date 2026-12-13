@@ -20,6 +20,7 @@ from sqlalchemy import Connection, text
 from tracex.core.errors import NotFound
 from tracex.core.pagination import decode_cursor, paginate, ts_key
 from tracex.modules.projects.restore import restore_project
+from tracex.modules.reviews import runs
 from tracex.security import audit
 
 
@@ -94,10 +95,7 @@ def delete(conn: Connection, *, project_id: Any, now: datetime, actor_id: Any) -
     conn.execute(
         text("UPDATE jobs SET state='cancelled', lease_until=NULL, updated_at=:n "
              "WHERE project_id=:i AND state IN ('queued','leased')"), {"n": now, "i": project_id})
-    conn.execute(
-        text("UPDATE review_runs SET state='cancelled', ended_at=COALESCE(ended_at,:n), updated_at=:n "
-             "WHERE project_id=:i AND state NOT IN ('completed','partial','failed','cancelled')"),
-        {"n": now, "i": project_id})
+    runs.cancel_all_for_project(conn, project_id, now)
     audit.record(conn, event_type="project.delete", outcome="allowed", actor_id=actor_id, project_id=project_id)
 
 

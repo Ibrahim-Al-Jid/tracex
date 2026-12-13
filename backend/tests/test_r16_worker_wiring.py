@@ -9,6 +9,7 @@ run, fails these tests rather than quietly returning every scan to deterministic
 from __future__ import annotations
 
 import datetime as dt
+import json
 import uuid
 from pathlib import Path
 from unittest.mock import Mock
@@ -19,6 +20,7 @@ from sqlalchemy import Engine, text
 from helpers import make_world
 from tracex.bootstrap import model_seam as seam_module
 from tracex.core.limits import load_limits
+from tracex.core.model_contracts import ModelProfile
 from tracex.core.settings import Settings
 from tracex.engine.run import Attempt
 from tracex.infrastructure.jobs import leases
@@ -42,8 +44,12 @@ def _connection(engine: Engine, account_id, provider: str = "openai") -> uuid.UU
 
 
 def _pin(engine: Engine, run_id, connection_id) -> None:
+    """Pin the connection and the model the caller chose for it: a run with no chosen model gets no seam (TX-006)."""
+    chosen = json.dumps({"id": "chosen-model",
+                         "profile": ModelProfile(max_output_tokens=1024, timeout_seconds=21).model_dump(mode="json")})
     with engine.begin() as c:
-        c.execute(text("UPDATE review_runs SET model_connection_id=:c WHERE id=:r"), {"c": connection_id, "r": run_id})
+        c.execute(text("UPDATE review_runs SET model_connection_id=:c, selected_model=CAST(:m AS jsonb) WHERE id=:r"),
+                  {"c": connection_id, "r": run_id, "m": chosen})
 
 
 def _job(engine: Engine) -> leases.ClaimedJob:

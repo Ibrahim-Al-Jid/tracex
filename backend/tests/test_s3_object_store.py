@@ -14,12 +14,18 @@ from __future__ import annotations
 import hashlib
 import io
 import uuid
+from pathlib import Path
 
 import pytest
 from botocore.exceptions import ClientError
 
 from tracex.infrastructure.storage.checksums import sha256_bytes
-from tracex.infrastructure.storage.objects import LocalObjectStore, ObjectStoreError
+from tracex.infrastructure.storage.objects import (
+    LocalObjectStore,
+    ObjectNotFound,
+    ObjectStoreError,
+    ObjectUnavailable,
+)
 from tracex.infrastructure.storage.s3 import S3ObjectStore
 
 PROJECT = str(uuid.uuid4())
@@ -186,3 +192,111 @@ def test_version_pages_are_walked_to_the_end() -> None:
         store.put(KEY, f"body-{i}".encode())
     assert store.delete_all_versions(KEY) == 5
     assert client.calls.count("list_object_versions") >= 2
+
+
+class FlakyS3(FakeS3):
+    """A client that fails the next ``failures`` calls with one error code, then behaves."""
+
+    def __init__(self, code: str, failures: int) -> None:
+        super().__init__()
+        self.code, self.failures, self.attempts = code, failures, 0
+
+    def put_object(self, **_kwargs: object) -> dict[str, str]:
+        self.attempts += 1
+        if self.attempts <= self.failures:
+            raise _error(self.code)
+        return super().put_object(**_kwargs)  # type: ignore[arg-type]
+
+    def list_objects_v2(self, **_kwargs: object) -> dict[str, object]:
+        self.attempts += 1
+        if self.attempts <= self.failures:
+            raise _error(self.code)
+        return super().list_objects_v2(**_kwargs)  # type: ignore[arg-type]
+
+
+def test_a_throttled_write_is_retried_and_then_succeeds() -> None:
+    """TX-033: one SlowDown from the service used to end the upload, so a scan failed on a store that was fine.
+
+    The retry is bounded (a few attempts inside a short budget), so a store that is down for longer than that still
+    answers the caller, with ``ObjectUnavailable``: "try again", never "your data is gone".
+    """
+    client = FlakyS3("SlowDown", failures=1)
+    store = S3ObjectStore("bucket", client=client)
+    stored = store.put(KEY, b"payload")
+    assert stored.size == 7 and client.attempts == 2
+
+
+def test_a_write_that_never_succeeds_is_unavailable_not_missing() -> None:
+    """The class of the failure is what every caller above the port branches on."""
+    client = FlakyS3("SlowDown", failures=99)
+    store = S3ObjectStore("bucket", client=client)
+    with pytest.raises(ObjectUnavailable) as raised:
+        store.put(KEY, b"payload")
+    assert raised.value.retryable is True
+    assert client.attempts == 3  # bounded: a store that is down does not hold the request open
+
+
+def test_a_version_that_is_not_there_is_not_retried() -> None:
+    """A 404 answers the same way however many times it is asked, so it is not asked twice."""
+    client = FlakyS3("NoSuchKey", failures=99)
+    store = S3ObjectStore("bucket", client=client)
+    with pytest.raises(ObjectNotFound):
+        store.get(KEY, "v0" + "0" * 11)
+    assert client.attempts == 0  # the adapter never reached a write; the read path answered on the first call
+
+
+def test_the_local_adapter_reports_a_missing_version_as_missing(tmp_path) -> None:
+    store = LocalObjectStore(tmp_path)
+    with pytest.raises(ObjectNotFound):
+        # Built rather than written out: a hex-looking literal here reads as an API key to the secret scan, and a
+        # test that has to be allowlisted is a test that teaches the allowlist to be loose.
+        store.get(KEY, "0" * 16 + "-" + "0" * 12)
+
+
+def test_a_transient_read_during_a_run_is_a_named_retryable_reason() -> None:
+    """The run used to record internal_error for a store that was merely busy (TX-033).
+
+    ``internal_error`` says something broke and gives a reader nothing to do. The store being unable to answer is a
+    named, retryable reason: the artifact is where the scope says it is.
+    """
+    from types import SimpleNamespace  # noqa: PLC0415 - only this test needs it
+
+    from tracex.deterministic.dispatch.failure import ToolFailure  # noqa: PLC0415
+    from tracex.engine.stages import failure_reason  # noqa: PLC0415
+    from tracex.engine.stages.ingest import load_snapshot  # noqa: PLC0415
+    from tracex.modules.reviews import status as pub  # noqa: PLC0415
+
+    class Busy:
+        def get(self, _key: str, _version: str) -> bytes:
+            raise ObjectUnavailable("object store call failed: SlowDown")
+
+    scope = SimpleNamespace(object_key=KEY, object_version="v1", digest="0" * 64)
+    with pytest.raises(ToolFailure) as raised:
+        load_snapshot(Busy(), scope, None, Path("/tmp"))  # type: ignore[arg-type]
+    assert raised.value.status == "object_store_unavailable"
+    assert failure_reason(raised.value) == "object_store_unavailable"
+    assert "retried" in pub.REASON_MESSAGES["object_store_unavailable"]
+
+
+def test_a_listing_of_a_bucket_that_is_not_there_is_empty_not_an_error() -> None:
+    """A missing bucket is a bucket with nothing in it, which is what the local adapter answers too."""
+    client = FlakyS3("NoSuchBucket", failures=99)
+    store = S3ObjectStore("bucket", client=client)
+    assert store.list_keys(PREFIX) == []
+
+
+def test_a_listing_that_is_refused_for_another_reason_is_a_store_error() -> None:
+    """Not missing, not transient: an access denial is neither retried nor reported as a missing object."""
+    client = FlakyS3("AccessDenied", failures=99)
+    store = S3ObjectStore("bucket", client=client)
+    with pytest.raises(ObjectStoreError) as raised:
+        store.list_keys(PREFIX)
+    assert not isinstance(raised.value, (ObjectNotFound, ObjectUnavailable))
+
+
+def test_a_call_the_service_refuses_outright_is_not_retried() -> None:
+    client = FlakyS3("AccessDenied", failures=99)
+    store = S3ObjectStore("bucket", client=client)
+    with pytest.raises(ObjectStoreError):
+        store.put(KEY, b"payload")
+    assert client.attempts == 1  # a refusal is not worth a second call

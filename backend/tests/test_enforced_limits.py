@@ -7,22 +7,37 @@ quiet inside it, and the lease is renewed at a third of the shorter of the two b
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 import pytest
 from pydantic import SecretStr
 from sqlalchemy import Engine, text
 from tests.test_api_flow import NOW, env, setup_project, zip_bytes  # noqa: F401  (the shared PostgreSQL-backed API fixture)
 
+from tracex.agents.models.providers import error_for
+from tracex.agents.runtime import RunModel
 from tracex.core.limits import load_limits
+from tracex.core.model_contracts import GenerationRequest, GenerationResponse, Message, StaticFallback
 from tracex.core.settings import Settings
 from tracex.deterministic.catalog import load_registry
-from tracex.engine.run import Attempt, RunCancelled, WallClockExceeded, _require_within_wall_clock, process_job, tool_parallelism
+from tracex.engine.run import (
+    Attempt,
+    RunCancelled,
+    WallClockExceeded,
+    _bind_wall_clock,
+    _require_within_wall_clock,
+    process_job,
+    tool_parallelism,
+)
+from tracex.engine.stages import failure_reason
 from tracex.engine.stages import static as static_stage
 from tracex.infrastructure.jobs import leases
+from tracex.seam import SpecialistSeam, WallClock
 from tracex.worker import main as worker_main
 from tracex.worker.main import run_once
 
@@ -120,6 +135,112 @@ def test_the_worker_passes_both_bounds_to_the_renewal_interval(env, monkeypatch)
     monkeypatch.setattr(worker_main.leases, "renewal_interval", recorder)
     run_once(eng, _settings(), limits, store, "w1", lambda: NOW)
     assert seen == [(limits.lease_seconds, limits.heartbeat_stale_seconds)]
+
+
+class _Budget:
+    """The two ceilings the seam needs; the guard under test never reaches the budget itself."""
+
+    call_limit = 10
+    token_limit = 1000
+
+
+def _request() -> GenerationRequest:
+    return GenerationRequest(provider="fake", model="m", messages=(Message(role="user", content="review this"),))
+
+
+def test_a_model_call_does_not_start_after_the_wall_clock_is_spent() -> None:
+    """TX-031: the clock was checked between stages, and a model stage is many calls long.
+
+    A stage that starts one second before the deadline dispatched every call it had planned: the bound stopped the
+    review only after the last of them had been answered and charged. Now the dispatch itself asks, so a call that
+    would begin after the deadline is never made.
+    """
+    calls: list[str] = []
+
+    def dispatch(_run_id, _budget):
+        async def generate(_request, _request_id, _cancelled=None):
+            calls.append("sent")
+            raise AssertionError("no call may be dispatched once the review's clock is spent")
+        return generate
+
+    seam = SpecialistSeam(dispatch, RunModel("fake", "m"), wall_clock=WallClock(lambda: -0.5))
+    with pytest.raises(WallClockExceeded):
+        asyncio.run(seam.generate_for(UUID(int=1), _Budget())(_request(), UUID(int=2)))
+    assert calls == []
+
+
+def test_a_call_the_wall_clock_ended_is_reported_as_the_bound_not_a_timeout() -> None:
+    """The same call, one moment earlier: it went out, and the deadline is what ended it.
+
+    A provider answering ``timeout`` after the review's own clock ran out used to be recorded as a slow provider, which
+    is a different thing to look at: the model was not the problem, the review had no time left. The bound says so.
+    """
+    left = [0.05, 0.0]
+
+    def dispatch(_run_id, _budget):
+        async def generate(_request, _request_id, _cancelled=None):
+            return GenerationResponse(provider="fake", model="m", status="error", duration_seconds=0.05,
+                                      error=error_for("timeout"), model_calls=1,
+                                      fallback=StaticFallback(reason="timeout", message=error_for("timeout").message,
+                                                              model_calls=1, charged_tokens=0))
+        return generate
+
+    seam = SpecialistSeam(dispatch, RunModel("fake", "m"), wall_clock=WallClock(lambda: left.pop(0)))
+    with pytest.raises(WallClockExceeded):
+        asyncio.run(seam.generate_for(UUID(int=1), _Budget())(_request(), UUID(int=2)))
+    # And the driver names it: the run is failed for the bound it hit, not for a provider that timed out.
+    assert failure_reason(WallClockExceeded()) == "review_wall_seconds_exceeded"
+
+
+def test_a_clock_that_cannot_answer_counts_as_spent() -> None:
+    """The safe answer to "may I start more work?" is no: a fault in the clock must not buy the run more time."""
+    clock = WallClock()
+    clock.bind(lambda: 3.5)  # bound where the run's start is known
+    assert clock.remaining() == 3.5
+
+    def broken() -> float:
+        raise RuntimeError("the clock is gone")
+
+    clock.bind(broken)
+    assert clock.remaining() == 0.0
+    with pytest.raises(WallClockExceeded):
+        seam_with(clock)
+
+
+def seam_with(clock: WallClock) -> None:
+    """Dispatch one call through a seam carrying ``clock``; raises whatever the guard raises."""
+    async def generate(_request, _request_id, _cancelled=None):
+        raise AssertionError("no call may be dispatched once the review's clock is spent")
+
+    seam = SpecialistSeam(lambda _run_id, _budget: generate, RunModel("fake", "m"), wall_clock=clock)
+    asyncio.run(seam.generate_for(UUID(int=1), _Budget())(_request(), UUID(int=2)))
+
+
+def test_the_driver_binds_the_seam_clock_to_the_run_it_actually_has() -> None:
+    """The seam is built before the pipeline knows when the run started, so the driver is what fills the clock in.
+
+    A run with no start has no deadline, and nothing is bound: the clock keeps whatever it had, which is what the
+    dispatch reads.
+    """
+    clock = WallClock(lambda: 99.0)
+    seam = SpecialistSeam(lambda _run_id, _budget: None, RunModel("fake", "m"), wall_clock=clock)  # type: ignore[arg-type]
+    deadline = NOW + timedelta(seconds=30)
+    _bind_wall_clock(seam, deadline, lambda: NOW)
+    assert clock.remaining() == 30.0
+    _bind_wall_clock(seam, None, lambda: NOW)  # a run that never started keeps the bound it had
+    assert clock.remaining() == 30.0
+    _bind_wall_clock(None, deadline, lambda: NOW)  # a deterministic-only run has no seam to bind
+
+
+def test_a_seam_with_no_clock_is_not_bounded() -> None:
+    """A review with no start has no bound, and the dispatch must not invent one."""
+    async def generate(_request, _request_id, _cancelled=None):
+        return GenerationResponse(provider="fake", model="m", content="{}", status="completed", duration_seconds=0.0)
+
+    seam = SpecialistSeam(lambda _run_id, _budget: generate, RunModel("fake", "m"))
+    assert seam.wall_clock is None
+    response = asyncio.run(seam.generate_for(UUID(int=1), _Budget())(_request(), UUID(int=2)))
+    assert response.status == "completed"
 
 
 def test_the_bound_is_read_from_the_run_start_and_a_missing_one_is_no_bound() -> None:

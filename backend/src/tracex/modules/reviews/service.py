@@ -26,6 +26,7 @@ from tracex.core.limits import Limits
 from tracex.core.pagination import decode_cursor, paginate, ts_key
 from tracex.infrastructure.observability.logging import request_id_var
 from tracex.modules.model_connections import selection
+from tracex.modules.reviews import runs
 from tracex.modules.reviews import stages as stage_rows
 from tracex.modules.reviews import status as pub
 from tracex.modules.reviews.coverage import coverage_from_rows
@@ -214,7 +215,8 @@ def status(conn: Connection, *, project_id: Any, scan: Scan, audit_denied: Any, 
             pass
         else:
             coverage = json.loads(body).get("coverage")
-    agents = [pub.agent_view(r) for r in conn.execute(
+    cancelled_at = scan.ended_at if scan.state == "cancelled" else None
+    agents = [pub.agent_view(r, cancelled_at) for r in conn.execute(
         text("SELECT agent_id,state,reason,started_at,ended_at,usage FROM ("
              "SELECT DISTINCT ON (unit_id) agent_id,state,reason,started_at,ended_at,usage,created_at FROM agent_runs "
              "WHERE project_id=:p AND run_id=:r AND agent_id IS NOT NULL ORDER BY unit_id, attempt DESC) latest "
@@ -228,7 +230,7 @@ def status(conn: Connection, *, project_id: Any, scan: Scan, audit_denied: Any, 
     by_unit: dict[str, list[Any]] = {}
     for row in agent_rows:
         by_unit.setdefault(row.unit_id, []).append(row)
-    activity = [pub.unit_view(unit, rows) for unit, rows in sorted(by_unit.items())]
+    activity = [pub.unit_view(unit, rows, cancelled_at) for unit, rows in sorted(by_unit.items())]
     snapshot_digest = conn.execute(
         text("SELECT ss.normalized_digest FROM run_scopes s JOIN source_snapshots ss "
              "ON ss.id=s.snapshot_id AND ss.project_id=s.project_id WHERE s.project_id=:p AND s.run_id=:r"),
@@ -260,8 +262,7 @@ def cancel(conn: Connection, *, project_id: Any, scan: Scan, now: datetime, acto
     locked = conn.execute(text("SELECT state FROM review_runs WHERE id=:r FOR UPDATE"), {"r": scan.run_id}).scalar_one()
     if locked in ("completed", "partial", "failed", "cancelled"):
         raise Conflict("The scan already finished.")
-    conn.execute(text("UPDATE review_runs SET state='cancelled', ended_at=:n, updated_at=:n WHERE id=:r"),
-                 {"n": now, "r": scan.run_id})
+    runs.mark_cancelled(conn, scan.run_id, now)
     # The stages say the same thing as the run: nothing that has not finished is left queued or running.
     stage_rows.cancel_open(conn, project_id, scan.run_id, now)
     audit.record(conn, event_type="scan.cancel", outcome="allowed", actor_id=actor_id, project_id=project_id,

@@ -18,6 +18,9 @@ class ProbeOut(BaseModel):
     """
 
     status: str = Field(description="`ready` when every dependency answered, `not_ready` when one did not.")
+    reason: str | None = Field(
+        default=None,
+        description="Why the probe is not ready, in words a person can act on. Absent when `status` is `ready`.")
 
 
 def register(app: FastAPI, engine: Engine) -> None:
@@ -35,6 +38,7 @@ def register(app: FastAPI, engine: Engine) -> None:
                                                 "the API's error shape."},
     })
     def health_ready() -> JSONResponse:
-        if health_mod.readiness(engine):
+        reason = health_mod.readiness(engine)
+        if reason is None:
             return JSONResponse(status_code=200, content={"status": "ready"})
-        return JSONResponse(status_code=503, content={"status": "not_ready"})
+        return JSONResponse(status_code=503, content={"status": "not_ready", "reason": reason})

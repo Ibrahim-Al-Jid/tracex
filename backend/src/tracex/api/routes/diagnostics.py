@@ -15,9 +15,9 @@ from pydantic import BaseModel
 from sqlalchemy import Connection, text
 
 from tracex.api.deps import Deps
-from tracex.core.errors import NotFound
+from tracex.core.errors import NotFound, Unavailable
 from tracex.core.ids import parse_id
-from tracex.infrastructure.storage.objects import ObjectStore, ObjectStoreError
+from tracex.infrastructure.storage.objects import ObjectStore, ObjectStoreError, ObjectUnavailable
 from tracex.modules.reviews.service import find_scan
 from tracex.security.authorization import Principal
 
@@ -58,6 +58,10 @@ def raw_output(conn: Connection, store: ObjectStore, *, project_id: Any, run_id:
     key, _, version = ref.partition("@")
     try:
         return store.get(key, version)
+    except ObjectUnavailable as exc:
+        # The store could not answer. That is not the record being gone: answering 404 would tell a reader the output
+        # was purged, and they would stop looking for something that is still there.
+        raise Unavailable("The object store could not be read. Try again.") from exc
     except ObjectStoreError as exc:
         # The object is gone while the row still names it: a purge that ran ahead of the reference being cleared. The
         # record is not there, which is a 404 for a reader, not a server error.

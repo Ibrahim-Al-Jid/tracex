@@ -1615,6 +1615,18 @@
       "ProbeOut": {
         "description": "What a probe reads: one field, and no part of the API's error shape.\n\nA probe is a machine asking whether it may send traffic, and it reads `status`. Dressing a 503 in the error body\nwould describe an answer the probe never parses (TX-028).",
         "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the probe is not ready, in words a person can act on. Absent when `status` is `ready`.",
+            "title": "Reason"
+          },
           "status": {
             "description": "`ready` when every dependency answered, `not_ready` when one did not.",
             "title": "Status",
@@ -2624,6 +2636,7 @@
                 "type": "null"
               }
             ],
+            "description": "Opt in to model analysis with one of the caller's ready connections.",
             "title": "Model Connection Id"
           },
           "model_id": {
@@ -2637,6 +2650,7 @@
                 "type": "null"
               }
             ],
+            "description": "The model to use, chosen from that connection's catalogue. Required with model_connection_id: the scan never picks a model the caller did not choose.",
             "title": "Model Id"
           }
         },

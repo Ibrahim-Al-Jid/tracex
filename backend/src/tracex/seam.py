@@ -96,6 +96,48 @@ class SeamRefused(Exception):  # noqa: N818 - a refusal, named for what it is
     """The caller asked for more model budget than the review's limits allow."""
 
 
+class WallClockExceeded(Exception):
+    """The review used its whole wall clock (``review_wall_seconds``), so it stops before starting more work.
+
+    A reason code of its own, so a run stopped this way reads as the bound it hit rather than as an internal fault or a
+    provider that answered slowly. It is raised at the last moment it can still be true: before a model call is
+    dispatched, and after one that ran into the same deadline.
+    """
+
+    code = "review_wall_seconds_exceeded"
+
+
+class WallClock:
+    """The review's deadline, shared by whoever knows it and whoever has to respect it.
+
+    The worker builds a seam before the pipeline starts, and the pipeline is what knows when the run started, so the
+    deadline is bound here after both exist rather than passed through every constructor. Nothing is bound for a run
+    with no start: a clock with no source has no bound, which is what the driver's own ``deadline is None`` means.
+    """
+
+    def __init__(self, left: Callable[[], float | None] | None = None) -> None:
+        self._left = left
+
+    def bind(self, left: Callable[[], float | None]) -> None:
+        """Point the clock at the review's own remaining seconds."""
+        self._left = left
+
+    def remaining(self) -> float | None:
+        """Seconds left in the review, or None when it has no bound.
+
+        A clock that cannot answer counts as spent: the safe answer to "may I start more work?" is no, and a fault in
+        the clock must not buy the run more time.
+        """
+        source = self._left
+        if source is None:
+            return None
+        try:
+            left = source()
+        except Exception:  # noqa: BLE001 - a clock that cannot answer has nothing left to give
+            return 0.0
+        return None if left is None else float(left)
+
+
 @dataclass(frozen=True)
 class SpecialistSeam:
     """What a caller supplies to turn model analysis on: how to call a pinned model.
@@ -112,12 +154,38 @@ class SpecialistSeam:
     honoured. ``False`` sends no source.
     """
 
-    generate_for: Callable[[UUID, BudgetLike], Generate]
+    dispatch: Callable[[UUID, BudgetLike], Generate]
     model: ModelRef
     share_code: bool = False
     share_code_source: Callable[[], bool] | None = None
     request_calls: int | None = None
     request_tokens: int | None = None
+    wall_clock: WallClock | None = None
+
+    def generate_for(self, agent_run_id: UUID, budget: BudgetLike) -> Generate:
+        """One agent's dispatch, bounded by the review's wall clock when the seam has one.
+
+        Every call goes through here, so the bound cannot be forgotten at a call site: a call that would start after
+        the deadline is refused with :class:`WallClockExceeded` instead of being dispatched, and a call the deadline
+        ended is reported as the bound rather than as a slow provider. The gateway behind the dispatch is given the
+        same remaining time as its own cap, so an answer cannot arrive after the review has stopped either.
+        """
+        inner = self.dispatch(agent_run_id, budget)
+        clock = self.wall_clock
+
+        async def generate(request: GenerationRequest, request_id: UUID,
+                           cancelled: asyncio.Event | None = None) -> GenerationResponse:
+            left = clock.remaining() if clock is not None else None
+            if left is not None and left <= 0:
+                raise WallClockExceeded()
+            response = await inner(request, request_id, cancelled)
+            if (left is not None and clock is not None and response.status == "error" and response.error is not None
+                    and response.error.code in ("timeout", "deadline_exceeded")
+                    and (clock.remaining() or 0.0) <= 0):
+                raise WallClockExceeded()
+            return response
+
+        return generate
 
     def sharing_now(self) -> bool:
         """Whether source may be sent right now: the live source when the seam has one, else the fixed ``share_code``.

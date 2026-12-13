@@ -29,7 +29,31 @@ _COPY_CHUNK = 1 << 20
 
 
 class ObjectStoreError(Exception):
-    pass
+    """A call to the object store failed.
+
+    ``code`` is the service's own code when the failure came from one, empty when it did not: a caller that has to
+    treat one code differently (a missing bucket on a listing is an empty listing) reads it instead of the message.
+
+    Two failures need different answers from everything above the port, so they have their own types: the object is
+    not there (nothing a retry can change) and the store could not be reached or refused the call for now (worth
+    retrying, and the data may be perfectly fine). Anything else stays this type.
+    """
+
+    code: str = ""
+
+
+class ObjectNotFound(ObjectStoreError):
+    """The key or version is not in the store. A retry returns the same answer."""
+
+
+class ObjectUnavailable(ObjectStoreError):
+    """The store could not be reached, or answered that it cannot serve the call right now.
+
+    Retryable by definition: the bytes may exist and be intact, so nothing above the port may turn this into "the
+    object is missing" or into a rejected upload.
+    """
+
+    retryable = True
 
 
 @dataclass(frozen=True)
@@ -108,7 +132,7 @@ class LocalObjectStore:
             raise ObjectStoreError("invalid object version")
         path = self._dir(key) / version
         if not path.is_file():
-            raise ObjectStoreError("object version not found")
+            raise ObjectNotFound("object version not found")
         return path
 
     def get(self, key: str, version: str) -> bytes:

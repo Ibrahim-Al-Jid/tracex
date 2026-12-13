@@ -41,6 +41,8 @@ REASON_MESSAGES = {
     "no_applicable_files": "No file in the source uses a supported language, so no check applied.",
     "upstream_failed": "Skipped because an earlier step did not finish.",
     "artifact_digest_mismatch": "The stored source no longer matches the digest it was accepted with, so it was not analysed.",
+    "object_store_unavailable": "The object store could not be read, so the source could not be fetched. The stored "
+                                "source is not missing and nothing is wrong with it: this run can be retried.",
     "archive_rejected": "The source archive could not be unpacked safely.",
     "tool_timeout": "The analysis tool did not finish within its time limit.",
     "review_wall_seconds_exceeded": "The review used its whole wall-clock limit and was stopped before it finished.",
@@ -156,15 +158,32 @@ def unit_message(state: str, code: str | None) -> str | None:
     return STAGE_STATE_MESSAGES.get(state)
 
 
-def unit_view(unit_id: str, rows: list[Any]) -> dict[str, Any]:
+OPEN_STATES = ("queued", "running")
+
+
+def settled(state: str, ended_at: Any, cancelled_at: Any) -> tuple[str, Any]:
+    """The state a row reads as, and when it ended, for a run that has already stopped.
+
+    A cancelled run cannot leave a row running: the engine's next write for that unit is the one that would have said
+    so, and there is no next write once the run is cancelled, so the row would stay ``running`` for good. The run's own
+    cancel is the proof, so the projection reads an open row as cancelled at the moment the run ended, and the row on
+    disk stays exactly as the engine wrote it: the API adds no writer for ``agent_runs``.
+    """
+    if cancelled_at is not None and state in OPEN_STATES:
+        return "cancelled", cancelled_at
+    return state, ended_at
+
+
+def unit_view(unit_id: str, rows: list[Any], cancelled_at: Any = None) -> dict[str, Any]:
     """One model unit's persisted activity (TRX-05): its latest attempt's state, in fixed words.
 
     ``rows`` are the unit's ``agent_runs`` attempts oldest-first; the unit shows the newest attempt,
     because that is the attempt the review's outcome rests on, and the attempt count stays visible so a
-    retried unit is not mistaken for a first pass.
+    retried unit is not mistaken for a first pass. ``cancelled_at`` is the run's own end, when it ended cancelled.
     """
     latest = rows[-1]
     state = latest.state if latest.state in STAGE_STATES else "failed"
+    state, ended = settled(state, latest.updated_at, cancelled_at)
     code = latest.reason if state == "failed" else None
     terminal = state in ("completed", "skipped", "failed", "cancelled")
     return {
@@ -175,7 +194,7 @@ def unit_view(unit_id: str, rows: list[Any]) -> dict[str, Any]:
         "message": unit_message(state, code),
         "attempts": len(rows),
         "started_at": rows[0].created_at.isoformat() if rows[0].created_at else None,
-        "ended_at": latest.updated_at.isoformat() if terminal and latest.updated_at else None,
+        "ended_at": ended.isoformat() if terminal and ended else None,
     }
 
 
@@ -192,14 +211,19 @@ AGENT_NAMES = {"AGT-001": "Source and configuration specialist", "AGT-002": "Dep
                "AGT-003": "Validation reviewer"}
 
 
-def agent_view(row: Any) -> dict[str, Any]:
-    """One specialist or reviewer run, in public words. Reasons go through the same allowlist as stages."""
+def agent_view(row: Any, cancelled_at: Any = None) -> dict[str, Any]:
+    """One specialist or reviewer run, in public words. Reasons go through the same allowlist as stages.
+
+    ``cancelled_at`` is the run's own end when it ended cancelled, so a unit the cancel interrupted reads as cancelled
+    instead of running forever (see :func:`settled`).
+    """
     state = row.state if row.state in STAGE_STATES else "failed"
+    state, ended = settled(state, row.ended_at, cancelled_at)
     code = reason_code(row.reason) if state in ("skipped", "failed") or row.reason else None
     return {
         "agent_id": row.agent_id, "name": AGENT_NAMES.get(row.agent_id, "Review agent"), "state": state,
         "reason_code": code, "message": reason_message(code) if code else STAGE_STATE_MESSAGES.get(state),
         "started_at": row.started_at.isoformat() if row.started_at else None,
-        "ended_at": row.ended_at.isoformat() if row.ended_at else None,
+        "ended_at": ended.isoformat() if ended else None,
         "model_calls": int((row.usage or {}).get("model_calls", 0)), "tokens": int((row.usage or {}).get("charged_tokens", 0)),
     }

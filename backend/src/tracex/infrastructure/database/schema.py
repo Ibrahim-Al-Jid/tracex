@@ -1,4 +1,6 @@
-"""Physical R1 schema (SQLAlchemy Core). Source of truth for ``migrations/versions/0001_r1_core.py``.
+"""Physical R1 schema (SQLAlchemy Core). The source of truth for the schema as it is now; ``migrations/versions/``
+is the source of truth for how a database reaches it, and ``0001_r1_core.py`` is the frozen baseline that chain
+starts from, not a file to regenerate.
 
 Rules from Blueprint 03 'Physical schema conventions':
 * UUID primary keys, ``timestamptz`` UTC, ``bigint`` counters, ``numeric(10,4)`` cost, ``numeric(3,1)`` CVSS.

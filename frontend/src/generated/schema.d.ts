@@ -1486,6 +1486,11 @@ export interface components {
          */
         ProbeOut: {
             /**
+             * Reason
+             * @description Why the probe is not ready, in words a person can act on. Absent when `status` is `ready`.
+             */
+            reason?: string | null;
+            /**
              * Status
              * @description `ready` when every dependency answered, `not_ready` when one did not.
              */
@@ -1880,9 +1885,15 @@ export interface components {
         ScanIn: {
             /** Asset Id */
             asset_id: string;
-            /** Model Connection Id */
+            /**
+             * Model Connection Id
+             * @description Opt in to model analysis with one of the caller's ready connections.
+             */
             model_connection_id?: string | null;
-            /** Model Id */
+            /**
+             * Model Id
+             * @description The model to use, chosen from that connection's catalogue. Required with model_connection_id: the scan never picks a model the caller did not choose.
+             */
             model_id?: string | null;
         };
         /** ScanListOut */
