@@ -50,6 +50,7 @@ from tracex.engine.stages import failure_reason, ingest, publish, specialist
 from tracex.engine.stages import static as static_stage
 from tracex.engine.stages import validation as validation_stage
 from tracex.engine.stages.publish import Publication
+from tracex.engine.state import close_open_agents
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import ObjectStore
 from tracex.modules.reviews import runs
@@ -112,11 +113,10 @@ def _ensure_stages(conn: Connection, job: leases.ClaimedJob) -> None:
 def _close_open_stages(conn: Connection, job: leases.ClaimedJob, now: datetime, failed_stage: str | None,
                        reason: str | None) -> None:
     """On failure the current stage is failed and every later stage skipped; on cancel all open ones are cancelled."""
-    conn.execute(  # an agent still running when the run ends never stays "running": failed on failure, cancelled on cancel
-        text("UPDATE agent_runs SET state=:s, reason=:re, ended_at=:n, updated_at=:n "
-             "WHERE project_id=:p AND run_id=:r AND state IN ('queued','running')"),
-        {"s": "cancelled" if failed_stage is None else "failed", "re": None if failed_stage is None else reason,
-         "n": now, "p": job.project_id, "r": job.run_id})
+    # an agent still running when the run ends never stays "running": failed on a failure, cancelled on a cancel
+    close_open_agents(conn, job.project_id, job.run_id,
+                      state="cancelled" if failed_stage is None else "failed",
+                      reason=None if failed_stage is None else reason, now=now)
     if failed_stage is None:
         stage_rows.cancel_open(conn, job.project_id, job.run_id, now)
         return
