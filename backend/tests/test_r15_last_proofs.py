@@ -175,7 +175,10 @@ def _gateway_seam(eng, job, script, *, crash_agent=None, mode="provider", crashe
                     adapter.generate = AsyncMock(side_effect=Crash())
                 else:
                     state["die"] = True
-            req = request.model_copy(update={"provider": "openai", "model": None})
+            # The request keeps the model the seam named. It used to be stripped to None, which worked only because the
+            # selector picked PRICED's single model for it; since TX-006 the selector refuses that, and a stripped
+            # request answers invalid_request before any provider call, so the crash this seam scripts never happens.
+            req = request.model_copy(update={"provider": "openai"})
             return await gw.generate(CONNECTION, req, budget, rid2, cancel)
         return gen
     return SpecialistSeam(make, RunModel("openai", "gpt-5.4-mini"), share_code=True)

@@ -24,8 +24,14 @@ class ModelSelector:
         self.profiles = profiles
 
     def select(self, request: GenerationRequest, pinned: ModelProfile | None = None) -> tuple[str, ModelProfile, int, float, float | None]:
+        if request.model is None:
+            # TX-006: a request that named no model used to get the first model in the provider's profile, which is a
+            # choice the caller never made. The scans route refuses such a scan and a run with no selected_model gets
+            # no seam, so no review path reaches this today; the selector refuses it as well, so the layer cannot
+            # silently substitute a model for whoever calls it next.
+            raise ValueError("A generation request must name the model it is for.")
         models = self.profiles[request.provider].models
-        model = request.model if request.model is not None else next(iter(models))
+        model = request.model
         profile = pinned if pinned is not None else models[model]
         limit = request.max_output_tokens if request.max_output_tokens is not None else profile.max_output_tokens
         temperature = request.temperature if request.temperature is not None else profile.temperature

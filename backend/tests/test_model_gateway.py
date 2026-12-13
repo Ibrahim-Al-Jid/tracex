@@ -38,12 +38,17 @@ from tracex.infrastructure.secrets.aws import AwsSecretStore
 from tracex.infrastructure.secrets.store import SecretStoreDenied, SecretStoreUnavailable
 
 CANARY = "synthetic-private-value-654321"
-CONNECTION = ModelConnection("openai", "secret://test", "ready")
+#: One model per provider, taken from the deployment's own catalogue: every request in this file names the model it is
+#: for, where it used to name none and let the selector pick the provider's first model (TX-006).
+MODELS = {name: next(iter(profile.models)) for name, profile in ModelSelector.load().profiles.items()}
+MODEL = MODELS["openai"]
+CONNECTION = ModelConnection("openai", "secret://test", "ready", selected_model=MODEL)
 
 
 def request(**overrides):
+    provider = overrides.get("provider", "openai")
     return GenerationRequest.model_validate({
-        "provider": "openai", "messages": [{"role": "user", "content": "test"}],
+        "provider": provider, "model": MODELS[provider], "messages": [{"role": "user", "content": "test"}],
         "max_output_tokens": 16, **overrides,
     })
 
@@ -280,6 +285,28 @@ def test_dispatch_rejects_unverified_connections_unknown_models_and_bad_counts()
     assert asyncio.run(model_gateway.generate(CONNECTION, request(model="unknown"), budget, uuid4())).error.code == "invalid_request"
     assert asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4())).error.code == "malformed_response"
     adapter.generate.assert_not_awaited()
+
+
+def test_a_request_that_names_no_model_is_an_invalid_request_and_reaches_no_adapter():
+    """TX-006's last layer: the selector used to answer with the first model in the provider's profile, so a request
+    that named none was sent on a model the caller never chose. The response body alone would not prove the fix - a
+    silent pick that failed later for another reason answers the same way - so this asserts the adapter was never
+    reached.
+    """
+    model_gateway, adapter = gateway()
+    result = asyncio.run(model_gateway.generate(CONNECTION, request(model=None), model_gateway.new_budget(), uuid4()))
+    # The not-awaited assertions come first: without the fix the response is a different shape and this test would fail
+    # on an attribute of that shape, naming the wrong cause.
+    adapter.generate.assert_not_awaited()
+    adapter.count_tokens.assert_not_awaited()
+    assert result.error.code == "invalid_request"
+
+
+def test_a_selector_refuses_a_request_that_names_no_model():
+    selector = ModelSelector.load()
+    unnamed = GenerationRequest(provider="openai", messages=(Message(role="user", content="review this"),))
+    with pytest.raises(ValueError, match="must name the model"):
+        selector.select(unnamed)
 
 
 def test_timeout_covers_the_full_attempt_and_leaves_no_background_retry():

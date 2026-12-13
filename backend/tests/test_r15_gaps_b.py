@@ -39,8 +39,9 @@ from tracex.modules.model_connections.usage import ModelUsageWriter, UsageScope
 from tracex.seam import SpecialistSeam
 
 KEY = "gaps-b-provider-key-5d2e81c7"  # matches no secret pattern on purpose
+#: The model the request in this file names: the selector no longer picks one for a caller that names none (TX-006).
+MODEL = next(iter(ModelSelector.load().profiles["openai"].models))
 CONNECTION = ModelConnection("openai", "secret://test", "ready")
-MODEL = "gpt-5.4-mini"
 
 
 def _priced_selector() -> ModelSelector:
@@ -222,7 +223,7 @@ def test_m10_the_worker_start_up_scrubs_a_third_party_logger_that_keeps_its_own_
     seen: dict = {}
 
     def one_real_run(*a, **k):
-        request = GenerationRequest.model_validate({"provider": "openai", "messages": [
+        request = GenerationRequest.model_validate({"provider": "openai", "model": MODEL, "messages": [
             {"role": "system", "content": "You judge findings."}, {"role": "user", "content": prompt}], "max_output_tokens": 16})
         seen["response"] = asyncio.run(gateway.generate(CONNECTION, request, ReviewBudget(12, 24_000), uuid.uuid4()))
         raise SystemExit
