@@ -20,6 +20,7 @@ from tracex.deterministic.adjudicate.risk import POLICY_VERSION as POLICY_VERSIO
 from tracex.deterministic.adjudicate.risk import assess
 from tracex.deterministic.catalog import Registry
 from tracex.deterministic.plan import ScanPlan
+from tracex.engine import state
 from tracex.engine.stages.validation import Analysis
 from tracex.infrastructure.database.session import PUBLISH_STATEMENT_TIMEOUT_MS, widen_statement_timeout
 from tracex.infrastructure.jobs import leases
@@ -394,8 +395,7 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
         # static_analysis and specialist_analysis were made terminal by their own stages, before this one began
         move_stage(c, job, stage_rows.VALIDATION, "completed", now, None)
         # An agent row still open now belongs to a dead generation; a published run shows none of them as running (H2).
-        c.execute(text("UPDATE agent_runs SET state='failed', reason='internal_error', ended_at=:n, updated_at=:n "
-                       "WHERE project_id=:p AND run_id=:r AND state IN ('queued','running')"), {"n": now, "p": p, "r": r})
+        state.close_open_agents(c, p, r, state="failed", reason="internal_error", now=now)
         move_stage(c, job, stage_rows.REPORT, "completed", now, None)
         # Report v1 is the one stored source for everything the customer reads or exports. The export route returns
         # this body and never recomputes it from live tables. The named inapplicable checks are kept from report-0 next

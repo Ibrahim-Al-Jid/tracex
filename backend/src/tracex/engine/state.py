@@ -17,7 +17,7 @@ from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Engine, text
+from sqlalchemy import Connection, Engine, text
 
 from tracex.agents.contracts import AgentCandidate, Interpretation, SpecialistOutput
 from tracex.agents.models.budget import ReviewBudget
@@ -107,6 +107,19 @@ def record_skip(engine: Engine, job: leases.ClaimedJob, agent: str, version: str
                        ":re,:n,:n,:un,1) ON CONFLICT (run_id,unit_id,attempt) WHERE unit_id IS NOT NULL DO NOTHING"),
                   {"p": job.project_id, "r": job.run_id, "s": stage, "v": version, "a": agent, "k": f"{job.run_id}:{agent}",
                    "re": reason, "n": now, "un": f"d5:skip:{agent}"})
+
+def close_open_agents(conn: Connection, project_id: Any, run_id: Any, *, state: str, reason: str | None,
+                      now: datetime) -> None:
+    """Close every agent row a run left open: failed on a failure, cancelled on a cancel.
+
+    The one write to ``agent_runs`` outside this module's row writers, because a run that has ended must never leave a
+    row saying it is still working. The engine's failure path and the publish stage each kept their own copy of this
+    statement, which is how a run could end with rows in a state only one of the two copies knew about.
+    """
+    conn.execute(text("UPDATE agent_runs SET state=:s, reason=:re, ended_at=:n, updated_at=:n "
+                      "WHERE project_id=:p AND run_id=:r AND state IN ('queued','running')"),
+                 {"s": state, "re": reason, "n": now, "p": project_id, "r": run_id})
+
 
 def load_committed(engine: Engine, job: leases.ClaimedJob, unit: str) -> tuple[TaskOutcome, uuid.UUID | None] | None:
     """The outcome a committed checkpoint recorded for a unit, verified against its digest, or None."""
