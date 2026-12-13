@@ -34,11 +34,14 @@ export function HomePage() {
         <section className="landing-hero" aria-labelledby="landing-title">
           <img
             className="landing-hero-art"
-            src="/images/neon-earth-sprint.png"
+            src="/images/neon-earth-sprint.webp"
+            srcSet="/images/neon-earth-sprint-800.webp 800w, /images/neon-earth-sprint.webp 1690w"
+            sizes="100vw"
             alt=""
             width={1690}
             height={931}
             fetchPriority="high"
+            decoding="async"
           />
           <div className="landing-hero-content landing-wrap">
             <div className="landing-hero-copy">
