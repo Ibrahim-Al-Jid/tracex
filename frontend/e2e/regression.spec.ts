@@ -1,16 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { json } from "./support";
 
 /**
  * Phase 1 frontend regression journeys, answered by route interception like journeys.spec.ts. They cover what the unit
  * suite cannot see in a browser: polling, downloads, focus, reflow at a phone width and reload parity on every
  * deep link. The real-backend twins are in e2e/real.
  */
-const json = (status: number, body: unknown) => ({
-  status,
-  contentType: "application/json",
-  body: status === 204 ? "" : JSON.stringify(body),
-});
 
 const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-12-01T09:14:00Z" };
 const stage = (id: string, label: string, state: string, reason: string | null = null) => ({

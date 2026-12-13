@@ -614,7 +614,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
-        with: {node-version: "22", cache: npm, cache-dependency-path: frontend/package-lock.json}
+        with: {node-version: "26", cache: npm, cache-dependency-path: frontend/package-lock.json}
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
@@ -658,7 +658,7 @@ jobs:
         uses: actions/checkout@v7
       - if: steps.scope.outputs.needed == 'true'
         uses: actions/setup-node@v7
-        with: {node-version: "22"}
+        with: {node-version: "26"}
       - if: steps.scope.outputs.needed == 'true'
         run: node frontend/scripts/generate-security-catalog.mjs --check
   # The contract and the types generated from it are one chain: the app produces contracts/openapi/tracex.openapi.json,
@@ -699,7 +699,7 @@ jobs:
         uses: actions/checkout@v7
       - if: steps.scope.outputs.needed == 'true'
         uses: actions/setup-node@v7
-        with: {node-version: "22", cache: npm, cache-dependency-path: frontend/package-lock.json}
+        with: {node-version: "26", cache: npm, cache-dependency-path: frontend/package-lock.json}
       - if: steps.scope.outputs.needed == 'true'
         run: npm ci
       - if: steps.scope.outputs.needed == 'true'
@@ -715,7 +715,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
-        with: {node-version: "22", cache: npm, cache-dependency-path: frontend/package-lock.json}
+        with: {node-version: "26", cache: npm, cache-dependency-path: frontend/package-lock.json}
       - run: npm ci
       # The browser download is the slow part of this job; the apt dependencies still install every run, because they
       # are what a cached browser needs to start. Keyed on the lockfile, so a Playwright bump downloads again.
@@ -806,7 +806,7 @@ jobs:
           tail -50 /tmp/api.log
           exit 1
       - uses: actions/setup-node@v7
-        with: {node-version: "22", cache: npm, cache-dependency-path: frontend/package-lock.json}
+        with: {node-version: "26", cache: npm, cache-dependency-path: frontend/package-lock.json}
       - run: cd frontend && npm ci
       - uses: actions/cache@v6
         with:
@@ -1005,7 +1005,7 @@ jobs:
       - uses: actions/setup-python@v7
         with: {python-version: "3.12"}
       - uses: actions/setup-node@v7
-        with: {node-version: "22"}
+        with: {node-version: "26"}
       - name: Install the locked backend dependencies where the auditor can read them
         run: |
           set -e

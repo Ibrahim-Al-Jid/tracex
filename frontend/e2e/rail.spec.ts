@@ -1,14 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
+import { json } from "./support";
 
 /**
  * The rail's width is the reader's: 64px of icons on a narrow screen, 240px when they say so, and the same width the
  * next time they come back. Measured from the box the rail actually takes, not from a class name.
  */
-const json = (status: number, body: unknown) => ({
-  status,
-  contentType: "application/json",
-  body: status === 204 ? "" : JSON.stringify(body),
-});
 
 const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-12-01T09:14:00Z" };
 

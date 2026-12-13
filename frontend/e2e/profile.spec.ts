@@ -1,13 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
+import { json } from "./support";
 
 /**
  * The profile displays the active account. Appearance is a device preference on its settings screen.
  */
-const json = (status: number, body: unknown) => ({
-  status,
-  contentType: "application/json",
-  body: status === 204 ? "" : JSON.stringify(body),
-});
 
 const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-12-01T09:14:00Z" };
 
