@@ -18,7 +18,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from tracex.infrastructure.render import pdf as report_pdf
-from tracex.modules.reviews.report import build_export, load_report
+from tracex.modules.reviews.report import ReportStorageUnsupported, build_export, load_report
 from tracex.modules.reviews.snippets import attach_snippets
 
 REPO = Path(__file__).resolve().parents[2]
@@ -915,3 +915,24 @@ def test_a_code_block_moves_to_the_next_page_whole() -> None:
         page = pages[holding[0]]
         for stored in _snippet()["lines"]:
             assert stored["text"] in page, (n, stored["number"])
+
+
+def test_a_body_stored_under_an_object_key_is_refused_by_name_and_not_called_tampered() -> None:
+    """A report body this build cannot read is its own answer, not an integrity failure.
+
+    Every report this build writes holds its body inline. A row naming an object instead comes from a build that kept
+    the body elsewhere, and the integrity branch answered 500 for it - which tells the reader their report was tampered
+    with, audits the wrong thing, and leaves whoever reads the log looking for an attack that did not happen.
+    """
+    from tracex.api.errors import status_for
+
+    conn = MagicMock()
+    conn.execute.return_value.first.return_value.payload_ref = "projects/p/runs/reports/abc.json"
+    conn.execute.return_value.first.return_value.projection_digest = "0" * 64
+    audit_denied = MagicMock()
+
+    with pytest.raises(ReportStorageUnsupported):
+        load_report(conn, "p", "r", "completed", audit_denied=audit_denied, actor_id=None, target="review")
+
+    audit_denied.assert_called_once_with("report.storage_unsupported", None, "review")
+    assert status_for(ReportStorageUnsupported()) == 409

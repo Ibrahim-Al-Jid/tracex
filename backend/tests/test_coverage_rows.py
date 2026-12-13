@@ -23,12 +23,38 @@ CAPABILITIES = {
     "CAP-WK-002-pypi-lockfile": {"id": "CAP-WK-002-pypi-lockfile", "tool_id": "osv-scanner",
                                  "applicability": {"requires_any_file_named": ["requirements.lock", "poetry.lock"]}},
 }
-TOOLS = {"semgrep": {"id": "semgrep", "mode": "source_tree"},
-         "osv-scanner": {"id": "osv-scanner", "mode": "lockfiles"}}
+# The shape the records actually have: the mode is `target_mode`, read by the runner and the static stage. This fixture
+# used to say `mode`, a key no record carries, which is how a branch testing that key passed while being unreachable.
+TOOLS = {"semgrep": {"id": "semgrep", "target_mode": "explicit_files"},
+         "osv-scanner": {"id": "osv-scanner", "target_mode": "lockfiles"},
+         "gitleaks": {"id": "gitleaks", "target_mode": "source_tree"}}
+# A tree scanner's check declares no applicability - it reads every file - so this is the capability shape gitleaks and
+# trivy really have, and the reason their coverage row is the snapshot rather than a file list.
+CAPABILITIES["CAP-WK-025-aws-access-token"] = {"id": "CAP-WK-025-aws-access-token", "tool_id": "gitleaks",
+                                               "applicability": {"when_missing": {"state": "skipped",
+                                                                                  "reason": "no files to scan"}}}
 FILES = [_File("server.js", "javascript"), _File("requirements.lock", None), _File("poetry.lock", None)]
 
 
 def test_a_tree_scanner_writes_one_row_for_the_snapshot() -> None:
+    """A tree scanner is pointed at the snapshot, and it gets there because nothing in the tree is eligible for it.
+
+    Its check declares no applicability, so the eligible set is empty and the row is the snapshot with the record's own
+    counts. This test used to pass on a capability that DID declare a language and on a tool dict carrying a `mode` key
+    no record has, which together made a branch in `coverage_targets` look live when it could not fire.
+    """
+    records = [CoverageRecord("CAP-WK-025-aws-access-token", "executed", None, 3, 3)]
+    rows = coverage_rows(CAPABILITIES, FILES, records, {"gitleaks": ["server.js"]}, TOOLS)
+    assert rows == [{"check_id": "CAP-WK-025-aws-access-token", "target": ".", "state": "executed", "reason": None,
+                     "eligible_count": 3, "reviewed_count": 3, "config_path": None}]
+
+
+def test_a_file_reader_that_read_everything_is_still_one_row() -> None:
+    """The other side of the same rule: the per-target split exists for a target left unread, not for every run.
+
+    An explicit-file check that read everything it was pointed at says the same thing in one row against the snapshot.
+    This is the case the deleted `source_tree` branch used to catch by accident, so it is asserted here now.
+    """
     records = [CoverageRecord("CAP-WK-001-express-session", "executed", None, 1, 1)]
     rows = coverage_rows(CAPABILITIES, FILES, records, {"semgrep": ["server.js"]}, TOOLS)
     assert rows == [{"check_id": "CAP-WK-001-express-session", "target": ".", "state": "executed", "reason": None,

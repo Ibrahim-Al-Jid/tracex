@@ -31,7 +31,7 @@ statement about behaviour, not a date.
 | G1 GitHub intake | the App, the pinned commit, ZIP parity | `modules/github_intake/`, `backend/tests/test_github_zip_parity.py` |
 | Q1 Quality and operations | parallel analysis, health and alerts, the compose stack, the CI pipeline | `.github/workflows/ci.yml`, `compose.yaml`, `backend/src/tracex/worker/`, `docs/operations.md` |
 | Finding dispositions | the owner's judgement on a finding, append-only, with an expiry for accepted risk ([ADR-051](../adr/051-a-finding-can-be-dispositioned.md)) | `modules/findings/dispositions.py`, migration 0037, `backend/tests/test_finding_dispositions.py` |
-| The PDF | the stored report as a short printed form ([ADR-044](../adr/044-a-report-served-is-the-stored-report-minus-unprovable-blocks.md)) | `infrastructure/render/pdf.py`, `backend/tests/test_report_pdf.py` |
+| The PDF | the stored report as a short printed form ([ADR-044](../adr/044-a-report-served-is-the-stored-report-minus-unprovable-blocks.md)) | `infrastructure/render/pdf/`, `backend/tests/test_report_pdf.py` |
 | Tool-run detail | the owner can list a review's tool runs and read the raw output a tool kept, inside the raw-diagnostic window ([ADR-052](../adr/052-the-owner-can-read-a-tool-s-raw-output.md)) | `api/routes/diagnostics.py`, `backend/tests/test_be04_owner_paths.py` |
 | The operator boundary, application half | no route returns another account's material, and no route exists outside the policy table | `security/authz_matrix.py`, `backend/tests/test_authorization_matrix.py` |
 

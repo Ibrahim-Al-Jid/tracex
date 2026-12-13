@@ -52,6 +52,17 @@ class ReportIntegrity(DomainError):
     code = "report_integrity"
 
 
+class ReportStorageUnsupported(DomainError):
+    """The stored body is in a shape this build cannot read.
+
+    Every report this build writes holds its body inline. A row naming an object instead is a body stored by a build
+    that kept it elsewhere, and answering 500 through the integrity branch would tell the reader their report was
+    tampered with, which is not what happened and not what the audit event should say.
+    """
+
+    code = "report_storage_unsupported"
+
+
 def _not_available(public_state: str) -> Conflict:
     if public_state in ("queued", "running"):
         return Conflict("The report is not ready yet.", code="report_not_ready")
@@ -85,8 +96,11 @@ def load_report(conn: Connection, project_id: Any, run_id: Any, public_state: st
                        {"r": run_id, "p": project_id}).first()
     if row is None:
         raise _not_available(public_state)
-    body = row.payload_ref[len(_PREFIX):] if row.payload_ref.startswith(_PREFIX) else None
-    if body is None or hashlib.sha256(body.encode()).hexdigest() != row.projection_digest:
+    if not row.payload_ref.startswith(_PREFIX):
+        audit_denied("report.storage_unsupported", actor_id, target)
+        raise ReportStorageUnsupported("This report's body is stored in a shape this build cannot read.")
+    body = row.payload_ref[len(_PREFIX):]
+    if hashlib.sha256(body.encode()).hexdigest() != row.projection_digest:
         audit_denied("report.integrity", actor_id, target)
         raise ReportIntegrity("The stored report failed its integrity check and was not served.")
     return _public_body(body), row.projection_digest

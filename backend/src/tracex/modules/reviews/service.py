@@ -31,7 +31,7 @@ from tracex.modules.reviews import runs
 from tracex.modules.reviews import stages as stage_rows
 from tracex.modules.reviews import status as pub
 from tracex.modules.reviews.coverage import coverage_from_rows
-from tracex.modules.reviews.report import ReportIntegrity, load_report
+from tracex.modules.reviews.report import ReportIntegrity, ReportStorageUnsupported, load_report
 from tracex.security import audit
 
 
@@ -212,7 +212,7 @@ def status(conn: Connection, *, project_id: Any, scan: Scan, audit_denied: Any, 
         try:
             body, _digest = load_report(conn, project_id, scan.run_id, scan.state, audit_denied=audit_denied,
                                         actor_id=actor_id, target=str(scan.review_id))
-        except (Conflict, ReportIntegrity):
+        except (Conflict, ReportIntegrity, ReportStorageUnsupported):
             pass
         else:
             coverage = json.loads(body).get("coverage")
