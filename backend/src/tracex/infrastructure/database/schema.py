@@ -53,6 +53,10 @@ CRITICALITY = ("unknown", "low", "medium", "high", "critical")
 # How an asset is reached, as its owner declares it (ADR-036). Code cannot confirm internet exposure, so the declaration is
 # the only input, and the default is "unknown", which escalates nothing.
 EXPOSURES = ("unknown", "internal", "internet")
+#: What a project's source can be. ``source`` is a repository tree, the only kind the pipeline reads today; ``url`` and
+#: ``openapi`` are the two the plan names for intake that has not been built, and they are in the vocabulary so the
+#: database and the contract say the same thing rather than one of them promising what the other forbids.
+ASSET_KINDS = ("source", "url", "openapi")
 
 
 def _col_id() -> sa.Column[Any]:
@@ -267,7 +271,7 @@ assets = table("assets", c("kind", sa.Text), c("identifier", sa.Text), c("critic
 assets.append_constraint(sa.UniqueConstraint("project_id", "kind", "identifier"))
 check(assets, "criticality", _in("criticality", CRITICALITY))
 check(assets, "exposure", _in("exposure", EXPOSURES))
-check(assets, "kind", _in("kind", ("source",)))  # R2 adds url/openapi through a migration
+check(assets, "kind", _in("kind", ASSET_KINDS))
 
 artifacts = table("artifacts", c("asset_id", UUID), c("kind", sa.Text), c("label", sa.Text))
 project_fk(artifacts, "asset_id", "assets")

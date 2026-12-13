@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, Query, Request, Response
 from pydantic import BaseModel, Field
@@ -28,6 +28,9 @@ log = logging.getLogger("tracex.api")
 
 class AssetIn(BaseModel):
     identifier: str = Field(min_length=1, max_length=200, pattern=r"^[A-Za-z0-9._ /-]+$")
+    kind: Literal["source", "url", "openapi"] = Field(
+        default="source", description="What this asset is. A repository tree is `source`, the only kind the pipeline "
+                                      "reads today; `url` and `openapi` are declared for intake that is not built.")
 
 
 class FinalizeIn(BaseModel):
@@ -94,7 +97,7 @@ def register(app: FastAPI, d: Deps) -> None:
     def create_asset(project_id: str, body: AssetIn, p: Principal = Depends(principal_dep),
                      conn: Connection = Depends(conn_dep, scope="function")) -> AssetOut:
         proj = project_for(conn, p, project_id)
-        asset = assets.create(conn, project_id=proj.id, identifier=body.identifier)
+        asset = assets.create(conn, project_id=proj.id, identifier=body.identifier, kind=body.kind)
         return AssetOut(id=str(asset.asset_id), identifier=asset.identifier, kind=asset.kind,
                         exposure=asset.exposure, criticality=asset.criticality)
 

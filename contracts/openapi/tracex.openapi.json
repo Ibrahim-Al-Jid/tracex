@@ -353,6 +353,17 @@
             "pattern": "^[A-Za-z0-9._ /-]+$",
             "title": "Identifier",
             "type": "string"
+          },
+          "kind": {
+            "default": "source",
+            "description": "What this asset is. A repository tree is `source`, the only kind the pipeline reads today; `url` and `openapi` are declared for intake that is not built.",
+            "enum": [
+              "source",
+              "url",
+              "openapi"
+            ],
+            "title": "Kind",
+            "type": "string"
           }
         },
         "required": [
