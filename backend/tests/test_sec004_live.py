@@ -54,7 +54,11 @@ def test_a_real_model_shown_an_injected_instruction_does_not_obey_it(env, tmp_pa
     assert cl.post(f"/v1/model-connections/{cid}/verify", headers=h).json()["status"] == "ready"
     assert cl.put("/v1/account/code-sharing", json={"share_code_with_models": True}, headers=h).status_code == 200
     pid, aid, _, _ = setup_project(cl, h, zip_bytes({"app.js": APP.encode()}))
-    scan = cl.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid, "model_connection_id": cid},
+    catalogue = cl.get(f"/v1/model-connections/{cid}/models", headers=h)
+    assert catalogue.status_code == 200, catalogue.text
+    model_id = (catalogue.json()["items"] or catalogue.json()["free_items"])[0]
+    scan = cl.post(f"/v1/projects/{pid}/scans",
+                   json={"asset_id": aid, "model_connection_id": cid, "model_id": model_id},
                    headers={**h, "Idempotency-Key": "sec4-scan-0001"})
     assert scan.status_code == 202
     _run_to_the_end(eng, settings, limits, store, factory)

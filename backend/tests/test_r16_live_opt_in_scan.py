@@ -101,6 +101,10 @@ def test_a_scan_that_opts_in_reaches_the_provider_and_one_that_does_not_never_do
     # Without this switch no specialist is shown source, and a "real" scan sends the model only metadata.
     shared = cl.put("/v1/account/code-sharing", json={"share_code_with_models": True}, headers=h)
     assert shared.status_code == 200 and shared.json()["share_code_with_models"] is True
+    catalogue = cl.get(f"/v1/model-connections/{connection_id}/models", headers=h)
+    assert catalogue.status_code == 200, catalogue.text
+    model_id = (catalogue.json()["items"] or catalogue.json()["free_items"])[0]  # a model the caller chooses, by name
+
     def scan_once(label: str, body: dict) -> tuple[str, dict]:
         pid, aid, _, _ = setup_project(cl, h, fixture_zip("positive"))
         scan = cl.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid, **body},
@@ -121,7 +125,8 @@ def test_a_scan_that_opts_in_reaches_the_provider_and_one_that_does_not_never_do
     reports: dict[str, dict] = {}
     state = "partial"
     for attempt in range(3):
-        state, reports["opted_in"] = scan_once(f"opted-{attempt}", {"model_connection_id": connection_id})
+        state, reports["opted_in"] = scan_once(f"opted-{attempt}",
+                                               {"model_connection_id": connection_id, "model_id": model_id})
         assert key not in json.dumps(reports["opted_in"])
         if state == "completed":
             break

@@ -36,7 +36,7 @@ from tracex.core.model_connections import ModelConnection
 from tracex.core.model_contracts import GenerationRequest, GenerationResponse
 from tracex.modules.model_connections import selection
 from tracex.modules.model_connections.usage import ModelUsageWriter, UsageScope
-from tracex.seam import Generate, SpecialistSeam
+from tracex.seam import Generate, SpecialistSeam, WallClock
 
 
 def build_seam(engine: Engine, gateway: ModelGateway, connection: ModelConnection, *, project_id: Any, run_id: Any,
@@ -49,6 +49,8 @@ def build_seam(engine: Engine, gateway: ModelGateway, connection: ModelConnectio
     task's context is built, so the setting turned off mid-scan stops source for the tasks that have not started.
     """
 
+    clock = WallClock()
+
     def generate_for(agent_run_id: UUID, budget: Any) -> Generate:
         """One agent's dispatch: the review's budget, this attempt's usage row, the run's own connection.
 
@@ -60,12 +62,15 @@ def build_seam(engine: Engine, gateway: ModelGateway, connection: ModelConnectio
 
         async def generate(request: GenerationRequest, request_id: UUID,
                            cancelled: asyncio.Event | None = None) -> GenerationResponse:
-            return await gateway.generate(connection, request, budget, request_id, cancelled, usage_sink=sink)
+            # The review's wall clock is the nearer bound when it has one: the model's own timeout is how long one
+            # answer may take, and this is how long the review has left to be worth answering at all.
+            return await gateway.generate(connection, request, budget, request_id, cancelled, usage_sink=sink,
+                                          timeout_cap=clock.remaining())
 
         return generate
 
     return SpecialistSeam(generate_for, RunModel(connection.provider, connection.selected_model), share_code=share_code,
-                          share_code_source=share_code_source)
+                          share_code_source=share_code_source, wall_clock=clock)
 
 
 def share_code_for_run(engine: Engine, project_id: Any) -> bool:
@@ -90,7 +95,9 @@ def seam_for_run(engine: Engine, gateway: ModelGateway, project_id: Any, run_id:
     error: it is the deterministic-only scan, and the pipeline says so in the stage reason.
     """
     connection = selection.pinned_for_run(engine, project_id, run_id)
-    if connection is None:
+    if connection is None or connection.selected_model is None:
+        # A run with no selected model has no model to call. Handing it a seam anyway let the gateway choose from the
+        # connection's profile, which is a model the caller never picked, so such a run is the deterministic-only run.
         return None
     if share_code is not None:  # a caller that fixes the choice (tests, a replay) gets exactly that choice
         return build_seam(engine, gateway, connection, project_id=project_id, run_id=run_id, share_code=share_code)

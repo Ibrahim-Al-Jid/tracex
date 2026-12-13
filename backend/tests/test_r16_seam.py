@@ -9,6 +9,7 @@ arrives as the marked fallback D4 defines.
 from __future__ import annotations
 
 import asyncio
+import json
 import uuid
 from typing import Any
 
@@ -90,7 +91,12 @@ def _agent_row(engine: Engine, world: dict[str, Any]) -> uuid.UUID:
         ).scalar_one()
 
 
-def _pin(engine: Engine, world: dict[str, Any], status: str = "ready") -> uuid.UUID:
+def _pin(engine: Engine, world: dict[str, Any], status: str = "ready", model: str | None = "scripted-1") -> uuid.UUID:
+    """Give the run a connection, and by default the model the caller chose for it.
+
+    ``model=None`` is the run that pinned a connection and no model, which is what a scan created before TX-006 could
+    leave behind: there is no model to call, and the worker must not pick one.
+    """
     with engine.begin() as c:
         connection_id = c.execute(
             text(
@@ -99,9 +105,24 @@ def _pin(engine: Engine, world: dict[str, Any], status: str = "ready") -> uuid.U
             ),
             {"a": world["account_id"], "s": status},
         ).scalar_one()
-        c.execute(text("UPDATE review_runs SET model_connection_id=:c WHERE id=:r"),
-                  {"c": connection_id, "r": world["run_id"]})
+        chosen = None if model is None else json.dumps(
+            {"id": model, "profile": ModelProfile(max_output_tokens=1024, timeout_seconds=21).model_dump(mode="json")})
+        c.execute(text("UPDATE review_runs SET model_connection_id=:c, selected_model=CAST(:m AS jsonb) WHERE id=:r"),
+                  {"c": connection_id, "r": world["run_id"], "m": chosen})
     return connection_id
+
+
+def test_a_run_with_no_selected_model_gets_no_seam_and_makes_no_call(engine: Engine) -> None:
+    """TX-006: a connection with no chosen model used to get a seam, and the gateway chose a model for it.
+
+    The run then sent a request on a model the caller never picked. There is no such call now: the run is the
+    deterministic-only run, and the stage reason says no model was configured.
+    """
+    world = make_world(engine)
+    _pin(engine, world, model=None)
+    provider = Scripted()
+    assert seam.seam_for_run(engine, _gateway(provider), world["project_id"], world["run_id"]) is None
+    assert provider.calls == 0
 
 
 def _budget(engine: Engine, world: dict[str, Any]) -> SharedReviewBudget:

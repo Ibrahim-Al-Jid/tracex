@@ -17,7 +17,7 @@ from sqlalchemy import Connection
 from tracex.agents.models.gateway import ModelGateway
 from tracex.api import idempotency
 from tracex.api.deps import Deps
-from tracex.core.errors import Unprocessable
+from tracex.core.errors import Unavailable, Unprocessable
 from tracex.core.model_connections import ModelConnection
 from tracex.core.pagination import page_size
 from tracex.modules.assets import service as assets
@@ -30,8 +30,12 @@ log = logging.getLogger("tracex.api")
 
 class ScanIn(BaseModel):
     asset_id: str
-    model_connection_id: str | None = None  # opt in to model analysis with one of the caller's ready connections
-    model_id: str | None = Field(default=None, min_length=1, max_length=200)
+    model_connection_id: str | None = Field(
+        default=None, description="Opt in to model analysis with one of the caller's ready connections.")
+    model_id: str | None = Field(
+        default=None, min_length=1, max_length=200,
+        description="The model to use, chosen from that connection's catalogue. Required with model_connection_id: "
+                    "the scan never picks a model the caller did not choose.")
 
 
 class StageOut(BaseModel):
@@ -139,10 +143,15 @@ def register(app: FastAPI, d: Deps, gateway: ModelGateway) -> None:
         def read_target() -> tuple[Any, Any, ModelConnection | None]:
             proj = project_for(conn, p, project_id)
             asset = assets.owned(conn, project_id=proj.id, asset_id=body.asset_id)
-            if body.model_id is None:
-                return proj, asset, None
             if body.model_connection_id is None:
-                raise Unprocessable("Select a model connection first.")
+                if body.model_id is not None:
+                    raise Unprocessable("Select a model connection first.")
+                return proj, asset, None
+            if body.model_id is None:
+                # A connection without a model used to fall through to the deterministic-only scan, so the scan the
+                # caller asked for was not the scan they got and nothing said so. The model is the caller's choice to
+                # make, and it is refused here, before anything is written.
+                raise Unprocessable("Select a model for this connection.")
             row = owned_connection(conn, p.account_id, body.model_connection_id)
             return proj, asset, ModelConnection(row.provider, row.secret_ref, row.status, id=row.id, account_id=p.account_id)
 
@@ -154,10 +163,24 @@ def register(app: FastAPI, d: Deps, gateway: ModelGateway) -> None:
         # it. A replayed request repeats the lookup: that costs a provider call, never a wrong scan.
         selected = None
         if connection is not None:
-            profile = (await gateway.catalogue(connection)).get(body.model_id or "")
-            if profile is None:
-                raise Unprocessable("This model is no longer available for the connection.")
-            selected = {"id": body.model_id, "profile": profile.model_dump(mode="json")}
+            try:
+                profile = (await gateway.catalogue(connection)).get(body.model_id or "")
+            except Unavailable:
+                # Only the provider's model list is unreachable. The model the caller chose is still known from the
+                # profile this deployment pins for the provider, so the scan is created with that model and the run
+                # records where the choice came from. Nothing here picks a model the caller did not name: a name the
+                # pinned profile does not know is a 503, and an explicit refusal above is never reached this way.
+                pinned = gateway.profile(connection.provider)
+                profile = pinned.models.get(body.model_id or "") if pinned is not None else None
+                if profile is None:
+                    raise Unavailable("The provider model list could not be read, and this model is not one this "
+                                      "deployment pins for it. Try again when the provider answers.") from None
+                selected = {"id": body.model_id, "profile": profile.model_dump(mode="json"),
+                            "provenance": "pinned-from-profile"}
+            else:
+                if profile is None:
+                    raise Unprocessable("This model is no longer available for the connection.")
+                selected = {"id": body.model_id, "profile": profile.model_dump(mode="json")}
 
         def write() -> Any:
             service.lock_account(conn, p.account_id)  # before the key is read: two retries must not both miss it
