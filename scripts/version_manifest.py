@@ -208,7 +208,7 @@ def check() -> list[str]:
     if {n: v["version"] for n, v in data["npm"].items()} != {n: v["version"] for n, v in npm.items()}:
         errors.append("manifest npm versions differ from frontend/package-lock.json")
     if data["tools"] != ci_tool_pins():
-        errors.append("manifest tool pins differ from .github/workflows/ci.yml")
+        errors.append("manifest tool pins differ from catalog/tools and .github/workflows/ci.yml")
     if data.get("tool_licences") != policy["tools"]:
         errors.append("manifest tool licences differ from configs/licence-policy.json")
     errors += [f"tool {t} has no recorded licence" for t in data["tools"] if t not in policy["tools"]]

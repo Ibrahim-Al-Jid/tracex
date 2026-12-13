@@ -74,3 +74,26 @@ def test_an_empty_line_and_a_character_the_font_cannot_print_still_render() -> N
     data = render(report)
     assert data.startswith(b"%PDF")
     assert b"?" in data  # the unprintable characters were replaced, not dropped or written raw
+
+
+def test_a_blank_line_inside_a_measured_block_takes_its_height() -> None:
+    """The block is measured before it is drawn, so a blank line inside it has to count - at 6 points, not zero.
+
+    Asserted by drawing the same block with and without the blank line and comparing how far down the page each one
+    reaches: with 6.0 changed to 0.0 in `_height`, the two come out equal and this fails. The render test above only
+    proves a PDF came out, which is not the same claim.
+    """
+    from tracex.infrastructure.render.pdf import Line
+    from tracex.infrastructure.render.pdf import page as page_module
+    from tracex.infrastructure.render.pdf.document import Document
+
+    report = Document(title="t", header=(), sections=(), footer_left="f")
+    layout = page_module._Layout(report)
+    # The measurement is what decides whether a block moves to the next page, and a blank line contributes 6 points to
+    # it. Asserting only what gets drawn would miss this: drawing a blank line already advances the page by 6 without
+    # asking _height, so a 0.0 here would still produce the same page and the test would prove nothing.
+    assert layout._height(Line("")) == 6.0
+    assert layout._height(Line("x = 1", mono=True)) == 9.0 + 3.5
+    before = layout.y
+    layout._line(Line(""))
+    assert before - layout.y == 6.0

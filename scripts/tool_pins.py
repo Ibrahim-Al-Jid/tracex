@@ -38,10 +38,13 @@ def lines() -> list[str]:
         prefix = record["id"].upper().replace("-", "_")
         out.append(f"{prefix}_VERSION={record['version']}")
         binary = record.get("binary") or {}
+        # Only a record that pins a digest has a file this repository downloads and verifies, so only that record has a
+        # URL worth emitting. Semgrep's url is its PyPI project page: nothing fetches it, pip installs the package by
+        # version, and a URL in the environment that no consumer reads invites the belief that it is verified too.
         if binary.get("sha256"):
             out.append(f"{prefix}_SHA256={binary['sha256']}")
-        if binary.get("url"):
-            out.append(f"{prefix}_URL={binary['url']}")
+            if binary.get("url"):
+                out.append(f"{prefix}_URL={binary['url']}")
     return out
 
 

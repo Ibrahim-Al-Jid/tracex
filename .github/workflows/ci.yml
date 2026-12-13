@@ -228,6 +228,7 @@ jobs:
             /tmp/shard-ids.txt
             /tmp/collected-ids.txt
             /tmp/skipped.txt
+            /tmp/pytest-out.txt
             /tmp/coverage-data/coverage.*
           retention-days: 3
           if-no-files-found: error
