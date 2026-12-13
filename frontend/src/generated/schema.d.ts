@@ -1068,6 +1068,13 @@ export interface components {
         AssetIn: {
             /** Identifier */
             identifier: string;
+            /**
+             * Kind
+             * @description What this asset is. A repository tree is `source`, the only kind the pipeline reads today; `url` and `openapi` are declared for intake that is not built.
+             * @default source
+             * @enum {string}
+             */
+            kind: "source" | "url" | "openapi";
         };
         /** AssetListOut */
         AssetListOut: {

@@ -19,6 +19,7 @@ from sqlalchemy import Connection, text
 from tracex.core.errors import Conflict, NotFound, Unprocessable
 from tracex.core.ids import parse_id
 from tracex.core.pagination import decode_cursor, paginate, ts_key
+from tracex.infrastructure.database.schema import ASSET_KINDS
 from tracex.security import audit
 
 EXPOSURES = ("unknown", "internal", "internet")
@@ -88,15 +89,22 @@ def declare(conn: Connection, *, project_id: Any, asset_id: str, exposure: str |
                  exposure=row.exposure, criticality=row.criticality)
 
 
-def create(conn: Connection, *, project_id: Any, identifier: str) -> Asset:
-    """Add a source asset, or raise ``Conflict`` when the project already has one under that identifier."""
+def create(conn: Connection, *, project_id: Any, identifier: str, kind: str = "source") -> Asset:
+    """Add an asset of ``kind``, or raise ``Conflict`` when the project already has one under that identifier.
+
+    ``kind`` is the caller's, from the vocabulary the database check and the contract both read: the row used to be
+    written with ``'source'`` spelled into the statement, so an asset could only ever be one thing and the request had no
+    way to say otherwise.
+    """
+    if kind not in ASSET_KINDS:
+        raise Unprocessable(f"kind must be one of {', '.join(ASSET_KINDS)}")
     row = conn.execute(
-        text("INSERT INTO assets(project_id,kind,identifier) VALUES (:p,'source',:i) "
+        text("INSERT INTO assets(project_id,kind,identifier) VALUES (:p,:k,:i) "
              "ON CONFLICT (project_id,kind,identifier) DO NOTHING RETURNING id"),
-        {"p": project_id, "i": identifier}).first()
+        {"p": project_id, "k": kind, "i": identifier}).first()
     if row is None:
         raise Conflict("An asset with this identifier already exists.")
-    return Asset(asset_id=row.id, identifier=identifier, kind="source")
+    return Asset(asset_id=row.id, identifier=identifier, kind=kind)
 
 
 def page(conn: Connection, *, project_id: Any, size: int, cursor: str | None, secret: bytes
