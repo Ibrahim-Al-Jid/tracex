@@ -137,16 +137,34 @@ def _review(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam, budget
     prof = profs[REVIEWER_ID]
     pool_calls, pool_tokens = shares.reviewer_pool()
     final: dict[str, validation.Decision] = dict(first)
-    todo = sorted((cl for cl in clusters if validation.needs_reviewer(first[cl.fingerprint])),
+    todo = sorted((cl for cl in clusters if validation.needs_reviewer(first[cl.fingerprint], subjects[cl.fingerprint])),
                   key=lambda cl: (subjects[cl.fingerprint].origin != "agent", cl.weakness_id, cl.path, cl.start_line,
                                    cl.fingerprint))
-    if not todo:
-        return final, [AgentRecord(REVIEWER_ID, "skipped", "no_unresolved_candidates", "skipped")], [], False, False
+    # The outage is checked before the empty todo on purpose (owner decision, 13 December 2026). specialists_unavailable
+    # is true only when every specialist failed on an unreachable model, so no candidate the model could raise exists and
+    # an empty todo is a consequence of the outage, not of the policy having settled every finding. Reported as
+    # no_unresolved_candidates it would say the policy decided the open findings, which is false in the way that matters:
+    # there were none to decide, because nothing could be produced.
     if specialists_unavailable:  # the model could not be reached for any specialist: the reviewer has no model either
         record_skip(engine, job, REVIEWER_ID, prof.profile_version, R_REVIEWER_UNAVAILABLE, now)
+        # An unreachable model implies an empty todo: the flag is true only when every specialist task failed on it, so
+        # no candidate the model could raise exists. The first arm is therefore reachable only from the unit test that
+        # drives _review directly with a non-empty todo; the other two are the live ones, and the last is a repository
+        # with no findings at all, where claiming findings would be a report about something that does not exist.
+        if todo:
+            tail = f"so {len(todo)} candidate(s) keep their deterministic decisions"
+        elif clusters:
+            tail = "so the rule-origin findings keep their deterministic decisions"
+        else:
+            tail = "and no candidate could be raised; the deterministic results stand"
         return (final, [AgentRecord(REVIEWER_ID, "skipped", R_REVIEWER_UNAVAILABLE, "skipped", eligible=len(todo))],
-                [f"{REVIEWER_ID} did not run: the model could not be reached, so {len(todo)} candidate(s) keep their "
-                 "deterministic decisions"], True, False)
+                [f"{REVIEWER_ID} did not run: the model could not be reached, {tail}"], True, False)
+    if not todo:
+        # Recorded like every other skip: a skip that leaves no row is invisible in the one table a reader checks for
+        # what each agent did, and having one skip path write a row and the other not is the inconsistency that makes
+        # the table untrustworthy.
+        record_skip(engine, job, REVIEWER_ID, prof.profile_version, "no_unresolved_candidates", now)
+        return final, [AgentRecord(REVIEWER_ID, "skipped", "no_unresolved_candidates", "skipped")], [], False, False
     rid = record_agent_run(engine, job, VALIDATION, REVIEWER_ID, f"{job.run_id}:{REVIEWER_ID}", prof.profile_version,
                       {"max_calls": pool_calls, "max_tokens": pool_tokens, "restore_tokens": per_call(budget)}, "running", now,
                       unit_id=REVIEW_UNIT)

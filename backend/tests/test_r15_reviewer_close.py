@@ -10,6 +10,7 @@ from pathlib import Path
 
 from sqlalchemy import text
 from tests.test_api_flow import env, zip_bytes  # noqa: F401
+from tests.test_d5_specialists import _proposing_per_file
 from tests.test_d6_recovery import NEEDS_TOOLS, Crash
 from tests.test_d6_recovery import _reclaim as _claim_later
 from tests.test_foundation_units import NOW
@@ -48,7 +49,8 @@ def _two_zip() -> bytes:
 
 def _reviewer_seam(calls: Counter, *, fail_second: str | None = None, crash_second: bool = False, cancel_first: bool = False,
                    **seam_kw):
-    """AGT-001 abstains. The reviewer sees its candidates in a fixed order: the first task id it meets is candidate 1.
+    """AGT-001 proposes one candidate per file. The reviewer sees its candidates in a fixed order: the first task id it
+    meets is candidate 1.
 
     ``fail_second`` answers every call for the second candidate with that text (a repair attempt included); ``crash_second``
     raises Crash on its first call; ``cancel_first`` answers candidate 1 with a cancelled response that was billed."""
@@ -58,7 +60,10 @@ def _reviewer_seam(calls: Counter, *, fail_second: str | None = None, crash_seco
         async def gen(request, _rid2, _cancel):
             agent, task = request.metadata["agent"], request.metadata["task"]
             if agent != "AGT-003":
-                return GenerationResponse(provider="fake", model="m", content=json.dumps({"disposition": "abstain"}),
+                # One candidate per file, so the reviewer has the two units this file is about. Since TX-042 it is only
+                # asked about candidates the model raised, so a specialist that abstained would leave it nothing to do.
+                return GenerationResponse(provider="fake", model="m",
+                                          content=_proposing_per_file("uncertain")(agent, request.messages[-1].content),
                                           status="completed", duration_seconds=0.0, charged_tokens=100, model_calls=1)
             if task not in order:
                 order.append(task)
