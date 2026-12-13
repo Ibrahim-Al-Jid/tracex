@@ -47,7 +47,7 @@ worker as unhealthy rather than failing silently.
 | Need | Version |
 |---|---|
 | Python | 3.12 |
-| Node | 22 |
+| Node | 26 |
 | PostgreSQL | 16, or the embedded server the tests start (`pgserver`, installed with the dev extras) |
 
 ```bash

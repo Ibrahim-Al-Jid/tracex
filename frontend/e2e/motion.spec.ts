@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { json } from "./support";
 
 /**
  * Motion, for the people who ask for less of it. The stylesheet turns animation and transition off under
@@ -6,11 +7,6 @@ import { expect, test, type Page } from "@playwright/test";
  * with the motion gone, because "no animation" and "no interaction" are easy to confuse. The control it reads is the
  * rename button, which lives on the project's own settings screen.
  */
-const json = (status: number, body: unknown) => ({
-  status,
-  contentType: "application/json",
-  body: status === 204 ? "" : JSON.stringify(body),
-});
 
 const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-12-01T09:14:00Z" };
 const scan = { scan_id: "s2", project_id: "p1", state: "completed", message: "The review finished.", created_at: "2026-12-02T09:00:00Z", stages: [], agents: [] };

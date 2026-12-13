@@ -100,7 +100,8 @@ def set_disposition(conn: Connection, project_id: Any, finding_id: Any, *, state
     audit.record(conn, event_type="finding.disposition", outcome="allowed", actor_id=actor_id, project_id=project_id,
                  target_id=str(finding_id))
     decision = current(conn, project_id, finding_id, now)
-    assert decision is not None
+    if decision is None:  # the row was written above, so this is this function's bug and not the caller's input
+        raise DispositionError("the disposition was written and could not be read back")
     return decision
 
 

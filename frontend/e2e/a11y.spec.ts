@@ -1,17 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
+import { json } from "./support";
 
 /**
  * axe-core over the screens a reader actually lands on. It runs against the built app with the API mocked, so what it
  * sees is the markup the browser gets. Serious and critical violations fail; minor ones are printed and counted.
  */
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
-
-const json = (status: number, body: unknown) => ({
-  status,
-  contentType: "application/json",
-  body: status === 204 ? "" : JSON.stringify(body),
-});
 
 const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-12-01T09:14:00Z" };
 const scan = {

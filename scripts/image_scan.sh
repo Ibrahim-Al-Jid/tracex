@@ -19,8 +19,18 @@
 # Extra Trivy arguments (for example `--image-src remote` to scan registry images without Docker) go in TRIVY_ARGS.
 set -uo pipefail
 
-trivy_version="0.77.0"
-trivy_sha256="c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6"  # trivy_0.77.0_Linux-64bit.tar.gz
+# The Trivy pin is the record's, not this script's: catalog/tools/trivy.json is the source and tool-pins.env is generated
+# from it, so the binary this script downloads is the one the worker image installs.
+pins="$(dirname "$0")/../catalog/tools/tool-pins.env"
+[ -r "$pins" ] || { echo "tool pins missing at $pins" >&2; exit 2; }
+# shellcheck disable=SC1090,SC1091  # generated: following it needs -x, and the pins check proves its contents
+. "$pins"
+# The two names below are the generated file's. They do not match the lower-case locals they are assigned to, which is
+# what SC2153 is for, so it is turned off for these two lines rather than renaming the file's keys.
+# shellcheck disable=SC2153
+trivy_version="$TRIVY_VERSION"
+# shellcheck disable=SC2153
+trivy_sha256="$TRIVY_SHA256"
 here="$(cd "$(dirname "$0")/.." && pwd)"
 gate="${TRACEX_IMAGE_SCAN_GATE:-0}"
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT

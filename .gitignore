@@ -19,3 +19,6 @@ loadtest/.data/
 # as fourteen findings; ignoring them is the prevention, and the rule below is the habit.
 /evaluation/
 /apps/
+
+# A local coverage run writes one of these next to the tests, and a `git add -A` put an 86 KB one into a branch.
+.coverage

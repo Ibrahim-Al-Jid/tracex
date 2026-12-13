@@ -26,6 +26,7 @@ LOCK = ROOT / "backend/requirements.lock"
 NPM_LOCK = ROOT / "frontend/package-lock.json"
 POLICY = ROOT / "configs/licence-policy.json"
 CI = ROOT / ".github/workflows/ci.yml"
+TOOL_RECORDS = ROOT / "catalog/tools"
 
 
 def norm(name: str) -> str:
@@ -100,15 +101,18 @@ def npm_packages() -> dict[str, dict[str, str]]:
 
 
 def ci_tool_pins() -> dict[str, str]:
+    """The analyzer versions the pipeline installs: the records' own, plus what CI still pins itself.
+
+    The versions used to be scraped out of the workflow, which meant this manifest read a copy - and a copy that went
+    away the moment the workflow stopped restating them. The analyzer pins live in ``catalog/tools/<id>.json`` (the
+    source the worker image, the Makefile and the CI installs all read), so the manifest reads them there too, and only
+    the pip tools CI pins in its own steps are still read from the workflow.
+    """
+    pins = {record["id"]: record["version"]
+            for record in (json.loads(path.read_text(encoding="utf-8")) for path in sorted(TOOL_RECORDS.glob("*.json")))
+            if record.get("binary")}
     text = CI.read_text()
-    pins = {m.group(1): m.group(2) for m in re.finditer(r"pip install ([A-Za-z0-9_-]+)==([0-9][^\s]*)", text)}
-    # Binary tools fetched from a GitHub release and checksummed in CI. Every one of them is read here, so the
-    # manifest carries the version of every engine the catalogue runs, not the two it happened to name.
-    for tool, repo in (("osv-scanner", "google/osv-scanner"), ("gitleaks", "gitleaks/gitleaks"),
-                       ("trivy", "aquasecurity/trivy")):
-        m = re.search(rf"{repo}/releases/download/v([0-9][0-9.]*)/", text)
-        if m:
-            pins[tool] = m.group(1)
+    pins.update({m.group(1): m.group(2) for m in re.finditer(r"pip install ([A-Za-z0-9_-]+)==([0-9][^\s]*)", text)})
     return pins
 
 
@@ -204,7 +208,7 @@ def check() -> list[str]:
     if {n: v["version"] for n, v in data["npm"].items()} != {n: v["version"] for n, v in npm.items()}:
         errors.append("manifest npm versions differ from frontend/package-lock.json")
     if data["tools"] != ci_tool_pins():
-        errors.append("manifest tool pins differ from .github/workflows/ci.yml")
+        errors.append("manifest tool pins differ from catalog/tools and .github/workflows/ci.yml")
     if data.get("tool_licences") != policy["tools"]:
         errors.append("manifest tool licences differ from configs/licence-policy.json")
     errors += [f"tool {t} has no recorded licence" for t in data["tools"] if t not in policy["tools"]]

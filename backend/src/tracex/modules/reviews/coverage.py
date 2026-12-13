@@ -243,8 +243,15 @@ def coverage_from_rows(rows: Sequence[Any]) -> dict[str, Any]:
 
 def coverage_targets(cap: dict[str, Any] | None, files: list[SnapshotFile], record: CoverageRecord,
                      tool: dict[str, Any], scanned_by_tool: dict[str, set[str]]) -> list[tuple[str, bool]]:
-    """What this record's check was pointed at, and whether it read it. ``.`` is the snapshot itself."""
-    if cap is None or tool.get("mode") == "source_tree":  # a framework record, an agent record, or a tree scanner
+    """What this record's check was pointed at, and whether it read it. ``.`` is the snapshot itself.
+
+    A tree scanner lands on the snapshot through the empty-eligible path below rather than through a branch of its own:
+    its check declares no applicability, so nothing in the tree is "eligible" for it and the snapshot is the target it
+    reports. There used to be a branch here testing ``tool.get("mode") == "source_tree"``, which no record carries - the
+    records say ``target_mode`` - so it could never fire. A check that later declares a language or a glob on a tree
+    scanner would get per-file rows instead, which is the thing to watch when the runner's scanned-file handling changes.
+    """
+    if cap is None:  # a framework record or an agent record: the snapshot is what was looked at
         return [(".", record.state == "executed")]
     eligible = sorted(file.path for file in eligible_files(cap, files))
     if not eligible:  # nothing of this kind in the tree: the snapshot is the target that was looked at and found empty

@@ -24,6 +24,7 @@ from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
 from tracex.infrastructure.storage.objects import LocalObjectStore
 from tracex.modules.identity import sessions
+from tracex.modules.maintenance import service as maintenance_service
 from tracex.modules.maintenance.service import expire_idempotency_records, expire_upload_intents, run_pass
 from tracex.security.session_policy import COOKIE_NAME, csrf_for, hash_token
 
@@ -246,3 +247,14 @@ def test_the_sweeps_are_bounded_by_their_limits(env) -> None:
     assert expire_idempotency_records(eng, load_limits(), NOW, limit=1) == 0
     with eng.connect() as c:
         assert c.execute(text("SELECT count(*) FROM projects WHERE id=:p"), {"p": pid}).scalar_one() == 1
+
+
+def test_the_pass_reports_the_raw_diagnostics_it_expired(env, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """The sweep's count was thrown away, so an operator reading the pass could not tell a quiet sweep from a dead one.
+
+    The retention window and the sweep itself are unchanged: what the pass reports now includes how many tool outputs it
+    dropped, next to the cache entries and the idempotency records it already counted.
+    """
+    eng, store, login = env
+    monkeypatch.setattr(maintenance_service, "expire_raw_diagnostics", lambda *args, **kwargs: 3)
+    assert run_pass(eng, store, load_limits(), NOW).raw_diagnostics == 3

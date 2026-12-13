@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { json } from "./support";
 
 /** Settings is three sections, each at its own address, and the bare address lands on the first. */
-const json = (status: number, body: unknown) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 
 test("settings sections each have their own address and the bare address lands on models", async ({ page }) => {
   await page.route("**/v1/**", (r) => r.fulfill(json(200, { items: [], next_cursor: null })));

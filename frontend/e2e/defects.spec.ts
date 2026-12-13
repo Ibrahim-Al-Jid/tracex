@@ -1,11 +1,11 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { json } from "./support";
 
 /**
  * Three defects the pixel baselines caught, or could not catch, written as assertions on what the browser computed.
  * A baseline comparison sees a whole page and has a tolerance; these see one element and have none, so a failure says
  * which defect came back. Each test is named for the defect.
  */
-const json = (status: number, body: unknown) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-12-01T09:14:00Z" };
 const connection = { id: "c1c1c1c1-0000", provider: "openrouter", status: "ready", created_at: "2026-12-01T09:14:00Z" };
 

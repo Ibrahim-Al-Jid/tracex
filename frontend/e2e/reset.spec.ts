@@ -1,10 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-
-const json = (status: number, body: unknown) => ({
-  status,
-  contentType: "application/json",
-  body: status === 204 ? "" : JSON.stringify(body),
-});
+import { json } from "./support";
 
 /** Answers the confirm call so the screen's three outcomes can be driven without a backend. */
 async function confirmAnswers(page: Page, status: number, body: unknown) {

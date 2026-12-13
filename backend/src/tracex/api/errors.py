@@ -46,6 +46,7 @@ STATUS_BY_CODE: Final[dict[str, int]] = {
     "unavailable": 503,
     "rate_limit_unavailable": 503,
     "report_integrity": 500,
+    "report_storage_unsupported": 409,
     # The deployment's store refused access: nothing the caller sent is wrong, and retrying cannot fix a permission.
     "secret_store_denied": 500,
 }

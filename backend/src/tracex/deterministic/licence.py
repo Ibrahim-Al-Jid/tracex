@@ -20,7 +20,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from tracex.deterministic.catalog import CONFIG_NAMES, CONFIG_SUFFIXES, RULE_SUFFIXES, engine_root
+from tracex.deterministic.layout import CONFIG_NAMES, CONFIG_SUFFIXES, RULE_SUFFIXES, engine_root
 
 LICENCE_FILE = "licence.json"
 

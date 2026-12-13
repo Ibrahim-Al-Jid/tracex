@@ -1,10 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-
-const json = (status: number, body: unknown) => ({
-  status,
-  contentType: "application/json",
-  body: status === 204 ? "" : JSON.stringify(body),
-});
+import { json } from "./support";
 
 /** A tiny in-memory project store, so the journey sees each call's effect on the next screen. */
 type Stored = { id: string; name: string; state: string; created_at: string };

@@ -1,14 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
+import { json } from "./support";
 
 /**
  * The workspace has two shapes and the width decides which: a 380px context rail beside the reading column from 1200px,
  * and a strip above the content below it. Measured from the boxes the two columns actually take.
  */
-const json = (status: number, body: unknown) => ({
-  status,
-  contentType: "application/json",
-  body: status === 204 ? "" : JSON.stringify(body),
-});
 
 const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-12-01T09:14:00Z" };
 const scan = { scan_id: "s2", state: "completed", message: "The review finished.", ended_at: "2026-12-02T09:00:00Z" };

@@ -35,6 +35,7 @@ RAISED_CODES = (
     "weak_password",
     "rate_limit_unavailable",
     "report_integrity",
+    "report_storage_unsupported",
     "archive_rejected",
 )
 
