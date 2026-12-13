@@ -142,6 +142,18 @@ def cancel_for_run(conn: Connection, project_id: Any, run_id: Any) -> None:
                  {"p": project_id, "r": run_id})
 
 
+def cancel_for_project(conn: Connection, project_id: Any, now: datetime) -> None:
+    """Cancel every job a project has queued or leased, in the transaction that moves the project.
+
+    Deleting a project carried its own copy of this statement, in ``modules/projects/service.py``: the same
+    ``state IN ('queued','leased')``, the same ``lease_until=NULL``, and its own ``updated_at``. A copy is how a change
+    reaches one caller and not the other, which is exactly what the ``agent_runs`` close did before it was made one
+    function. This is the statement once, beside :func:`cancel_for_run`, which is the same write for one run.
+    """
+    conn.execute(text("UPDATE jobs SET state='cancelled', lease_until=NULL, updated_at=:n "
+                      "WHERE project_id=:p AND state IN ('queued','leased')"), {"n": now, "p": project_id})
+
+
 def fail_by_id(conn: Connection, job_id: Any) -> None:
     """Close a job that will never run again, by its id, in the transaction that decided so.
 
