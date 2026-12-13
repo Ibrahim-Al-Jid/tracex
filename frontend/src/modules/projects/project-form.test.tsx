@@ -4,7 +4,7 @@ import { RouterProvider } from "react-router";
 import { createApiClient } from "../authentication/api";
 import { AppProviders, createQueryClient } from "../../app/providers/providers";
 import { createTestRouter } from "../../app/router/router.eager";
-import { json } from "../../testing/http";
+import { accountBody, json } from "../../testing/http";
 
 
 function setup(handlers: Record<string, Response | ((init: RequestInit) => Response | Promise<Response>)>) {
@@ -25,7 +25,7 @@ function setup(handlers: Record<string, Response | ((init: RequestInit) => Respo
   return { calls, router };
 }
 
-const empty = { "GET /v1/projects": json(200, { items: [], next_cursor: null }) };
+const empty = { "GET /v1/projects": json(200, { items: [], next_cursor: null }), "GET /v1/account": json(200, accountBody()) };
 const nameField = () => screen.findByLabelText("Project name");
 const submit = () => userEvent.click(screen.getByText("Create project", { selector: "button" }));
 

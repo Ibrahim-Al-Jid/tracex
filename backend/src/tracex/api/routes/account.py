@@ -13,6 +13,7 @@ from sqlalchemy import Connection, text
 from tracex.agents.models.gateway import ModelGateway
 from tracex.api.deps import Deps
 from tracex.core.errors import Unprocessable
+from tracex.core.limits import Limits
 from tracex.core.model_connections import ModelConnection
 from tracex.modules.identity import service
 from tracex.modules.model_connections.verification import owned_connection
@@ -34,6 +35,8 @@ class AccountOut(BaseModel):
     username: str | None
     created_at: str
     default_model: AccountModel | None
+    #: The archive size this server accepts, so the intake screen shows the limit it enforces instead of a copy of it.
+    zip_max_compressed_bytes: int
 
 
 class ProfileIn(BaseModel):
@@ -45,12 +48,12 @@ class DefaultModelIn(BaseModel):
     preference: AccountModel | None
 
 
-def _account(conn: Connection, p: Principal) -> dict[str, Any]:
+def _account(conn: Connection, p: Principal, limits: Limits) -> dict[str, Any]:
     row = conn.execute(text("SELECT id, email, display_name, username, created_at, default_model FROM accounts WHERE id=:a"),
                        {"a": p.account_id}).one()
     return {"id": str(row.id), "name": row.display_name or row.username or row.email.split("@")[0], "email": row.email,
             "avatar_url": None, "username": row.username, "created_at": row.created_at.isoformat(),
-            "default_model": row.default_model}
+            "default_model": row.default_model, "zip_max_compressed_bytes": limits.zip_max_compressed_bytes}
 
 
 def register(app: FastAPI, d: Deps, gateway: ModelGateway) -> None:
@@ -59,13 +62,13 @@ def register(app: FastAPI, d: Deps, gateway: ModelGateway) -> None:
     @app.get("/v1/account", response_model=AccountOut)
     def account(p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> Any:
         """Read the caller's profile and default review model."""
-        return _account(conn, p)
+        return _account(conn, p, d.limits)
 
     @app.patch("/v1/account", response_model=AccountOut)
     def edit_profile(body: ProfileIn, p: Principal = Depends(principal_dep),
                      conn: Connection = Depends(conn_dep, scope="function")) -> Any:
         service.change_profile(conn, p.account_id, body.name, body.username)
-        return _account(conn, p)
+        return _account(conn, p, d.limits)
 
     @app.put("/v1/account/default-model", response_model=AccountOut)
     async def set_default_model(body: DefaultModelIn, p: Principal = Depends(principal_dep),
@@ -81,6 +84,6 @@ def register(app: FastAPI, d: Deps, gateway: ModelGateway) -> None:
             conn.execute(text("UPDATE accounts SET default_model=CAST(:pref AS jsonb) WHERE id=:a"),
                          {"a": p.account_id,
                           "pref": json.dumps(preference.model_dump()) if preference is not None else None})
-            return _account(conn, p)
+            return _account(conn, p, d.limits)
 
         return await asyncio.to_thread(write)

@@ -16,7 +16,16 @@ from sqlalchemy import Connection, text
 
 
 class StaleLease(Exception):
-    """The caller no longer holds the current lease for this job."""
+    """The caller no longer holds the current lease for this job.
+
+    ``job_id`` is the job the refusal was about, where the raiser knew it. The worker's loop catches this to say which
+    run lost its claim, and by the time it does, the per-job log context has been cleared, so the id has to travel on
+    the exception or the line names no run at all.
+    """
+
+    def __init__(self, message: str, job_id: uuid.UUID | None = None) -> None:
+        super().__init__(message)
+        self.job_id = job_id
 
 
 # A job that kills its worker before finishing is reclaimed when the lease expires, and nothing else stops it
@@ -107,7 +116,7 @@ def require_current(conn: Connection, job: ClaimedJob | None) -> None:
         text("SELECT lease_generation, state FROM jobs WHERE id=:id FOR UPDATE"), {"id": job.job_id}
     ).first()
     if row is None or row.state != "leased" or row.lease_generation != job.generation:
-        raise StaleLease(f"job {job.job_id} generation {job.generation} is no longer current")
+        raise StaleLease(f"job {job.job_id} generation {job.generation} is no longer current", job_id=job.job_id)
 
 
 def heartbeat(conn: Connection, job: ClaimedJob, now: datetime, lease_seconds: int) -> None:
@@ -131,6 +140,18 @@ def cancel_for_run(conn: Connection, project_id: Any, run_id: Any) -> None:
     conn.execute(text("UPDATE jobs SET state='cancelled', lease_until=NULL "
                       "WHERE project_id=:p AND run_id=:r AND state IN ('queued','leased')"),
                  {"p": project_id, "r": run_id})
+
+
+def cancel_for_project(conn: Connection, project_id: Any, now: datetime) -> None:
+    """Cancel every job a project has queued or leased, in the transaction that moves the project.
+
+    Deleting a project carried its own copy of this statement, in ``modules/projects/service.py``: the same
+    ``state IN ('queued','leased')``, the same ``lease_until=NULL``, and its own ``updated_at``. A copy is how a change
+    reaches one caller and not the other, which is exactly what the ``agent_runs`` close did before it was made one
+    function. This is the statement once, beside :func:`cancel_for_run`, which is the same write for one run.
+    """
+    conn.execute(text("UPDATE jobs SET state='cancelled', lease_until=NULL, updated_at=:n "
+                      "WHERE project_id=:p AND state IN ('queued','leased')"), {"n": now, "p": project_id})
 
 
 def fail_by_id(conn: Connection, job_id: Any) -> None:

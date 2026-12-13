@@ -4,8 +4,7 @@ import { RouterProvider } from "react-router";
 import { createApiClient } from "../../authentication/api";
 import { AppProviders, createQueryClient } from "../../../app/providers/providers";
 import { createTestRouter } from "../../../app/router/router.eager";
-import { MAX_ARCHIVE_BYTES } from "../validation/upload-validation";
-import { json } from "../../../testing/http";
+import { accountBody, json, MIB } from "../../../testing/http";
 
 const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-01-01T00:00:00Z" };
 
@@ -16,6 +15,7 @@ function setup(extra: Record<string, Response | ((init: RequestInit) => Response
     "GET /v1/projects/p1/artifacts": json(200, { items: [], next_cursor: null }),
     "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }),
     "GET /v1/model-connections": json(200, { items: [] }),
+    "GET /v1/account": json(200, accountBody()),
     ...extra,
   };
   const f = vi.fn(async (url: string, init: RequestInit) => {
@@ -48,11 +48,30 @@ describe("upload panel, the cases B2 left out (B7)", () => {
   it("rejects an archive over the size limit and says so in its own words", async () => {
     const { calls } = setup();
     const big = zip("big.zip");
-    Object.defineProperty(big, "size", { value: MAX_ARCHIVE_BYTES + 1 });
+    Object.defineProperty(big, "size", { value: 50 * MIB + 1 });
     await choose(big);
     expect(await screen.findByText(/larger than 50 MiB/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Upload archive" })).toBeDisabled();
     expect(calls.some((c) => c.startsWith("POST"))).toBe(false);
+  });
+
+  it("holds the limit the account serves, in the hint and in the refusal, rather than a copy of it", async () => {
+    // A server configured below the deployed 50 MiB used to accept an archive this screen had already refused, or
+    // refuse one it had passed, because the number lived here as a constant. Both now come from the account response.
+    const { calls } = setup({ "GET /v1/account": json(200, accountBody(5 * MIB)) });
+    expect(await screen.findByText("One ZIP archive, up to 5 MiB.")).toBeInTheDocument();
+    const big = zip("big.zip");
+    Object.defineProperty(big, "size", { value: 6 * MIB });
+    await choose(big);
+    expect(await screen.findByText("This archive is larger than 5 MiB. Split it or upload a smaller snapshot.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Upload archive" })).toBeDisabled();
+    expect(calls.some((c) => c.startsWith("POST"))).toBe(false);
+  });
+
+  it("says the limit is still loading before the account answers, instead of showing one of its own", async () => {
+    setup({ "GET /v1/account": (() => new Promise<Response>(() => {})) as never });
+    expect(await screen.findByText("One ZIP archive. The size limit loads with your account.")).toBeInTheDocument();
+    expect(screen.queryByText(/50 MiB/)).toBeNull();
   });
 
   it("marks the input invalid and points to the error while the file is refused, then clears both", async () => {

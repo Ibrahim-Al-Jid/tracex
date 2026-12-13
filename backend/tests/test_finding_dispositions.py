@@ -8,13 +8,15 @@ a finding the owner had marked fixed.
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import text
 from tests.helpers import make_world
 from tests.test_foundation_units import NOW
 
+from tracex.api.routes.findings import _expiry
+from tracex.core.errors import Unprocessable
 from tracex.modules.findings import dispositions
 
 
@@ -143,3 +145,20 @@ def test_the_page_read_applies_the_same_expiry_rule_as_the_single_read(engine) -
         for finding in (decided, expired, open_one):
             single = dispositions.current(c, world["project_id"], finding, NOW + timedelta(days=1))
             assert page.get(str(finding)) == single, "the page and the single read disagree"
+
+
+def test_an_expiry_must_say_which_timezone_it_is_in() -> None:
+    """TX-074: a naive instant was read as UTC, which is a guess about the caller's timezone.
+
+    `2027-01-01T00:00:00` sent from Cairo is 22:00 UTC on 31 December, and reading it as UTC moved the expiry two hours
+    later: an accepted risk the owner ended at midnight kept applying until 02:00. The API refuses the value and names
+    the offset it wants. Every client in this repository already sends one.
+    """
+    assert _expiry("2027-01-01T00:00:00Z") == datetime(2027, 1, 1, tzinfo=UTC)
+    assert _expiry("2027-01-01T00:00:00+02:00") == datetime(2027, 1, 1, tzinfo=UTC) - timedelta(hours=2)
+    assert _expiry(None) is None
+    with pytest.raises(Unprocessable) as refused:
+        _expiry("2027-01-01T00:00:00")
+    assert "timezone offset" in str(refused.value), "the refusal does not say what is missing"
+    with pytest.raises(Unprocessable):
+        _expiry("not an instant")

@@ -53,10 +53,14 @@ export function AuthPanel({ mode, onModeChange }: { mode: Mode; onModeChange: (m
         await requestPasswordReset(client, v.email);
         setNotice("If an account exists for this email, a reset link has been sent. Open the link to choose a new password.");
       } else if (mode === "register") {
+        // Registering signs the person in: the route sets the session cookie. This used to be followed by a sign-in
+        // call, and a failure in that second call left an account nobody could enter.
         await registerAccount(client, { email: v.email, password: v.password ?? "", username: v.username, display_name: v.display_name });
+        client.reset();  // the cookie changed, so the cached CSRF token is stale
+      } else {
+        await signIn(client, { identifier: v.email, password: v.password ?? "" });
       }
       if (mode === "reset") return;
-      await signIn(client, { identifier: v.email, password: v.password ?? "" });
       clearAccountData(queryClient);
       await queryClient.invalidateQueries({ queryKey: sessionKey });
       await navigate(from, { replace: true });

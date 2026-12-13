@@ -9,8 +9,8 @@ Where the build delivered something other than what a chapter specifies, the cha
 delivered behaviour, and records whether it was a decision or a gap. It never rewrites the design to describe whatever
 happens to exist.
 
-What is true of the repository today lives in the record pages, not here: [status](../status.md) for where each phase
-stands, [gaps](../gaps.md) for what is known not to work, [traceability](../requirements-traceability.md) for one row
+What is true of the repository today lives in the record pages, not here: [gaps](../gaps.md) for what is known not to
+work, [traceability](../requirements-traceability.md) for one row
 per requirement naming the module or test that proves it, [security](../security.md) for the generated authorization
 and coverage matrices, and [quality](../quality.md) for what the tests prove. A chapter links down to those pages
 wherever the answer matters.

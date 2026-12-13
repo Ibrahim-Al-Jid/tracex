@@ -17,6 +17,7 @@ async function answered(page: Page) {
   await page.route("**/v1/account", (r) => r.fulfill(json(200, {
     id: "acc-7f3d91", username: "sample.analyst", name: "Sample Analyst", email: "analyst@example.test",
     created_at: "2026-12-01T09:14:00Z", avatar_url: null, default_model: null,
+    zip_max_compressed_bytes: 50 * 1024 * 1024,
   })));
 }
 

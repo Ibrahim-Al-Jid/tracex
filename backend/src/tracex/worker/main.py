@@ -158,6 +158,11 @@ def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectSt
                                       ))
         outcome = "done"
         return result
+    except leases.StaleLease as lost:
+        # The loop that catches this has no job in scope, and the per-job log context is cleared in the finally below,
+        # so the id it needs to name the run is attached here, while the attempt still knows it.
+        lost.job_id = job.job_id if lost.job_id is None else lost.job_id
+        raise
     finally:
         metrics.observe("job_duration_seconds", time.monotonic() - started, outcome=outcome)
         request_id_var.set("-")
@@ -197,6 +202,12 @@ def serve(engine: Engine, settings: Settings, limits: Limits, store: ObjectStore
         try:
             if once(engine, settings, limits, store, worker_id, seam_for=seam_for) is None:
                 _shutdown.wait(2.0)
+        except leases.StaleLease as lost:
+            # A claim that lapsed before the attempt used it is a race this worker lost, not a fault: another worker
+            # owns the job now and nothing here is broken. It was logged at ERROR with a traceback and then waited five
+            # seconds, which read as a failure in the log and idled a worker that had nothing to back off from.
+            log.info("job %s lost its claim before this attempt used it", lost.job_id,
+                     extra={"fields": {"job_id": None if lost.job_id is None else str(lost.job_id)}})
         except Exception:  # noqa: BLE001 - one bad iteration must not stop the worker
             log.error("worker iteration failed", exc_info=True)
             _shutdown.wait(5.0)

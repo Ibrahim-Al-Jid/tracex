@@ -20,7 +20,7 @@ of phase 5, together with the items the six-phase plan called phase 5. Work-item
 belongs to is the phase whose table carries it in `docs/blueprint/07-delivery.md`, which is the design baseline and now
 the roadmap too.
 
-Phase numbers in `docs/status.md`, `docs/gaps.md`, `docs/requirements-traceability.md`, `docs/security.md`,
+Phase numbers in `docs/gaps.md`, `docs/requirements-traceability.md`, `docs/security.md`,
 `docs/operations.md`, `docs/quality.md` and `docs/foundation/phase-boundary.md` mean the blueprint's five from this date.
 
 ## Consequences

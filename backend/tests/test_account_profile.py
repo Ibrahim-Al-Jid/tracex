@@ -40,7 +40,8 @@ def test_the_account_answers_who_is_signed_in(signed_in) -> None:
     r = client.get("/v1/account")
     assert r.status_code == 200, r.text
     assert r.json() == {"id": account_id, "name": "Rana Ismaiel", "email": "rana@example.test", "avatar_url": None,
-                        "username": None, "default_model": None, "created_at": r.json()["created_at"]}
+                        "username": None, "default_model": None, "created_at": r.json()["created_at"],
+                        "zip_max_compressed_bytes": load_limits().zip_max_compressed_bytes}
     assert r.json()["created_at"]
 
 
@@ -79,3 +80,24 @@ def test_username_login_and_account_default_use_the_same_profile(signed_in) -> N
     assert client.get("/v1/account").json()["default_model"] == preference
     assert client.put("/v1/account/default-model", json={"preference": {**preference, "model_id": "unknown"}},
                       headers=headers).status_code == 422
+
+
+def test_the_account_serves_the_archive_limit_this_server_enforces(env, fresh_db_url, tmp_path) -> None:  # noqa: F811
+    """The intake screen states a size limit, and it must be the one this server refuses over.
+
+    The client held its own copy of 50 MiB, so a deployment configured lower refused an archive the screen had already
+    passed and one configured higher refused nothing the screen said it would. The account response is where the screen
+    reads the number now, so a server that changes it changes what the screen says.
+    """
+    eng, store, _ = env
+    configured = load_limits().model_copy(update={"zip_max_compressed_bytes": 3 * 1024 * 1024})
+    app = create_app(eng, Settings(session_secret=SecretStr(SECRET), allowed_origins=[ORIGIN],
+                                   secret_store_dir=tmp_path / "sec5"), configured, clock=lambda: NOW, store=store)
+    with eng.begin() as c:
+        acc = c.execute(text("INSERT INTO accounts(email) VALUES (:e) RETURNING id"), {"e": "rana@example.test"}).scalar_one()
+        token = sessions.create_session(c, acc, NOW, 3600)
+    client = KeyedClient(app, base_url=ORIGIN)
+    client.cookies.set(COOKIE_NAME, token)
+    r = client.get("/v1/account")
+    assert r.status_code == 200, r.text
+    assert r.json()["zip_max_compressed_bytes"] == 3 * 1024 * 1024

@@ -3,7 +3,8 @@ import { FileArchive, UploadCloud } from "lucide-react";
 import { useRef, useState, type DragEvent } from "react";
 import { Button } from "../../../shared/ui/forms/button";
 import { describeDisplayError } from "../../../shared/utilities/errors";
-import { formatBytes, validateArchive } from "../validation/upload-validation";
+import { formatBytes, mib, validateArchive } from "../validation/upload-validation";
+import { useArchiveLimit } from "../validation/use-archive-limit";
 import { useUploadArchive, type UploadStage } from "./hooks";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
@@ -21,6 +22,7 @@ const stageLabel: Record<UploadStage, string> = {
  */
 export function UploadPanel({ projectId, embedded = false }: { projectId: string; embedded?: boolean }) {
   const upload = useUploadArchive(projectId);
+  const limit = useArchiveLimit();
   const [file, setFile] = useState<File | null>(null);
   const [clientError, setClientError] = useState<string | null>(null);
   const [stage, setStage] = useState<UploadStage | null>(null);
@@ -31,7 +33,7 @@ export function UploadPanel({ projectId, embedded = false }: { projectId: string
   const busy = upload.isPending;
   const selectArchive = (next: File | null) => {
     setFile(next);
-    setClientError(next ? validateArchive(next) : null);
+    setClientError(next && limit !== undefined ? validateArchive(next, limit) : null);
     upload.reset();
   };
 
@@ -59,7 +61,7 @@ export function UploadPanel({ projectId, embedded = false }: { projectId: string
 
   const start = async () => {
     if (!file) return;
-    const problem = validateArchive(file);
+    const problem = limit === undefined ? null : validateArchive(file, limit);
     if (problem !== null) { setClientError(problem); return; }
     setClientError(null);
     setPercent(0);
@@ -111,7 +113,9 @@ export function UploadPanel({ projectId, embedded = false }: { projectId: string
         />
         <span aria-hidden="true" className="tx-icon-tile mx-auto size-11"><UploadCloud size={20} /></span>
         <p className="mt-2 text-sm font-medium">Drop your ZIP archive here</p>
-        <p id="archive-hint" className="mt-1 text-xs text-fg-subtle">One ZIP archive, up to 50 MiB.</p>
+        <p id="archive-hint" className="mt-1 text-xs text-fg-subtle">
+          {limit === undefined ? "One ZIP archive. The size limit loads with your account." : `One ZIP archive, up to ${mib(limit)}.`}
+        </p>
         <div className="mt-3 flex flex-wrap items-center justify-center gap-3">
           <Button
             variant="outline"

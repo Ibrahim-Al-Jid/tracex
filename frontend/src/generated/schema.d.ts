@@ -64,7 +64,16 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Register Account */
+        /**
+         * Register Account
+         * @description Create the account and its first session in one transaction.
+         *
+         *     Sign-up used to be two calls: this route made the account and returned its id with no session, and the client
+         *     then called ``/auth/login`` for the cookie. When the second call failed - a rate limit, a database that
+         *     hiccuped, a password the person had retyped differently - the account existed and the person could not get
+         *     into it, and pressing Create account again answered that the email was taken. An account and the session it
+         *     starts with are one thing, so they are made together and the response keeps the shape it had.
+         */
         post: operations["register_account_auth_register_post"];
         delete?: never;
         options?: never;
@@ -989,6 +998,8 @@ export interface components {
             name: string;
             /** Username */
             username: string | null;
+            /** Zip Max Compressed Bytes */
+            zip_max_compressed_bytes: number;
         };
         /** ActivityOut */
         ActivityOut: {
@@ -2393,9 +2404,11 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Successful Response */
+            /** @description The account exists and is signed in: the session cookie is set and the body is its id. */
             201: {
                 headers: {
+                    /** @description `tx_session`: the session, httpOnly, SameSite=Lax. */
+                    "Set-Cookie"?: string;
                     /** @description The id of this request, the same one a failure body carries and the log line records. */
                     "X-Request-Id"?: string;
                     [name: string]: unknown;

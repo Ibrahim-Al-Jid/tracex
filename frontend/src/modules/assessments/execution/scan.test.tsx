@@ -4,7 +4,7 @@ import { RouterProvider } from "react-router";
 import { createApiClient } from "../../authentication/api";
 import { AppProviders, createQueryClient } from "../../../app/providers/providers";
 import { createTestRouter } from "../../../app/router/router.eager";
-import { json } from "../../../testing/http";
+import { accountBody, json } from "../../../testing/http";
 
 
 function setup(path: string, handlers: Record<string, Response | ((init: RequestInit) => Response)>) {
@@ -17,6 +17,8 @@ function setup(path: string, handlers: Record<string, Response | ((init: Request
     // about these findings and no tool ran, so a fixture that says nothing about them stays as it was.
     if (h === undefined && /^GET .*\/findings$/.test(key)) return json(200, { items: [], next_cursor: null, scan_state: "completed" });
     if (h === undefined && /^GET .*\/tools$/.test(key)) return json(200, { items: [] });
+    // The upload panel states the archive limit the account serves, so every screen holding one reads the account.
+    if (h === undefined && key === "GET /v1/account") return json(200, accountBody());
     if (h === undefined) throw new Error(`unexpected request ${key}`);
     return typeof h === "function" ? h(init) : h.clone();
   });

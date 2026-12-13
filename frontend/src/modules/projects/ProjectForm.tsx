@@ -7,7 +7,7 @@ import { Dialog } from "../../shared/ui/overlays/dialog";
 import { Input } from "../../shared/ui/forms/input";
 import { Label } from "../../shared/ui/forms/label";
 import { describeDisplayError } from "../../shared/utilities/errors";
-import { validateArchive } from "../intake";
+import { mib, useArchiveLimit, validateArchive } from "../intake";
 import { cn } from "../../shared/utilities/utils";
 import { useUploadArchive } from "../intake";
 import { useCreateProject } from "./hooks";
@@ -15,6 +15,7 @@ import { useCreateProject } from "./hooks";
 export function ProjectForm({ initialInput = "source", onClose }: { initialInput?: "source" | "github"; onClose: () => void }) {
   const create = useCreateProject();
   const upload = useUploadArchive();
+  const limit = useArchiveLimit();
   const navigate = useNavigate();
   const heading = useId();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -33,7 +34,7 @@ export function ProjectForm({ initialInput = "source", onClose }: { initialInput
     event.preventDefault();
     if (busy) return;
     if (!name.trim()) { setError("Enter a project name."); return; }
-    const check = kind === "source" && file !== null ? validateArchive(file) : null;
+    const check = kind === "source" && file !== null && limit !== undefined ? validateArchive(file, limit) : null;
     if (check) { setError(check); return; }
     setError(null);
     setBusy(true);
@@ -94,12 +95,12 @@ export function ProjectForm({ initialInput = "source", onClose }: { initialInput
                   tabIndex={-1} onChange={(event) => {
                     const next = event.target.files?.[0] ?? null;
                     setFile(next);
-                    setError(next ? validateArchive(next) : null);
+                    setError(next && limit !== undefined ? validateArchive(next, limit) : null);
                   }} />
                 <Button type="button" variant="outline" size="sm" onClick={() => fileInput.current?.click()}>
                   <FileArchive size={14} aria-hidden="true" /> Add ZIP
                 </Button>
-                <span className="min-w-0 truncate text-xs text-fg-muted">{file?.name ?? "ZIP archive up to 50 MiB"}</span>
+                <span className="min-w-0 truncate text-xs text-fg-muted">{file?.name ?? (limit === undefined ? "ZIP archive" : `ZIP archive up to ${mib(limit)}`)}</span>
               </div>
             ) : (
               <p className="mt-4 text-sm text-fg-muted">Choose a repository and branch after creating the project.</p>

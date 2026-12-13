@@ -112,9 +112,27 @@ def test_login_sets_hardened_cookie_and_session_works(env):
     assert cl.get("/v1/session").status_code == 401
 
 
+def test_register_signs_the_account_in_so_sign_up_is_one_call(env):
+    """TX-097: registering made the account, and the client then called sign-in for the cookie.
+
+    When that second call failed - a rate limit, a database that hiccuped, a password the person retyped - the account
+    existed and the person could not enter it, and pressing Create account again answered that the email was taken.
+    The session is made with the account now, in the same transaction, and the response is the shape it was.
+    """
+    _, cl, *_ = env
+    r = reg(cl)
+    assert r.status_code == 201
+    sc = r.headers["set-cookie"].lower()
+    assert sc.startswith(COOKIE_NAME) and "httponly" in sc and "secure" in sc and "samesite=lax" in sc
+    s = cl.get("/v1/session")
+    assert s.status_code == 200, "registering did not sign the account in"
+    assert s.json()["account_id"] == r.json()["account_id"] and s.json()["csrf_token"]
+
+
 def test_wrong_password_and_unknown_email_look_identical(env):
     _, cl, *_ = env
     reg(cl)
+    cl.cookies.clear()  # registering signs the account in; what this case is about is that a failed sign-in leaves none
     a, b = login(cl, pw="wrong password here"), login(cl, email="ghost@example.test")
     assert a.status_code == b.status_code == 401
     assert {k: v for k, v in a.json().items() if k != "request_id"} == {k: v for k, v in b.json().items() if k != "request_id"}

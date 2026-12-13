@@ -11,7 +11,6 @@ import { ModelConnectionPicker } from "../../assessments";
 import type { useArtifacts } from "../../intake";
 import type { Asset } from "../../intake";
 import { ModelCatalogue } from "../../models";
-import { preferredModel } from "../../models";
 import { useCodeSharing } from "../../settings";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
@@ -117,7 +116,10 @@ export function StartProjectReview({ projectId, artifacts, assets, sources }: {
               value={modelConnectionId}
               onChange={(id) => setModelChoice(id === null ? null : {
                 connection_id: id,
-                model_id: account.data?.default_model?.connection_id === id ? account.data.default_model.model_id : preferredModel(id),
+                // The account default is the only stored choice there is. A per-connection model preference used to
+                // be read from localStorage here, and nothing in the app ever wrote it, so the read could only return
+                // a value left behind by an older build. The picker shows the catalogue and the owner chooses.
+                model_id: account.data?.default_model?.connection_id === id ? account.data.default_model.model_id : null,
               })}
               disabled={startScan.isPending || sourceId === null}
             />

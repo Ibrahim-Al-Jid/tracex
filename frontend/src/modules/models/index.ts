@@ -5,4 +5,3 @@
  */
 export * from "./ModelCatalogue";
 export * from "./hooks";
-export * from "./preference";

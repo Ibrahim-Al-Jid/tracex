@@ -40,7 +40,11 @@ export function FindingsTable({ rows, selectedId, pick, decisions }: {
             return (
               <tr
                 key={f.finding_id}
-                aria-selected={isPicked}
+                // `aria-current`, not `aria-selected`: selection is a state of a row inside a grid or a listbox, and
+                // this is a plain table, where a screen reader is right to ignore `aria-selected` entirely. "This is
+                // the row the pane is showing" is what the state means, which is what `aria-current` says and what is
+                // valid here. The click is a mouse shortcut: the keyboard path is the Finding cell's button below.
+                aria-current={isPicked ? "true" : undefined}
                 className={`cursor-pointer border-t border-border ${isPicked ? "bg-surface-2" : "hover:bg-surface-2"}`}
                 onClick={() => pick(f.finding_id)}
               >
