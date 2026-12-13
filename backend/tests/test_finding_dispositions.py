@@ -162,3 +162,19 @@ def test_an_expiry_must_say_which_timezone_it_is_in() -> None:
     assert "timezone offset" in str(refused.value), "the refusal does not say what is missing"
     with pytest.raises(Unprocessable):
         _expiry("not an instant")
+
+
+def test_a_decision_that_cannot_be_read_back_is_refused_rather_than_returned_as_none(engine, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """The assert that used to sit here disappeared under `python -O`, and the caller got None for a decision.
+
+    `set_disposition` writes the row and then reads it back, so a None from the read is a bug in this function rather
+    than something a person typed. An assert is not a check that survives `-O`: with the interpreter optimised the
+    function returned None to a caller whose type says it gets a decision, and the failure surfaced somewhere else.
+    """
+    world = make_world(engine)
+    finding = _finding(engine, world["project_id"])
+    actor = _account(engine)
+    monkeypatch.setattr(dispositions, "current", lambda *args, **kwargs: None)
+    with engine.begin() as c, pytest.raises(dispositions.DispositionError):
+        dispositions.set_disposition(c, world["project_id"], finding, state="false_positive",
+                                     reason="the rule matched a test fixture", actor_id=actor, now=NOW)

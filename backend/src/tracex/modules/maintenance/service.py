@@ -55,6 +55,7 @@ class MaintenanceReport:
     intent_objects: int = 0
     idempotency_records: int = 0
     cache_entries: int = 0
+    raw_diagnostics: int = 0
     audit_partitions: int = 0
     partitions_created: int = 0
 
@@ -242,7 +243,7 @@ def run_pass(
     expired, intent_objects = expire_upload_intents(engine, store, now, limit=intent_limit)
     keys = expire_idempotency_records(engine, limits, now, limit=key_limit)
     cached = sweep_expired(engine, store, now)
-    expire_raw_diagnostics(engine, store, limits, now)
+    diagnostics = expire_raw_diagnostics(engine, store, limits, now)
     created = ensure_partitions(engine, now)
     audit = expire_audit_events(engine, limits, now)
     report = MaintenanceReport(
@@ -253,12 +254,13 @@ def run_pass(
         intent_objects=intent_objects,
         idempotency_records=keys,
         cache_entries=cached,
+        raw_diagnostics=diagnostics,
         audit_partitions=audit,
         partitions_created=created,
     )
     log.info(
         "maintenance pass finished: %d projects (%d rows, %d object versions), %d intents expired (%d object versions), "
-        "%d idempotency records, %d expired cache entries",
+        "%d idempotency records, %d expired cache entries, %d expired raw diagnostics",
         report.projects,
         report.rows,
         report.objects,
@@ -266,5 +268,6 @@ def run_pass(
         report.intent_objects,
         report.idempotency_records,
         report.cache_entries,
+        report.raw_diagnostics,
     )
     return report
