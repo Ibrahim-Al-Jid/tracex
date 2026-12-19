@@ -26,7 +26,6 @@ We kept the Blueprint's initial values. No data justifies a different number, an
 | Project purge grace | 48 h | The restore window: how long a deleted project can be brought back, and how long it waits before the purge job removes its rows and bytes. Decided by the product owner on 2026-12-02 (ADR-019); it was 24 h as a starting value. |
 | Raw diagnostics TTL | 30 days | Enough to debug a failed review. Set by the product owner on 2026-12-05. |
 | Audit retention | 365 days | Set by the product owner on 2026-12-05. It depends on the privacy decision in ADR-019. |
-| Backup retention | 35 days | Set by the product owner on 2026-12-05. Same dependency. |
 | Page size | 50 default, 200 max | Keeps responses small. |
 | JSON body | 1 MiB | No JSON endpoint needs more. |
 | Code index file size | 1 MiB | A single JS/TS file above this is indexed as `unsupported` with a reason; minified bundles are excluded by name anyway. Added with the code index (ADR-023). |
@@ -73,12 +72,11 @@ last column exists.
 | total_tokens_per_review | 24,000 | Enforced the same way: the gateway reserves tokens per attempt and reconciles against the provider's own usage, which the 2026-12-06 live run exercised (1,595 tokens charged). | Done. | Phase 1, closed |
 | model_eligible_file_bytes | 2 MiB | Enforced where a model request is built (`agents/models/scope.py`) and by the D5 context builder, and a live run has built one (`live-runs/2026-12-06-live-run-specialist-completed.md`). | Done. | Phase 1, closed |
 
-The three retention values were set by Ibrahim Hamdy on 2026-12-05: raw diagnostics 30 days, audit 365 days, backups 35
-days. The rows above record what still does not honour them: backups are the one value nothing expires, while the audit
-window is read by the partition drop and the raw-diagnostic window by the maintenance pass.
+The two retention values were set by the product owner on 2026-12-05: raw diagnostics 30 days and audit 365 days. Both
+are honoured: the audit window is read by the partition drop and the raw-diagnostic window by the maintenance pass.
 
-Enforcing the ones still declared needs work that does not exist yet: row-level audit retention and the backup policy,
-which need a decision about what may be deleted rather than another sweep, and the Phase 2 intake for the OpenAPI and
+Enforcing the ones still declared needs work that does not exist yet: row-level audit retention,
+which needs a decision about what may be deleted rather than another sweep, and the Phase 2 intake for the OpenAPI and
 observation sizes. The wall-clock, heartbeat and queue-age bounds are read now; see `backend/tests/test_enforced_limits.py`.
 See [model gateway](../foundation/model-gateway.md) for budget behavior and worker integration status.
 
@@ -91,8 +89,8 @@ buckets lived in the memory of one API process. Two ways to make that safe witho
 **Option A: keep it in process, with a guard that fails loudly when more than one API worker or instance runs.**
 - For: no extra work per request, no new failure mode, nothing to clean up.
 - Against: the guard cannot see the thing it guards against. A process can read its own worker count (`--workers`,
-  `WEB_CONCURRENCY`), but it cannot see a second container or a second host, and a second instance is exactly the likely way the
-  deployment grows (ADR-018). So the guard would catch the least likely mistake and stay silent on the likely one. A check
+  `WEB_CONCURRENCY`), but it cannot see a second container or a second host, and a second instance is exactly the likely way that
+  happens. So the guard would catch the least likely mistake and stay silent on the likely one. A check
   that only passes because it cannot look is false comfort on a control that protects sign-in. The buckets also reset on every
   restart or deploy, which hands an attacker a fresh burst.
 

@@ -470,7 +470,7 @@ jobs:
   # file that runs nowhere is exactly the failure this job exists to prevent, so the parts upload their lists and this
   # compares them with the selection: every file in one part, none in both, none missing.
   corpus-near-miss:
-    # Phase 5 step 1.7: a measuring job, not a gate on the engine's quality. Every capability's near-miss tree is scanned
+    # Detection catalogue step 1.7: a measuring job, not a gate on the engine's quality. Every capability's near-miss tree is scanned
     # in one run and the numbers are compared to docs/records/corpus/near-miss-baseline.json. A low number never fails
     # this job; a number that moved does, because that is a change nobody has read yet.
     needs: [changes]
@@ -530,7 +530,7 @@ jobs:
           python scripts/corpus_near_miss.py --check
 
   corpus-owasp-python:
-    # Phase 5 step 1.7: the second measuring job. The OWASP Benchmark for Python is downloaded at a pinned commit, its
+    # Detection catalogue step 1.7: the second measuring job. The OWASP Benchmark for Python is downloaded at a pinned commit, its
     # tarball checked against a digest, and every case scanned in one run. The benchmark is GPL-3.0 and every case is
     # deliberately vulnerable code, so nothing from it is vendored into this repository. A low score never fails this
     # job; a number that moved away from docs/records/corpus/owasp-python-baseline.json does, because that is a change

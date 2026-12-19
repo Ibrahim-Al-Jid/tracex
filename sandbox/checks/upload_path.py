@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""The upload-path predicate: an upload saved into a served directory under a scriptable extension (phase 5, 1.6).
+"""The upload-path predicate: an upload saved into a served directory under a scriptable extension (detection catalogue, step 1.6).
 
 The flow predicate asks whether request data reaches a sink. This asks a question about the destination instead: a handler
 that saves a file into a directory the application serves, where the name it is saved under ends in an extension a server

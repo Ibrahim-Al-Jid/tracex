@@ -51,8 +51,9 @@ decision should replace it rather than confirm it.
   stored answer. Nothing in the API promises more, and a client that retries after a week is not retrying.
 - The object store is reached while a transaction is open in the intent sweep. That is acceptable for one bounded batch
   in one process, and the alternative loses track of bytes if the process dies between the delete and the commit.
-- What is still listed in `configs/limits.json` under `_unenforced`, and why: `backup_retention_days` alone.
-  `audit_retention_days` is read by the partition drop and `raw_diagnostic_ttl_seconds` by `expire_raw_diagnostics`,
-  both in this pass. The backup policy needs a decision about what may be deleted, not another sweep.
+- What is still listed in `configs/limits.json` under `_unenforced`, and why: the three intake sizes,
+  `openapi_or_policy_bytes`, `observations_max_bytes` and `observations_max_records`. They are loaded and validated
+  and nothing reads them, because the intake that would is E1 work. `audit_retention_days` is read by the partition
+  drop and `raw_diagnostic_ttl_seconds` by `expire_raw_diagnostics`, both in this pass.
 - The pass does not touch `rate_limit_buckets`: the limiter sweeps its own idle buckets as it runs, which is cheap and
   needs the per-action rules that only the limiter holds.

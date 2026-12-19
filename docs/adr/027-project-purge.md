@@ -48,7 +48,7 @@ that a project was deleted, and by whom, survives the data it describes. The pur
 touches it. It is also the restore window: the product owner decided on 2026-12-02 (ADR-019) that the owner can restore a deleted
 project for 48 hours (`POST /v1/projects/{project_id}/restore`, `modules/projects/restore.py`), and after that the code, objects
 and reports are deleted permanently. The purge and the restore read the same stamp under the same row lock, so they cannot both
-succeed. ADR-019 still owns backup retention. Setting the value to 0 purges on the next pass.
+succeed. Setting the value to 0 purges on the next pass.
 
 ## Restore inside the window (2026-12-02)
 Delete moves the project to `deleting` and stamps `updated_at`; the purge acts when `updated_at <= now - grace`. Restore returns
@@ -67,5 +67,4 @@ differ by more than a few seconds a restore could be accepted just as the purge 
   declared and not enforced; a separate job owns it.
 - The trigger exception is a real hole in "append-only", closed by a transaction-local setting. Any future code that can run
   `SET LOCAL tracex.purge_project` could use it, so it must stay confined to the purge module and be reviewed as such.
-- Backups are untouched: they expire on their own schedule (`backup_retention_days`, also unenforced).
 - Schedules and notifications do not exist, so "stops schedules" is limited to jobs and runs today.

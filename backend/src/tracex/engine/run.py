@@ -1,4 +1,3 @@
-# Foundation 0 reference slice extended in Phase 1. See docs/foundation/phase-boundary.md
 """The driver: claim a job, move its stages, and hand each stage to the module that does it.
 
 Five stages, in order: ingest, static analysis, specialist analysis, validation, then publication. Static analysis

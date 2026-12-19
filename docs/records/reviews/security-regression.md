@@ -30,7 +30,7 @@ behaviour except the secret store fix listed first.
    `TRACEX_SECRET_STORE_KEY` and a re-encrypt step for existing files, so it is not done here. Until then, treat the
    session secret as not rotatable once secrets are stored. The AWS store option avoids the problem.
 2. **Unpinned base images.** `backend/Dockerfile` uses `python:3.12-slim` and the web image an nginx tag. A tag
-   moves. Pin by digest once the staging host exists, and let a dated PR move the digest. The database image is the
+   moves. Pin by digest, and let a dated PR move the digest: nothing in the project waits on a host for it. The database image is the
    exception: CI and the compose file name `postgres:16.16`, the patch release the suite runs against, so a floating
    major cannot change the server under a green run.
    The images are now scanned (`scripts/image_scan.sh`, CI job `image-scan`, report only; the `image-scan` job prints the findings and fails nothing), which

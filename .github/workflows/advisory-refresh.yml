@@ -1,7 +1,9 @@
 # Cadence: weekly, Mondays at 03:35 UTC, plus a manual run. Each run rebuilds both snapshots from the OSV export,
-# verifies them and opens one pull request with the changed data. The pull request carries the counts and the export
-# dates; the dated record of a refresh is written by hand under docs/records/live-runs/, because this workflow can
-# verify the archive against its manifest but cannot say what the refresh changed.
+# verifies them, and puts the changed data on the `advisory-refresh/pending` branch. It opens the pull request for that
+# branch when this repository lets the workflow token open one. When it does not, the branch is still pushed, so the
+# pull request is one click away, and the run opens an issue naming the branch so the refresh is not left waiting in a
+# green run nobody reads. The dated record of a refresh is written by hand under docs/records/live-runs/, because this
+# workflow can verify the archive against its manifest but cannot say what the refresh changed.
 name: Refresh advisory snapshots
 
 on:
@@ -12,6 +14,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  issues: write
 
 concurrency:
   group: tracex-advisory-refresh
@@ -36,25 +39,40 @@ jobs:
           fi
           python scripts/advisory_snapshot.py verify
           python scripts/exploit_signals.py verify
-      - name: Open a pull request for changed data
+      - name: Publish the changed data
         env:
           GH_TOKEN: ${{ github.token }}
           BASE_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           git add catalog/advisories/osv-snapshot catalog/advisories/exploit-signals/SIGNALS.json
           if git diff --cached --quiet; then
+            echo "Neither snapshot changed." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          if gh pr list --base "$BASE_BRANCH" --state open --json headRefName --jq '.[].headRefName' | grep -q '^advisory-refresh/'; then
-            echo "A snapshot refresh pull request is already open."
-            exit 0
-          fi
-          branch="advisory-refresh/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          branch="advisory-refresh/pending"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
           git commit -m "Refresh pinned npm and PyPI advisory snapshots"
-          git push origin "$branch"
-          gh pr create --base "$BASE_BRANCH" --head "$branch" \
-            --title "Refresh pinned npm and PyPI advisory snapshots" \
-            --body "Both offline advisory databases and the npm exploit-signal manifest passed integrity verification. Merge and rebuild the worker image to use these versions for new reviews."
+          git push --force origin "$branch"
+          title="Refresh pinned npm and PyPI advisory snapshots"
+          body="Both offline advisory databases and the npm exploit-signal manifest passed integrity verification. Merge and rebuild the worker image to use these versions for new reviews."
+          if [ -n "$(gh pr list --head "$branch" --state open --json number --jq '.[].number')" ]; then
+            echo "Updated the open pull request on $branch." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if gh pr create --base "$BASE_BRANCH" --head "$branch" --title "$title" --body "$body"; then
+            exit 0
+          fi
+          # The workflow token can push a branch but cannot open a pull request while this repository has
+          # Settings -> Actions -> General -> "Allow GitHub Actions to create and approve pull requests" off. The data
+          # is on the branch either way, so the refresh is not lost; an issue is the note that it is waiting, and it is
+          # commented on rather than duplicated.
+          note="The advisory snapshots changed and are on the branch \`$branch\`. Open the pull request from that branch: the workflow token cannot open one while \"Allow GitHub Actions to create and approve pull requests\" is off in this repository's Actions settings. That setting is the only thing standing between this workflow and the pull request it used to open."
+          echo "$note" >> "$GITHUB_STEP_SUMMARY"
+          existing="$(gh issue list --state open --search 'in:title "Advisory snapshots refreshed"' --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$note"
+          else
+            gh issue create --title "Advisory snapshots refreshed and waiting for a pull request" --body "$note"
+          fi

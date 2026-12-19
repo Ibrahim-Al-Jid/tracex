@@ -1,4 +1,3 @@
-# Foundation 0 reference slice extended in Phase 1. See docs/foundation/phase-boundary.md
 """Scan routes: create with an Idempotency-Key, list, status, cancel, report."""
 
 from __future__ import annotations

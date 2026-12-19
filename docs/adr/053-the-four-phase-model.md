@@ -1,6 +1,6 @@
 # 053 The four-phase model is the roadmap
 
-**Status:** accepted, 12 December 2026. Supersedes the six-phase roadmap of the earlier plan.
+**Status:** accepted, 19 December 2026. Supersedes the six-phase roadmap of the earlier plan.
 
 ## Context
 
@@ -22,6 +22,7 @@ Phase numbers in `docs/gaps.md`, `docs/requirements-traceability.md`, `docs/secu
 
 ## Consequences
 
-- A page that says "Phase 5" or "Phase 6" about a delivery phase is wrong, and is corrected as it is found.
+- A page that says "Phase 5" or "Phase 6" about a delivery phase is wrong, and is corrected as it is found. The dated
+  records under `docs/records/` are the exception: they are kept as they were written, with the numbers of the day.
 - Where the tracker and the blueprint place an item differently, the blueprint wins. The tracker's phase column is the
   place that gets corrected.

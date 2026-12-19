@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""The authorization-role predicate: a role or permission from the request deciding a privileged action (phase 5, 1.6).
+"""The authorization-role predicate: a role or permission from the request deciding a privileged action (detection catalogue, step 1.6).
 
 Every sink the flow predicate knows is a call, and an authorization decision is usually a comparison, which is not a call
 at all: ``if request.args["role"] == "admin"`` has no sink to name. This predicate reads the comparison itself. It reports
