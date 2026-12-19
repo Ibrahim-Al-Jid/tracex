@@ -198,7 +198,7 @@ python scripts/record_live_check.py --name openrouter-gateway -- \
 Every one of them skips without its variables, so the default test run is unaffected. `-rs` prints why a case skipped.
 
 The GitHub check has its own page with the App id, the installation id and what was checked without the key:
-[github-live-check.md](foundation/github-live-check.md).
+[github-live-check.md](foundation/github-intake.md).
 
 #### A free OpenRouter model
 
@@ -219,19 +219,17 @@ The application has a separate development-only path for the real-model journey,
 - [2026-12-04, OpenRouter gateway, on PR #155](records/live-runs/2026-12-04-openrouter-gateway.md): the same checks rerun by
   Ibrahim's side against `e56320d`, all three passing on `nvidia/nemotron-3-ultra-550b-a55b:free` with the test-only
   opt-out above: key verification, a bounded generation with usage recorded, and the duplicate refusal making one call.
-- [2026-12-04, OpenRouter live retry, three runs](records/live-runs/2026-12-04-openrouter-live-429-retry-pr160-run0.md):
+- [2026-12-04, OpenRouter live retry, three runs](records/live-runs/2026-12-04-openrouter-live-429-retry-pr160.md):
   the same four cases three times on PR #160 with `nvidia/nemotron-3-ultra-550b-a55b:free` and the test-only opt-out;
-  [run 1](records/live-runs/2026-12-04-openrouter-live-429-retry-pr160-run1.md) and
-  [run 2](records/live-runs/2026-12-04-openrouter-live-429-retry-pr160-run2.md) are the other two. No 429 arrived, so the
+  runs 1 and 2 are in the same file. No 429 arrived, so the
   wait was never exercised live and its rule is tested with a fake clock instead. Two of the three runs failed one
   case with `malformed_response`: the model reasons before it writes, and a 16-token ceiling left empty content with
   `finish_reason=length`, which is the test's ceiling and not the adapter's answer. The live prompt now asks for 256
   tokens.
-- [2026-12-04, PR #160 on `70d9c10`, three nemotron runs](records/live-runs/2026-12-04-pr160-70d9c10-nemotron-run1.md): all
+- [2026-12-04, PR #160 on `70d9c10`, three nemotron runs](records/live-runs/2026-12-04-pr160-70d9c10-nemotron.md): all
   four cases passed in each of three consecutive runs (5.20 s, 4.69 s, 7.61 s) on
   `nvidia/nemotron-3-ultra-550b-a55b:free`, which is what the 256-token prompt above was changed for;
-  [run 2](records/live-runs/2026-12-04-pr160-70d9c10-nemotron-run2.md) and
-  [run 3](records/live-runs/2026-12-04-pr160-70d9c10-nemotron-run3.md) are the other two. The test-only no-ZDR opt-out was on
+  runs 2 and 3 are in the same file. The test-only no-ZDR opt-out was on
   in all three, as a free endpoint requires, so they prove the adapter and the cases against a real endpoint and say
   nothing about the policy the product ships with.
 - [2026-12-04, PR #160 on `036b7c1`, gemma run](records/live-runs/2026-12-04-pr160-gemma-run1.md): the one run that met real

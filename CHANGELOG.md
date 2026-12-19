@@ -567,7 +567,7 @@ This branch carries four pieces of work that were separate pull requests and are
 
 ## Engineering: the empty packages are gone, the notes have a home, and the contract files stay (owner 1)
 - `agent.md` is gone, and its rules are in [contributing-notes.md](docs/foundation/contributing-notes.md) under neutral wording, addressed to contributors rather than to a tool: the same rules, nothing dropped, plus one line stating that the generated contract files are committed and checked.
-- The generated contract files stay committed (decided by the user, 3 Dec 2026): `contracts/openapi/tracex.openapi.json` and `apps/web/src/generated/schema.d.ts` are checked by CI, regenerated in the same commit as the change that moves them, and never resolved by hand. [structure.md](docs/architecture.md) 2c records the decision, and the item is gone from its order of work; [dead-files.md](docs/foundation/dead-files.md) section 5 records what was decided about `agent.md`.
+- The generated contract files stay committed (decided by the user, 3 Dec 2026): `contracts/openapi/tracex.openapi.json` and `apps/web/src/generated/schema.d.ts` are checked by CI, regenerated in the same commit as the change that moves them, and never resolved by hand. [structure.md](docs/architecture.md) 2c records the decision, and the item is gone from its order of work; [dead-files.md](docs/records/dead-files.md) section 5 records what was decided about `agent.md`.
 - Also corrected in structure.md: section 3 said the load test was not built, and it is ([loadtest/](loadtest/README.md); run against a local API, not yet on a Docker host).
 - No behaviour change: nothing imported the deleted packages, and the contract files are byte-identical.
 

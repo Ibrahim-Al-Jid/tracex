@@ -12,7 +12,6 @@ from typing import Final
 from tracex.core.errors import DomainError
 
 INTERNAL_ERROR_STATUS: Final = 500
-INTERNAL_ERROR_CODE: Final = "internal_error"
 
 # Keyed by code, not by class: the code is what a client branches on, and several codes share one class
 # (`Conflict` answers 409 for an absent report and for a duplicate account alike).

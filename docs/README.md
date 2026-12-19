@@ -37,8 +37,6 @@ Dated, and meant to grow. Each file is named with the day it was written and say
 - [records/ci-failures/](records/ci-failures/): what a red CI run was, what was measured, and what was done about it.
 - [records/reviews/](records/reviews/): what a green check, a run, or a claim about a branch proved when it was read,
   and what it did not.
-- [records/be-04-05-document-status.md](records/be-04-05-document-status.md): the document status of the BE-04 and BE-05
-  work.
 - [records/phase5-close.md](records/phase5-close.md) and [records/phase5-step-zero.md](records/phase5-step-zero.md):
   the two records of the capability-promotion programme, which is phase 3 work.
 
@@ -64,7 +62,6 @@ file.
   checked and what cannot be (ADR-036).
 - [foundation/github-intake.md](foundation/github-intake.md): the read-only GitHub App intake, and the one-click install
   flow that replaced typing an installation id (Phase 1.5).
-- [foundation/github-live-check.md](foundation/github-live-check.md): the GitHub intake live check, stage B.
 - [foundation/idempotency.md](foundation/idempotency.md): the behaviour of `Idempotency-Key` on every side-effect
   mutation.
 - [foundation/parallel-analysis.md](foundation/parallel-analysis.md): bounded parallel static analysis and what it
@@ -75,14 +72,14 @@ file.
   it.
 - [foundation/real-model-journey.md](foundation/real-model-journey.md): how to run the real-model journey, and what it
   needs.
-- [foundation/r16-review-passes.md](foundation/r16-review-passes.md): the review passes over the R1.6 work, one row per
+- [records/reviews/r16-review-passes.md](records/reviews/r16-review-passes.md): the review passes over the R1.6 work, one row per
   pass.
-- [foundation/security-regression.md](foundation/security-regression.md): the security regression review.
+- [records/reviews/security-regression.md](records/reviews/security-regression.md): the security regression review.
 - [foundation/licence-decisions.md](foundation/licence-decisions.md): dependency and licence decisions in the order they
   were made, with the date and the re-review trigger for each.
 - [foundation/version-manifest.json](foundation/version-manifest.json): every dependency's version and licence, generated
   and checked by `scripts/version_manifest.py`.
-- [foundation/dead-files.md](foundation/dead-files.md): the report that had to exist before anything was deleted.
+- [records/dead-files.md](records/dead-files.md): the report that had to exist before anything was deleted.
 - [foundation/frontend.md](foundation/frontend.md): the frontend's rules: layout, components, tokens and the colour
   system.
 - [foundation/measuring-jobs.md](foundation/measuring-jobs.md): how a job is measured, and the numbers it leaves.
