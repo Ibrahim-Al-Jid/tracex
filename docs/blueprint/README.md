@@ -15,7 +15,7 @@ per requirement naming the module or test that proves it, [security](../security
 and coverage matrices, and [quality](../quality.md) for what the tests prove. A chapter links down to those pages
 wherever the answer matters.
 
-## The five phases
+## The four phases
 
 | Phase | Design | State |
 |---|---|---|
@@ -23,7 +23,6 @@ wherever the answer matters.
 | 2 | The engine: the detection catalogue, the tools, the evidence adjudication, the coverage, the model layer and its specialists | delivered |
 | 3 | Evidence beyond the source tree - API assets, contracts, imported observations, policies and verified links - and the engine's own proof work, plus the SARIF export | not built, except where an item says otherwise |
 | 4 | The finding lifecycle and action: comparison between reviews, Ask TraceX, patch preview, an approved GitHub draft PR and the comparable recheck | not built, except where an item says otherwise |
-| 5 | Live targets, deferred until a customer asks and signs a target grant; schedules; the operator's break-glass; and the deployment that makes it real | not built, except where an item says otherwise |
 
 Each chapter states, for every item it carries, which phase owns it and whether it exists. That is the one place a
 reader should have to look to answer "is this built".
@@ -38,7 +37,7 @@ reader should have to look to answer "is this built".
 | [04-detection](04-detection.md) | how an observation is produced: the catalogue, the tools, the sandbox, the agents, the model layer |
 | [05-evidence-and-risk](05-evidence-and-risk.md) | how an observation becomes a published finding and a report |
 | [06-platform-security](06-platform-security.md) | authorization, the operator boundary, retention, isolation, audit |
-| [07-delivery](07-delivery.md) | the five phases, their work items, what done means, the open gaps, and the withdrawn requirements |
+| [07-delivery](07-delivery.md) | the four phases, their work items, what done means, the open gaps, and the withdrawn requirements |
 
 Read in order for the system; read 07 first if the question is "what is left".
 

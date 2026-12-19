@@ -39,27 +39,24 @@ The design takes the strongest version that is true on a single-operator deploym
    The boundary lives in the application: the policy table decides every route, and the tests above make an admin surface
    impossible to add quietly. This buys: nobody reaches a customer's material by being an operator. It buys nothing about
    the database.
-2. **Break-glass, recorded and visible.** If the operator must reach a customer's material - a support case, a legal
-   request - it happens through one named procedure, outside the API, that writes a record: who, when, why, and which
-   project. The owner sees it on their own project, and the record closes when the access ends. An access the customer
-   cannot see does not exist. This buys: the access is never silent. It does not buy prevention, because the operator
-   holds the credentials; the record governs conduct, not capability. The record and the owner's view of it are phase 5.
-3. **Encryption at rest is a target, not a property of the build.** The design is that artifacts are encrypted with a
-   key held in the deployment's secret store, not stored beside them, so that a copied bucket, a stolen backup or a
-   leaked database is not the source; it never buys protection from the operator, who would hold the key. The build does
-   not do it: the local store writes the bytes as they are and the S3 adapter asks for no server-side encryption. The
-   divergence is recorded in [the delivery chapter](07-delivery.md) and in [gaps](../gaps.md), and it is a phase 5
-   decision rather than work in flight.
-4. **The residual risk, named.** Whoever holds the database and object-store credentials can read the bytes. Removing that
+2. **Break-glass is not built, and there is nobody for it to be about.** The strongest version of this part of the
+   design is one named procedure, outside the API, that writes a record - who, when, why, and which project - with the
+   owner seeing it on their own project, because an access the customer cannot see does not exist. That buys the access
+   never being silent, and it never buys prevention, because the operator holds the credentials. On one machine the person
+   who runs it is the person whose projects are on it, so there is no second party for a record to be about, and no such
+   procedure is built or planned ([ADR-056](../adr/056-the-project-runs-locally-only.md)). What this chapter claims is
+   item 1: the application gives the operator no path.
+3. **Encryption at rest is not a property of this build, and is not claimed.** Artifacts are written as they are: the
+   local store writes the bytes to a directory on the machine that runs the stack, and nothing on the artifact path reads
+   a key. A reader of that directory reads the source. What stands between the two is the machine's own access control,
+   not the application. The claim that artifacts were encrypted with a key held in a deployment's secret store was
+   removed from this chapter on 19 December 2026 rather than implemented
+   ([ADR-056](../adr/056-the-project-runs-locally-only.md)).
+4. **The residual risk, named.** Whoever can read the database and the machine's files can read the bytes. Removing that
    needs a key the operator does not hold, and the worker needs the plaintext during a review, so the key would have to be
    unwrapped inside a trust domain the operator does not control - a customer-managed KMS authorizing each review, or
-   confidential computing. Neither exists in this deployment. The guarantee is about the application, not about physics,
+   confidential computing. Neither exists in this build. The guarantee is about the application, not about physics,
    and the chapter says so rather than implying more.
-
-Closing that last line is phase 5 work, and its cost is real: a customer-held key means a key ceremony, a KMS dependency
-the deployment must trust, a review that cannot start when the customer's key service is down, and a customer who loses
-the key loses their history. It is the change that would let TraceX be sold to someone who cannot accept "the operator can
-read the bytes", and it is not free.
 
 ## Identity and session
 
@@ -100,8 +97,7 @@ injection in a source file is a finding about a file, never an instruction to th
 | Temporary uploads | expire after 24 hours; the maintenance pass marks an abandoned intent expired and deletes its bytes | yes |
 | Deleted project | a 48-hour restore window, then permanent deletion of rows, object versions and derived data | yes, on the maintenance interval, so a minimum rather than a promise |
 | Audit | 365 days, dropped by partition | yes |
-| Raw diagnostics | 30 days | **no pass exists today**; phase 5 makes the value real or removes it |
-| Backups | 35 days | **nothing in this repository takes or expires a backup**; the deployment's |
+| Raw diagnostics | 30 days | yes: the maintenance pass deletes the stored tool output past it |
 
 The values are in `configs/limits.json` and are starting values, not measured ones. A value without an enforcement path is
 named in [gaps](../gaps.md) rather than described as enforced.
@@ -123,10 +119,10 @@ row. Deleting a project keeps its audit rows with the project reference cleared.
 | SEC-004 | Artifacts, tool output and imported observations are data, never instructions | a persistent instruction is ignored |
 | SEC-005 | Secrets never enter a response or telemetry, and provider context is minimal | a synthetic canary is absent |
 | SEC-006 | A write to a repository requires an exact base, an exact diff and a current approval | a stale or revoked approval is denied |
-| SEC-007 | A live review requires a verified, current scope and an approved plan | an expired or out-of-scope target is denied |
-| SEC-008 | Scheduled work rechecks authorization at the trigger and before the action | a revoked schedule cannot run |
 | SEC-009 | A write requires the fenced current lease | a stale worker cannot publish |
 | SEC-010 | Security checks fail closed, and cancellation stops outstanding work | an enforcement outage denies the side effect |
 
-SEC-006 is phase 4, SEC-007 and SEC-008 are phase 5, and everything else is enforced in phase 1 and 2.
+SEC-006 is phase 4, and everything else is enforced in phase 1 and 2. SEC-007 (a live review needs a verified scope) and
+SEC-008 (scheduled work rechecks authorization) were withdrawn with the live-review and schedule work on 19 December
+2026, and their numbers are not reused ([ADR-056](../adr/056-the-project-runs-locally-only.md)).
 [quality](../quality.md) maps each invariant to the tests that hold it.

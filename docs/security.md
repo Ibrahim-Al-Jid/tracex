@@ -134,7 +134,7 @@ shares one bucket.
 - **Object storage.** Artifacts are reachable only through these routes. There is no signed URL and no route
   that takes an object key, so nothing in the store is addressable from outside.
 - **The worker.** It has no HTTP surface; it claims jobs from the database with leases.
-- **Routes that do not exist yet.** GitHub intake and every Phase 2 to Phase 5 route. When one is added, the drift check
+- **Routes that do not exist yet.** GitHub intake and every Phase 2 to Phase 4 route. When one is added, the drift check
   in this file's test fails until it has a row.
 
 <!-- /generated: authorization-matrix -->
@@ -1248,7 +1248,7 @@ Snapshot definitions below are literal source metadata. Registry states reflect 
   "version": "1",
   "tool_version": "2",
   "limitations": [
-    "Only .npmrc files inside the snapshot are read, not user or global npm configuration. Credentials in .npmrc are not reported here (secret findings are Phase 5 work under X1, ADR-025)."
+    "Only .npmrc files inside the snapshot are read, not user or global npm configuration. Credentials in .npmrc are not reported here (secret findings are deferred, ADR-025)."
   ]
 }
 ```

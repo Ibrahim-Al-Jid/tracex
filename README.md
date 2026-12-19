@@ -10,7 +10,7 @@ account owns a project; there is no membership, no invitation and no second pers
 by the product owner on 12 December 2026.
 
 This file describes the repository as it is. Where the work stands is the
-[delivery chapter](docs/blueprint/07-delivery.md) for the five phases and their work items, and what has never run or is
+[delivery chapter](docs/blueprint/07-delivery.md) for the four phases and their work items, and what has never run or is
 known to be wrong is [docs/gaps.md](docs/gaps.md).
 
 ## What a review does
