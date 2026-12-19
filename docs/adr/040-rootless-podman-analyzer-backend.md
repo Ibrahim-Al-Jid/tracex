@@ -8,7 +8,7 @@ ADR-007 named a rootless OCI runner as the production target and left it unbuilt
 ## Options considered
 1. **Rootless Podman** (an OCI container, no daemon, no root). Free, in Ubuntu's archive and on GitHub's runners, so CI can test it. Isolation comes from user, mount, PID, IPC, UTS and network namespaces, dropped capabilities, a read-only root, cgroup limits, and the default seccomp profile and (where present) the host's LSM profile, which here are not relaxed.
 2. **Rootful Docker or Podman.** Rejected: a daemon or process running as root is the larger blast radius, and the runner needs no root.
-3. **gVisor (runsc) or Firecracker microVMs.** A stronger boundary (a user-space kernel, or a separate kernel), but they need a host with the right virtualisation support (Firecracker needs KVM, which GitHub's standard runners do not give) and operating effort. They are a hosting decision, so they wait for ADR-018 and cost money to try properly. Not built.
+3. **gVisor (runsc) or Firecracker microVMs.** A stronger boundary (a user-space kernel, or a separate kernel), but they need a host with the right virtualisation support (Firecracker needs KVM, which GitHub's standard runners do not give) and operating effort. Neither is built.
 4. **Docker-in-Docker from the worker container.** Rejected: it needs a privileged inner daemon or a mounted host socket, which is the capability the sandbox exists to deny.
 
 Chosen: option 1.
