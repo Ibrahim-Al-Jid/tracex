@@ -28,6 +28,6 @@ with uneven durations; the number of tools running at once never exceeds the bou
 cancel; and one full review of the `positive` fixture gives the same report serial and with N=4, ignoring random ids.
 
 Not measured: a speed-up. The fixtures trigger one tool, so the end-to-end test proves the wiring and the parity, not
-the gain. A speed figure needs a repository with a lockfile and both tools on the target analyzer host (F4), and
+the gain. A speed figure needs a repository with a lockfile and both tools on the machine that runs the stack (F4), and
 belongs in the Phase 1.6 evidence. The specialist (model) stage is not parallel: it shares one review budget and is a
 separate decision.

@@ -14,7 +14,7 @@ We kept the Blueprint's initial values. No data justifies a different number, an
 | Model-eligible file | 2 MiB | Larger files rarely are hand-written source and would blow the token budget alone. |
 | OpenAPI or policy file | 5 MiB | Large real API descriptions reach a few MiB. |
 | Observations | 10 MiB, 10,000 records | Bounds a result set that is handed to review. |
-| Active reviews per account | 1 | One analyzer host at first; prevents one account from starving others. Tested under concurrency. |
+| Active reviews per account | 1 | One review at a time, so one account cannot starve the others. Tested under concurrency. |
 | Analyzer tasks per review | 2 | One host, two concurrent sandboxes is the most the memory limit allows. |
 | Model calls per review | 12 | Bounds cost per review when a real provider exists. |
 | Tokens per review | 24,000 | About 2,000 per call at 12 calls: a deliberately small first budget so a cost surprise stays small. Raise after the first real runs. |
