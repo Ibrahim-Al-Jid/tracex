@@ -20,7 +20,7 @@ There are two people in the design, and they are not roles on a project.
 - **The actor.** One person, their own projects. They upload or connect a project, start a review, read the findings,
   decide what to fix, and keep or share the report. Nobody else can see a project they do not own, and there is no
   membership model, no invitation and no second person on a project.
-- **The operator.** The platform side: whoever runs the deployment, the database and the object store. The operator is
+- **The operator.** The platform side: whoever runs the stack, the database and the object store. The operator is
   above the product, not inside a customer's project, and has no route in the application that returns a project's
   source, files or raw tool output. [Platform security](06-platform-security.md) owns that boundary, including what it
   does not cover.

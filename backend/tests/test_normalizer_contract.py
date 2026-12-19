@@ -1,6 +1,6 @@
 """Every engine is under one contract: what it found adds up, and a tool that did not run says so.
 
-Phase 5, step 0.2. The seam is ``deterministic/dispatch/normalizers``: each engine's raw output is read by that
+Detection catalogue, step 0.2. The seam is ``deterministic/dispatch/normalizers``: each engine's raw output is read by that
 engine's own normaliser, which returns a ``ToolOutput`` whose reported count equals the observations it built plus the
 exclusions it declared, so no producer can drop a result without saying so, and a tool with no normaliser does not
 build at all. The other half of the sentence belongs to the writer: a tool that did not run leaves a coverage row in

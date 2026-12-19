@@ -10,7 +10,7 @@ resolution and installed dependencies are outside this check. The Python invento
 
 The report records which ecosystem ran and its snapshot version, date and digest. npm uses reviewed GHSA records,
 PyPI uses reviewed GHSA and PYSEC records, Go adds the Go vulnerability database's `GO-` records, crates.io adds
-RustSec's `RUSTSEC-` records, and Maven uses reviewed GHSA records. Go, crates.io and Maven joined in Phase 5,
+RustSec's `RUSTSEC-` records, and Maven uses reviewed GHSA records. Go, crates.io and Maven joined in the detection catalogue work,
 step 2.3; a scan that touches one of them names that ecosystem's snapshot in its notes. KEV and EPSS enrichment is pinned to the npm dataset. A tool error
 appears as failed coverage for the applicable checks, and the report still includes results from tools that finished.
 

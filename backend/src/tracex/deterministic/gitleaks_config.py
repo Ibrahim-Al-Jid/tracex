@@ -1,4 +1,4 @@
-"""The register of the rules the pinned gitleaks binary's default config carries (phase 5, step 1.4).
+"""The register of the rules the pinned gitleaks binary's default config carries (detection catalogue, step 1.4).
 
 ``catalog/advisories/gitleaks-config/<version>.toml`` is the default config the pinned binary embeds, read out of the
 binary byte for byte by ``tools/extract_gitleaks_config.py``. ``<version>.json`` is the register beside it: the binary's

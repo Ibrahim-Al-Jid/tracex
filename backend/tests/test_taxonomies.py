@@ -1,6 +1,6 @@
 """The taxonomies are data the registry joins through, and a weakness may not name a CWE the file does not hold.
 
-Phase 5, step 0.5. The step fails if a capability names a CWE that is not in the file, so the first test here is that
+Detection catalogue, step 0.5. The step fails if a capability names a CWE that is not in the file, so the first test here is that
 none does, and the rest are the ways a file could be wrong while still parsing.
 """
 

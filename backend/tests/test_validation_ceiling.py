@@ -5,9 +5,9 @@ been promoted: CAP-WK-001-express-session on 6 December 2026, so a rule-backed W
 published `validated`, CAP-WK-002-pypi-lockfile on 7 December 2026, on the pinned PyPI snapshot,
 CAP-WK-025-aws-access-token on 7 December 2026, on its own rule, CAP-WK-017-npm-non-registry-dependency on
 7 December 2026, on its own check, and CAP-WK-016-cors-any-origin-credentials on 7 December 2026, on its own rule.
-Phase 5 adds fifteen more on recorded scan evidence. Every remaining capability is still `implemented`. This test pins the exact
-promoted set so a further promotion cannot happen silently: it fails, and whoever promotes a capability updates the
-record with it.
+The detection catalogue added fifteen more on recorded scan evidence. Every remaining capability is still
+`implemented`. This test pins the exact promoted set so a further promotion cannot happen silently: it fails, and whoever
+promotes a capability updates the record with it.
 """
 from __future__ import annotations
 

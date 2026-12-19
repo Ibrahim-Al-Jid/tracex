@@ -5,7 +5,7 @@ loudly: it is by dropping a result quietly, so a run that read forty findings pu
 guard is arithmetic the tool itself supplies. Each engine says how many things it found - Semgrep's ``results`` list,
 Gitleaks' array, Trivy's failing checks, OSV's advisory groups, internal-checks' own results - and that number has to
 equal the observations built plus every result the adapter decided to leave out, each with the reason it was left out. A
-normaliser that drops a result without declaring it fails to build (phase 5, step 0.2).
+normaliser that drops a result without declaring it fails to build (detection catalogue, step 0.2).
 """
 
 from __future__ import annotations

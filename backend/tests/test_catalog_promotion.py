@@ -19,7 +19,7 @@ PROVEN_STATES = frozenset({"implemented", "integrated", "functionally_verified",
 #: The states that claim a person proved the check rather than only wrote it. `implemented` is not one of them: a
 #: capability can be implemented on the strength of its rules and the two fixtures that show they fire and stay quiet.
 #: Above that the claim is that the check was run against a real scan and that its silence means something, which takes
-#: the fix and the near miss as well (phase 5, step 0.6).
+#: the fix and the near miss as well (detection catalogue, step 0.6).
 EARNED_STATES = frozenset({"integrated", "functionally_verified", "supported"})
 
 #: What an earned state has to be able to show: the tree it reports on, the tree it must stay quiet on, the same tree
@@ -64,7 +64,7 @@ def test_every_claimed_state_has_both_fixtures() -> None:
 
 
 #: Duplicates that exist today, frozen so the set can only shrink and so the finding is visible in review rather than
-#: fixed by weakening the check. Phase 5 is where the catalogue grows, and the merge belongs there with the records.
+#: fixed by weakening the check. The detection catalogue is where the catalogue grows, and the merge belongs there with the records.
 #: Empty, and it stays empty: the one entry it held was WK-025's two secrets capabilities, which were proved by the same
 #: three files until each got a positive tree of its own. A duplicate found from now on is reported, never allowlisted.
 DUPLICATE_ALLOWLIST: frozenset[frozenset[str]] = frozenset()

@@ -3,7 +3,7 @@
 ``catalog/languages.json`` is one file with two readers: the inventory and the scan plan ask it what language a file
 is and whether that language is analysed as source, and the model scope asks it which languages a request may contain.
 It is read in :mod:`tracex.deterministic.vocabulary` because the registry has to read it too - a check record declares
-the languages it reads, and a token the vocabulary does not name is refused there (phase 5, step 0.7) - and the
+the languages it reads, and a token the vocabulary does not name is refused there (detection catalogue, step 0.7) - and the
 deterministic side may not import a feature package. This module keeps the names the ingestion side already imports.
 
 The rules the file is held to are unchanged and live with the reader: a missing or malformed file stops the service

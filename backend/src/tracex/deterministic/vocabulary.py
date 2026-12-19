@@ -8,7 +8,7 @@ replaces, so a fallback would keep it alive and the move would prove nothing.
 
 The language vocabulary lives here rather than in the ingestion package because the registry has to read it: a check
 record declares the languages it reads, and a token the vocabulary does not name is a record pointing at nothing
-(phase 5, step 0.7). The deterministic side may not import a feature package, so the file is read here and
+(detection catalogue, step 0.7). The deterministic side may not import a feature package, so the file is read here and
 ``modules/ingestion/languages`` re-exports what the ingestion side asks for.
 """
 

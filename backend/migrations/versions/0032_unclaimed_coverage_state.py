@@ -1,7 +1,7 @@
 """A coverage row can say a check was seen and no capability owns it.
 
 A scanner with bundled checks finds things the catalogue has no capability for: 26 of the 38 check ids trivy reports
-over the phase 5 fixtures are unregistered. Those findings are not published, because an unregistered check has no
+over the detection catalogue fixtures are unregistered. Those findings are not published, because an unregistered check has no
 reviewed weakness record, no severity policy and no remediation behind it, but they are no longer dropped silently
 either. The run lists them as `unclaimed`, one row per check id with its severity, its count and one example path.
 

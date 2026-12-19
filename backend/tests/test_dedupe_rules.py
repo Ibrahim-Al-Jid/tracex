@@ -1,6 +1,6 @@
 """The four merge rules, and the three cross-engine fixtures that prove a finding keeps every observation.
 
-Phase 5, step 0.4. The step fails if two concepts merge into one finding, or if one engine's evidence is lost, so each
+Detection catalogue, step 0.4. The step fails if two concepts merge into one finding, or if one engine's evidence is lost, so each
 rule below is one test that names the rule it proves. The three cross-engine cases at the end are the fixtures closing
 check 1 runs: two observations, one finding, both observation ids on it.
 """

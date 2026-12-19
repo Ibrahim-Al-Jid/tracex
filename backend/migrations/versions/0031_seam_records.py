@@ -1,4 +1,4 @@
-"""Two columns on observations, and a target on coverage records (phase 5, steps 0.1 and 0.3).
+"""Two columns on observations, and a target on coverage records (detection catalogue, steps 0.1 and 0.3).
 
 An observation is what an engine said. It could not name the check it belongs to - only the rule id was stored, and the
 registry resolved the check at read time, which is a lookup in code rather than a join in SQL - and it could not say

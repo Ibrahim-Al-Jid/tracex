@@ -1,6 +1,6 @@
 """A row carries the rule it was made under, so an engine's rule edit is visible where it happened.
 
-Phase 5, step 0.1. ``observations.capability_id`` answers "which check shipped this rule"; ``rule_fingerprint`` answers
+Detection catalogue, step 0.1. ``observations.capability_id`` answers "which check shipped this rule"; ``rule_fingerprint`` answers
 "which version of the rule was it", per observation rather than per capability, because a check can ship several rules
 and a rule edit has to be visible on the rows that rule produced. The digest covers the tool, its exact version, the
 rule id and the digests of the rule files the check's record lists, so each of those changes the value a new row

@@ -1,4 +1,4 @@
-# The measuring jobs (phase 5, step 1.7)
+# The measuring jobs (detection catalogue, step 1.7)
 
 Two jobs in CI measure the engine rather than gate it. Both are reports: a low number is not a failure and never has
 been. Each one compares its numbers to a baseline committed under `docs/records/`, and fails only when a number differs

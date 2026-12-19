@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write out the default config the pinned gitleaks binary carries, and the register that cites it (phase 5, step 1.4).
+"""Write out the default config the pinned gitleaks binary carries, and the register that cites it (detection catalogue, step 1.4).
 
 gitleaks 8.30.1 has no command that emits its embedded default config: its commands are ``completion``, ``dir``, ``git``,
 ``help``, ``stdin`` and ``version``. The config is embedded in the binary as one contiguous run of plain text, so this

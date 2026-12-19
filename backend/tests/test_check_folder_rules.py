@@ -45,7 +45,7 @@ def _tree(root: Path) -> Path:
     (root / "catalog" / "weaknesses").mkdir(parents=True)
     (root / "catalog" / "tools").mkdir(parents=True)
     # The registry refuses a language token the vocabulary does not name, so the tree carries the vocabulary its record
-    # is written against (phase 5, step 0.7).
+    # is written against (detection catalogue, step 0.7).
     (root / "catalog" / "families.json").write_text(json.dumps({"version": 1, "families": {"rule": {}},
         "weaknesses": {"WK-001": "rule"}}), encoding="utf-8")
     (root / "catalog" / "languages.json").write_text(json.dumps({"version": 2, "languages": {

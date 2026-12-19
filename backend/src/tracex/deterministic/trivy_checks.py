@@ -1,4 +1,4 @@
-"""The Trivy concept map, and the register of the checks the pinned binary carries (phase 5, step 1.3).
+"""The Trivy concept map, and the register of the checks the pinned binary carries (detection catalogue, step 1.3).
 
 Two files, and the split is the point.
 

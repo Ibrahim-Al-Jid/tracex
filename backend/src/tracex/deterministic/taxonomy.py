@@ -8,7 +8,7 @@ was read.
 
 The join is through CWE: a weakness names one, the file holds its published name and status, and the Top 25 file says
 whether it is ranked. The registry refuses a weakness that names a CWE these files do not hold, and refuses a tree that
-carries no readable taxonomy at all (phase 5, step 0.5), because a reference nothing can resolve is the same defect as a
+carries no readable taxonomy at all (detection catalogue, step 0.5), because a reference nothing can resolve is the same defect as a
 dangling capability reference.
 
 The OWASP and ASVS files stop at category and chapter level on purpose. Both editions publish their categories, and the
