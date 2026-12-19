@@ -12,7 +12,7 @@ from pathlib import Path
 SRC = Path(__file__).resolve().parents[1] / "src" / "tracex"
 #: The one module allowed to name a concrete store: it is the construction path everything else asks for.
 ALLOWED = {"bootstrap/storage.py"}
-CONCRETE = {"LocalObjectStore", "S3ObjectStore"}
+CONCRETE = {"LocalObjectStore"}
 
 
 def _constructed(path: Path) -> list[int]:

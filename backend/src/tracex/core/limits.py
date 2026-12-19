@@ -40,7 +40,6 @@ class Limits(BaseModel):
     project_purge_grace_seconds: int = Field(ge=0)
     raw_diagnostic_ttl_seconds: int = Field(gt=0)
     audit_retention_days: int = Field(gt=0)
-    backup_retention_days: int = Field(gt=0)
     lease_seconds: int = Field(gt=0)
     heartbeat_stale_seconds: int = Field(gt=0)
     queue_age_alert_seconds: int = Field(gt=0)

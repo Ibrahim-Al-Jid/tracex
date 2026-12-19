@@ -260,13 +260,13 @@ SURFACES: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
       "tests/test_snippets.py::test_the_budget_is_spent_worst_first_and_says_what_it_left_out",
       "tests/test_report_unnamed_coverage.py::test_a_coverage_record_no_limitation_names_gets_a_line")),
     ("Storage",
-     "One construction site, local and S3 adapters behind one port, identical bytes stored once, and a delete that is a "
+     "One construction site, one local adapter behind one port, identical bytes stored once, and a delete that is a "
      "no-op the second time.",
      "refuted as a gap",
      ("tests/test_storage_construction.py::test_only_the_bootstrap_module_constructs_a_store",
       "tests/test_upload_hardening.py::test_identical_bytes_are_stored_once_and_reused",
       "tests/test_object_store.py::test_two_workers_deleting_one_key_remove_it_once_and_do_not_raise",
-      "tests/test_s3_object_store.py::test_a_put_creates_an_immutable_version_and_both_stay_readable")),
+      "tests/test_object_store.py::test_deleting_a_key_that_is_already_gone_is_a_no_op")),
     ("Durable jobs",
      "Claims are fenced, a stale claim cannot write, a reclaim is a single winner, and a stop is not a failure.",
      "refuted as a gap",
