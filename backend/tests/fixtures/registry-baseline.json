@@ -74,7 +74,8 @@
           "variable.js": "563ee3d0b99f585f6bfe27f9d4518085e94ac24469e837594fc333a1b53632d1"
         },
         "fixed": {
-          "app.js": "1b9d6ed45e6413fd70b9e84f6aa85709a866a5d8b323dbb91dc6453c2fdfa40d"
+          "app.js": "06dbbb8a639271adaff639cb2ede553d107e64e06d603055d99e52513e4b1d75",
+          "config.js": "38dee03365d71178dca66122101049fc6df37808f87d080050d397c1811957bd"
         },
         "near_miss": {
           "app.js": "fc187b8c599e7fbb7c7cf60e65cdf3ae53e0f385899e1678dac630254b853f47"

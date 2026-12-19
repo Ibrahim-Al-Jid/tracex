@@ -1,8 +1,8 @@
 """Private, versioned, immutable object storage port and the local-filesystem adapter.
 
-The production target is a private S3-compatible store (ADR-004). This module holds the port and the local adapter;
-``s3.py`` holds the S3-compatible one, which the app does not construct yet. Both are held to the same contract in
-``tests/test_s3_object_store.py``.
+This module holds the port and the only adapter the application constructs: the local-filesystem store. What the port
+promises is ADR-004's: private, immutable, versioned objects with a digest checked on read, and the local store is held to
+it by ``tests/test_object_store.py``. The local store is the only adapter there is.
 Keys are opaque and project-scoped (Blueprint 03): ``projects/{project_id}/...``.
 A put never overwrites: every put creates a new immutable version identified by its content digest
 plus a unique suffix, so a finalized version cannot be replaced by a retried upload.

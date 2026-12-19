@@ -18,7 +18,6 @@ from tracex.modules.reviews.stages import STAGE_LABELS, STAGE_STATES
 
 # Run states a customer sees. Internal preparing/validating/publishing are all "running".
 PUBLIC_RUN_STATES = ("queued", "running", "completed", "partial", "failed", "cancelled")
-TERMINAL_PUBLIC = ("completed", "partial", "failed", "cancelled")
 
 RUN_MESSAGES = {
     "queued": "Waiting to start.",

@@ -45,16 +45,15 @@ collapses to the one identity it shares.
 
 One policy, `RISK-001`, and it is versioned per assessment.
 
-- **Severity is a target, not what the build does.** The design is that severity comes from CVSS v4 when a complete
-  vector is justified, with a supplied v3.x advisory score preserved separately rather than converted, and that a missing
-  mandatory metric leaves the severity unassessed and labelled provisional with the missing metrics named, never guessed.
-  The build takes `default_severity` from the reviewed weakness record and produces no vector, no score and no
-  provisional state, and the assessment is written with `score`, `vector` and `cvss_version` left null. Whether the claim
-  is withdrawn or CVSS is implemented is the product owner's decision; the divergence is recorded in
-  [the delivery chapter](07-delivery.md) and in [gaps](../gaps.md).
-- **Bands.** none 0; low 0.1-3.9; medium 4-6.9; high 7-8.9; critical 9-10.
+- **Severity is the reviewed weakness record's `default_severity`, and no score is computed.** The assessment carries
+  the severity the catalogue decided for that weakness, with no vector, no score and no CVSS version: the `score`,
+  `vector` and `cvss_version` columns are left null, and an unassessed finding is labelled as such rather than given a
+  number the product cannot justify. A CVSS vector is not derived, converted or guessed anywhere in the build.
+- **Bands.** none, low, medium, high, critical, in that order, as the catalogue's weakness records name them. The
+  policy orders them; it does not compute a number between them.
 - **Confidence** is high when every evidence requirement of the family is satisfied and nothing contradicts it, medium
-  when the gap is contextual, low for an unverified indicator, unknown when unassessed. Confidence never changes CVSS.
+  when the gap is contextual, low for an unverified indicator, unknown when unassessed. Confidence never changes
+  severity.
 - **Priority.** rejected is excluded; needs review is triage; validated with critical severity is P0, high is P1, medium
   is P2, low or none is P3; unassessed is triage. A validated finding on a declared internet-facing critical asset, or
   one that matches a KEV entry, is escalated one band, and the escalation and the original severity are both recorded.

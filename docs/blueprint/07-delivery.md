@@ -1,12 +1,12 @@
 # TraceX — Delivery
 
-**Design baseline.** Owns the five phases, the work items, what done means, the gaps between the design and the build,
+**Design baseline.** Owns the four phases, the work items, what done means, the gaps between the design and the build,
 and the rule that keeps this chapter and the code from drifting apart. [Index](README.md).
 
-## The five phases
+## The four phases
 
-Phases 1 and 2 are the design the work was done against, and they are delivered. Phases 3, 4 and 5 are the design still
-to be built; each item says whether it exists.
+Phases 1 and 2 are the design the work was done against, and they are delivered. Phases 3 and 4 are the design still to
+be built; each item says whether it exists.
 
 | Phase | Design | State |
 |---|---|---|
@@ -14,10 +14,13 @@ to be built; each item says whether it exists.
 | 2 | The engine: the catalogue, the tools and the sandbox, evidence adjudication, coverage, the model layer and its specialists | delivered |
 | 3 | Evidence beyond the source tree, the engine's proof work, and the SARIF export | specified, not built |
 | 4 | The finding lifecycle and action: comparison, Ask TraceX, patch preview, an approved GitHub draft PR, the recheck | specified, not built |
-| 5 | Live targets (deferred), schedules, the operator's break-glass, and the deployment | specified, not built |
 
 A phase is done when its items are implemented, integrated, covered by the tests its item names, and recorded. Done is a
 statement about behaviour, not a date.
+
+Foundation 0 delivered the initial reference slice: private API and UI, schema and migrations, authentication, ZIP intake,
+durable jobs, sandboxed Semgrep, evidence and reports, generated API types and CI. It is item P1 of phase 1 and not a
+phase of its own, and the reference slice is not proof of every phase 1 feature.
 
 ## Phase 1 — the review product
 
@@ -54,6 +57,11 @@ REQ-028.
 | Advisories | pinned snapshots per ecosystem, a scheduled refresh that records its dates | `catalog/advisories/`, `scripts/advisory_snapshot.py`, `.github/workflows/advisory-refresh.yml` |
 | Taxonomy | CWE, Top 25, OWASP, ASVS as data the coverage joins through | `catalog/taxonomies/`, `backend/tests/test_taxonomies.py` |
 
+Expansion (X1 in the earlier plan) is not a phase item and waits for no phase: new languages, frameworks, providers and
+checks arrive one at a time, under the same promotion bar, as the engine's continuous work. What the bar is, and what a
+check has to show before it can produce a supported finding, is [detection](04-detection.md)'s; how many checks exist and
+how many are supported is the generated page in [security](../security.md), never a number written here.
+
 **Done means** the engine loads one catalogue and nothing else, a check that claims a state has the fixtures and the scan
 record that state requires, every run publishes a coverage row per check per target, and a model failure leaves the
 deterministic result intact. It is proven by the tests named above and by the generated coverage page in
@@ -87,19 +95,6 @@ exported from a review matches that review's JSON export.
 **Done means** a customer can see what changed between two reviews, ask about a report and get an answer that cites it, and
 take a fix from proposal to a draft pull request without TraceX writing anything without a current approval.
 
-## Phase 5 — live targets, schedules, the operator and the deployment
-
-| Item | Design | State |
-|---|---|---|
-| D1/D2 Live review | a target grant with scope and expiry, a separate lab runtime, deny-by-default egress, a stop control, and a bounded plan | deferred until a customer asks for it and signs a target grant |
-| M1 Schedules | a schedule that rechecks authorization at the trigger and before the action | not built |
-| OP1 Break-glass | one named procedure that records who, when, why and which project, and the owner's view of that record | not built |
-| O2 Analyzer host | the rootless backend chosen and recorded, cgroup memory and pid limits observed on the host, the isolation suite and a real scan run there | not built; verified in CI on a hosted runner only |
-| O3 Restore drill | a backup of a real deployment restored into a fresh one, row counts and digests compared | not built |
-| O4 Object store | a real bucket with versioning and an IAM policy, the adapter exercised against it, the app constructing it | not built; the S3 adapter exists and is tested against an in-memory client |
-| X1 Expansion | new languages, frameworks and providers under the same bar | continuous, one check at a time |
-| A customer-held key | the change that would close the operator's residual risk: a key the operator does not hold, unwrapped in a trust domain the operator does not control | not built; the design names it and its cost |
-
 ## Gaps between the design and the build
 
 The design is the reference and the build is measured against it. This section lists only what the build does not yet do:
@@ -108,26 +103,12 @@ divergence - an item that ships is an item of its phase, listed above as though 
 
 | The design | What the build delivers | Recorded |
 |---|---|---|
-| Backups expire after 35 days | nothing in this repository takes or expires a backup | [gaps](../gaps.md); the deployment's |
 | The purge and the maintenance pass run under the statement bound | both run under the 15-second default, and one project's purge has not been measured against it | [gaps](../gaps.md) |
-| Severity comes from CVSS v4, with a missing mandatory metric named rather than guessed | the severity is the reviewed weakness record's `default_severity`, and the assessment is written with no score, no vector and no CVSS version | [gaps](../gaps.md); the owner decides whether to withdraw the claim or implement CVSS |
-| Artifacts are encrypted at rest with a key held in the deployment's secret store | the bytes are written as they are: the local store writes them in plaintext and the S3 adapter sets no server-side encryption | [gaps](../gaps.md); a phase 5 decision |
 | Weakness ids WK-017 to WK-032 keep the numbers an earlier design chapter gave them | the catalogue's ids stand and are not renumbered, because findings, rules and records already carry them | [gaps](../gaps.md) |
-
-## Withdrawn by the product owner
-
-Two requirements were withdrawn on 12 December 2026. They are not gaps and not future work; the product does not do
-them, and nothing replaced them.
-
-| Requirement | Why |
-|---|---|
-| Notifications on review completion (REQ-015) | a review is read where it is made; there is no delivery path, no preference and no publish hook |
-| Team roles, invitations and a role matrix (REQ-020, TRX-17) | one actor owns their own projects; the operator sits above the platform, not inside a customer's project |
 
 ## Stories
 
-The stories the work was organised by, kept so a reference to one still resolves. A story that belongs to a withdrawn
-requirement is withdrawn with it.
+The stories the work was organised by, kept so a reference to one still resolves.
 
 | Story | In one line | Requirement | Phase |
 |---|---|---|---|
@@ -146,14 +127,11 @@ requirement is withdrawn with it.
 | TRX-13 | Share a report or export it | REQ-014, REQ-029 | 1, 3 |
 | TRX-14 | Inspect a diff for a supported finding and approve a copy | REQ-016 | 4 |
 | TRX-15 | Approve a specific diff and send it for review | REQ-017 | 4 |
-| TRX-16 | Review more frameworks or choose another provider | REQ-021 | 5 |
-| TRX-17 | Share a project with teammates | withdrawn | - |
+| TRX-16 | Review more frameworks or choose another provider | REQ-021 | 2 |
 | TRX-18 | See which checks were applicable and what supports each finding | REQ-006, REQ-009 | 1 |
 | TRX-19 | Learn about new advisories for a reviewed dependency inventory | REQ-031 | 2 |
 | TRX-20 | Locate a potential exposed secret in an authorized snapshot | REQ-009 | 1 |
-| TRX-21 | Authorize a bounded live review | REQ-018 | 5 |
-| TRX-22 | Schedule a review | REQ-019 | 5 |
-| TRX-23 | Recover the platform and prove it | REQ-027, REQ-032 | 5 |
+| TRX-23 | Watch the queue, and restore the data from a copy | REQ-027 | 1 |
 | TRX-24 | See the source inventory, its symbols and its routes | REQ-024 | 1 |
 | TRX-25 | Trust the registry and the pinned knowledge | REQ-025 | 1 |
 | TRX-26 | Use a web app built on the generated contract | REQ-026 | 1 |

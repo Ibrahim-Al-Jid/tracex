@@ -1,6 +1,6 @@
 # ADR-040: A rootless Podman backend for the analyzer runner
 
-Status: **accepted** (4 Dec 2026), decided by the tech lead under Ibrahim Hamdy's delegation ("find the best solution and do it", no paid hardware). Bubblewrap stays the default. Whether the Podman backend isolates is shown by CI on a GitHub-hosted Linux runner only; it has not run on the dedicated analyzer host, which does not exist yet (ADR-018).
+Status: **accepted** (4 Dec 2026), decided by the tech lead under Ibrahim Hamdy's delegation ("find the best solution and do it", no paid hardware). Bubblewrap stays the default. Whether the Podman backend isolates is shown by CI on a GitHub-hosted Linux runner only.
 
 ## Context
 ADR-007 named a rootless OCI runner as the production target and left it unbuilt. The worker already isolates analysers with bubblewrap, and since the Docker worker the Compose stack runs that worker with seccomp, AppArmor and `/proc` masking switched off for that one service so bubblewrap can start. A host that cannot give bubblewrap user namespaces had no second option.
@@ -28,4 +28,4 @@ Chosen: option 1.
 ## Consequences
 - The `isolation` CI job runs the whole isolation suite a second time against Podman and runs a real Semgrep scan (the positive fixture must yield WK-001) in the worker image through Podman. No new CI job was added, so the eight required jobs are unchanged.
 - The Docker stack is not changed: its worker still uses bubblewrap inside the container, with the relaxations recorded in `docs/operations.md`. Running Podman inside that container is not supported; using the Podman backend means running the worker on a host with Podman.
-- Not decided and not built: gVisor, Firecracker, any dedicated analyzer host, and verification on that host. They cost money or hardware and stay with the product owner (ADR-018).
+- Not decided and not built: gVisor and Firecracker.

@@ -27,9 +27,6 @@ FAMILY_DESCRIPTIONS: dict[str, str] = {
     "none": "no predicates are defined, so a candidate for this weakness can never reach E3",
 }
 
-#: The family names, which is what a record may name and what the policy must implement a predicate for.
-FAMILY_NAMES: tuple[str, ...] = tuple(FAMILY_DESCRIPTIONS)
-
 #: What the published file says about itself. It is here rather than in the file so a deleted file can be regenerated
 #: whole: the generator writes this sentence, and an edit to it in the file is caught by the same check as an edit to the
 #: mapping.

@@ -61,15 +61,15 @@ disagree about that review. The file name of the PDF is stamped at publish and f
 - It does not certify an application as secure, and a zero-finding report is not proof of anything except that the
   registered checks found nothing in what they read.
 - It does not execute uploaded code, and it does not run the customer's build.
-- It does not make live requests to a customer's system. A URL is an asset, not a target. Live review is phase 5, it is
-  deferred until a customer asks for it and signs a target grant, and until then the boundary holds.
+- It does not make live requests to a customer's system. A URL is an asset, not a target, and TraceX never sends a
+  request to one: there is no live review in the product.
 - It does not claim a language or a framework it has no check for. A language is analysed where a check covers it; the
   rest is inventoried and its packaging is still read.
 - It does not publish a check as supported coverage because a rule exists. A check reaches `supported` only with its
   fixtures and a recorded scan ([detection](04-detection.md)).
 - It does not infer exploitability from an advisory match, and it does not invent a severity it cannot compute.
 
-## The five phases
+## The four phases
 
 | Phase | Design in one line |
 |---|---|
@@ -77,7 +77,6 @@ disagree about that review. The file name of the PDF is stamped at publish and f
 | 2 | The engine: the catalogue, the tools and the sandbox, evidence adjudication, coverage, the model layer and the three specialists. |
 | 3 | Evidence beyond the source tree: API assets, contracts, imported observations, policies and verified links; the engine's proof work; SARIF. |
 | 4 | The finding lifecycle and action: comparison, Ask TraceX, patch preview, an approved GitHub draft PR, the comparable recheck. |
-| 5 | Live targets (deferred), schedules, the operator's break-glass, and the deployment: dedicated analyzer host, restore drill, production object store. |
 
 [Delivery](07-delivery.md) owns the work items and what done means for each phase.
 
@@ -103,24 +102,17 @@ Each requirement belongs to one phase. "Acceptance" is what has to be true for i
 | REQ-014 | 1 | Finding dispositions with a reason, and a PDF export | the disposition is append-only and audited; the PDF and the JSON export agree |
 | REQ-016 | 4 | A supported patch preview, an approved copy and a recheck | an exact base and diff are required; the original is unchanged |
 | REQ-017 | 4 | An approved GitHub draft PR and its verification | revoke, stale base and retries are handled; merged and verified are distinguished |
-| REQ-018 | 5 | A separately authorized, bounded live review | an unauthorized, expired or out-of-scope target is denied; there are no arbitrary tool calls |
-| REQ-019 | 5 | A scheduled review | authorization is rechecked at the trigger; revocation stops future work |
-| REQ-021 | 5 | Vetted coverage, provider and tool expansion | compatible adapters, licences, evidence predicates and functional fixtures |
+| REQ-021 | 2 | Vetted coverage, provider and tool expansion | compatible adapters, licences, evidence predicates and functional fixtures |
 | REQ-022 | all | Security, privacy, audit and retention | the negative isolation and security suite passes; deletion is evidenced |
 | REQ-023 | all | Durable implementation and review activity tracking | pinned manifests, truthful status and traceable task outcomes |
 | REQ-024 | 1 | Code inventory: files, symbols, imports and route mapping | unresolved links stay unknown; uploaded code is never executed |
 | REQ-025 | 1 | A capability registry and versioned knowledge | the planner excludes unsupported checks; the report uses the pinned registry |
 | REQ-026 | 1 | A React SPA built on generated API types | build, route reload, session expiry and contract drift are tested |
-| REQ-027 | 5 | Operational recovery and continuous monitoring | a restore drill, revoked schedules, bounded queues and rollback are tested |
+| REQ-027 | 1 | Operational monitoring and recovery on one machine | bounded queues and rollback are tested; the runbook and the backup/restore script exist |
 | REQ-028 | 1 | No operator path to a project's source, files or raw tool output | a test proves an operator session cannot read them; the policy table decides every route |
 | REQ-029 | 3 | A SARIF export of the saved report | the export renders the stored body and matches the JSON export for the same review |
 | REQ-030 | 4 | Comparison of two compatible reviews | new, existing and no-longer-observed are labelled; incompatible coverage is explicit |
 | REQ-031 | 2 | An advisory snapshot that is refreshed and dated | the refresh records its export date; a report names the snapshot it used |
-| REQ-032 | 5 | A break-glass access the project owner can see | one named procedure writes who, when, why and which project; the owner reads it on their project |
-
-Two requirements are withdrawn by the product owner and are not part of the design: notifications on review completion,
-and team roles with invitations and a role matrix. The product has one actor per project, and a review is read where it
-is made.
 
 | ID | Requirement | Acceptance |
 |---|---|---|

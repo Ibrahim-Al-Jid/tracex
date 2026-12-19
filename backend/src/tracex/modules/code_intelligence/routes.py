@@ -9,7 +9,6 @@ from tracex.modules.code_intelligence.extract import FileFacts, _is_inline_funct
 from tracex.modules.code_intelligence.model import CodeIndex, IndexedEdge, IndexedSymbol
 
 HTTP_METHODS = {"get", "post", "put", "delete", "patch", "all", "options", "head"}
-ROUTER_FACTORIES = {"express", "Router"}
 
 
 def _routes(

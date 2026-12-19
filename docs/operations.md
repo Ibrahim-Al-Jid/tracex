@@ -1,8 +1,9 @@
 # Operations
 
-Running it: the runbook and its probes, the images and the compose stack, the checks that need a key or a real
-deployment, the connection and cost budgets, and the image scan. Every page here is about a running system rather than
-about the code in the abstract, and each one says what was verified and what was not.
+Running it: the runbook and its probes, the images and the compose stack, the checks that need a key, the connection and
+cost budgets, and the image scan. This is the local path: the compose stack on the owner's machine is what "running it"
+means. Every page here is about a running system rather than about the code in the abstract, and each one says what was
+verified and what was not.
 
 ## Runbook: probes, correlation ids, alerts, metrics
 
@@ -10,7 +11,7 @@ Written 4 Dec 2026. Everything here was run on a Linux host against a local API 
 
 ### Probes
 - `GET /v1/health/live`: the process answers. Never touches the database, so a database outage does not look like a dead API.
-- `GET /v1/health/ready`: 200 when the database answers `SELECT 1`, 503 `{"status":"not_ready"}` otherwise. Use this for load balancer and deploy gates.
+- `GET /v1/health/ready`: 200 when the database answers `SELECT 1`, 503 `{"status":"not_ready"}` otherwise. Use it wherever something has to wait for the database before it starts serving.
 - `GET /v1/health`: same as live. Kept for existing probes (the compose healthcheck).
 
 ### Correlation ids
@@ -40,19 +41,16 @@ Labels are bounded by construction rather than by convention: `metrics.py` refus
 `python -m tracex.worker.stats` prints one JSON report from `stage_runs`, `resource_usage`, `model_usage`, `jobs` and `review_runs` (read only to date the scan request for time to first usable result, so queue wait counts): stage timing, resource and model use, job outcomes, and that time to first usable result. It only reads. Run it on demand or from the same scheduler as the alerts. It reports what the tables hold, tool cache hits, misses and hit rate per tool included, from the `cache_hit:` and `cache_miss:` rows a review writes when the cache is on.
 
 ### Smoke test
-`scripts/smoke.sh <base-url>` runs 11 checks and creates nothing. The request id check accepts any well-formed id, because the web proxy sets its own; a server that echoes a malformed id still fails. The script was reviewed with shellcheck and run against a stand-in server in four modes (echoing, proxy-style, echoing everything, no id); it has not run against the real nginx here. CI runs it in the `docker` job against `http://localhost:8080`. For staging: `scripts/smoke.sh https://<staging host>` after each deploy; a deploy is not accepted until it prints `SMOKE OK`.
+`scripts/smoke.sh <base-url>` runs 11 checks and creates nothing. The request id check accepts any well-formed id, because the web proxy sets its own; a server that echoes a malformed id still fails. The script was reviewed with shellcheck and run against a stand-in server in four modes (echoing, proxy-style, echoing everything, no id); it has not run against the real nginx here. CI runs it in the `docker` job against `http://localhost:8080`.
 
 ### Backup and restore
-`scripts/backup_restore_smoke.sh 'postgresql://user:pass@host:5432/tracex' /data/objects` dumps the database, restores it into a scratch database beside it, compares the row count of every public table and checks the object archive, then drops the scratch database. It never writes to the live database. Use the `pg_dump` that matches the server's major version (a mismatch is refused by pg_dump). It handles table names with spaces (an earlier version split them on spaces and failed). Row counts are only stable on a quiet database: a busy one can differ between the dump and the check. CI now runs it in `migration-rollback` against the migrated schema (an empty database, so it proves the mechanics and the schema, not production data); that step's first run is on a PR. Row counts show that data came back, not that it is correct. `backup_retention_days` (35, set 2026-12-05) is still declared but not enforced; nothing creates or prunes backups on a schedule.
+`scripts/backup_restore_smoke.sh 'postgresql://user:pass@host:5432/tracex' /data/objects` dumps the database, restores it into a scratch database beside it, compares the row count of every public table and checks the object archive, then drops the scratch database. It never writes to the live database. Use the `pg_dump` that matches the server's major version (a mismatch is refused by pg_dump). It handles table names with spaces (an earlier version split them on spaces and failed). Row counts are only stable on a quiet database: a busy one can differ between the dump and the check. CI now runs it in `migration-rollback` against the migrated schema (an empty database, so it proves the mechanics and the schema, not production data); that step's first run is on a PR. Row counts show that data came back, not that it is correct. Nothing creates or prunes backups on a schedule: the script is what exists, and running it is the owner's call.
 
 ### Container image scan
 `scripts/image_scan.sh` (pinned Trivy, checksum-verified) lists fixable HIGH and CRITICAL findings in the four images the stack uses. CI runs it as a step of the `docker` job, in report mode, and shows the table in the job summary. It does not block a merge until `TRACEX_IMAGE_SCAN_GATE=1` is set. See the `image-scan` step in `.github/workflows/ci.yml`. At the first local run the base images had fixable findings (python:3.12-slim 7, postgres:16 34, node:22-slim 37, nginx:1.27-alpine 80). The web image moved from `nginx:1.27-alpine` to `1.30-alpine`, which scans at 13 with none critical; the Dockerfile now starts from `nginx:1.31-alpine`, which has not been measured.
 
 ### CI file checks
 `python scripts/lint_ci_files.py` parses the workflow and compose file, rejects repeated keys and runs `bash -n` on every `run:` block. CI runs it with shellcheck first, because an invalid workflow file means no job runs at all.
-
-### Staging (not done, last step)
-Hosting is the last step of the sequence (see the Blueprint, delivery, "Sequence change"). Blocked on the hosting decision (ADR-018, a cost number from the product owner). Nothing paid is started. When approved: deploy the compose stack, set `TRACEX_COOKIE_SECURE=true`, `TRACEX_ENVIRONMENT` to anything but `development`, a real SMTP relay, `TRACEX_ALLOWED_ORIGINS` to the staging origin, `TRACEX_TRUSTED_PROXIES` to the real proxy network, `--no-proxy-headers` on uvicorn if the proxy ends up on the same host as the API (see Deployment notes below), then run the smoke test and the backup smoke.
 
 ## Docker and compose: what is verified and what is not
 
@@ -165,7 +163,7 @@ token for an address with no account or making the unknown path do work it has n
 behaviour this batch is not allowed to touch. `backend/tests/test_auth_password.py` pins the identical body and the
 delivery asymmetry.
 
-## Live checks: the ones that need a key or a deployment
+## Live checks: the ones that need a key
 
 Every check in this repository that needs a credential: where it lives, how to run it, what a pass proves, and where
 its output goes. None of them runs on this side. A credential lives with the person who owns it, the run happens where
@@ -200,7 +198,7 @@ python scripts/record_live_check.py --name openrouter-gateway -- \
 Every one of them skips without its variables, so the default test run is unaffected. `-rs` prints why a case skipped.
 
 The GitHub check has its own page with the App id, the installation id and what was checked without the key:
-[github-live-check.md](foundation/github-live-check.md).
+[github-live-check.md](foundation/github-intake.md).
 
 #### A free OpenRouter model
 
@@ -221,19 +219,17 @@ The application has a separate development-only path for the real-model journey,
 - [2026-12-04, OpenRouter gateway, on PR #155](records/live-runs/2026-12-04-openrouter-gateway.md): the same checks rerun by
   Ibrahim's side against `e56320d`, all three passing on `nvidia/nemotron-3-ultra-550b-a55b:free` with the test-only
   opt-out above: key verification, a bounded generation with usage recorded, and the duplicate refusal making one call.
-- [2026-12-04, OpenRouter live retry, three runs](records/live-runs/2026-12-04-openrouter-live-429-retry-pr160-run0.md):
+- [2026-12-04, OpenRouter live retry, three runs](records/live-runs/2026-12-04-openrouter-live-429-retry-pr160.md):
   the same four cases three times on PR #160 with `nvidia/nemotron-3-ultra-550b-a55b:free` and the test-only opt-out;
-  [run 1](records/live-runs/2026-12-04-openrouter-live-429-retry-pr160-run1.md) and
-  [run 2](records/live-runs/2026-12-04-openrouter-live-429-retry-pr160-run2.md) are the other two. No 429 arrived, so the
+  runs 1 and 2 are in the same file. No 429 arrived, so the
   wait was never exercised live and its rule is tested with a fake clock instead. Two of the three runs failed one
   case with `malformed_response`: the model reasons before it writes, and a 16-token ceiling left empty content with
   `finish_reason=length`, which is the test's ceiling and not the adapter's answer. The live prompt now asks for 256
   tokens.
-- [2026-12-04, PR #160 on `70d9c10`, three nemotron runs](records/live-runs/2026-12-04-pr160-70d9c10-nemotron-run1.md): all
+- [2026-12-04, PR #160 on `70d9c10`, three nemotron runs](records/live-runs/2026-12-04-pr160-70d9c10-nemotron.md): all
   four cases passed in each of three consecutive runs (5.20 s, 4.69 s, 7.61 s) on
   `nvidia/nemotron-3-ultra-550b-a55b:free`, which is what the 256-token prompt above was changed for;
-  [run 2](records/live-runs/2026-12-04-pr160-70d9c10-nemotron-run2.md) and
-  [run 3](records/live-runs/2026-12-04-pr160-70d9c10-nemotron-run3.md) are the other two. The test-only no-ZDR opt-out was on
+  runs 2 and 3 are in the same file. The test-only no-ZDR opt-out was on
   in all three, as a free endpoint requires, so they prove the adapter and the cases against a real endpoint and say
   nothing about the policy the product ships with.
 - [2026-12-04, PR #160 on `036b7c1`, gemma run](records/live-runs/2026-12-04-pr160-gemma-run1.md): the one run that met real
@@ -338,8 +334,8 @@ concurrent limited requests exhaust a process's 15.
 - Set `pool_timeout` to 5 seconds and answer a pool timeout with `503 unavailable, retryable` instead of a 500 after
   30 seconds.
 
-Cost: no new service, no new failure mode. The ceiling is a number in a config file and an operator rule, so it is
-only as good as the deployment following it.
+Cost: no new service, no new failure mode. The ceiling is a number in a config file and a rule the person running the
+stack follows, so it is only as good as that.
 
 **B. Put pgbouncer in front, in transaction mode.**
 
@@ -362,9 +358,9 @@ Take A now: it is a small change to three entrypoints and one error mapping, and
 one worker, one purge: 45 of 97 connections) fit with room. Move to B when the process count passes 8, or when the
 load test shows requests waiting for a connection.
 
-The decision itself is not mine: it sets the deployment shape, and hosting is Phase 5 work placed there by the product
-owner (ADR-018, O2-O4). These numbers are the input when that is decided; until then A is the reading that
-needs no infrastructure nobody has agreed to run.
+A is the reading that needs no infrastructure nobody has agreed to run. The stack the project ships is one API process,
+one worker and one maintenance pass on one machine, so the ceiling A writes down is the one in use; B stays on the page
+as the answer if a machine ever has to carry more, and it is a change to make then, not now.
 
 ## What one status poll costs
 

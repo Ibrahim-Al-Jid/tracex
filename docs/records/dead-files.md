@@ -16,8 +16,7 @@ pull requests, one per group, each quoting the evidence here.
   analyzer runner reads `profiles/<name>.json` by the profile a tool definition names; pytest and vitest collect test
   files by pattern; alembic reads `script.py.mako`.
 - The plan, to tell "unused today" from "needed later": `TraceX_Blueprint/02-architecture.md` (the backend layout and
-  its rule about creating modules), `TraceX_Blueprint/03-data-and-contracts.md`, `docs/roadmap.md`,
-  `docs/foundation/phase-boundary.md` (what is reference spike and what Phase 1 replaces) and the ADRs.
+  its rule about creating modules), `TraceX_Blueprint/03-data-and-contracts.md`, `docs/roadmap.md` and the ADRs.
 
 The rule applied, as set for this cleanup: a file that is unused today **and** needed by no planned stage is removed; a
 file that is unused today but planned is marked as a placeholder instead of being left looking like dead code; a file
@@ -79,7 +78,7 @@ already covers `*.egg-info/`, so there is nothing to delete from the repository.
   stores locators and digests rather than snippets, that limits come from `configs/limits.json` only, and that
 - Its name and framing did not fit the repository: those rules apply to any contributor, and a root file addressed to
   coding agents read as though the project were assembled by them. The user decided on 3 Dec 2026 to keep the rules and
-  drop the framing, so the content is in [contributing-notes.md](contributing-notes.md) under neutral wording and
+  drop the framing, so the content is in [contributing-notes.md](../foundation/contributing-notes.md) under neutral wording and
   `agent.md` is gone.
 
 ## What this report does not cover

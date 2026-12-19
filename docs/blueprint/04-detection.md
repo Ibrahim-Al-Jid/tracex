@@ -98,8 +98,8 @@ rather than assuming them.
 
 What the design promises is the boundary: no network, no host socket, no credentials, no writable path outside the
 scratch directory, and a refused result rather than a truncated one when a limit is hit. What it does not promise is that
-every host enforces cgroup memory and pid limits; a host that does not delegate the controllers can ignore them, and the
-verification of a real analyzer host is phase 5.
+every host enforces cgroup memory and pid limits: a host that does not delegate the controllers can ignore them, and the
+only hosts this has run on are the CI runner and a development machine running the compose stack.
 
 ## The specialists
 

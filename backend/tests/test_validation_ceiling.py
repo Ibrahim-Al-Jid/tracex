@@ -1,4 +1,4 @@
-"""The validation ceiling: which capabilities can reach `validated` today (docs/foundation/validation-ceiling.md).
+"""The validation ceiling: which capabilities can reach `validated` today (docs/records/validation-ceiling.md).
 
 `validated` needs evidence level E3, and E3 needs every capability behind the candidate to be `supported`. Five have
 been promoted: CAP-WK-001-express-session on 6 December 2026, so a rule-backed WK-001 candidate now reaches E3 and is
@@ -52,7 +52,7 @@ def test_the_promoted_set_is_exactly_this() -> None:
     assert states, "no capability records found"
     promoted = {cid: state for cid, state in states.items() if state == "supported"}
     assert promoted == PROMOTED, (
-        "the set of `supported` capabilities changed, so docs/foundation/validation-ceiling.md has to record which one "
+        "the set of `supported` capabilities changed, so docs/records/validation-ceiling.md has to record which one "
         "moved and on what evidence, and the live-run record with it: " + repr(promoted))
 
 

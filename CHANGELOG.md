@@ -1,6 +1,35 @@
 <!-- docs-paths: historical — a changelog records what happened; the paths in it are the ones that existed then. -->
 # Changelog
 
+## Unreleased: the project runs locally, and the design has four phases
+
+TraceX runs on the owner's machine through the compose stack, and that is the only way it runs: hosting, publishing and
+deployment are out of the project, and so are live targets, schedules, the operator's break-glass, the analyzer host, the
+restore drill and the object store. The delivery model is four phases (`ADR-053`), and the requirements those items
+carried go with them: REQ-018, REQ-019 and REQ-032, and the two invariants SEC-007 and SEC-008.
+
+Three claims the design made and the build did not meet are out of the document rather than implemented, because each was
+about a deployment this project does not have: artifacts encrypted at rest, backups expiring after 35 days, and severity
+from CVSS v4. Each is gone from the chapter that made it (`06-platform-security`, `03-data-and-contracts`,
+`05-evidence-and-risk`) and from the divergence table in `07-delivery`, so nothing is left promising a property the code
+does not have. `configs/limits.json` loses `backup_retention_days` and `core/limits.py` loses the field: nothing takes or
+expires a backup, and no work would read the value. The three intake sizes stay, unread, because the E1 intake that will
+read them is still planned.
+
+The S3 object store adapter (`infrastructure/storage/s3.py`) and its contract test are deleted. It was unreachable: the
+application constructs the local store and only the local store, there was no setting that selected another, and the
+bucket that would have made it reachable was never going to exist. What the storage port promises is unchanged and is
+what the local store delivers, which `test_object_store.py`, `test_storage_construction.py` and
+`test_upload_hardening.py` pin.
+
+X1 expansion is the engine's continuous work: it waits for no phase, and the promotion bar that decides what a check has
+to show is untouched. The documentation says the local path is the path: `operations.md` loses the staging step and the
+deployment notes that went with it, and the connection-budget recommendation no longer waits on a hosting decision.
+
+`ADR-018` goes with the hosting work it described, `ADR-025` is corrected because gitleaks and eight secret checks ship
+while it said no secret scanner exists, and the one sentence in `ADR-030` that migration 0037 falsified is gone. The
+index in `docs/adr/README.md` follows.
+
 ## Unreleased: the design is five phases, and three claims it made were not true of the code
 
 The blueprint was rewritten as design and the roadmap followed it: there are five phases, not six, and `ADR-053`
@@ -538,7 +567,7 @@ This branch carries four pieces of work that were separate pull requests and are
 
 ## Engineering: the empty packages are gone, the notes have a home, and the contract files stay (owner 1)
 - `agent.md` is gone, and its rules are in [contributing-notes.md](docs/foundation/contributing-notes.md) under neutral wording, addressed to contributors rather than to a tool: the same rules, nothing dropped, plus one line stating that the generated contract files are committed and checked.
-- The generated contract files stay committed (decided by the user, 3 Dec 2026): `contracts/openapi/tracex.openapi.json` and `apps/web/src/generated/schema.d.ts` are checked by CI, regenerated in the same commit as the change that moves them, and never resolved by hand. [structure.md](docs/architecture.md) 2c records the decision, and the item is gone from its order of work; [dead-files.md](docs/foundation/dead-files.md) section 5 records what was decided about `agent.md`.
+- The generated contract files stay committed (decided by the user, 3 Dec 2026): `contracts/openapi/tracex.openapi.json` and `apps/web/src/generated/schema.d.ts` are checked by CI, regenerated in the same commit as the change that moves them, and never resolved by hand. [structure.md](docs/architecture.md) 2c records the decision, and the item is gone from its order of work; [dead-files.md](docs/records/dead-files.md) section 5 records what was decided about `agent.md`.
 - Also corrected in structure.md: section 3 said the load test was not built, and it is ([loadtest/](loadtest/README.md); run against a local API, not yet on a Docker host).
 - No behaviour change: nothing imported the deleted packages, and the contract files are byte-identical.
 

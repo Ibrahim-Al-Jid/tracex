@@ -48,11 +48,9 @@ Deleting a project revokes access at once, stops its jobs, and queues a purge. T
 data; audit rows survive with the project reference cleared. A pass runs on an interval, so the window is a minimum
 rather than a promise, and a deployment that never starts the maintenance service purges nothing.
 
-The values live in `configs/limits.json`: a 48-hour restore window, 365 days of audit, 30 days of raw diagnostics and
-35 days of backup retention. Audit retention and the raw-diagnostic window are both enforced by the maintenance pass,
-which drops the month partitions outside the audit window and deletes the tool output past the diagnostic window. One
-value is declared without an enforcement path today: nothing in this repository takes or expires a backup.
-[Gaps](../gaps.md) records it, and [platform security](06-platform-security.md) says what the design does about it.
+The values live in `configs/limits.json`: a 48-hour restore window, 365 days of audit and 30 days of raw diagnostics.
+All three are enforced by the maintenance pass, which drops the month partitions outside the audit window, deletes the
+tool output past the diagnostic window, and purges a project whose window has closed.
 
 ## The API
 

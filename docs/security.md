@@ -134,7 +134,7 @@ shares one bucket.
 - **Object storage.** Artifacts are reachable only through these routes. There is no signed URL and no route
   that takes an object key, so nothing in the store is addressable from outside.
 - **The worker.** It has no HTTP surface; it claims jobs from the database with leases.
-- **Routes that do not exist yet.** GitHub intake and every Phase 2 to Phase 5 route. When one is added, the drift check
+- **Routes that do not exist yet.** GitHub intake and every Phase 2 to Phase 4 route. When one is added, the drift check
   in this file's test fails until it has a row.
 
 <!-- /generated: authorization-matrix -->
@@ -155,7 +155,7 @@ The rows are the registry `load_registry()` builds and validates. It refuses a c
 tool version is missing or disagrees with the record, so a row here is a validated declaration and not a proof that the
 check finds anything: that is what the fixtures are for, and `backend/tests/test_fixture_suite.py` runs every positive and
 clean fixture. A `supported` capability can back a finding that reaches `validated`; an `implemented` one cannot yet, and a
-finding from it needs review (`docs/foundation/validation-ceiling.md`).
+finding from it needs review (`docs/records/validation-ceiling.md`).
 
 The Python code index reads Python's abstract syntax tree to record symbols, local imports and direct Flask and Django
 route and handler links (`backend/src/tracex/modules/code_intelligence/python_index.py`).
@@ -1248,7 +1248,7 @@ Snapshot definitions below are literal source metadata. Registry states reflect 
   "version": "1",
   "tool_version": "2",
   "limitations": [
-    "Only .npmrc files inside the snapshot are read, not user or global npm configuration. Credentials in .npmrc are not reported here (secret findings are Phase 5 work under X1, ADR-025)."
+    "Only .npmrc files inside the snapshot are read, not user or global npm configuration. Credentials in .npmrc are not reported here (secret findings are deferred, ADR-025)."
   ]
 }
 ```

@@ -11,11 +11,11 @@ What must TraceX promise about uploaded source code and account data?
 - Uploaded archives and snapshots are stored in a local object store. Evidence holds locators and digests, not code (Blueprint rule).
 - Model-provider keys go only through the secret store.
 - Audit events keep ids, event type, decision and request id, no code and no passwords.
-- Retention values (ADR-016, set on 5 December 2026): temp uploads 24 h, raw diagnostics 30 days, audit 365 days, backups 35 days.
-  Audit retention is enforced by the monthly partitions the maintenance pass drops, and the raw-diagnostic window by the same pass; backups are declared and unenforced.
+- Retention values (ADR-016, set on 5 December 2026): temp uploads 24 h, raw diagnostics 30 days, audit 365 days.
+  Audit retention is enforced by the monthly partitions the maintenance pass drops, and the raw-diagnostic window by the same pass.
 - A project can be deleted, and the purge job that removes its rows and stored objects is built (ADR-027) and run by the maintenance pass
   every 15 minutes (ADR-034): it acts after `project_purge_grace_seconds` (now 48 h, decided below) and keeps audit and security events with the
-  project reference cleared. Backups are not touched by it.
+  project reference cleared.
 - Accounts hold an email address and a password hash (ADR-015).
 
 ## Decisions
@@ -23,14 +23,11 @@ What must TraceX promise about uploaded source code and account data?
    key and the run uses agents. Rules-only mode never sends source off the host. Four provider adapters exist (openai, anthropic, gemini,
    openrouter); a scan sends source only when the account has code sharing on and the scan names a ready connection (ADR-033, ADR-037).
 2. **Retention periods.** The values in `configs/limits.json` are the decision, and this ADR quotes no separate ones: temp uploads 24 h,
-   raw diagnostics 30 days, audit 365 days, backups 35 days. Audit retention is enforced by the partition drop and the raw-diagnostic window by
-   the maintenance pass; backups are declared and unenforced, and `docs/gaps.md` says so.
+   raw diagnostics 30 days, audit 365 days. Audit retention is enforced by the partition drop and the raw-diagnostic window by the
+   maintenance pass.
 3. **Deletion.** Decided on 2026-12-02, confirmed on 2026-12-04: a deleted project is restorable for 48 hours and then deleted permanently.
-   Deletion on request works through project delete, which is the same path. The purge does not reach backups; they follow
-   `backup_retention_days` (35 days).
-4. **Region and hosting.** Moves to Phase 6 in the roadmap with the server work: no region is promised until there is a
-   deployment to promise it about.
-5. **Which privacy rules apply.** R1 has no users other than the operator, so user rights are recorded as not applicable until real users
+   Deletion on request works through project delete, which is the same path.
+4. **Which privacy rules apply.** R1 has no users other than the operator, so user rights are recorded as not applicable until real users
    exist. Deletion on request still works through project delete. This must be revisited before the first external user.
 
 ## Deletion in detail (item 3)
