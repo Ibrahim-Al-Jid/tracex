@@ -31,7 +31,7 @@ the service at import rather than leaving the table as it stood before.
 
 `capability_supported` sits above every family: a rule-backed candidate cannot reach `validated` while the capability
 behind its observation is only `implemented`, whatever its family says. That is the ceiling the
-[validation ceiling](../foundation/validation-ceiling.md) page records, and it is why most of the table below says no.
+[validation ceiling](../records/validation-ceiling.md) page records, and it is why most of the table below says no.
 
 ## What each weakness uses
 

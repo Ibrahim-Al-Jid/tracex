@@ -68,7 +68,7 @@ file.
   measured (Phase 1.6).
 - [foundation/review-activity.md](foundation/review-activity.md): persisted review activity, checkpoints and partial
   recovery.
-- [foundation/validation-ceiling.md](foundation/validation-ceiling.md): what the validation ceiling was, and what lifted
+- [records/validation-ceiling.md](records/validation-ceiling.md): what the validation ceiling was, and what lifted
   it.
 - [foundation/real-model-journey.md](foundation/real-model-journey.md): how to run the real-model journey, and what it
   needs.
