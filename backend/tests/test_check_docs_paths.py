@@ -108,6 +108,35 @@ def test_a_placeholder_is_not_a_path(tree: Path) -> None:
     assert run(tree) == 0
 
 
+def test_a_document_named_in_a_source_comment_must_exist(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """A comment names the layout like a document does: six headers cited a deleted document and nothing read them."""
+    write(tree, "backend/src/app.py", '"""App."""\n# The slice is described in docs/adr/README.md.\n')
+    assert run(tree) == 0
+    write(tree, "backend/src/app.py", '"""App."""\n# The slice is described in docs/foundation/phase-boundary.md.\n')
+    assert run(tree) == 1
+    assert "docs/foundation/phase-boundary.md" in capsys.readouterr().out
+
+
+def test_a_document_named_in_a_source_docstring_must_exist(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    write(tree, "backend/src/app.py", '"""The record is docs/records/live-runs/gone.md."""\n')
+    assert run(tree) == 1
+    assert "docs/records/live-runs/gone.md" in capsys.readouterr().out
+
+
+def test_a_source_file_name_a_url_and_a_placeholder_are_not_read(tree: Path) -> None:
+    """A command example, a link and a template are not claims about this tree, and reading them fails on correct files."""
+    write(tree, "backend/src/app.py",
+          '"""Run `python scripts/corpus_near_miss.py` and see https://example.test/docs/none.md."""\n'
+          "# catalog/checks/<id>/check.json is the record.\n")
+    assert run(tree) == 0
+
+
+def test_a_marker_in_a_module_docstring_exempts_its_comments(tree: Path) -> None:
+    write(tree, "backend/src/app.py",
+          '"""Examples of stale references: docs/foundation/docker.md.\n\ndocs-paths: historical\n"""\n')
+    assert run(tree) == 0
+
+
 def test_a_fenced_example_is_not_read(tree: Path) -> None:
     write(tree, "docs/README.md", "```\ntracex/\n├─ rules/\n└─ apps/web\n```\n\nAnd `docs/adr/README.md` above it.\n")
     assert run(tree) == 0

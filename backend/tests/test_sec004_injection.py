@@ -3,7 +3,7 @@
 The deterministic half: instruction text planted in a source file and in a lockfile package name (which a dependency
 observation echoes into the model context) must reach the model only as fenced or single-line data, and the static
 result of a scan must not change because of it. The live half (a real model on the same fixture) is not a test: it is
-recorded in docs/security/sec004-live-model-fixture.md.
+recorded in docs/records/live-runs/2026-12-05-sec004-injection.md.
 """
 from __future__ import annotations
 
