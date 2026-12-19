@@ -62,7 +62,7 @@ disagree about that review. The file name of the PDF is stamped at publish and f
   registered checks found nothing in what they read.
 - It does not execute uploaded code, and it does not run the customer's build.
 - It does not make live requests to a customer's system. A URL is an asset, not a target, and TraceX never sends a
-  request to one: there is no live review in the product ([ADR-056](../adr/056-the-project-runs-locally-only.md)).
+  request to one: there is no live review in the product.
 - It does not claim a language or a framework it has no check for. A language is analysed where a check covers it; the
   rest is inventoried and its packaging is still read.
 - It does not publish a check as supported coverage because a rule exists. A check reaches `supported` only with its
@@ -113,13 +113,6 @@ Each requirement belongs to one phase. "Acceptance" is what has to be true for i
 | REQ-029 | 3 | A SARIF export of the saved report | the export renders the stored body and matches the JSON export for the same review |
 | REQ-030 | 4 | Comparison of two compatible reviews | new, existing and no-longer-observed are labelled; incompatible coverage is explicit |
 | REQ-031 | 2 | An advisory snapshot that is refreshed and dated | the refresh records its export date; a report names the snapshot it used |
-
-Five requirements are withdrawn by the product owner and are not part of the design: notifications on review
-completion, and team roles with invitations and a role matrix (both 12 December 2026); and a separately authorized live
-review, a scheduled review and a break-glass access the project owner can see (19 December 2026), because the project
-runs locally only on the owner's machine and has neither a live target, a schedule nor a second person to constrain
-([ADR-056](../adr/056-the-project-runs-locally-only.md)). The product has one actor per project, and a review is read
-where it is made.
 
 | ID | Requirement | Acceptance |
 |---|---|---|

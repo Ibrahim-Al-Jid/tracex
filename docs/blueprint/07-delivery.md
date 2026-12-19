@@ -8,11 +8,6 @@ and the rule that keeps this chapter and the code from drifting apart. [Index](R
 Phases 1 and 2 are the design the work was done against, and they are delivered. Phases 3 and 4 are the design still to
 be built; each item says whether it exists.
 
-There were five phases until 19 December 2026. Phase 5 was live targets, schedules, the operator's break-glass and the
-deployment, and it is dropped rather than deferred: the project runs locally only, and hosting was the only thing that
-phase existed for ([ADR-056](../adr/056-the-project-runs-locally-only.md)). What it carried is listed under
-[withdrawn](#withdrawn-by-the-product-owner), not moved to another phase.
-
 | Phase | Design | State |
 |---|---|---|
 | 1 | The review product: one actor's project, a pinned source, a review that runs and a report that cites its evidence | delivered |
@@ -22,6 +17,10 @@ phase existed for ([ADR-056](../adr/056-the-project-runs-locally-only.md)). What
 
 A phase is done when its items are implemented, integrated, covered by the tests its item names, and recorded. Done is a
 statement about behaviour, not a date.
+
+Foundation 0 delivered the initial reference slice: private API and UI, schema and migrations, authentication, ZIP intake,
+durable jobs, sandboxed Semgrep, evidence and reports, generated API types and CI. It is item P1 of phase 1 and not a
+phase of its own, and the reference slice is not proof of every phase 1 feature.
 
 ## Phase 1 — the review product
 
@@ -107,35 +106,9 @@ divergence - an item that ships is an item of its phase, listed above as though 
 | The purge and the maintenance pass run under the statement bound | both run under the 15-second default, and one project's purge has not been measured against it | [gaps](../gaps.md) |
 | Weakness ids WK-017 to WK-032 keep the numbers an earlier design chapter gave them | the catalogue's ids stand and are not renumbered, because findings, rules and records already carry them | [gaps](../gaps.md) |
 
-## Withdrawn by the product owner
-
-Two requirements were withdrawn on 12 December 2026. They are not gaps and not future work; the product does not do
-them, and nothing replaced them.
-
-| Requirement | Why |
-|---|---|
-| Notifications on review completion (REQ-015) | a review is read where it is made; there is no delivery path, no preference and no publish hook |
-| Team roles, invitations and a role matrix (REQ-020, TRX-17) | one actor owns their own projects; the operator sits above the platform, not inside a customer's project |
-
-Three more were withdrawn on 19 December 2026, when the product owner decided the project runs locally only
-([ADR-056](../adr/056-the-project-runs-locally-only.md)). They are not gaps and not future work either: the product does
-not do them, and nothing replaced them.
-
-| Requirement | Why |
-|---|---|
-| A separately authorized, bounded live review (REQ-018, TRX-21) | a URL is an asset, not a target; TraceX sends no request to a customer's system |
-| A scheduled review (REQ-019, TRX-22) | a review is started by the person who wants it, on the machine they run it on |
-| A break-glass access the project owner can see (REQ-032) | the person who runs the machine is the person whose projects are on it, so there is no second party to record an access against |
-
-The items those requirements carried - D1/D2 live review, M1 schedules, OP1 break-glass, O2 the analyzer host, O3 the
-restore drill, O4 the object store and a customer-held key - are withdrawn with them. Two requirements that carried part
-of that work survive with less: REQ-027 and NFR-008 keep the monitoring, the runbook and the backup/restore script, and
-lose the restore drill against a real deployment.
-
 ## Stories
 
-The stories the work was organised by, kept so a reference to one still resolves. A story that belongs to a withdrawn
-requirement is withdrawn with it.
+The stories the work was organised by, kept so a reference to one still resolves.
 
 | Story | In one line | Requirement | Phase |
 |---|---|---|---|
@@ -155,12 +128,9 @@ requirement is withdrawn with it.
 | TRX-14 | Inspect a diff for a supported finding and approve a copy | REQ-016 | 4 |
 | TRX-15 | Approve a specific diff and send it for review | REQ-017 | 4 |
 | TRX-16 | Review more frameworks or choose another provider | REQ-021 | 2 |
-| TRX-17 | Share a project with teammates | withdrawn | - |
 | TRX-18 | See which checks were applicable and what supports each finding | REQ-006, REQ-009 | 1 |
 | TRX-19 | Learn about new advisories for a reviewed dependency inventory | REQ-031 | 2 |
 | TRX-20 | Locate a potential exposed secret in an authorized snapshot | REQ-009 | 1 |
-| TRX-21 | Authorize a bounded live review | withdrawn | - |
-| TRX-22 | Schedule a review | withdrawn | - |
 | TRX-23 | Watch the queue, and restore the data from a copy | REQ-027 | 1 |
 | TRX-24 | See the source inventory, its symbols and its routes | REQ-024 | 1 |
 | TRX-25 | Trust the registry and the pinned knowledge | REQ-025 | 1 |

@@ -56,8 +56,6 @@ file.
 
 - [foundation/contributing-notes.md](foundation/contributing-notes.md): the rules for changing this repository. Read it
   before a first commit.
-- [foundation/phase-boundary.md](foundation/phase-boundary.md): what is Foundation 0 reference spike and what Phase 1
-  replaces.
 - [foundation/dependency-scan.md](foundation/dependency-scan.md): the OSV-Scanner path, the pinned advisory snapshot and
   the second tool (Phase 1.2).
 - [foundation/model-gateway.md](foundation/model-gateway.md): the provider adapters, the secret store, verification,

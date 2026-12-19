@@ -1,5 +1,5 @@
 # ADR-017: Framework scope
-Status: accepted; Phase 1 targets JavaScript/TypeScript Express and npm. Express is the target, not the TraceX backend (FastAPI).
+Status: accepted; the scope is the capability registry's own framework declarations, which now cover JavaScript/TypeScript Express and npm, Flask, Django, Fastify, NestJS and Koa, and offline PyPI dependency checks. Express is the original target, not the TraceX backend (FastAPI).
 
 The initial scope below predates the scanner expansion. The registry now includes literal configuration checks
 for Flask and Django, one credentialed CORS pattern each for Fastify, NestJS and Koa, and offline PyPI dependency

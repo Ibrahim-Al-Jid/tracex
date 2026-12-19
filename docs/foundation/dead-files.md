@@ -16,8 +16,7 @@ pull requests, one per group, each quoting the evidence here.
   analyzer runner reads `profiles/<name>.json` by the profile a tool definition names; pytest and vitest collect test
   files by pattern; alembic reads `script.py.mako`.
 - The plan, to tell "unused today" from "needed later": `TraceX_Blueprint/02-architecture.md` (the backend layout and
-  its rule about creating modules), `TraceX_Blueprint/03-data-and-contracts.md`, `docs/roadmap.md`,
-  `docs/foundation/phase-boundary.md` (what is reference spike and what Phase 1 replaces) and the ADRs.
+  its rule about creating modules), `TraceX_Blueprint/03-data-and-contracts.md`, `docs/roadmap.md` and the ADRs.
 
 The rule applied, as set for this cleanup: a file that is unused today **and** needed by no planned stage is removed; a
 file that is unused today but planned is marked as a placeholder instead of being left looking like dead code; a file

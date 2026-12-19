@@ -1,38 +1,34 @@
 <!-- docs-paths: historical — a changelog records what happened; the paths in it are the ones that existed then. -->
 # Changelog
 
-## Unreleased: the project runs locally only, so phase 5 and the hosting work are gone
+## Unreleased: the project runs locally, and the design has four phases
 
-The product owner decided on 19 December 2026 that TraceX runs locally, on his own machine, through the compose stack,
-and that hosting, publishing and deployment come out completely. `ADR-056` records the decision, `ADR-053` is amended to
-four phases, and the blueprint, the traceability page and the ledgers follow.
+TraceX runs on the owner's machine through the compose stack, and that is the only way it runs: hosting, publishing and
+deployment are out of the project, and so are live targets, schedules, the operator's break-glass, the analyzer host, the
+restore drill and the object store. The delivery model is four phases (`ADR-053`), and the requirements those items
+carried go with them: REQ-018, REQ-019 and REQ-032, and the two invariants SEC-007 and SEC-008.
 
-What came out of the design: the whole of phase 5 - D1/D2 live review, M1 schedules, OP1 break-glass, O2 the analyzer
-host, O3 the restore drill, O4 the object store, X1 as a phase item and the customer-held key - with the hosting work
-ADR-018 had placed there. REQ-018, REQ-019 and REQ-032 are withdrawn with the date and the reason, and the stories that
-carried them (TRX-21, TRX-22) are withdrawn with them. REQ-027 and NFR-008 keep the monitoring, the runbook and the
-backup/restore script and lose the restore drill, so REQ-027 is `proved` and NFR-008 stays `partial` on the one thing it
-has never done: run against populated data. SEC-007 and SEC-008 are withdrawn from the invariants, and the numbers are
-not reused.
+Three claims the design made and the build did not meet are out of the document rather than implemented, because each was
+about a deployment this project does not have: artifacts encrypted at rest, backups expiring after 35 days, and severity
+from CVSS v4. Each is gone from the chapter that made it (`06-platform-security`, `03-data-and-contracts`,
+`05-evidence-and-risk`) and from the divergence table in `07-delivery`, so nothing is left promising a property the code
+does not have. `configs/limits.json` loses `backup_retention_days` and `core/limits.py` loses the field: nothing takes or
+expires a backup, and no work would read the value. The three intake sizes stay, unread, because the E1 intake that will
+read them is still planned.
 
-Three claims the design made and the build did not meet were withdrawn rather than implemented, because each was about a
-deployment this project does not have: artifacts encrypted at rest, backups expiring after 35 days, and severity from
-CVSS v4. Each is gone from the chapter that made it (`06-platform-security`, `03-data-and-contracts`,
-`05-evidence-and-risk`), from the divergence table in `07-delivery` and from the gap ledger, so nothing is left promising
-a property the code does not have. `configs/limits.json` loses `backup_retention_days` and `core/limits.py` loses the
-field: no work is planned that would read it. The three intake sizes stay where they are, unread, because the E1 intake
-that will read them is still planned.
-
-The S3 object store adapter (`infrastructure/storage/s3.py`) and its contract test are deleted. It was
-unreachable: the application constructs the local store and only the local store, there was no setting that selected
-another, and the bucket that would have made it reachable was O4. What the storage port promises is unchanged and is what
-the local store delivers, which `test_object_store.py`, `test_storage_construction.py` and
+The S3 object store adapter (`infrastructure/storage/s3.py`) and its contract test are deleted. It was unreachable: the
+application constructs the local store and only the local store, there was no setting that selected another, and the
+bucket that would have made it reachable was never going to exist. What the storage port promises is unchanged and is
+what the local store delivers, which `test_object_store.py`, `test_storage_construction.py` and
 `test_upload_hardening.py` pin.
 
-X1 expansion is not deleted with the phase: it is the engine's continuous work, it waits for no phase, and the promotion
-bar that decides what a check has to show is untouched. The documentation now says the local path is the only path:
-`operations.md` loses the staging step and the last deployment note, and the connection-budget recommendation no longer
-waits on a hosting decision.
+X1 expansion is the engine's continuous work: it waits for no phase, and the promotion bar that decides what a check has
+to show is untouched. The documentation says the local path is the path: `operations.md` loses the staging step and the
+deployment notes that went with it, and the connection-budget recommendation no longer waits on a hosting decision.
+
+`ADR-018` goes with the hosting work it described, `ADR-025` is corrected because gitleaks and eight secret checks ship
+while it said no secret scanner exists, and the one sentence in `ADR-030` that migration 0037 falsified is gone. The
+index in `docs/adr/README.md` follows.
 
 ## Unreleased: the design is five phases, and three claims it made were not true of the code
 

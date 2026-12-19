@@ -2,8 +2,7 @@
 
 This module holds the port and the only adapter the application constructs: the local-filesystem store. What the port
 promises is ADR-004's: private, immutable, versioned objects with a digest checked on read, and the local store is held to
-it by ``tests/test_object_store.py``. The S3-compatible adapter was removed on 19 December 2026 with the hosting work
-(ADR-056): nothing could reach it, and a bucket was work the project no longer does.
+it by ``tests/test_object_store.py``. The local store is the only adapter there is.
 Keys are opaque and project-scoped (Blueprint 03): ``projects/{project_id}/...``.
 A put never overwrites: every put creates a new immutable version identified by its content digest
 plus a unique suffix, so a finalized version cannot be replaced by a retried upload.

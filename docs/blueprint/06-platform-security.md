@@ -44,14 +44,13 @@ The design takes the strongest version that is true on a single-operator deploym
    owner seeing it on their own project, because an access the customer cannot see does not exist. That buys the access
    never being silent, and it never buys prevention, because the operator holds the credentials. On one machine the person
    who runs it is the person whose projects are on it, so there is no second party for a record to be about, and no such
-   procedure is built or planned ([ADR-056](../adr/056-the-project-runs-locally-only.md)). What this chapter claims is
-   item 1: the application gives the operator no path.
+   procedure is built or planned . What this chapter claims is item 1:
+   the application gives the operator no path.
 3. **Encryption at rest is not a property of this build, and is not claimed.** Artifacts are written as they are: the
    local store writes the bytes to a directory on the machine that runs the stack, and nothing on the artifact path reads
    a key. A reader of that directory reads the source. What stands between the two is the machine's own access control,
    not the application. The claim that artifacts were encrypted with a key held in a deployment's secret store was
-   removed from this chapter on 19 December 2026 rather than implemented
-   ([ADR-056](../adr/056-the-project-runs-locally-only.md)).
+   removed from this chapter rather than implemented.
 4. **The residual risk, named.** Whoever can read the database and the machine's files can read the bytes. Removing that
    needs a key the operator does not hold, and the worker needs the plaintext during a review, so the key would have to be
    unwrapped inside a trust domain the operator does not control - a customer-managed KMS authorizing each review, or
@@ -122,7 +121,5 @@ row. Deleting a project keeps its audit rows with the project reference cleared.
 | SEC-009 | A write requires the fenced current lease | a stale worker cannot publish |
 | SEC-010 | Security checks fail closed, and cancellation stops outstanding work | an enforcement outage denies the side effect |
 
-SEC-006 is phase 4, and everything else is enforced in phase 1 and 2. SEC-007 (a live review needs a verified scope) and
-SEC-008 (scheduled work rechecks authorization) were withdrawn with the live-review and schedule work on 19 December
-2026, and their numbers are not reused ([ADR-056](../adr/056-the-project-runs-locally-only.md)).
-[quality](../quality.md) maps each invariant to the tests that hold it.
+SEC-006 is phase 4, and everything else is enforced in phase 1 and 2. [quality](../quality.md) maps each invariant to
+the tests that hold it.

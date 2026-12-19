@@ -37,7 +37,7 @@ reader should have to look to answer "is this built".
 | [04-detection](04-detection.md) | how an observation is produced: the catalogue, the tools, the sandbox, the agents, the model layer |
 | [05-evidence-and-risk](05-evidence-and-risk.md) | how an observation becomes a published finding and a report |
 | [06-platform-security](06-platform-security.md) | authorization, the operator boundary, retention, isolation, audit |
-| [07-delivery](07-delivery.md) | the four phases, their work items, what done means, the open gaps, and the withdrawn requirements |
+| [07-delivery](07-delivery.md) | the four phases, their work items, what done means, and the open gaps |
 
 Read in order for the system; read 07 first if the question is "what is left".
 

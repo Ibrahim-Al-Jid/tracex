@@ -2,7 +2,7 @@
 
 The local store is the only backend there is. It is the only one the application constructs, it is what the API, the
 worker and the maintenance pass all get, and there is no setting that selects another: the project runs locally, on the
-machine that owns the files (ADR-056).
+machine that owns the files.
 """
 
 from __future__ import annotations

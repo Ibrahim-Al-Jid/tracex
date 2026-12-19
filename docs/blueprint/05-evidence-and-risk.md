@@ -48,8 +48,7 @@ One policy, `RISK-001`, and it is versioned per assessment.
 - **Severity is the reviewed weakness record's `default_severity`, and no score is computed.** The assessment carries
   the severity the catalogue decided for that weakness, with no vector, no score and no CVSS version: the `score`,
   `vector` and `cvss_version` columns are left null, and an unassessed finding is labelled as such rather than given a
-  number the product cannot justify. A CVSS vector is not derived, converted or guessed anywhere in the build
-  ([ADR-056](../adr/056-the-project-runs-locally-only.md)).
+  number the product cannot justify. A CVSS vector is not derived, converted or guessed anywhere in the build.
 - **Bands.** none, low, medium, high, critical, in that order, as the catalogue's weakness records name them. The
   policy orders them; it does not compute a number between them.
 - **Confidence** is high when every evidence requirement of the family is satisfied and nothing contradicts it, medium

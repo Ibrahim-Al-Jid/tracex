@@ -50,9 +50,7 @@ rather than a promise, and a deployment that never starts the maintenance servic
 
 The values live in `configs/limits.json`: a 48-hour restore window, 365 days of audit and 30 days of raw diagnostics.
 All three are enforced by the maintenance pass, which drops the month partitions outside the audit window, deletes the
-tool output past the diagnostic window, and purges a project whose window has closed. Backups are not part of this
-design: nothing in this repository takes or expires one, and no retention for them is claimed
-([ADR-056](../adr/056-the-project-runs-locally-only.md)).
+tool output past the diagnostic window, and purges a project whose window has closed.
 
 ## The API
 

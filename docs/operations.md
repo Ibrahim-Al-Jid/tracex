@@ -1,9 +1,9 @@
 # Operations
 
 Running it: the runbook and its probes, the images and the compose stack, the checks that need a key, the connection and
-cost budgets, and the image scan. This is the local path and the only one: the compose stack on the owner's machine is
-what "running it" means ([ADR-056](adr/056-the-project-runs-locally-only.md)). Every page here is about a running system
-rather than about the code in the abstract, and each one says what was verified and what was not.
+cost budgets, and the image scan. This is the local path: the compose stack on the owner's machine is what "running it"
+means. Every page here is about a running system rather than about the code in the abstract, and each one says what was
+verified and what was not.
 
 ## Runbook: probes, correlation ids, alerts, metrics
 
@@ -44,7 +44,7 @@ Labels are bounded by construction rather than by convention: `metrics.py` refus
 `scripts/smoke.sh <base-url>` runs 11 checks and creates nothing. The request id check accepts any well-formed id, because the web proxy sets its own; a server that echoes a malformed id still fails. The script was reviewed with shellcheck and run against a stand-in server in four modes (echoing, proxy-style, echoing everything, no id); it has not run against the real nginx here. CI runs it in the `docker` job against `http://localhost:8080`.
 
 ### Backup and restore
-`scripts/backup_restore_smoke.sh 'postgresql://user:pass@host:5432/tracex' /data/objects` dumps the database, restores it into a scratch database beside it, compares the row count of every public table and checks the object archive, then drops the scratch database. It never writes to the live database. Use the `pg_dump` that matches the server's major version (a mismatch is refused by pg_dump). It handles table names with spaces (an earlier version split them on spaces and failed). Row counts are only stable on a quiet database: a busy one can differ between the dump and the check. CI now runs it in `migration-rollback` against the migrated schema (an empty database, so it proves the mechanics and the schema, not production data); that step's first run is on a PR. Row counts show that data came back, not that it is correct. Nothing creates or prunes backups on a schedule, and no backup retention is declared: the script is what exists, and running it is the owner's call (ADR-056).
+`scripts/backup_restore_smoke.sh 'postgresql://user:pass@host:5432/tracex' /data/objects` dumps the database, restores it into a scratch database beside it, compares the row count of every public table and checks the object archive, then drops the scratch database. It never writes to the live database. Use the `pg_dump` that matches the server's major version (a mismatch is refused by pg_dump). It handles table names with spaces (an earlier version split them on spaces and failed). Row counts are only stable on a quiet database: a busy one can differ between the dump and the check. CI now runs it in `migration-rollback` against the migrated schema (an empty database, so it proves the mechanics and the schema, not production data); that step's first run is on a PR. Row counts show that data came back, not that it is correct. Nothing creates or prunes backups on a schedule: the script is what exists, and running it is the owner's call.
 
 ### Container image scan
 `scripts/image_scan.sh` (pinned Trivy, checksum-verified) lists fixable HIGH and CRITICAL findings in the four images the stack uses. CI runs it as a step of the `docker` job, in report mode, and shows the table in the job summary. It does not block a merge until `TRACEX_IMAGE_SCAN_GATE=1` is set. See the `image-scan` step in `.github/workflows/ci.yml`. At the first local run the base images had fixable findings (python:3.12-slim 7, postgres:16 34, node:22-slim 37, nginx:1.27-alpine 80). The web image moved from `nginx:1.27-alpine` to `1.30-alpine`, which scans at 13 with none critical; the Dockerfile now starts from `nginx:1.31-alpine`, which has not been measured.
