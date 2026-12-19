@@ -55,14 +55,14 @@ def tree(root: Path, *, argv: list[str] | None = None, tool_extra: dict | None =
          licence_rows: list[dict] | None = None) -> Path:
     """One check folder with a rule, a TOML config and two fixtures, and the records it needs to validate.
 
-    The licence register travels with it: the registry refuses a rule file with no row (phase 5, step 1.2), so a tree
+    The licence register travels with it: the registry refuses a rule file with no row (detection catalogue, step 1.2), so a tree
     that carries rule files carries the register that names them. ``licence_rows`` replaces the default two rows, which
     is how the refusal tests get a register that is wrong in one way.
     """
     (root / "catalog" / "weaknesses").mkdir(parents=True)
     (root / "catalog" / "tools").mkdir(parents=True)
     # The registry refuses a language token the vocabulary does not name, so a tree that carries check records carries
-    # the vocabulary they are written against (phase 5, step 0.7).
+    # the vocabulary they are written against (detection catalogue, step 0.7).
     # The adjudication family a weakness is judged by, in the file the policy reads it from.
     (root / "catalog" / "families.json").write_text(json.dumps({"version": 1, "families": {"rule": {}},
                                                                "weaknesses": {"WK-001": "rule"}}), encoding="utf-8")
@@ -70,7 +70,7 @@ def tree(root: Path, *, argv: list[str] | None = None, tool_extra: dict | None =
         "javascript": {"extensions": [".js"], "model_visible": True, "analysed": True},
         "any": {"sentinel": True, "model_visible": False, "analysed": False}}}), encoding="utf-8")
     # The registry refuses a weakness naming a CWE the taxonomy does not hold, so the tree carries the CWE file the
-    # weakness points into (phase 5, step 0.5).
+    # weakness points into (detection catalogue, step 0.5).
     (root / "catalog" / "taxonomies").mkdir(parents=True)
     (root / "catalog" / "taxonomies" / "cwe.json").write_text(json.dumps({
         "taxonomy": "CWE", "source": "https://example.invalid/cwe", "retrieved": "test",

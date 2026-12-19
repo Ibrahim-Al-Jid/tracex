@@ -279,7 +279,7 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
                                     and not rec.declared else None))
         # One row per check per target, in the record's own six-state vocabulary: the target is what the check was
         # pointed at, so a lockfile reader that read two of three lockfiles writes three rows and says which
-        # (phase 5, step 0.3). The report itself reads the records above, one per check.
+        # (detection catalogue, step 0.3). The report itself reads the records above, one per check.
         for row in coverage_rows(reg.capabilities, snap.files, records, tool_scanned, reg.tools):
             c.execute(
                 text("INSERT INTO coverage_records(project_id,run_id,scope_id,check_id,target,state,reason,"

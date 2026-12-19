@@ -8,7 +8,7 @@ snapshot's inventory or not depending on whether someone remembered to edit two 
 These tests pin the two lists to the file, and pin the file's own failure modes, so a vocabulary that cannot be read
 stops the service instead of quietly analysing nothing or analysing everything.
 
-Phase 5, step 0.7 adds the other half: the file is the only place a token can be defined, the registry refuses a check
+Detection catalogue, step 0.7 adds the other half: the file is the only place a token can be defined, the registry refuses a check
 record that declares one it does not name, and the sentinel a whole-tree scanner is routed by (``any``) is a named
 entry rather than a free string. The four tokens the records used to declare without an entry - ``text``, ``toml``,
 ``dockerfile`` and ``any`` - are entries now, so no record points at nothing.
@@ -115,7 +115,7 @@ def test_an_empty_languages_block_is_refused(tmp_path: Path) -> None:
         languages(root)
 
 
-# --- the sentinel, and the tokens a record may declare (phase 5, step 0.7) ----------------------------------------
+# --- the sentinel, and the tokens a record may declare (detection catalogue, step 0.7) ----------------------------------------
 
 
 def test_the_sentinel_is_a_named_entry_that_claims_no_extension(tmp_path: Path) -> None:

@@ -65,7 +65,7 @@ def _anchor(index: CodeIndex | None, path: str, line: int) -> str:
 
 
 def canonical_identity(observation: dict[str, Any]) -> str:
-    """The identity an observation is grouped by, with the advisory's other names folded in (phase 5, step 0.4).
+    """The identity an observation is grouped by, with the advisory's other names folded in (detection catalogue, step 0.4).
 
     A dependency advisory arrives with one id as its identity and the rest of its names in ``payload.aliases``: the
     same advisory is GHSA-xxxx to one engine and CVE-yyyy to another, and a second scan can name it the other way
@@ -109,7 +109,7 @@ def cluster_observations(observations: list[dict[str, Any]], index: CodeIndex | 
             continue
         clusters.append(Cluster(o["weakness_id"], loc["path"], start, end, [o]))
     seen: dict[tuple[str, str, str], int] = {}
-    # The four rules of the merge, in the order they apply (phase 5, step 0.4): an alias collapses into the one name
+    # The four rules of the merge, in the order they apply (detection catalogue, step 0.4): an alias collapses into the one name
     # the group shares, an exact tuple is one observation reported twice, two engines on the same weakness and code
     # unit are one finding holding both, and two weaknesses never merge however close their lines are - the clusters
     # above are keyed on the weakness first, so a second concept on the same line opens a second cluster.

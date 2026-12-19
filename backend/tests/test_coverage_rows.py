@@ -1,6 +1,6 @@
 """Every check writes a coverage row for each target it was pointed at, and a check that did not run says so.
 
-Phase 5, step 0.3. The step fails if a missing tool, or a lockfile nobody opened, can read as a clean result, so the
+Detection catalogue, step 0.3. The step fails if a missing tool, or a lockfile nobody opened, can read as a clean result, so the
 tests here are the row plan: what a row's target is, what a check that did not run writes, and that the row keeps the
 record's own state rather than translating it into a second vocabulary.
 """

@@ -1,4 +1,4 @@
-"""The seam's two records hold what the seam needs, and the database refuses what it must not hold (phase 5, 0.1, 0.3).
+"""The seam's two records hold what the seam needs, and the database refuses what it must not hold (detection catalogue, 0.1, 0.3).
 
 An observation is what an engine said; a finding is what TraceX asserts. Step 0.1 adds two columns to the observation -
 the check it belongs to and the fingerprint of the rule that produced it - and adds nothing to the finding, whose CWE,

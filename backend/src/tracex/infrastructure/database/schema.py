@@ -438,7 +438,7 @@ check(run_checkpoints, "generation_nonnegative", "generation >= 0")
 observations = table(
     "observations", c("run_id", UUID), c("scope_id", UUID), c("tool_run_id", UUID, nullable=True), c("kind", sa.Text),
     c("rule_id", sa.Text), c("locator", JSONB), c("normalized_payload", JSONB),
-    # Two columns, and only two (phase 5, step 0.1). ``capability_id`` because the check travelled only in the
+    # Two columns, and only two (detection catalogue, step 0.1). ``capability_id`` because the check travelled only in the
     # in-memory run and a reader could not get from a row to the capability that ships its rule: the registry resolves
     # rule to check, which is a lookup in code rather than a join in SQL. ``rule_fingerprint`` because an engine's rule
     # edit has to be visible on the row it changed and an alias collapse has to survive it; it is the digest of the rule
@@ -495,7 +495,7 @@ findings = table(
 )
 # The CWE, the declared severity and the remediation are not columns here. All three are the weakness record's, read
 # through ``weakness_id``, and the per-run assessed severity is ``risk_assessments.severity``: a copy on the finding
-# would be a second answer to a question the catalogue and the assessment already answer (phase 5, step 0.1).
+# would be a second answer to a question the catalogue and the assessment already answer (detection catalogue, step 0.1).
 findings.append_constraint(sa.UniqueConstraint("project_id", "fingerprint_version", "fingerprint"))
 check(findings, "fingerprint_version_positive", "fingerprint_version >= 1")
 
@@ -565,7 +565,7 @@ risk_assessments.append_constraint(sa.UniqueConstraint("occurrence_id", "policy_
 coverage_records = table(
     "coverage_records", c("run_id", UUID), c("scope_id", UUID), c("check_id", sa.Text), c("state", sa.Text),
     c("config_path", sa.Text, nullable=True),
-    # What the check was pointed at (phase 5, step 0.3). A tree scanner is pointed at the snapshot and writes ``.``; a
+    # What the check was pointed at (detection catalogue, step 0.3). A tree scanner is pointed at the snapshot and writes ``.``; a
     # lockfile reader is pointed at each lockfile and writes one row for each, which is the only way a run that read
     # three lockfiles can say which of them it did not read. The key includes it, so one check per target is one row.
     c("target", sa.Text, default="'.'"),

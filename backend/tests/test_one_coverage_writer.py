@@ -1,6 +1,6 @@
 """One module decides what a check's coverage is; a second decider is a defect, not a style question.
 
-Phase 5, step 0.2. A coverage row says what a check did, and the report's limitations are derived from it, so two
+Detection catalogue, step 0.2. A coverage row says what a check did, and the report's limitations are derived from it, so two
 modules that each decide a capability's state would let the same scan say two things. The decider is
 ``modules/reviews/coverage.py``: it is the only module that constructs a ``CoverageRecord``. ``engine/stages/publish.py``
 inserts the rows it is handed and adds the rows that are not capabilities at all (``unclaimed:`` for a check no

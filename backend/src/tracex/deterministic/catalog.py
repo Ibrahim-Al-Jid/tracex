@@ -53,7 +53,7 @@ CHECK_RECORD = "check.json"
 #:                  here reports a defect nobody has.
 FIXTURE_KINDS = ("positive", "clean", "no_lockfile", "partial", "unmapped", "fixed", "near_miss")
 
-#: The four trees a record above ``implemented`` owes, and the states that owe them (phase 5, step 0.6).
+#: The four trees a record above ``implemented`` owes, and the states that owe them (detection catalogue, step 0.6).
 BAR_FIXTURE_KINDS = ("positive", "clean", "fixed", "near_miss")
 PROVEN_STATES = ("integrated", "functionally_verified", "supported")
 #: The shared clean trees, one per format. A capability points its clean fixture at one of these instead of
@@ -249,7 +249,7 @@ def validate(reg: Registry, root: Path) -> None:
 
 
 def validate_licences(reg: Registry, root: Path) -> None:
-    """Every rule file has a licence row, and no row ships terms the catalogue does not accept (phase 5, step 1.2).
+    """Every rule file has a licence row, and no row ships terms the catalogue does not accept (detection catalogue, step 1.2).
 
     Imported here rather than at the top because the register's reader reads the rule-file layout from this module: the
     import is one-way at load time and stays that way.
@@ -259,7 +259,7 @@ def validate_licences(reg: Registry, root: Path) -> None:
 
 
 def validate_taxonomy_refs(reg: Registry, root: Path) -> None:
-    """Every CWE a weakness names has to be one the taxonomy files hold (phase 5, step 0.5).
+    """Every CWE a weakness names has to be one the taxonomy files hold (detection catalogue, step 0.5).
 
     A weakness record is where the classification lives, so a token nothing can resolve there is the same defect as a
     dangling capability reference: a name in a report that no published list backs. A tree with no readable taxonomy
@@ -313,7 +313,7 @@ CAPABILITY_FIELDS = ("id", "version", "weakness_id", "languages", "tool_id", "to
 #: The language list of a check that reads every file: a secrets or misconfiguration scanner. It is a sentinel, not a
 #: language name, so it is declared here - where a capability record's shape is defined - and resolved in exactly one
 #: place (``applicability.file_matches``). It is named in ``catalog/languages.json`` as a sentinel entry with its
-#: meaning (#272), and the registry refuses a token the vocabulary does not name (phase 5, step 0.7), so it is not a
+#: meaning (#272), and the registry refuses a token the vocabulary does not name (detection catalogue, step 0.7), so it is not a
 #: free string that happens to match everything: it cannot be empty, it cannot be mixed with names, and it cannot be
 #: anything but a string.
 ANY_LANGUAGE = "any"
@@ -429,7 +429,7 @@ def _validate_check_folder(reg: Registry, root: Path, cap: dict[str, Any]) -> No
 
 
 def _validate_language_tokens(reg: Registry, root: Path) -> None:
-    """Every language token a record declares is one the vocabulary names (phase 5, step 0.7).
+    """Every language token a record declares is one the vocabulary names (detection catalogue, step 0.7).
 
     Seven records declared ``text``, ``toml`` or ``dockerfile`` and the registry accepted them, so a token nothing
     recognises was a record pointing at nothing: none of them was dead only because each routes by
@@ -543,7 +543,7 @@ def validate_catalog(reg: Registry, root: Path) -> None:
                 d = root / cap["fixtures"][kind]
                 if d.is_dir() and not any(p.is_file() for p in d.rglob("*")):
                     reg.errors.append(f"{cap['id']}: {kind} fixture is empty")
-        # The bar, enforced where it binds rather than only in the test suite (phase 5, step 0.6). A record that says
+        # The bar, enforced where it binds rather than only in the test suite (detection catalogue, step 0.6). A record that says
         # it can produce a proved finding owes the four trees and a scan record naming where the proof is, and the
         # refusal names the kind that is missing: the test suite is the fast signal, this is the authority, because
         # every process loads the registry before it scans anything.

@@ -160,7 +160,7 @@ Appended with the traceability rows in `docs/requirements-traceability.md`. Each
 
 ## Blueprint weakness numbers the catalogue reads differently (10 December 2026)
 
-Appended with phase 5's misconfiguration checks. The rule is the one recorded above for WK-017 to WK-023: the Blueprint's
+Appended with the detection catalogue's misconfiguration checks. The rule is the one recorded above for WK-017 to WK-023: the Blueprint's
 candidate table is the design baseline, the catalogue is what ships, and the difference is recorded here rather than
 fixed by renumbering either side. One line per number, with what the Blueprint calls it and what the catalogue means now.
 
@@ -171,7 +171,7 @@ fixed by renumbering either side. One line per number, with what the Blueprint c
 - WK-032: the Blueprint calls it business invariant violation, a Phase 3 candidate. The catalogue has no WK-032 record: the number was reserved for a Terraform unencrypted-storage check that was dropped, and it stays reserved and unused.
 - WK-033, WK-034 and WK-039: the Blueprint's table ends at WK-032, so these numbers have no Blueprint row to disagree with. The catalogue defines them: a privileged container or a host filesystem mount (CWE-250), a pod that mounts a service account token it does not need (CWE-522), and a storage bucket readable by anyone (CWE-732).
 
-## Phase 5 step 1.4: the secret concepts, and what the sheet asked for that the tree does not carry (10 December 2026)
+## Detection catalogue, step 1.4: the secret concepts, and what the sheet asked for that the tree does not carry (10 December 2026)
 
 Appended with the secret checks. Same rule as the sections above: what the decision sheet asked for and what ships are
 recorded here side by side, and a difference is written down rather than papered over.

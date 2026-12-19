@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "comment": "The six Trivy misconfiguration concepts of phase 5 step 1.3 and the eleven check ids they ship. The ids are not typed here from a list: every id in this file has to be one the register holds, and the register is generated from the pinned Trivy binary by tools/extract_trivy_checks.py, carrying that binary's sha256, its size, its VCS revision and the commit timestamp it was built from. The loader refuses an id the register does not hold, a concept with no id, a concept without all four fixture lines, and a register that is missing, empty, of another version, without the binary's identity, or holding no checks.",
+  "comment": "The six Trivy misconfiguration concepts of detection catalogue step 1.3 and the eleven check ids they ship. The ids are not typed here from a list: every id in this file has to be one the register holds, and the register is generated from the pinned Trivy binary by tools/extract_trivy_checks.py, carrying that binary's sha256, its size, its VCS revision and the commit timestamp it was built from. The loader refuses an id the register does not hold, a concept with no id, a concept without all four fixture lines, and a register that is missing, empty, of another version, without the binary's identity, or holding no checks.",
   "tool_id": "trivy",
   "tool_version": "0.77.0",
   "register": "catalog/advisories/trivy-checks/0.77.0.json",
