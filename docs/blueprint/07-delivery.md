@@ -87,7 +87,8 @@ exported from a review matches that review's JSON export.
 
 | Item | Design | State |
 |---|---|---|
-| C1 Comparison | two compatible reviews compared, with new, existing and no-longer-observed, and incompatibility made explicit | partly built: the lifecycle and the comparison against the previous round of the same asset exist (`backend/src/tracex/modules/findings/lifecycle.py`, wired at `backend/src/tracex/engine/stages/publish.py:301-302`), which gives every finding `new`, `persisting`, `reopened`, `not_observed` or `not_comparable`; not built: choosing the pair to compare, a review-level verdict that the two are compatible at all, and the screen |
+| C1 Comparison | two compatible reviews compared, with new, existing and no-longer-observed, and incompatibility made explicit | partly built: the lifecycle and the comparison against the previous round of the same asset exist (`backend/src/tracex/modules/findings/lifecycle.py`, wired in `backend/src/tracex/engine/stages/publish.py`, where `publish` loads the asset's history, stamps every
+finding with its `lifecycle.state_of` and records the ones this run did not observe), which gives every finding `new`, `persisting`, `reopened`, `not_observed` or `not_comparable`; not built: choosing the pair to compare, a review-level verdict that the two are compatible at all, and the screen |
 | Ask TraceX | a read-only panel over a saved report that cites evidence or abstains, with its own budget | not built |
 | F1 Patch preview | a scoped diff against an exact base, applied to a separate copy, with a comparable recheck | not built |
 | F2 GitHub fixes | a separate write grant, an approval bound to the repository, branch, base commit and diff, an idempotent retry, and merge distinguished from verified | not built |
