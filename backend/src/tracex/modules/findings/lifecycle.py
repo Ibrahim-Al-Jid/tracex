@@ -25,7 +25,6 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 
-
 @dataclass(frozen=True)
 class Last:
     finding_id: Any
