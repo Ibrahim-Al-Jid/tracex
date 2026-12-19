@@ -4,7 +4,15 @@ Fifty-two references in the docs and ADRs name folders that moved, and nothing r
 still described a move as in progress after it had landed, because no check compared what a document says with what the
 tree holds. This is that check. It is strict: a stale reference fails the job, it is not a warning.
 
-Two kinds of reference are read, and only the ones that make a checkable claim:
+docs-paths: historical — the paths quoted below are examples of stale references, not claims about this tree.
+
+Three kinds of reference are read, and only the ones that make a checkable claim. A source file's comments and
+docstrings are read the same way a document's prose is, because a reference to a document that moved is a stale
+claim in either: six module headers went on citing a deleted `docs/foundation/phase-boundary.md` through a sweep
+that read only Markdown. Only a document path or a folder named as a folder is read there, so a source file name
+in a command example is not turned into a claim.
+
+The three:
 
 * a Markdown link with a relative target (``[text](foundation/known-gaps.md)``), resolved against the file it is in;
 * an inline code span that starts at a repository root (``docs/adr/README.md``, ``apps/web``, ``catalog/tools``);
@@ -51,10 +59,13 @@ resolves, 1 otherwise. Standard library only, and it reads nothing it checks.
 
 from __future__ import annotations
 
+import ast
+import io
 import json
 import re
 import subprocess
 import sys
+import tokenize
 from functools import lru_cache
 from pathlib import Path
 
@@ -99,6 +110,13 @@ FENCE = re.compile(r"^\s*(```|~~~)")
 #: repository root is read, which is the shape a page uses when it tells the reader where to look next.
 BARE_DOC = re.compile(r"(?<![\w/.-])((?:docs|backend|frontend|catalog|scripts|configs|contracts|loadtest|sandbox)/[\w./-]+\.md)(?![\w/])")
 
+#: A source file's comments and docstrings name this repository's layout as often as a document does, and a reference to
+#: a document that moved is a stale claim either way. Six module headers went on citing a deleted
+#: `docs/foundation/phase-boundary.md` through a sweep that read only Markdown, so comments and docstrings are read too.
+#: The rule is the same one the code spans use: only a token that starts at a repository root is a claim about the tree,
+#: so a package-relative name in a module is not read.
+SOURCE_PATH = re.compile(r"(?<![\w/.-])((?:" + "|".join(sorted(ROOTS)) + r")/[\w./-]+)")
+
 
 class Problem:
     def __init__(self, path: Path, line: int, reference: str, reason: str) -> None:
@@ -122,6 +140,107 @@ def markdown_files(root: Path) -> list[Path]:
     except (OSError, subprocess.CalledProcessError):
         return sorted(p for p in root.rglob("*.md") if not (NOT_IN_A_CHECKOUT & set(p.relative_to(root).parts)))
     return sorted(path for path in (root / name for name in listed.split("\0") if name) if path.is_file())
+
+
+def python_files(root: Path) -> list[Path]:
+    """Every Python file in the repository, as git knows it, the same way the documents are enumerated."""
+    try:
+        listed = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--", "*.py"],
+                                capture_output=True, check=True).stdout.decode("utf-8", "replace")
+    except (OSError, subprocess.CalledProcessError):
+        return sorted(p for p in root.rglob("*.py") if not (NOT_IN_A_CHECKOUT & set(p.relative_to(root).parts)))
+    return sorted(path for path in (root / name for name in listed.split("\0") if name) if path.is_file())
+
+
+def source_lines(text: str) -> list[tuple[int, str]]:
+    """Every comment and docstring in a Python source, with its 1-based line number.
+
+    A comment is read by the tokenizer, so a `#` inside a string is not one. A docstring is read by the parser, so a
+    string that only looks like one is not either. A file the parser cannot read still gives its comments: the check
+    is about what the file says, not about whether it compiles, and a syntax error is somebody else's job to fail.
+    """
+    out: list[tuple[int, str]] = []
+    try:
+        for token in tokenize.generate_tokens(io.StringIO(text).readline):
+            if token.type == tokenize.COMMENT:
+                out.append((token.start[0], token.string))
+    except (tokenize.TokenError, IndentationError, SyntaxError):
+        pass
+    try:
+        parsed = ast.parse(text)
+    except SyntaxError:
+        parsed = None
+    if parsed is not None:
+        for node in ast.walk(parsed):
+            if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.body:
+                first = node.body[0]
+                if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) \
+                        and isinstance(first.value.value, str):
+                    out.append((first.lineno, first.value.value))
+    return sorted(set(out))
+
+
+def module_docstring(text: str) -> str:
+    """The module's own docstring, or an empty string when it has none or does not parse."""
+    try:
+        parsed = ast.parse(text)
+    except SyntaxError:
+        return ""
+    body = parsed.body
+    if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant) \
+            and isinstance(body[0].value.value, str):
+        return body[0].value.value
+    return ""
+
+
+def check_source_file(root: Path, path: Path) -> list[Problem]:
+    """A path named in a comment or a docstring, resolved against this tree.
+
+    Not read: a token with a placeholder in it, one inside a URL, and one whose parts name a directory a checkout does
+    not carry. Everything else that starts at a root is a claim, and a claim about a document that is not there fails.
+    """
+    rel = path.relative_to(root)
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        return [Problem(rel, 0, "", f"unreadable: {exc}")]
+    if HISTORICAL_MARKER in module_docstring(text):
+        return []
+    problems: list[Problem] = []
+    for start, block in source_lines(text):
+        marked = False
+        for offset, line in enumerate(block.splitlines()):
+            number = start + offset
+            if HISTORICAL_MARKER in line:
+                marked = True
+                continue
+            if not line.strip():
+                marked = False
+                continue
+            if marked:
+                continue
+            for token in SOURCE_PATH.findall(line):
+                cleaned = strip_decorations(token)
+                if not cleaned:
+                    continue
+                # A document, or a folder named as a folder, is a claim about this tree's layout. A source file name in a
+                # command example, a fixture name or a module id is not: those fail on files that are correct as written,
+                # so they are not read. The class this check exists for is the document that moved.
+                if not (cleaned.endswith(".md") or token.endswith("/")):
+                    continue
+                after = line[line.find(token) + len(token):][:1]
+                if after in ("<", ">", "{", "}"):
+                    continue  # the token stops at a placeholder: a template is not a path
+                if "://" in line[max(0, line.find(token) - 8):line.find(token)]:
+                    continue  # a URL is not a path in this tree
+                if PLACEHOLDER.search(cleaned) or " " in cleaned:
+                    continue
+                if NOT_IN_A_CHECKOUT & set(Path(cleaned).parts):
+                    continue
+                if resolves(root, cleaned):
+                    continue
+                problems.append(Problem(rel, number, token, "named path does not exist (source comment)"))
+    return problems
 
 
 def prose_lines(text: str) -> list[tuple[int, str]]:
@@ -390,6 +509,10 @@ def main(argv: list[str]) -> int:
         return 2
     targets = files or markdown_files(root)
     problems = [p for f in targets for p in check_file(root, f if f.is_absolute() else root / f)]
+    # A named file on the command line is checked as that file; the whole-tree run also reads the source comments,
+    # which is where a reference to a document that moved goes unnoticed when only Markdown is read.
+    sources = [] if files else python_files(root)
+    problems.extend(p for f in sources for p in check_source_file(root, f))
     if not files and root == ROOT:
         # The whole-tree run of this repository is the one that can answer for the map: a single-file run checks that
         # file, and a `--root` at a test tree has no map to be complete.
@@ -404,9 +527,10 @@ def main(argv: list[str]) -> int:
         print(f"{len(problems)} stale reference(s) in {len({p.path for p in problems})} file(s)")
         return 1
     records = sum(record_block_count(as_path(f).read_text(encoding="utf-8", errors="replace")) for f in targets)
-    print(f"ok: {len(targets)} document(s), every repository path they name exists "
+    print(f"ok: {len(targets)} document(s) and {len(sources)} source file(s), every repository path they name exists "
           f"(code spans read in every chapter; {historical} historical record(s) exempt; "
-          f"links read in all {len(targets)}; record blocks compared: {records})")
+          f"links read in all {len(targets)}; record blocks compared: {records}; "
+          f"source comments and docstrings read in all {len(sources)})")
     return 0
 
 

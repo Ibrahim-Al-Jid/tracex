@@ -26,7 +26,7 @@ from tracex.security.authz_matrix import (
 )
 
 #: The matrix is one section of docs/security.md, between the two markers below. It used to be a file of its own in
-#: docs/security/; the page it now belongs to holds the authorization matrix, the coverage matrix and the hybrid
+#: a file of its own; the page it now belongs to holds the authorization matrix, the coverage matrix and the hybrid
 #: integration page together, and the generated part stays generated: this script is the only writer of what is
 #: between the markers.
 DOC = repo_root() / "docs" / "security.md"
