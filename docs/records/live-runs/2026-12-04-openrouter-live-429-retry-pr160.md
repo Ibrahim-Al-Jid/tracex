@@ -2,7 +2,7 @@
 
 Runs of one command, recorded at the time. They differ only in when they ran and how they exited.
 
-## Run 0 (`2026-12-04-openrouter-live-429-retry-pr160-run0.md`)
+## Run 0
 
 - Date: 2026-12-04T19:41:04Z
 - Commit: 036b7c1
@@ -54,7 +54,7 @@ The event loop scope for asynchronous fixtures will default to the fixture scope
   warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
 ```
 
-## Run 1 (`2026-12-04-openrouter-live-429-retry-pr160-run1.md`)
+## Run 1
 
 - Date: 2026-12-04T19:41:19Z
 - Commit: 036b7c1
@@ -106,7 +106,7 @@ The event loop scope for asynchronous fixtures will default to the fixture scope
   warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
 ```
 
-## Run 2 (`2026-12-04-openrouter-live-429-retry-pr160-run2.md`)
+## Run 2
 
 - Date: 2026-12-04T19:41:24Z
 - Commit: 036b7c1
