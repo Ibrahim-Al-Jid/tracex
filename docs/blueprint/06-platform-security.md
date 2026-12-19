@@ -7,7 +7,7 @@
 
 - **The actor** owns their projects and everything in them. Every read and every write is scoped to the account that
   signed in, and a project the actor does not own is a 404 with the same body a nonexistent one returns.
-- **The operator** runs the deployment. The operator has no route in the application that returns a project's source,
+- **The operator** runs the stack. The operator has no route in the application that returns a project's source,
   files or raw tool output, and the boundary is enforced in the application rather than promised in a policy.
 
 There is no membership, no invitation and no second person on a project. That is a product decision, and it is what makes

@@ -60,8 +60,7 @@ How it is built:
   wait past the window, then restore is refused and the purge still removes every row and object; the boundary instant; owner
   only; idempotent retry) and the matrix row in `docs/security.md`.
 
-All five items are decided above. What remains is not a decision but a dependency: region and hosting wait for Phase 6, and item 5 has to be
-revisited before the first external user.
+All four items are decided above. Item 4 has to be revisited before the first external user.
 
 The purge is scheduled: the maintenance pass runs it every 15 minutes (ADR-034), so the 48 hours is a lower bound on how long the data
 exists rather than an instant, and a deployment that never starts the service purges nothing.
