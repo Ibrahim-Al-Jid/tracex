@@ -6,8 +6,7 @@ checked, what was not, and why.
 
 It is built for the developer who reviews their own code: one person, their own projects, and a reviewable report for
 covered JavaScript, TypeScript and Python packaging and their npm or PyPI dependencies instead of a list of alerts. One
-account owns a project; there is no membership, no invitation and no second person on it
-by the product owner on 12 December 2026.
+account owns a project; there is no membership, no invitation and no second person on it.
 
 This file describes the repository as it is. Where the work stands is the
 [delivery chapter](docs/blueprint/07-delivery.md) for the four phases and their work items, and what has never run or is

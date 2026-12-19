@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""The entry-guard predicate: archive extraction, and whether a containment check actually protects it (phase 5, 1.6).
+"""The entry-guard predicate: archive extraction, and whether a containment check actually protects it (detection catalogue, step 1.6).
 
 The request-to-sink predicate answers whether a value reaches a sink. This one answers a different question about a
 different value: the entries an archive supplies are not in the source at all, so nothing can be followed to them. What

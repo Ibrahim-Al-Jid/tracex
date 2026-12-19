@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""The file-read predicate: a filesystem read whose path is built from request data (phase 5, 1.6).
+"""The file-read predicate: a filesystem read whose path is built from request data (detection catalogue, step 1.6).
 
 The flow predicate follows request data to a sink and stops at a call's return value. The dominant shape of this weakness
 is exactly that shape: ``open(os.path.join(BASE, request.args["f"]))`` is a call built from request data, and the same

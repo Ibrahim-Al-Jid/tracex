@@ -1,4 +1,4 @@
-"""The ``route_sink`` predicate: request data reaching a sink inside one function, and nothing wider (phase 5, step 1.6).
+"""The ``route_sink`` predicate: request data reaching a sink inside one function, and nothing wider (detection catalogue, step 1.6).
 
 The predicate is code, not a pattern, because a pattern cannot say what a flow is. It answers one question and refuses
 every neighbouring one: a value that is request data, or built only from request data, is passed as an argument to a sink

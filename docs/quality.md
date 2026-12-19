@@ -12,7 +12,7 @@ Priority journeys: authentication and project isolation; ZIP/GitHub parity; sour
 
 ## CI: what runs, and what a green run does and does not prove
 
-`.github/workflows/ci.yml` has twenty jobs. `changes` decides which areas a pull request touches and every other job runs
+`.github/workflows/ci.yml` lists its jobs. `changes` decides which areas a pull request touches and every other job runs
 or skips on that answer; a change to `.github/workflows/` itself counts as "everything", so the whole pipeline runs.
 `ci-required` is the single check branch protection asks for: it asks every other job for its result, refuses a job that
 ran and did not succeed, refuses a run where every job was skipped, and refuses a skip by name for the two jobs that must
@@ -109,7 +109,7 @@ stay held until it lands.
 
 ## Security invariants and the tests that hold them
 
-Source of the invariants: `docs/blueprint/06-platform-security.md`, "Invariants" (SEC-001 to SEC-010). The threat-to-control mapping that used to sit beside it in the design is this page: the control is a row here only when a test exercises it. Made by the agent by reading the test names and, where a name was not enough, the test body, then running the files listed (see the live-run note for what passed). The tests written for Z7 name their invariant in the file name and the docstring (`test_sec002_*`, `test_sec004_*`, `test_sec010_*`), but nothing in the code or CI enforces the link, so the rest of this map is still a reading. A "covered" row means a named test exercises the negative case in the third column; it does not mean the invariant is proven. A gap stays a gap.
+Source of the invariants: `docs/blueprint/06-platform-security.md`, "Invariants" (SEC-001 to SEC-006, SEC-009 and SEC-010). The threat-to-control mapping that used to sit beside it in the design is this page: the control is a row here only when a test exercises it. Made by the agent by reading the test names and, where a name was not enough, the test body, then running the files listed (see the live-run note for what passed). The tests written for Z7 name their invariant in the file name and the docstring (`test_sec002_*`, `test_sec004_*`, `test_sec010_*`), but nothing in the code or CI enforces the link, so the rest of this map is still a reading. A "covered" row means a named test exercises the negative case in the third column; it does not mean the invariant is proven. A gap stays a gap.
 
 | ID | Invariant | Phase 1 status | Tests that cover it | Gap |
 |---|---|---|---|---|
