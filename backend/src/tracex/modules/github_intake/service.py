@@ -117,11 +117,13 @@ def repositories(conn: Connection, client: GitHubClient, account_id: UUID, conne
 
 
 def available_installations(conn: Connection, client: GitHubClient, account_id: UUID) -> list[dict[str, Any]]:
-    """The installations GitHub reports for this App, each marked with whether it can be connected here.
+    """The installations GitHub reports for this App that this account may connect.
 
     Discovery is what replaces typing a numeric id. ``GET /app/installations`` is App-level, so the answer covers every
-    account that installed the App, not only the caller: an installation another account already registered is reported
-    as claimed rather than offered, because registering it would give this account access to someone else's grant.
+    account that installed the App, not only the caller, and an installation another account already registered is not
+    listed at all: held-by-someone-else and does-not-exist have to look the same, or this route becomes a directory of
+    the other accounts on the App, which is exactly what the authorization layer promises it is not (ERR-04). The
+    caller's own installations stay listed and are marked registered.
     """
     try:
         found = client.list_installations()
@@ -134,9 +136,9 @@ def available_installations(conn: Connection, client: GitHubClient, account_id: 
     mine = {r.install_id for r in rows if r.account_id == account_id}
     elsewhere = {r.install_id for r in rows if r.account_id != account_id}
     return [{"installation_id": i.installation_id, "permissions": i.permissions, "suspended": i.suspended,
-             "registered": i.installation_id in mine, "claimed": i.installation_id in elsewhere,
-             "read_only": only_reads(i.permissions), "account_login": i.account_login,
-             "account_type": i.account_type} for i in found]
+             "registered": i.installation_id in mine, "read_only": only_reads(i.permissions),
+             "account_login": i.account_login, "account_type": i.account_type}
+            for i in found if i.installation_id not in elsewhere]
 
 
 def refs(conn: Connection, client: GitHubClient, account_id: UUID, connection_id: str,

@@ -455,6 +455,7 @@
         "type": "object"
       },
       "AvailableInstallationOut": {
+        "description": "One installation this account may connect.\n\nThere is no field that says an installation is held by another account: an installation this account cannot use is\nnot listed at all, so it cannot be told apart from one that does not exist (ERR-04).",
         "properties": {
           "account_login": {
             "anyOf": [
@@ -477,10 +478,6 @@
               }
             ],
             "title": "Account Type"
-          },
-          "claimed": {
-            "title": "Claimed",
-            "type": "boolean"
           },
           "installation_id": {
             "title": "Installation Id",
@@ -513,7 +510,6 @@
           "permissions",
           "suspended",
           "registered",
-          "claimed",
           "read_only"
         ],
         "title": "AvailableInstallationOut",
@@ -4394,6 +4390,7 @@
     },
     "/v1/account/default-model": {
       "put": {
+        "description": "Choose the model a review uses by default, checked against the connection's own catalogue.\n\nNo connection is held while the provider is asked, and none is created on one thread and used on another: the\nread opens its own short transaction on the thread that runs it, the provider call runs with none open, and the\nwrite opens its own. The caller is signed in on a connection that is closed before this handler runs\n(ERR-24, UNC-01, IMP-11).",
         "operationId": "set_default_model_v1_account_default_model_put",
         "requestBody": {
           "content": {

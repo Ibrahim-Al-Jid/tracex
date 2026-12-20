@@ -56,6 +56,11 @@ class RepositoryListOut(BaseModel):
 
 
 class AvailableInstallationOut(BaseModel):
+    """One installation this account may connect.
+
+    There is no field that says an installation is held by another account: an installation this account cannot use is
+    not listed at all, so it cannot be told apart from one that does not exist (ERR-04).
+    """
     installation_id: str
     #: The GitHub account the installation belongs to (login, and User or Organization), so a picker can name it.
     account_login: str | None
@@ -63,7 +68,6 @@ class AvailableInstallationOut(BaseModel):
     permissions: dict[str, str]
     suspended: bool
     registered: bool
-    claimed: bool
     read_only: bool
 
 
