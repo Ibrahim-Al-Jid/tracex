@@ -65,9 +65,9 @@ def test_the_disposition_route_answers_404_and_422_for_the_two_cases(flow_env) -
     missing = uuid.uuid4()
     gone = cl.put(f"/v1/projects/{pid}/findings/{missing}/disposition",
                   json={"state": "fixed", "reason": "because it is"},
-                  headers={**h, "Idempotency-Key": "key-err11-disposition-404"})
+                  headers={**h, "Idempotency-Key": "idem-err-1"})
     assert gone.status_code == 404, gone.text
     bad = cl.put(f"/v1/projects/{pid}/findings/{missing}/disposition",
                  json={"state": "nonsense", "reason": "because it is"},
-                 headers={**h, "Idempotency-Key": "key-err11-disposition-422"})
+                 headers={**h, "Idempotency-Key": "idem-err-2"})
     assert bad.status_code == 422, bad.text
