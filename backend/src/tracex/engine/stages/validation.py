@@ -67,9 +67,15 @@ class Analysis:
     partial: bool
     cancelled: bool = False
 
-def _line_counts(root: Path, paths: set[str]) -> dict[str, int]:
-    """Lines per file, counted by ``\\n`` the way the context builder and the tools count them, without loading the file."""
+def _line_counts(root: Path, paths: set[str]) -> tuple[dict[str, int], frozenset[str]]:
+    """Lines per file, and which of the named files could not be read at all.
+
+    The two answers are kept apart on purpose. A file that is not in the snapshot and a file the snapshot holds but this
+    process could not open are different facts: the first says the tool pointed outside the tree it was given, the second
+    says nobody checked, and a locator is only rejected for the first (ERR-13, IMP-10).
+    """
     out: dict[str, int] = {}
+    unreadable: set[str] = set()
     for rel in paths:
         try:
             with (root / rel).open("rb") as handle:
@@ -79,8 +85,8 @@ def _line_counts(root: Path, paths: set[str]) -> dict[str, int]:
                     last = chunk[-1:]
                 out[rel] = total + (1 if last and last != b"\n" else 0)
         except OSError:
-            continue
-    return out
+            unreadable.add(rel)
+    return out, frozenset(unreadable)
 
 def validate(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam | None, budget: ReviewBudget | None,
              limits: Limits, spec: SpecialistStage, *, reg: Registry, snap_root: Path, files: Mapping[str, SnapshotFile],
@@ -98,11 +104,13 @@ def validate(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam | None
     partial = spec.partial
     # Tool observations are clustered first and fixed; a model candidate becomes a separate cluster (H4).
     clusters = cluster_candidates_apart(list(known_obs), list(spec.agent_obs), index)
-    counts = _line_counts(snap_root, {str(o["locator"]["path"]) for cl in clusters for o in cl.observations})
+    counts, unreadable = _line_counts(snap_root, {str(o["locator"]["path"]) for cl in clusters for o in cl.observations})
+    # A path the snapshot does not hold at all is not unreadable; it is absent, and that is the locator's own problem.
+    unreadable = frozenset(path for path in unreadable if path in files)
     ref_by_obs = {id(o): evidence_item(o).ref for cl in clusters for o in cl.observations}
     subjects = {cl.fingerprint: validation.Subject(
         cl.weakness_id, tuple(cl.observations), counts, eligible_paths,
-        frozenset((reg.weaknesses.get(cl.weakness_id) or {}).get("rule_refs", []))) for cl in clusters}
+        frozenset((reg.weaknesses.get(cl.weakness_id) or {}).get("rule_refs", [])), unreadable) for cl in clusters}
     first = {fp: validation.evaluate(s) for fp, s in subjects.items()}
     final = dict(first)
     cancelled = False

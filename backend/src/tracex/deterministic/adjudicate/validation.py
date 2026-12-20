@@ -55,6 +55,9 @@ class Subject:
     line_counts: Mapping[str, int]  # path -> number of lines, for every snapshot file the locators name
     eligible_paths: frozenset[str]  # files the planned checks covered
     rule_refs: frozenset[str]  # rules the weakness record lists
+    #: Files the snapshot holds that could not be read while the locators were checked. Their locators are neither
+    #: proven nor refuted, so the candidate is left for a person instead of being rejected as outside the snapshot.
+    unreadable_paths: frozenset[str] = frozenset()
 
     @property
     def tool_observations(self) -> tuple[Mapping[str, Any], ...]:
@@ -82,11 +85,15 @@ class Decision:
 
 def _resolves(subject: Subject) -> Predicate:
     bad: list[str] = []
+    unreadable: list[str] = []
     for o in subject.observations:
         loc = o["locator"]
         path = str(loc["path"])
         if path not in subject.line_counts:
-            bad.append(f"{path}: not in the snapshot")
+            if path in subject.unreadable_paths:
+                unreadable.append(f"{path}: could not be read")
+            else:
+                bad.append(f"{path}: not in the snapshot")
             continue
         start, end = loc.get("start_line"), loc.get("end_line")
         if start is None or end is None:
@@ -96,8 +103,13 @@ def _resolves(subject: Subject) -> Predicate:
             continue
         if not 1 <= int(start) <= int(end) <= subject.line_counts[path]:
             bad.append(f"{path}: lines {start}-{end} are outside the file")
-    detail = "; ".join(sorted(set(bad))[:3]) or "every locator resolves to a file and, where the tool gave one, a span"
-    return Predicate("locator_resolves", "fail" if bad else "pass", detail)
+    if bad:
+        return Predicate("locator_resolves", "fail", "; ".join(sorted(set(bad))[:3]))
+    if unreadable:
+        return Predicate("locator_resolves", "unknown",
+                         "; ".join(sorted(set(unreadable))[:3]) + ": in the snapshot but not readable here")
+    return Predicate("locator_resolves", "pass",
+                     "every locator resolves to a file and, where the tool gave one, a span")
 
 
 def _in_scope(subject: Subject) -> Predicate:
@@ -316,8 +328,12 @@ def evaluate(subject: Subject) -> Decision:
     else:
         predicates += [p(subject) for p in family]
     by = {p.name: p for p in predicates}
-    if by["locator_resolves"].state != "pass" or by["in_checked_scope"].state != "pass":
+    if by["locator_resolves"].state == "fail" or by["in_checked_scope"].state == "fail":
         level: Level = "E0"
+    elif by["locator_resolves"].state == "unknown":
+        # The file is in the snapshot and this process could not read it. That is not a locator outside the tree, so it
+        # is not rejected; it is a candidate nobody has checked, which is what needs_review is for (ERR-13).
+        level = "E1"
     elif by["deterministic_observation"].state != "pass":
         level = "E1"
     elif all(p.state == "pass" for p in predicates):
@@ -328,7 +344,9 @@ def evaluate(subject: Subject) -> Decision:
     open_ = [p.name for p in predicates if p.state != "pass"]
     why = {
         "E0": "a locator does not resolve inside the checked scope: " + "; ".join(p.detail for p in predicates[:2] if p.state != "pass"),
-        "E1": "resolvable, but no reviewed check observed it: a person has to confirm",
+        "E1": "resolvable, but no reviewed check observed it: a person has to confirm"
+              if by["locator_resolves"].state == "pass"
+              else "a locator could not be checked against the snapshot: a person has to confirm",
         "E2": "observed by a reviewed check; not validated because " + ", ".join(open_),
         "E3": "every family predicate holds and the capability is supported",
     }[level]
