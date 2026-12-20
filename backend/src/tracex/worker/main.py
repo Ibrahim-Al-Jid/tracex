@@ -157,10 +157,13 @@ def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectSt
                                       ))
         outcome = "done"
         return result
-    except leases.StaleLease as lost:
+    except leases.StaleLease as stale:
         # The loop that catches this has no job in scope, and the per-job log context is cleared in the finally below,
         # so the id it needs to name the run is attached here, while the attempt still knows it.
-        lost.job_id = job.job_id if lost.job_id is None else lost.job_id
+        # Bound under its own name and not `lost`: `lost` is the Event the heartbeat sets, and the handler only worked
+        # because the `finally` below never read it. The next edit that reported on the lost claim from there would have
+        # got a NameError on the exception path, which is the hardest one to exercise (IMP-55).
+        stale.job_id = job.job_id if stale.job_id is None else stale.job_id
         raise
     finally:
         metrics.observe("job_duration_seconds", time.monotonic() - started, outcome=outcome)
