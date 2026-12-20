@@ -61,10 +61,18 @@ class MaintenanceReport:
 
 
 def _referenced(conn: Any, project_id: Any, key: str) -> bool:
-    """True when an artifact version in the project still names this stored object."""
+    """True when something in the project still names this stored object.
+
+    An artifact version is the ordinary case: identical bytes are stored once per project and reused (ADR-028). An
+    intent that reuses another intent's bytes names the same key without owning it, so it is checked too: deleting
+    the bytes a later finalize is about to read would close that upload as ``object_missing``.
+    """
     return (
         conn.execute(
-            text("SELECT 1 FROM artifact_versions WHERE project_id = :p AND object_key = :k LIMIT 1"),
+            text(
+                "SELECT 1 FROM artifact_versions WHERE project_id = :p AND object_key = :k "
+                "UNION ALL SELECT 1 FROM upload_intents WHERE project_id = :p AND reuse_object_key = :k LIMIT 1"
+            ),
             {"p": project_id, "k": key},
         ).first()
         is not None
@@ -74,24 +82,30 @@ def _referenced(conn: Any, project_id: Any, key: str) -> bool:
 def expire_upload_intents(
     engine: Engine, store: ObjectStore, now: datetime, *, limit: int = 200
 ) -> tuple[int, int]:
-    """Mark abandoned intents ``expired`` and delete the bytes nothing else references.
+    """Mark abandoned intents ``expired``, and delete the bytes no intent can still need.
 
     An intent is abandoned when it is still ``pending`` past its ``expires_at``: an intent was issued, the bytes may
     have been uploaded, and no finalize followed. The row stays, because it is the record of what was attempted and
     the project purge is what removes it; the bytes go.
 
+    A ``rejected`` intent's bytes go the same way. ``ingestion.service.reject`` marks the intent and nothing else: the
+    rejection is committed by the request that made it (``CommitOnError``), and a deletion cannot be part of that
+    transaction because it cannot be rolled back. Without this sweep the bytes of every rejected archive, which is
+    exactly the path hostile input takes, stayed in the store for the life of the project with no row that would ever
+    delete them (ERR-25). The state stays ``rejected`` here: it is what tells the person why their upload closed.
+
     Two sets of bytes are deliberately kept. The bytes an intent reuses rather than owns (``reuse_object_key``,
-    ADR-028) belong to another artifact. And any key an ``artifact_versions`` row in the project names, because
-    identical bytes are stored once per project and reused, so deleting them would break an artifact that is still
-    readable.
+    ADR-028) belong to another artifact, and any key an artifact version or another intent in the project names,
+    because identical bytes are stored once per project and reused, so deleting them would break something that is
+    still readable.
     """
     expired = 0
     objects = 0
     with engine.begin() as conn:
         rows = conn.execute(
             text(
-                "SELECT id, project_id, object_key, reuse_object_key FROM upload_intents "
-                "WHERE state = 'pending' AND expires_at <= :now "
+                "SELECT id, project_id, state, object_key, reuse_object_key FROM upload_intents "
+                "WHERE (state = 'pending' AND expires_at <= :now) OR state = 'rejected' "
                 "ORDER BY expires_at LIMIT :limit FOR UPDATE SKIP LOCKED"
             ),
             {"now": now, "limit": limit},
@@ -100,12 +114,14 @@ def expire_upload_intents(
             key = str(row.object_key).split("@", 1)[0]
             if row.reuse_object_key is None and not _referenced(conn, row.project_id, key):
                 objects += store.delete_all_versions(key)
-            conn.execute(
-                text("UPDATE upload_intents SET state = 'expired', updated_at = :now WHERE id = :i AND state = 'pending'"),
-                {"now": now, "i": row.id},
-            )
-            expired += 1
-    if expired:
+            if row.state == "pending":
+                conn.execute(
+                    text("UPDATE upload_intents SET state = 'expired', updated_at = :now "
+                         "WHERE id = :i AND state = 'pending'"),
+                    {"now": now, "i": row.id},
+                )
+                expired += 1
+    if expired or objects:
         log.info("expired %d abandoned upload intents, removed %d object versions", expired, objects)
     return expired, objects
 

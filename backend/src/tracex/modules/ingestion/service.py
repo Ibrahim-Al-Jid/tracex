@@ -197,6 +197,14 @@ def finalize(conn: Connection, *, intent: UploadIntent, store: ObjectStore, limi
         raise Conflict("Upload intent is not open.")  # a finalized intent can never be reused
 
     def reject(code: str) -> RejectedArchive | RejectedArchiveTooLarge:
+        """Close the intent as rejected. The bytes are not deleted here, and that is deliberate.
+
+        The rejection commits in the request's own transaction (``CommitOnError``), and an object deletion is not part
+        of a transaction: it cannot be rolled back. Deleting first would leave a committed rejection with the bytes
+        gone and no record of why, and deleting here would lose the bytes if anything after it failed. The maintenance
+        pass reclaims them after this commit, which is the same order every other byte deletion follows (ERR-25,
+        ERR-05).
+        """
         deny("upload.reject", account_id, f"{intent.intent_id}:{code}")
         conn.execute(text("UPDATE upload_intents SET state='rejected', updated_at=:n WHERE id=:i"),
                      {"n": now, "i": intent.intent_id})

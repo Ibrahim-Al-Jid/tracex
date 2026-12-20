@@ -258,3 +258,59 @@ def test_the_pass_reports_the_raw_diagnostics_it_expired(env, monkeypatch) -> No
     eng, store, login = env
     monkeypatch.setattr(maintenance_service, "expire_raw_diagnostics", lambda *args, **kwargs: 3)
     assert run_pass(eng, store, load_limits(), NOW).raw_diagnostics == 3
+
+
+def test_a_rejected_archive_loses_its_bytes_on_the_next_pass(env) -> None:
+    """A rejection is committed by the request, so the pass is what reclaims the bytes (ERR-25).
+
+    The rejection path is the one hostile input takes: a rejected archive used to keep its bytes for the life of the
+    project, with no row any sweep would ever select. The state stays ``rejected``, because it is what tells the
+    person why their upload closed.
+    """
+    eng, store, login = env
+    client, headers = login("a")
+    pid, aid = project(client, headers, "rejected")
+    data = zip_bytes({"../escape.js": b"x=1"})
+    intent_id = upload(client, headers, pid, aid, data)
+    assert store.list_keys(f"projects/{pid}")
+
+    rejected = client.post(f"/v1/projects/{pid}/artifacts/finalize", headers=headers, json={"intent_id": intent_id})
+    assert rejected.status_code == 422, rejected.text
+    assert intent_state(eng, intent_id) == "rejected"
+    assert store.list_keys(f"projects/{pid}"), "the bytes are still there until the pass reclaims them"
+
+    report = run_pass(eng, store, load_limits(), NOW)
+
+    assert report.intent_objects == 1
+    assert store.list_keys(f"projects/{pid}") == []
+    assert intent_state(eng, intent_id) == "rejected"
+    # And a second pass has nothing left to do.
+    assert run_pass(eng, store, load_limits(), NOW).intent_objects == 0
+
+
+def test_bytes_another_intent_reuses_are_kept_when_a_rejected_one_is_swept(env) -> None:
+    """The reuse guard covers intents as well as artifact versions: a rejected intent's key may still be needed."""
+    eng, store, login = env
+    client, headers = login("a")
+    pid, aid = project(client, headers, "reuse-guard")
+    data = zip_bytes({"../escape.js": b"x=1"})
+    rejected_id = upload(client, headers, pid, aid, data)
+    with eng.begin() as c:
+        object_key = str(c.execute(text("SELECT object_key FROM upload_intents WHERE id=:i"),
+                                   {"i": rejected_id}).scalar_one())
+        key, version = object_key.split("@", 1)
+        # A second intent that reuses those bytes instead of writing its own (ADR-028). Its own key is distinct,
+        # which the unique constraint on object_key requires, and it owns no bytes of its own.
+        c.execute(text("INSERT INTO upload_intents(project_id,asset_id,created_by,artifact_kind,object_key,"
+                       "reuse_object_key,reuse_object_version,expected_digest,expected_size,expires_at) "
+                       "SELECT project_id,asset_id,created_by,artifact_kind,"
+                       "regexp_replace(object_key, '@.*$', '.reuse.zip'),:k,:v,expected_digest,"
+                       "expected_size,:e FROM upload_intents WHERE id=:i"),
+                  {"k": key, "v": version, "e": NOW + timedelta(days=1), "i": rejected_id})
+    assert client.post(f"/v1/projects/{pid}/artifacts/finalize", headers=headers,
+                       json={"intent_id": rejected_id}).status_code == 422
+
+    report = run_pass(eng, store, load_limits(), NOW)
+
+    assert report.intent_objects == 0
+    assert store.list_keys(f"projects/{pid}"), "bytes a later intent reuses are not this pass's to delete"
