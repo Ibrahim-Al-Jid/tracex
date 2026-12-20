@@ -100,7 +100,11 @@ def expire_upload_intents(
     still readable.
     """
     expired = 0
-    objects = 0
+    keys: list[str] = []
+    # The state change and the list of keys, in one transaction that commits before any byte moves. Deleting inside
+    # it meant a failure after the first deletion rolled the transaction back and left the intents pending with their
+    # bytes gone: the next finalize read object_missing and told the person their upload was bad, and nothing recorded
+    # why (ERR-05).
     with engine.begin() as conn:
         rows = conn.execute(
             text(
@@ -113,7 +117,7 @@ def expire_upload_intents(
         for row in rows:
             key = str(row.object_key).split("@", 1)[0]
             if row.reuse_object_key is None and not _referenced(conn, row.project_id, key):
-                objects += store.delete_all_versions(key)
+                keys.append(key)
             if row.state == "pending":
                 conn.execute(
                     text("UPDATE upload_intents SET state = 'expired', updated_at = :now "
@@ -121,6 +125,15 @@ def expire_upload_intents(
                     {"now": now, "i": row.id},
                 )
                 expired += 1
+    # The bytes, now that the state that names them is committed and cannot be rolled back.
+    objects = 0
+    for key in keys:
+        try:
+            objects += store.delete_all_versions(key)
+        except ObjectStoreError:
+            # A store that cannot answer now is tried again by the next pass rather than failing this one: the state
+            # is committed, so nothing was lost and nothing is inconsistent.
+            log.warning("upload bytes for %s could not be removed; the next pass retries", key)
     if expired or objects:
         log.info("expired %d abandoned upload intents, removed %d object versions", expired, objects)
     return expired, objects

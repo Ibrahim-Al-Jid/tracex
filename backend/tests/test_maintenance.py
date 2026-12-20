@@ -14,7 +14,7 @@ from datetime import timedelta
 import pytest
 from alembic import command
 from pydantic import SecretStr
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
 from tests.conftest import alembic_config
 from tests.helpers import KeyedClient
 from tests.test_foundation_units import NOW
@@ -22,7 +22,7 @@ from tests.test_foundation_units import NOW
 from tracex.api.app import create_app
 from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
-from tracex.infrastructure.storage.objects import LocalObjectStore
+from tracex.infrastructure.storage.objects import LocalObjectStore, ObjectUnavailable
 from tracex.modules.identity import sessions
 from tracex.modules.maintenance import service as maintenance_service
 from tracex.modules.maintenance.service import expire_idempotency_records, expire_upload_intents, run_pass
@@ -314,3 +314,56 @@ def test_bytes_another_intent_reuses_are_kept_when_a_rejected_one_is_swept(env) 
 
     assert report.intent_objects == 0
     assert store.list_keys(f"projects/{pid}"), "bytes a later intent reuses are not this pass's to delete"
+
+
+def test_the_state_is_committed_before_any_bytes_are_deleted(env) -> None:
+    """The ordering the pass must keep: a state change that cannot be rolled back comes before a deletion (ERR-05).
+
+    The two are recorded as they happen, so the assertion is about the order and not about the row counts: a pass
+    that deleted first and committed afterwards could lose an upload whose intent still reads ``pending``.
+    """
+    eng, store, login = env
+    client, headers = login("a")
+    pid, aid = project(client, headers, "ordered")
+    intent_id = upload(client, headers, pid, aid, zip_bytes({"a.js": b"x=1"}))
+    expire_now(eng, intent_id, NOW - timedelta(seconds=1))
+    events: list[str] = []
+
+    class Recording:
+        def __init__(self, inner) -> None:
+            self.inner = inner
+
+        def delete_all_versions(self, key: str) -> int:
+            events.append("delete")
+            return self.inner.delete_all_versions(key)
+
+        def list_keys(self, prefix: str) -> list[str]:
+            return self.inner.list_keys(prefix)
+
+    event.listen(eng, "commit", lambda _conn: events.append("commit"))
+    expire_upload_intents(eng, Recording(store), NOW)  # type: ignore[arg-type]
+
+    assert events.index("commit") < events.index("delete")
+    assert intent_state(eng, intent_id) == "expired"
+
+
+def test_a_deletion_that_fails_leaves_the_state_committed_and_the_bytes_in_place(env) -> None:
+    """A store that cannot answer must not roll back the state change, and must not lose the bytes either."""
+    eng, store, login = env
+    client, headers = login("a")
+    pid, aid = project(client, headers, "store-down")
+    intent_id = upload(client, headers, pid, aid, zip_bytes({"a.js": b"x=1"}))
+    expire_now(eng, intent_id, NOW - timedelta(seconds=1))
+
+    class Unavailable:
+        def delete_all_versions(self, key: str) -> int:
+            raise ObjectUnavailable("object store call failed: SlowDown")
+
+        def list_keys(self, prefix: str) -> list[str]:
+            return store.list_keys(prefix)
+
+    expired, objects = expire_upload_intents(eng, Unavailable(), NOW)  # type: ignore[arg-type]
+
+    assert (expired, objects) == (1, 0)
+    assert intent_state(eng, intent_id) == "expired"
+    assert store.list_keys(f"projects/{pid}"), "a failed deletion is retried, not compensated by losing the row"
