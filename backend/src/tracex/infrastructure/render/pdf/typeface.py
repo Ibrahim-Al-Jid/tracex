@@ -20,10 +20,10 @@ from __future__ import annotations
 
 import math
 import struct
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
-from typing import Final
+from typing import Final, Literal, overload
 
 #: Where the font files live: beside this module, inside the package, so the renderer carries what it draws with and
 #: never reads a font from the host or the network. ``fonts/README.md`` records where each file came from and its hash.
@@ -272,6 +272,18 @@ class Stack:
         return self.resolve(character) is not None
 
 
+@dataclass(frozen=True)
+class MonoStack(Stack):
+    """A code stack: the same faces, and a cell width that is always stated.
+
+    ``Stack`` leaves the cell optional because a proportional stack has none, which is real behaviour in ``advance``. A
+    code stack always measures one, so it says so in its own type, and the readers that need a cell - the code stack's
+    own advance and the gutter - take it without asking whether it is there.
+    """
+
+    cell: float = field()  # redeclared with no default: a code stack cannot be built without its cell
+
+
 @cache
 def load(file_name: str) -> Face:
     """One face, read once and kept: a report lays out thousands of lines and the file does not change under them."""
@@ -295,6 +307,14 @@ def _fallback_files() -> tuple[str, ...]:
                         if path.suffix.lower() in {".ttf", ".otf"} and path.name not in _BUNDLED))
 
 
+@overload
+def stack(bold: bool = False, *, mono: Literal[True]) -> MonoStack: ...
+
+
+@overload
+def stack(bold: bool = False, mono: bool = False) -> Stack: ...
+
+
 @cache
 def stack(bold: bool = False, mono: bool = False) -> Stack:
     """The faces one role is drawn with. A code stack carries its cell width, taken from the monospace face's own
@@ -302,7 +322,7 @@ def stack(bold: bool = False, mono: bool = False) -> Stack:
     fallback = tuple(load(name) for name in _fallback_files())
     if mono:
         face = load(_MONO)
-        return Stack((face, *fallback), cell=face.advance_em(face.glyph("0") or 1))
+        return MonoStack((face, *fallback), cell=face.advance_em(face.glyph("0") or 1))
     if bold:
         return Stack((load(_BOLD), *fallback))
     return Stack((load(_REGULAR), *fallback))
@@ -310,10 +330,7 @@ def stack(bold: bool = False, mono: bool = False) -> Stack:
 
 def code_cell() -> float:
     """The width of one cell of the code face, in ems: what a code line and its gutter are measured in."""
-    cell = stack(mono=True).cell
-    if cell is None:  # only a code stack carries one, and stack(mono=True) always builds one
-        raise FaceUnreadable("the code face states no cell width")
-    return cell
+    return stack(mono=True).cell
 
 
 def undrawable(text: str, bold: bool = False, mono: bool = False) -> int:

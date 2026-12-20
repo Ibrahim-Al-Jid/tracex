@@ -231,3 +231,41 @@ def test_a_directory_that_claims_a_record_the_file_does_not_hold_is_refused_by_n
     struct.pack_into(">H", data, 34, 1)     # the metrics count, from offset 0 + 34
     with pytest.raises(typeface.FaceUnreadable, match="cut-directory.ttf"):
         typeface.Face(bytes(data), "cut-directory.ttf")
+
+
+def test_the_mono_face_is_read_once_however_the_stack_is_asked_for(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Two call forms, two stacks, one read of the mono file.
+
+    ``stack`` is cached on the call as written, so ``stack(mono=True)`` and ``stack(False, True)`` are two entries and
+    build two stacks - the second is the form ``page._faces`` uses for a code line. ``load`` is cached on the file name,
+    so the two builds read the font once between them. This counts constructions of a Face, one per real read, for the
+    mono face specifically and in both orders, which is what makes it a test of the read rather than of ``stack``'s
+    cache.
+    """
+    made: list[str] = []
+    real_face = typeface.Face
+
+    def counting_face(program: bytes, label: str) -> typeface.Face:
+        made.append(label)
+        return real_face(program, label)
+
+    def clear_caches() -> None:
+        # A missing cache_clear is a cache that is not there: the count below is what should fail then, not this call.
+        for cached in (typeface.load, typeface.stack):
+            getattr(cached, "cache_clear", lambda: None)()
+
+    monkeypatch.setattr(typeface, "Face", counting_face)
+    for first in ("cell", "positional"):
+        made.clear()
+        clear_caches()
+        if first == "cell":
+            cell = typeface.code_cell()
+            faces = typeface.stack(False, True)
+        else:
+            faces = typeface.stack(False, True)
+            cell = typeface.code_cell()
+        assert made.count("DejaVuSansMono.ttf") == 1, (first, made)
+        assert cell == faces.cell, first
+        assert isinstance(faces, typeface.MonoStack), first
+        assert typeface.stack(mono=True).cell == cell
+        assert typeface.stack(bold=True).cell is None and typeface.stack().cell is None
