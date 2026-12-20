@@ -114,6 +114,16 @@ def as_intent(row: Any) -> UploadIntent:
                         expected_size=row.expected_size, expires_at=row.expires_at)
 
 
+def has_stored_bytes(intent: UploadIntent) -> bool:
+    """True when this intent already names bytes in the store, whether it wrote them or reuses another artifact's.
+
+    ``object_key`` carries ``@`` and the version once a put has happened (ADR-028's reuse path sets
+    ``reuse_object_key`` instead). Both mean the bytes are there: an upload that already landed writes nothing on a
+    retry, and the route answers that retry without reading the body again (IMP-44).
+    """
+    return intent.reuse_object_key is not None or "@" in intent.object_key
+
+
 def find_intent(conn: Connection, *, project_id: Any, intent_id: str) -> UploadIntent:
     """The intent a project holds under that id, locked for the rest of the transaction.
 
@@ -158,7 +168,7 @@ def store_content(conn: Connection, *, intent: UploadIntent, body: SpooledBody, 
         raise Conflict("Upload intent is not open.")
     if body.size != intent.expected_size or body.digest != intent.expected_digest:
         raise Unprocessable("Upload does not match the declared size and digest.")
-    if "@" in intent.object_key or intent.reuse_object_key is not None:
+    if has_stored_bytes(intent):
         return False
     existing = conn.execute(
         text("SELECT object_key, object_version FROM artifact_versions "

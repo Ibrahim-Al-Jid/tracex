@@ -128,3 +128,51 @@ def test_a_second_upload_of_one_intent_finds_the_bytes_the_first_stored(env) -> 
     key = store.list_keys(f"projects/{pid}")
     assert len(key) == 1
     assert len(list((store.root / key[0]).iterdir())) == 1  # one version, not two
+
+
+def test_a_replayed_upload_is_answered_without_reading_the_body(env) -> None:
+    """A retry of a completed upload used to transfer and hash the whole archive again to replay the 204 (IMP-44).
+
+    The body of the retry raises if it is read at all, so the assertion is that the route answered without touching
+    it rather than that it was fast.
+    """
+    client, headers, store = env
+    pid = client.post("/v1/projects", json={"name": "replay"}, headers=headers).json()["id"]
+    aid = client.post(f"/v1/projects/{pid}/assets", json={"identifier": "repo"}, headers=headers).json()["id"]
+    data = zip_bytes({"a.js": b"x=1"})
+    intent = client.post(f"/v1/projects/{pid}/upload-intents", headers=headers,
+                         json={"asset_id": aid, "expected_size": len(data),
+                               "expected_digest": hashlib.sha256(data).hexdigest()}).json()
+    key = "replay-key-0001"
+    assert client.put(intent["upload_url"], headers={**headers, "Idempotency-Key": key},
+                      content=data).status_code == 204
+    assert client.post(f"/v1/projects/{pid}/artifacts/finalize", headers=headers,
+                       json={"intent_id": intent["id"]}).status_code == 201
+
+    def never_read():
+        raise AssertionError("the retry read the body")
+        yield b""  # pragma: no cover - a generator that raises before yielding
+
+    answer = client.put(intent["upload_url"], headers={**headers, "Idempotency-Key": key}, content=never_read())
+
+    assert answer.status_code == 204, answer.text
+    assert answer.headers.get("Idempotency-Replayed") == "true"
+
+
+def test_a_retry_with_a_different_payload_is_still_a_conflict(env) -> None:
+    """A pending intent keeps the ordinary path, where the body decides between a replay and a 409."""
+    client, headers, store = env
+    pid = client.post("/v1/projects", json={"name": "replay-conflict"}, headers=headers).json()["id"]
+    aid = client.post(f"/v1/projects/{pid}/assets", json={"identifier": "repo"}, headers=headers).json()["id"]
+    data = zip_bytes({"a.js": b"x=1"})
+    intent = client.post(f"/v1/projects/{pid}/upload-intents", headers=headers,
+                         json={"asset_id": aid, "expected_size": len(data),
+                               "expected_digest": hashlib.sha256(data).hexdigest()}).json()
+    key = "replay-key-0002"
+    assert client.put(intent["upload_url"], headers={**headers, "Idempotency-Key": key},
+                      content=data).status_code == 204
+
+    other = zip_bytes({"a.js": b"x=2"})
+    answer = client.put(intent["upload_url"], headers={**headers, "Idempotency-Key": key}, content=other)
+
+    assert answer.status_code == 409, answer.text

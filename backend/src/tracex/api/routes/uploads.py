@@ -192,6 +192,29 @@ def register(app: FastAPI, d: Deps) -> None:
                 return proj.id, ingestion.find_intent(c, project_id=proj.id, intent_id=intent_id)
 
         project, intent = await asyncio.to_thread(prepare)
+
+        def answer_the_replay_without_the_body() -> Response | None:
+            """Answer a retry of an upload that already landed before the bytes are read again (IMP-44).
+
+            A retry of a completed 50 MiB upload used to transfer and hash all 50 MiB to receive the 204 it already
+            had. Once the intent has been finalized or closed it carries the bytes it will ever have, so the request
+            its key was recorded with can only have been the one that stored them: the payload that record was made
+            with is the intent's own declared size and digest, and looking it up needs no body. A pending intent
+            keeps the ordinary path, because there the body is still what decides between a replay and a 409 for the
+            same key with different bytes.
+            """
+            if intent.state == "pending" or not ingestion.has_stored_bytes(intent):
+                return None
+            with engine.begin() as c:
+                done = idempotency.begin(c, secret=secret, account_id=p.account_id, action="upload_content.put",
+                                         key=idempotency_key, project_id=project,
+                                         payload={"intent_id": str(intent.intent_id), "size": intent.expected_size,
+                                                  "sha256": intent.expected_digest})
+                stored = done.stored()
+                return done.replay(stored) if stored is not None else None
+
+        if (answered := await asyncio.to_thread(answer_the_replay_without_the_body)) is not None:
+            return answered
         # The body is spooled as it arrives and hashed on the way, never held in one piece in memory. The cap is the
         # declared size bounded by the archive limit, enforced while reading, so one upload cannot make the server
         # buffer more than the spool threshold plus one chunk.
