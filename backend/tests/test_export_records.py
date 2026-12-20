@@ -1,7 +1,10 @@
-"""A download is recorded, in the format that was downloaded.
+"""A download is recorded, in the format that was downloaded, with the digest of the bytes that were served.
 
 `exports` was declared for this and never written, and its constraint allowed only json while the PDF route has been
 serving a second format. A user could not answer "what did we send the customer, and which report was it built from".
+
+The digest is the point of the row, so the tests read it against the bytes the client received and not against a form
+the module happens to produce: a recorded digest of some other encoding is a file nobody can match (ERR-15).
 """
 
 from __future__ import annotations
@@ -12,6 +15,10 @@ import json
 from sqlalchemy import text
 
 from helpers import make_world, seed_report
+from test_api_flow import env as flow_env  # noqa: F401  (the fixture is used by name)
+from test_api_flow import zip_bytes
+from test_report_contract import _body as report_body
+from test_status_contract import _scan
 from tracex.infrastructure.storage.objects import LocalObjectStore
 from tracex.modules.reviews import report
 
@@ -53,8 +60,9 @@ def test_a_json_export_is_recorded_with_the_digest_of_the_bytes_sent(engine) -> 
     assert row.format == "json"
     assert row.actor_id == world["account_id"]
     assert row.object_ref.startswith("inline:")
-    served = json.dumps(document.content, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
-    assert row.digest == hashlib.sha256(served).hexdigest()
+    # What the route sends is what the module returns, so these are the served bytes and not a second encoding of them.
+    assert row.digest == hashlib.sha256(document.content).hexdigest()
+    assert json.loads(document.content)["format"] == report.EXPORT_FORMAT
 
 
 def test_a_pdf_export_is_recorded_in_its_own_format(engine, tmp_path) -> None:  # type: ignore[no-untyped-def]
@@ -88,3 +96,27 @@ def test_the_pdf_is_drawn_once_and_served_from_the_store_after(engine, tmp_path,
     (row,) = _rows(engine, world)
     assert row.object_ref.startswith("projects/")
     assert "@" in row.object_ref
+
+
+def _published(flow, key: str):  # type: ignore[no-untyped-def]
+    """A scan whose run completed with a stored report: what both downloads read."""
+    eng, _store, client, headers, project_id, scan_id = _scan(flow, zip_bytes({"a.js": b"x=1"}), key)
+    with eng.begin() as c:
+        run = c.execute(text("SELECT id FROM review_runs LIMIT 1")).scalar_one()
+        c.execute(text("UPDATE review_runs SET state='completed', ended_at=now() WHERE id=:r"), {"r": run})
+        seed_report(c, project_id, run, report_body())
+    return eng, client, headers, project_id, scan_id
+
+
+def test_the_route_serves_the_bytes_the_row_records_a_digest_for(flow_env) -> None:  # noqa: F811  # type: ignore[no-untyped-def]
+    """The one defect: a row proving a download must prove the bytes the client actually got."""
+    eng, client, headers, project_id, scan_id = _published(flow_env, "key-export-digest")
+    answer = client.get(f"/v1/projects/{project_id}/scans/{scan_id}/export", headers=headers)
+    assert answer.status_code == 200, answer.text
+    with eng.begin() as c:
+        digest = c.execute(text("SELECT digest FROM exports WHERE project_id=:p AND format='json'"),
+                           {"p": project_id}).scalar_one()
+    assert digest == hashlib.sha256(answer.content).hexdigest()
+    # And the bytes are one serialisation, so a client holding the file can recompute the digest from what it has
+    # instead of having to know which encoder wrote it.
+    assert answer.content == report.json_bytes(answer.json())

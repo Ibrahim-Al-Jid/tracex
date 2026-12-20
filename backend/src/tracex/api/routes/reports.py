@@ -6,8 +6,6 @@ carry the download headers a browser needs to save the file under the name the r
 
 from __future__ import annotations
 
-import json
-
 from fastapi import Depends, FastAPI, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy import Connection
@@ -35,8 +33,9 @@ def register(app: FastAPI, d: Deps) -> None:
         # Built from the stored report only: no findings or coverage table is read here.
         document = report.export(conn, project_id=proj.id, run_id=v.run_id, public_state=v.state,
                                  review_id=v.review_id, actor_id=p.account_id, audit_denied=audit_denied)
-        return Response(content=json.dumps(document.content, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
-                        media_type="application/json",
+        # The bytes the export recorded, sent unchanged: re-encoding here would make the recorded digest the digest of
+        # a file nobody received (ERR-15).
+        return Response(content=document.content, media_type="application/json",
                         headers={"Content-Disposition": f'attachment; filename="{document.filename}"'})
 
     @app.get("/v1/projects/{project_id}/scans/{scan_id}/report.pdf", response_class=Response, responses={

@@ -2,6 +2,12 @@
 
 The report row is written once in the publish transaction. The report and export routes verify the stored body and
 share the same public projection. Older snippets with no redaction proof are withheld without rewriting the row.
+
+**One serialisation, hashed once.** A document is serialised in exactly one place and the digest recorded for it is the
+digest of those bytes, so a download can be matched against the row that records it (ERR-15). The export document is
+built here, serialised here by ``json_bytes``, and handed to the route as bytes; the route writes them out and
+serialises nothing. The stored report body follows the same rule in ``projection``: one string, hashed for
+``reports.projection_digest``, served unchanged by the report route (ERR-22, Role 4's half of the rule).
 """
 
 from __future__ import annotations
@@ -27,6 +33,17 @@ _PREFIX = "inline:"
 _SEVERITIES = ("critical", "high", "medium", "low", "info", "none")
 _SEVERITY_ORDER = {severity: rank for rank, severity in enumerate(_SEVERITIES)}
 _LEGACY_SNIPPET_NOTICE = "Older code blocks were withheld because their redaction cannot be verified. Run a new review to view code."
+
+
+def json_bytes(document: dict[str, Any]) -> bytes:
+    """The one serialisation of a report document: the bytes a client receives, and the bytes its digest covers.
+
+    Sorted keys and no insignificant whitespace, so the same document is always the same bytes and two builds cannot
+    record different digests for it. ``ensure_ascii`` is off because the text is UTF-8 on the wire, which keeps a
+    project name in its own script readable in the file and keeps the digest over the characters a reader sees.
+    ``allow_nan`` is off because a stored body is strict JSON and a document built from it must stay strict.
+    """
+    return json.dumps(document, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
 
 
 def store(conn: Connection, *, project_id: Any, run_id: Any, schema_version: Any, digest: str, body: str,
@@ -108,9 +125,14 @@ def load_report(conn: Connection, project_id: Any, run_id: Any, public_state: st
 
 @dataclass(frozen=True)
 class ExportDocument:
-    """The export as the response needs it: the document, and the name a client saves it under."""
+    """The export as the response needs it: the bytes to serve, and the name a client saves them under.
 
-    content: dict[str, Any]
+    ``content`` is bytes rather than a document because the route must not serialise it again: whatever it wrote would
+    be a second encoding of the same report, and the digest recorded beside it would no longer be the digest of what the
+    client received (ERR-15).
+    """
+
+    content: bytes
     filename: str
 
 
@@ -145,9 +167,11 @@ def export(conn: Connection, *, project_id: Any, run_id: Any, public_state: str,
     audit.record(conn, event_type="scan.export", outcome="allowed", actor_id=actor_id, project_id=project_id,
                  target_id=str(review_id))
     document = build_export(body, digest)
-    record_export(conn, project_id=project_id, run_id=run_id, fmt="json", actor_id=actor_id,
-                  document=json.dumps(document, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode())
-    return ExportDocument(content=document, filename=f"tracex-{review_id}.json")
+    # One serialisation: these bytes are recorded and these bytes are served, so the row cannot describe a file nobody
+    # was given.
+    content = json_bytes(document)
+    record_export(conn, project_id=project_id, run_id=run_id, fmt="json", actor_id=actor_id, document=content)
+    return ExportDocument(content=content, filename=f"tracex-{review_id}.json")
 
 
 @dataclass(frozen=True)
