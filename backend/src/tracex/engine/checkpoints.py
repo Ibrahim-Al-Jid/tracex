@@ -181,6 +181,16 @@ def publishable_observations(reg: Registry, plan: ScanPlan, files: dict[str, Sna
     return known
 
 
+#: The contract a committed static unit's payload is written under. A payload that does not carry it was written
+#: before the unit recorded whether checks were omitted, and a resume cannot tell "nothing was omitted" from "this
+#: payload cannot say" - so it fails closed instead of publishing coverage rows nobody can support (ERR-14).
+OMISSION_DECISION = 1
+
+
+class CheckpointPredatesOmissionDecision(Exception):
+    """A committed static unit whose payload cannot say whether checks were omitted. The resume stops here."""
+
+
 def store_raw_output(c: Connection, store: ObjectStore, *, project_id: Any, run_id: Any, tool_run_id: Any,
                      tool_id: str, raw_output: str) -> None:
     """Keep what one tool wrote, and point its row at it.
@@ -267,7 +277,8 @@ def commit(engine: Engine, job: leases.ClaimedJob, reg: Registry, results: list[
                                        **({"identity": obs["identity"]} if obs.get("identity") else {})})})
         recovery.write(c, job, recovery.UNIT_STATIC_ANALYSIS,
                        recovery.digest_of(digest_rows(c, job)),
-                       {"scanned": sorted(scanned), "tool_notes": list(tool_notes or []),
+                       {"omission_decision": OMISSION_DECISION,
+                        "scanned": sorted(scanned), "tool_notes": list(tool_notes or []),
                         # The dependency inventory the run measured, so a resumed attempt reports the count its first
                         # attempt took instead of reading and parsing every lockfile again (IMP-32).
                         "inventory_note": inventory_note,
@@ -302,7 +313,7 @@ def stored_inventory_note(checkpoint: recovery.Checkpoint) -> tuple[bool, str | 
 
 
 def resume(engine: Engine, job: leases.ClaimedJob, checkpoint: recovery.Checkpoint
-           ) -> tuple[set[str], list[str], dict[str, list[str]] | None, dict[str, str],
+           ) -> tuple[set[str], list[str], dict[str, list[str] | None] | None, dict[str, str],
                       dict[str, str], list[str], list[dict[str, Any]], list[str], list[str],
                       list[dict[str, Any]]]:
     """Reload a committed static-analysis unit instead of re-running it. The tools are not executed."""
@@ -310,6 +321,12 @@ def resume(engine: Engine, job: leases.ClaimedJob, checkpoint: recovery.Checkpoi
         leases.require_current(c, job)
         recovery.verify(checkpoint, digest_rows(c, job))
     payload = checkpoint.payload or {}
+    if payload.get("omission_decision") != OMISSION_DECISION:
+        # Written before the unit recorded the omission decision, so the lists below are absent rather than empty and
+        # a resume would publish executed rows with no verdict behind them. Failing here leaves the committed rows
+        # untouched and the run failed, which the operator answers by starting the review again; replaying the unit
+        # instead would add a second set of tool_runs and observations to the same run.
+        raise CheckpointPredatesOmissionDecision(checkpoint.unit_id)
     return (set(payload.get("scanned", [])), list(payload.get("tool_notes", [])),
             payload.get("tool_scanned"), payload.get("tool_failures", {}), payload.get("tool_configs", {}),
             list(payload.get("advisory_notes", [])), list(payload.get("unclaimed", [])),
