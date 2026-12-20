@@ -124,11 +124,11 @@ def cluster_observations(observations: list[dict[str, Any]], index: CodeIndex | 
     grouped: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
     for o in sorted(keyed, key=lambda o: (o["weakness_id"], o["locator"]["path"], canonical_identity(o))):
         grouped.setdefault((o["weakness_id"], o["locator"]["path"], canonical_identity(o)), []).append(o)
-    for (_weakness, _path, _ident), group in grouped.items():
-        first = group[0]
+    for (_weakness, _path, _ident), identity_group in grouped.items():
+        first = identity_group[0]
         loc = first["locator"]
         clusters.append(Cluster(first["weakness_id"], loc["path"], loc.get("start_line") or 0,
-                                max(o["locator"].get("end_line") or 0 for o in group), group,
+                                max(o["locator"].get("end_line") or 0 for o in identity_group), identity_group,
                                 rule=str(first.get("rule_id") or "")))
     # The ordinal is the finding's rank among the findings of its rule in its file, ordered by line: a line that shifts
     # does not change it, and two findings only swap when they cross (ERR-17). Ties on a line are broken by the
@@ -136,11 +136,12 @@ def cluster_observations(observations: list[dict[str, Any]], index: CodeIndex | 
     by_key: dict[tuple[str, str, str], list[Cluster]] = {}
     for c in clusters:
         by_key.setdefault((c.weakness_id, c.path, c.rule), []).append(c)
-    for group in by_key.values():
-        group.sort(key=lambda c: (c.start_line, c.end_line, canonical_identity(c.observations[0])
-                                  if c.observations[0].get("identity") else ""))
-        for rank, c in enumerate(group):
-            c.ordinal = rank
+    for same_key in by_key.values():
+        same_key.sort(key=lambda cluster: (cluster.start_line, cluster.end_line,
+                                           canonical_identity(cluster.observations[0])
+                                           if cluster.observations[0].get("identity") else ""))
+        for rank, cluster in enumerate(same_key):
+            cluster.ordinal = rank
     return clusters
 
 
