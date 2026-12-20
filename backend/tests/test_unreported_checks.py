@@ -68,3 +68,27 @@ def test_an_unreported_check_becomes_skipped_with_its_reason() -> None:
     marked = mark_unreported(records, {"trivy.dockerfile-no-healthcheck"}, {capability["id"]: capability})
     assert (marked[0].state, marked[0].reason is not None) == ("skipped", True)
     assert "did not report this check" in marked[0].reason
+
+
+def test_a_tool_whose_report_holds_verdicts_and_names_none_reports_none() -> None:
+    """An empty verdict list is a tool that evaluated nothing, not a tool that never reports per check (ERR-14)."""
+    empty = _trivy({"Results": []}, TOOL)
+    assert empty.checks_seen == frozenset() and empty.reports_checks is True
+    result = ToolResult("trivy", "0.60.0", "ok", 1, 1, 1, checks_seen=empty.checks_seen,
+                        reports_checks=empty.reports_checks)
+    assert _unreported([result], _registry()) == ["trivy.dockerfile-no-healthcheck", "trivy.dockerfile-root-user"]
+
+
+def test_a_tool_that_does_not_report_per_check_still_infers_nothing() -> None:
+    """The same empty set from a tool whose output carries no verdicts means nothing at all."""
+    result = ToolResult("semgrep", "1.0", "ok", 1, 1, 1, checks_seen=frozenset(), reports_checks=False)
+    assert _unreported([result], SimpleNamespace(tools={"semgrep": {"check_ids": {"R": "semgrep.r"}}},
+                                                 capabilities={})) == []
+
+
+def test_a_trivy_report_with_verdicts_still_marks_only_the_unmentioned_ones() -> None:
+    adapted = _trivy(REPORT, TOOL)  # one check passing, one failing, both named
+    result = ToolResult("trivy", "0.60.0", "ok", 1, 1, 1, checks_seen=adapted.checks_seen,
+                        reports_checks=adapted.reports_checks)
+    assert adapted.reports_checks is True
+    assert _unreported([result], _registry()) == []

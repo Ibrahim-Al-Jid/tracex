@@ -255,8 +255,8 @@ def _unreported(results: list[Any], reg: Registry) -> list[str]:
     out: set[str] = set()
     for res in results:
         seen: frozenset[str] = res.checks_seen
-        if not seen:
-            continue
+        if not seen and not res.reports_checks:
+            continue  # a tool that does not report per check says nothing by naming nothing
         tool = reg.tools.get(res.tool_id) or {}
         for check, rule_id in (tool.get("check_ids") or {}).items():
             if check not in seen:

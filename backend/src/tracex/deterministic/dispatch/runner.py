@@ -65,6 +65,9 @@ class ToolResult:
     #: nobody reported is not evidence of a clean file, and calling it executed publishes a run that did not happen
     #: (ERR-14). Empty means the tool does not report per check, and then nothing is inferred from it.
     checks_seen: frozenset[str] = frozenset()
+    #: Whether the tool's output carries per-check verdicts at all, so an empty reported set from such a tool is read as
+    #: "it named none" rather than as "it does not report per check" (ERR-14).
+    reports_checks: bool = False
     failure_reason: str | None = None
     #: What the tool itself wrote, scrubbed and bounded, for the record a disputed finding needs. The pipeline stores it
     #: and the diagnostics route serves it; it is never parsed again.
@@ -303,6 +306,7 @@ def merge_results(results: list[ToolResult]) -> ToolResult:
         notes=sorted({note for res in results for note in res.notes}),
         # Every invocation's checks, so a tool run once per config reports what all of them saw (ERR-14).
         checks_seen=frozenset(check for res in results for check in res.checks_seen),
+        reports_checks=any(res.reports_checks for res in results),
         config_path=distinct[0] if len(distinct) == 1 else None, config_paths=paths,
         failure_reason=failed.failure_reason if failed is not None else None)
 
@@ -441,6 +445,7 @@ def run_registered_tool(
     relative = f"catalog/checks/{config_check}/rules/{tool['config_file']}" if config_path else None
     return ToolResult(tool_id, outcome["tool_version"], ToolStatus.OK, outcome["elapsed_ms"], outcome["cpu_ms"],
                       outcome["output_bytes"], observations, scanned, notes, checks_seen=adapted.checks_seen,
+                      reports_checks=adapted.reports_checks,
                       config_path=relative,
                       config_paths={config_check: relative} if relative else {},
                       raw_output=record_of(raw_text, limits.analyzer_max_output_bytes))

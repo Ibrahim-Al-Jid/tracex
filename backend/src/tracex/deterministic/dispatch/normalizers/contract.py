@@ -48,6 +48,11 @@ class ToolOutput:
     # is every tool but trivy: a check nobody reported is not evidence of a clean file, so coverage can only say
     # "not observed" for a tool that names the checks it evaluated.
     checks_seen: frozenset[str] = frozenset()
+    #: Whether this tool's output carries a per-check verdict at all. It is what tells "the tool reported none" apart
+    #: from "this tool does not report per check": an empty ``checks_seen`` from a tool whose report holds verdicts means
+    #: every registered check went unmentioned, which is a gap; the same empty set from any other tool means nothing
+    #: (ERR-14).
+    reports_checks: bool = False
 
     def __post_init__(self) -> None:
         excluded = sum(exclusion.count for exclusion in self.exclusions)
