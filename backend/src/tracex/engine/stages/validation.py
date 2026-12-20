@@ -15,7 +15,7 @@ read the analysis.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -85,9 +85,14 @@ def _line_counts(root: Path, paths: set[str]) -> dict[str, int]:
 def validate(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam | None, budget: ReviewBudget | None,
              limits: Limits, spec: SpecialistStage, *, reg: Registry, snap_root: Path, files: Mapping[str, SnapshotFile],
              index: CodeIndex | None, known_obs: Sequence[dict[str, Any]], now: datetime, stop: StopSignal | None,
-             eligible_paths: frozenset[str], profiles: Mapping[str, AgentProfile] | None = None) -> Analysis:
+             eligible_paths: frozenset[str], profiles: Mapping[str, AgentProfile] | None = None,
+             clock: Callable[[], datetime] | None = None) -> Analysis:
     """Stage ``validation``: cluster, decide with the policy, and let the conditional reviewer see what is unresolved."""
     profs = dict(profiles or load_profiles())
+    # The attempt clock, the same one the driver reads the review's wall clock against. An agent row is stamped with the
+    # time the attempt reached it, not with the run's ``now``, which is when the attempt started: a reviewer that ran
+    # minutes into a review was recorded as having run at its first second (ERR-16).
+    clock = clock or (lambda: now)
     agents = list(spec.agents)
     limitations = list(spec.limitations)
     partial = spec.partial
@@ -104,7 +109,7 @@ def validate(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam | None
     if seam is not None and budget is not None and spec.shares is not None:
         final, rev_agents, rev_limits, rev_partial, cancelled = _review(
             engine, job, seam, budget, profs, reg, snap_root, files, index, limits, now, stop, clusters, subjects,
-            first, spec.shares, spec.specialist_unavailable)
+            first, spec.shares, spec.specialist_unavailable, clock)
         agents += rev_agents
         limitations += rev_limits
         partial = partial or rev_partial
@@ -126,7 +131,7 @@ def _review(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam, budget
             profs: Mapping[str, AgentProfile], reg: Registry, root: Path, files: Mapping[str, SnapshotFile],
             index: CodeIndex | None, limits: Limits, now: datetime, stop: StopSignal | None, clusters: list[Cluster],
             subjects: Mapping[str, validation.Subject], first: Mapping[str, validation.Decision], shares: BudgetShares,
-            specialists_unavailable: bool,
+            specialists_unavailable: bool, clock: Callable[[], datetime] | None = None,
             ) -> tuple[dict[str, validation.Decision], list[AgentRecord], list[str], bool, bool]:
     """The conditional reviewer: only unresolved candidates, AI-origin first, inside what the specialists left unspent.
 
@@ -135,6 +140,7 @@ def _review(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam, budget
     what the specialists left; whatever they overshot their own pool by is taken from it (H3).
     """
     prof = profs[REVIEWER_ID]
+    clock = clock or (lambda: now)  # a caller that does not carry the attempt clock keeps the old behaviour
     pool_calls, pool_tokens = shares.reviewer_pool()
     final: dict[str, validation.Decision] = dict(first)
     todo = sorted((cl for cl in clusters if validation.needs_reviewer(first[cl.fingerprint], subjects[cl.fingerprint])),
@@ -166,8 +172,8 @@ def _review(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam, budget
         record_skip(engine, job, REVIEWER_ID, prof.profile_version, "no_unresolved_candidates", now)
         return final, [AgentRecord(REVIEWER_ID, "skipped", "no_unresolved_candidates", "skipped")], [], False, False
     rid = record_agent_run(engine, job, VALIDATION, REVIEWER_ID, f"{job.run_id}:{REVIEWER_ID}", prof.profile_version,
-                      {"max_calls": pool_calls, "max_tokens": pool_tokens, "restore_tokens": per_call(budget)}, "running", now,
-                      unit_id=REVIEW_UNIT)
+                      {"max_calls": pool_calls, "max_tokens": pool_tokens, "restore_tokens": per_call(budget)}, "running",
+                      clock(), unit_id=REVIEW_UNIT)
     used_calls = used_tokens = fresh_calls = fresh_tokens = 0
     reasons: list[str] = []
     reviewed = 0
@@ -231,7 +237,7 @@ def _review(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam, budget
     # dispatched itself, the part a restart must restore from (the reloaded reviews were restored from their own rows)
     usage = {"model_calls": used_calls, "charged_tokens": used_tokens, "budget_stopped": budget.stopped,
              "attempt_calls": fresh_calls, "attempt_tokens": fresh_tokens}
-    record_agent_run(engine, job, "", "", "", "", {}, state, now, rid, reason, usage, ended=True)
+    record_agent_run(engine, job, "", "", "", "", {}, state, clock(), rid, reason, usage, ended=True)
     # every distinct cause, in the order met, so a mixed failure is not reduced to whichever came first
     why = ", ".join(dict.fromkeys(reasons)) or "unknown"
     limits_text = [f"{REVIEWER_ID}: {unreviewed} of {len(todo)} candidate(s) were not reviewed ({why}); "

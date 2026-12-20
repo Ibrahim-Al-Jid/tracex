@@ -55,7 +55,10 @@ def _trivy(data: Any, tool: dict[str, Any]) -> ToolOutput:
                 "kind": "misconfiguration", "rule_id": (tool.get("check_ids") or {}).get(check, f"trivy.{check.lower()}"),
                 "weakness_id": None,
                 "locator": locator,
-                "identity": f"{target}|{check}|{start}",
+                # The identity is the file the check failed on, not the check id or the line: both move when a rule is
+                # renumbered or a line is added above, and either one turned the same misconfiguration into a second
+                # finding (ERR-17).
+                "identity": target,
                 "payload": {"check": check, "title": found.get("Title"), "severity": found.get("Severity")},
             })
     observations.sort(key=lambda o: (o["locator"]["path"], str(o["locator"].get("start_line")), o["rule_id"]))
