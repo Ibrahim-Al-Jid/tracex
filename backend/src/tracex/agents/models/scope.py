@@ -11,14 +11,17 @@ and a ``ModelFile`` can only come from ``read_model_file``, which refuses
 * anything that resolves outside the snapshot root, a symlink included.
 
 Which languages may pass comes from the ``model_visible`` flag on a language in ``catalog/languages.json``. A tree
-without that file, or with it before the flag lands, keeps the built-in set in ``MODEL_LANGUAGES``, so a language
-never becomes visible to a model by accident.
+without that file does not start: ``load_model_languages`` raises ``ModelLanguagesUnavailable`` rather than fall back on
+a guess, and the same goes for a file that is present and wrong. A file that records no ``model_visible`` flag at all
+keeps the built-in set in ``MODEL_LANGUAGES``, which is the vocabulary having landed before the flag and is the safe
+direction, so a language never becomes visible to a model by accident.
 
 A refusal is a ``ScopeViolation`` carrying a fixed code. It never carries a path's content, and the
 message is the code, so nothing a file contained can reach a log or a report through it.
 
-The code-sharing setting is an input here (``share_code``). No account setting stores it yet (see
-``docs/gaps.md``), so the caller supplies it, and ``False`` excludes every file.
+The code-sharing setting is an input here (``share_code``), and it is the account's own choice rather than a caller
+convention: ``accounts.share_code_with_models`` stores it, ``GET`` and ``PUT /v1/account/code-sharing`` read and write
+it, and the worker asks ``seam.share_code_for_run`` for it before each task. ``False`` excludes every file.
 
 Secret-shaped values inside an allowed file are replaced before the text leaves this module. That is a
 safety net for known shapes, not a promise that no secret can be present in source the model reads.
@@ -46,7 +49,7 @@ from tracex.modules.code_intelligence.indexer import GENERATED_MARKERS
 MODEL_LANGUAGES: Final = frozenset({"javascript", "typescript"})
 
 #: Where the language vocabulary lives once the engine folder carries it. A language's ``model_visible`` flag decides
-#: whether a model request may contain it; a tree without the file keeps the built-in set above.
+#: whether a model request may contain it. A tree without the file refuses to start; see ``load_model_languages``.
 LANGUAGES_FILE = Path("catalog/languages.json")
 
 
