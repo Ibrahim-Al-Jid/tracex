@@ -243,12 +243,37 @@ def test_a_directory_the_walk_cannot_enter_does_not_abort_the_listing(tmp_path, 
     store = LocalObjectStore(tmp_path / "obj")
     other = KEY.replace("intent.zip", "kept.zip")
     store.put(other, b"another")
+    real_scandir = os.scandir
 
-    def deny(directory, **_kwargs):  # noqa: ANN001
+    def deny(directory):  # noqa: ANN001
         if str(directory).endswith("uploads"):
             raise PermissionError(13, "Permission denied", str(directory))
-        return []
+        return real_scandir(directory)
 
-    monkeypatch.setattr(os, "walk", deny)
+    monkeypatch.setattr(os, "scandir", deny)
 
     assert store.list_keys("projects/00000000-0000-0000-0000-000000000001") == []
+
+
+# --- a listing validates its prefix (IMP-18) -------------------------------------------------------
+
+@pytest.mark.parametrize("prefix", ["", "projects", "projects/not-a-uuid", "/etc", "../..",
+                                    "projects/00000000-0000-0000-0000-000000000001/../../..",
+                                    "projects/00000000-0000-0000-0000-000000000001/secrets"])
+def test_a_prefix_that_is_not_a_project_path_is_refused(tmp_path, prefix) -> None:
+    """The one caller is the purge, so a prefix that is not a project path is a bug rather than an empty listing."""
+    store = LocalObjectStore(tmp_path / "obj")
+
+    with pytest.raises(ObjectStoreError):
+        store.list_keys(prefix)
+
+
+def test_a_listing_starts_at_its_prefix(tmp_path) -> None:
+    store = LocalObjectStore(tmp_path / "obj")
+    mine = store.put(KEY, b"archive")
+    other_project = KEY.replace("00000000-0000-0000-0000-000000000001", "00000000-0000-0000-0000-000000000002")
+    store.put(other_project, b"another")
+
+    assert store.list_keys("projects/00000000-0000-0000-0000-000000000001") == [KEY.split("/", 2)[0] + "/" + KEY.split("/", 2)[1] + "/uploads/intent.zip"]
+    assert store.list_keys("projects/00000000-0000-0000-0000-000000000001/uploads") == [KEY]
+    assert store.get_verified(KEY, mine.version, mine.digest) == b"archive"

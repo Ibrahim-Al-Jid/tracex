@@ -28,6 +28,10 @@ from typing import IO, Protocol
 log = logging.getLogger("tracex.objects")
 
 _KEY = re.compile(r"^projects/[0-9a-f-]{36}/(artifacts|runs|uploads)/[A-Za-z0-9._/-]{1,200}$")
+#: A listing starts at a project or at a category inside one; a key directory is as deep as its key is.
+_PREFIX = re.compile(r"^projects/[0-9a-f-]{36}(?:/(?:artifacts|runs|uploads)(?:/[A-Za-z0-9._/-]{1,200})?)?$")
+#: A version file's name: the digest prefix and the unique suffix ``_write`` gives it.
+_VERSION = re.compile(r"[0-9a-f]{16}-[0-9a-f]{12}")
 _COPY_CHUNK = 1 << 20
 
 
@@ -221,39 +225,46 @@ class LocalObjectStore:
             log.warning("object directory %s still holds versions; a later pass removes them", directory)
         return count
 
-    def _holds_a_version(self, directory: Path) -> bool:
-        """True when this directory holds at least one version file, and False when it is no longer there.
+    def _prefix(self, prefix: str) -> Path:
+        """The directory a listing starts from, refused unless it is a project path inside the store (IMP-18).
 
-        A directory that goes away between the walk reaching it and this listing is not an error: two purge workers can
-        name the same project (ADR-027), and one of them removing what the other is walking is the ordinary race.
+        ``list_keys`` takes a prefix from its caller and walked the store with it unchecked; its one caller is the
+        purge, and a prefix that is not a project path is a bug in that caller rather than an empty listing.
         """
-        try:
-            with os.scandir(directory) as entries:
-                return any(entry.is_file(follow_symlinks=False) for entry in entries)
-        except (FileNotFoundError, NotADirectoryError):
-            return False
-        except OSError:
-            log.warning("object directory %s could not be listed; a later pass removes what is left", directory)
-            return False
+        if not _PREFIX.fullmatch(prefix) or ".." in prefix.split("/"):
+            raise ObjectStoreError("invalid object key prefix")
+        path = (self.root / prefix).resolve()
+        if self.root not in path.parents:
+            raise ObjectStoreError("prefix escapes store root")
+        return path
 
     def list_keys(self, prefix: str) -> list[str]:
         """Every key under ``prefix`` that still holds a version.
 
-        A directory that disappears mid-walk is skipped rather than raised: the exception used to leave the whole
-        maintenance pass, so one vanished project directory stopped the retention window for every other project
-        (ERR-26). What is left of it is removed by the next pass.
+        The walk starts at the prefix rather than at the store root, and takes one listing per directory: a directory
+        is a key when it holds at least one version file, so the answer comes from the same pass that found it. A
+        directory that disappears mid-walk is skipped rather than raised, because two purge workers can name the same
+        project (ADR-027) and one removing what the other is listing is the ordinary race (ERR-26).
         """
-        base = self.root / prefix
-        if not base.exists():
-            return []
-        keys = []
-        for directory, _subdirectories, _files in os.walk(base, onerror=self._walk_error):
-            path = Path(directory)
-            if path != base and self._holds_a_version(path):
-                keys.append(str(path.relative_to(self.root)))
+        base = self._prefix(prefix)
+        keys: list[str] = []
+        pending = [base]
+        while pending:
+            directory = pending.pop()
+            try:
+                with os.scandir(directory) as entries:
+                    holds_a_version = False
+                    for entry in entries:
+                        if entry.is_dir(follow_symlinks=False):
+                            pending.append(Path(entry.path))
+                        elif _VERSION.fullmatch(entry.name):
+                            holds_a_version = True
+            except (FileNotFoundError, NotADirectoryError):
+                continue  # it went away while the listing was walking it: the next pass removes what is left
+            except OSError:
+                log.warning("object directory %s could not be listed; a later pass removes what is left", directory)
+                continue
+            relative = str(directory.relative_to(self.root))
+            if holds_a_version and _KEY.fullmatch(relative):
+                keys.append(relative)
         return sorted(keys)
-
-    @staticmethod
-    def _walk_error(error: OSError) -> None:
-        """Report a directory the walk could not enter, and keep walking: one that goes away is not a failed pass."""
-        log.warning("object directory could not be walked: %s", getattr(error, "filename", ""))
