@@ -1,4 +1,6 @@
+import { beforeEach } from "vitest";
 import "@testing-library/jest-dom/vitest";
+import { resetTestViewportWidth, testViewportMatches } from "./viewport";
 
 // jsdom has no top-layer dialogs. Keep their open state observable for form and focus assertions.
 if (typeof HTMLDialogElement.prototype.showModal !== "function") {
@@ -7,14 +9,13 @@ if (typeof HTMLDialogElement.prototype.showModal !== "function") {
 }
 
 // jsdom answers media queries against its own 1024px window. A unit test names the reader's device instead: a wide
-// screen, so a component that adapts to width is tested against a width the test states. A test that needs a narrower
-// reader overrides window.matchMedia itself.
-const TEST_VIEWPORT_WIDTH = 1440;
+// screen by default, so a component that adapts to width is tested against a width the test states. A test that needs
+// another width calls `setTestViewportWidth` from `testing/viewport` rather than replacing this stub, and the width goes
+// back to the default before every test so one test's choice does not reach the next.
+beforeEach(resetTestViewportWidth);
 
 window.matchMedia = ((query: string) => {
-  const max = /^\(max-width:\s*(\d+)px\)$/.exec(query);
-  const min = /^\(min-width:\s*(\d+)px\)$/.exec(query);
-  const matches = max ? TEST_VIEWPORT_WIDTH <= Number(max[1]) : min ? TEST_VIEWPORT_WIDTH >= Number(min[1]) : false;
+  const matches = testViewportMatches(query);
   return {
     matches, media: query, onchange: null,
     addListener: () => {}, removeListener: () => {},

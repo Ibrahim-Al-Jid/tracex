@@ -6,10 +6,14 @@ PATH is a file or a directory, searched to any depth for `*.txt`, which is how t
 (`shard-ids-1/skipped.txt`, `shard-ids-2/skipped.txt`, ...). Each file holds the `SKIPPED [n] path:line: reason` lines
 that `pytest -rs` prints.
 
-`--expect N` is the number of shard lists the run should have produced. A shard that dies before it uploads leaves no
-list, and a report over the lists that did arrive would read as the whole set: with `--expect`, the report says how many
-it read out of how many it expected and names the shards that are missing. Without it, the report says the count was not
-checked, so a short set is never presented as a complete one.
+`--expect N` is the number of shard lists the run should have produced, and `--expect-tool N` is the number of
+`tool-e2e` part lists. A shard or a part that dies before it uploads leaves no list, and a report over the lists that did
+arrive would read as the whole set: with either flag, the report says how many it read out of how many it expected and
+names the ones that are missing. Without it, the report says the count was not checked, so a short set is never
+presented as a complete one.
+
+Both kinds are read the same way: a shard's list arrives under `shard-ids-<n>/` and a tool part's under
+`tool-skips-<n>/`, which is what names the missing one.
 
 Why a report and not a gate. `scripts/check_skips.py` is the gate, and it asks this module for the class of every reason
 rather than keeping a list of its own, so the two cannot read one skip two ways: that is how the gate came to file a
@@ -46,6 +50,7 @@ from pathlib import Path
 
 LINE = re.compile(r"^SKIPPED \[(\d+)\] (\S+?): (.*)$")
 SHARD = re.compile(r"shard-ids-(\d+)")
+TOOL = re.compile(r"tool-skips-(\d+)")
 
 # Order matters: the first class whose pattern matches wins. Credential first, because a reason can name both a key and a
 # tool ("TRACEX_TEST_OPENROUTER_API_KEY is not set (also needs semgrep and bubblewrap)") and the key is the thing the
@@ -70,10 +75,11 @@ def classify(reason: str) -> str:
     return "unexplained"
 
 
-def parse(argv: list[str]) -> tuple[list[str], int | None, list[str]]:
-    """The paths, the expected number of shard lists, and a note for anything that could not be read as a flag."""
+def parse(argv: list[str]) -> tuple[list[str], int | None, int | None, list[str]]:
+    """The paths, the expected numbers of shard and tool lists, and a note for anything unreadable as a flag."""
     paths: list[str] = []
     expected: int | None = None
+    tool_expected: int | None = None
     notes: list[str] = []
     index = 0
     while index < len(argv):
@@ -90,10 +96,22 @@ def parse(argv: list[str]) -> tuple[list[str], int | None, list[str]]:
                 expected = int(value)
             else:
                 notes.append(f"--expect needs a number, got {value!r}: the shard count is not checked")
+        elif arg == "--expect-tool" or arg.startswith("--expect-tool="):
+            if "=" in arg:
+                value = arg.split("=", 1)[1]
+            elif index + 1 < len(argv):
+                index += 1
+                value = argv[index]
+            else:
+                value = ""
+            if value.isdigit():
+                tool_expected = int(value)
+            else:
+                notes.append(f"--expect-tool needs a number, got {value!r}: the tool count is not checked")
         else:
             paths.append(arg)
         index += 1
-    return paths, expected, notes
+    return paths, expected, tool_expected, notes
 
 
 def files(paths: list[str]) -> tuple[list[Path], list[str]]:
@@ -116,22 +134,46 @@ def files(paths: list[str]) -> tuple[list[Path], list[str]]:
 
 def shards(found: list[Path]) -> set[int]:
     """Which shard each list belongs to, read from the artifact directory name."""
+    return _numbered(found, SHARD)
+
+
+def tool_parts(found: list[Path]) -> set[int]:
+    """Which `tool-e2e` part each list belongs to, read from the artifact directory name."""
+    return _numbered(found, TOOL)
+
+
+def _numbered(found: list[Path], pattern: re.Pattern[str]) -> set[int]:
     seen: set[int] = set()
     for path in found:
         for part in path.parts:
-            match = SHARD.fullmatch(part)
+            match = pattern.fullmatch(part)
             if match is not None:
                 seen.add(int(match.group(1)))
     return seen
 
 
-def lists_line(seen: set[int], expected: int | None) -> str:
+def _lists_line(seen: set[int], expected: int | None, noun: str, label: str = "") -> str:
     if expected is None:
-        return f"{len(seen)} shard list(s), count not checked (no --expect)"
+        return f"{len(seen)} {noun}(s), count not checked (no --expect{'-tool' if label else ''})"
     missing = [number for number in range(1, expected + 1) if number not in seen]
     if missing:
-        return f"{len(seen)} of {expected} shard list(s) (missing: {', '.join(str(n) for n in missing)})"
-    return f"{len(seen)} of {expected} shard list(s)"
+        named = ", ".join(f"{label} {number}" if label else str(number) for number in missing)
+        return f"{len(seen)} of {expected} {noun}(s) (missing: {named})"
+    return f"{len(seen)} of {expected} {noun}(s)"
+
+
+def lists_line(seen: set[int], expected: int | None, tools: set[int] | None = None,
+               tool_expected: int | None = None) -> str:
+    """How many shard and tool lists were read, out of how many the run should have produced.
+
+    The tool lists are mentioned only when the caller says how many to expect or one arrived, so a run that reads the
+    shards alone says what it always said.
+    """
+    line = _lists_line(seen, expected, "shard list")
+    tools = tools or set()
+    if tool_expected is not None or tools:
+        line += "; " + _lists_line(tools, tool_expected, "tool list", label="tool part")
+    return line
 
 
 def read(path: Path) -> tuple[list[tuple[int, str, str]], list[str]]:
@@ -154,7 +196,7 @@ def read(path: Path) -> tuple[list[tuple[int, str, str]], list[str]]:
 
 
 def main(argv: list[str]) -> int:
-    paths, expected, notes = parse(argv)
+    paths, expected, tool_expected, notes = parse(argv)
     found, file_notes = files(paths or ["/tmp/ids"])
     notes = notes + file_notes
     skips: list[tuple[str, str]] = []
@@ -172,7 +214,7 @@ def main(argv: list[str]) -> int:
         counts[kind] += 1
         by_class[kind].append((location, reason))
     total = sum(counts.values())
-    lists = lists_line(shards(found), expected)
+    lists = lists_line(shards(found), expected, tool_parts(found), tool_expected)
 
     print(lists)
     print(f"read {len(found)} skip file(s); {total} skipped test(s); {len(unparsed)} line(s) that were not SKIPPED lines")
@@ -208,7 +250,7 @@ def main(argv: list[str]) -> int:
             handle.write(f"{lists}, {len(found)} skip file(s), {total} skipped test(s), "
                          f"{len(unparsed)} line(s) that were not SKIPPED lines.\n\n")
             handle.write("| Class | Skipped |\n|---|---|\n")
-            handle.write(f"| Shard lists | {lists} |\n")
+            handle.write(f"| Skip lists | {lists} |\n")
             for name in ORDER:
                 handle.write(f"| {name} | {counts.get(name, 0)} |\n")
             handle.write(f"| **total** | **{total}** |\n")

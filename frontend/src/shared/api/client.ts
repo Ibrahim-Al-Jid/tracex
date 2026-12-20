@@ -13,6 +13,8 @@ export function newIdempotencyKey(): string {
 
 export class ApiClient {
   private csrf: string | null = null;
+  /** The request for that token while it is in flight, so concurrent mutations share one call. */
+  private csrfPending: Promise<string> | null = null;
   private session = new AbortController();
 
   get sessionSignal(): AbortSignal {
@@ -27,17 +29,24 @@ export class ApiClient {
   /** Forget the cached CSRF token (logout, identity switch). */
   reset(): void {
     this.csrf = null;
+    this.csrfPending = null;
     this.session.abort();
     this.session = new AbortController();
   }
 
   private async ensureCsrf(signal?: AbortSignal): Promise<string> {
-    if (this.csrf === null) {
-      const token = await this.loadCsrf(this, signal);
-      signal?.throwIfAborted();
+    if (this.csrf !== null) return this.csrf;
+    // The in-flight request is cached, not only the token it returns: two mutations that start together on a cold
+    // client would otherwise both ask /v1/session. A failed request clears the cache so the next caller tries again.
+    this.csrfPending ??= this.loadCsrf(this, signal).then((token) => {
       this.csrf = token;
-    }
-    return this.csrf;
+      return token;
+    }).finally(() => {
+      this.csrfPending = null;
+    });
+    const token = await this.csrfPending;
+    signal?.throwIfAborted();
+    return token;
   }
 
   /**
@@ -55,6 +64,15 @@ export class ApiClient {
     } catch (error) {
       signal.throwIfAborted();
       if (error instanceof ApiError && error.status === 401) this.csrf = null;
+      // A connection that drops during a large upload is worth one more attempt, and the same key makes it the same
+      // intent: the content route replays a completed put for that key and the intent stays open on a transport
+      // failure. Only a transport failure retries - a status the server chose is an answer, not a lost packet - and
+      // the progress readout starts again from the retry's own bytes rather than adding the two attempts together.
+      if (error instanceof ApiError && error.status === 0) {
+        await putUpload(path, body, contentType, csrf, key, signal, onProgress);
+        signal.throwIfAborted();
+        return;
+      }
       throw error;
     }
   }

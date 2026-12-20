@@ -118,7 +118,9 @@ describe("a finding's decision", () => {
     const body = JSON.parse(String(sent.init.body)) as { state: string; expires_at: string | null };
     expect(body.state).toBe("accepted_risk");
     // The chosen day is the last day the risk is accepted, so the cutoff is its end in UTC, not its first instant.
-    expect(body.expires_at).toBe("2027-01-31T23:59:59.999Z");
+    // The end of the day the person picked, in their own timezone: the runner's here, so the expectation is built the
+    // same way the control builds it rather than assuming the suite runs in UTC.
+    expect(body.expires_at).toBe(new Date("2027-01-31T23:59:59.999").toISOString());
   });
 
   it("shows the decision in force, with its reason and its cause", async () => {
