@@ -7,6 +7,8 @@ row and no report body is read here.
 
 from __future__ import annotations
 
+import hashlib
+import logging
 from typing import Any
 
 from fastapi import Depends, FastAPI, Response
@@ -17,9 +19,11 @@ from sqlalchemy import Connection, text
 from tracex.api.deps import Deps
 from tracex.core.errors import NotFound, Unavailable
 from tracex.core.ids import parse_id
-from tracex.infrastructure.storage.objects import ObjectStore, ObjectStoreError, ObjectUnavailable
+from tracex.infrastructure.storage.objects import ObjectDigestMismatch, ObjectStore, ObjectStoreError, ObjectUnavailable
 from tracex.modules.reviews.service import find_scan
 from tracex.security.authorization import Principal
+
+log = logging.getLogger("tracex.diagnostics")
 
 
 class ToolRunOut(BaseModel):
@@ -50,14 +54,44 @@ def raw_output(conn: Connection, store: ObjectStore, *, project_id: Any, run_id:
     parsed = parse_id(tool_run_id)
     if parsed is None:
         raise NotFound()
-    ref = conn.execute(
-        text("SELECT raw_output_ref FROM tool_runs WHERE id=:i AND project_id=:p AND run_id=:r"),
-        {"i": parsed, "p": project_id, "r": run_id}).scalar()
-    if not isinstance(ref, str) or "@" not in ref:
+    row = conn.execute(
+        text("SELECT raw_output_ref, output_digest FROM tool_runs WHERE id=:i AND project_id=:p AND run_id=:r"),
+        {"i": parsed, "p": project_id, "r": run_id}).first()
+    if row is None or not isinstance(row.raw_output_ref, str) or "@" not in row.raw_output_ref:
         raise NotFound()
+    ref = row.raw_output_ref
     key, _, version = ref.partition("@")
+    # The digest is read from the row that names the object, so the bytes are checked against what was recorded when
+    # they were stored. Null is a row written before the column existed, or a run whose output was never stored: it is
+    # unverified, which is neither a match nor a mismatch, and it reads the way it always did (ERR-18).
+    digest = row.output_digest
     try:
+        if isinstance(digest, str) and digest:
+            # One read, hashed as it arrives, so the digest in the log line is the digest of exactly the bytes that
+            # failed: the store's own verifying read raises a mismatch that carries no digest of what it checked.
+            hasher = hashlib.sha256()
+            parts: list[bytes] = []
+            for chunk in store.get_stream(key, version):
+                hasher.update(chunk)
+                parts.append(chunk)
+            body = b"".join(parts)
+            actual = hasher.hexdigest()
+            if actual != digest:
+                # The bytes are not the ones the row records. The record is there and the store answered, so this is
+                # neither the object being gone nor the store being unavailable: it is our storage failing its own
+                # check, which is a 500. It is left to the generic internal error rather than given a code of its own,
+                # because a new code is a change to what callers see whatever the contract document enumerates.
+                #
+                # The line names the tool run, the digest the row records, the digest of the bytes actually there and
+                # the call site, and nothing else: no payload, no path, no adapter text, no secret.
+                log.warning("A stored tool output does not match its recorded digest", extra={"fields": {
+                    "call_site": "diagnostics.raw_output", "tool_run_id": tool_run_id,
+                    "expected_digest": digest, "actual_digest": actual}})
+                raise ObjectDigestMismatch("stored object does not match its recorded digest")
+            return body
         return store.get(key, version)
+    except ObjectDigestMismatch:
+        raise
     except ObjectUnavailable as exc:
         # The store could not answer. That is not the record being gone: answering 404 would tell a reader the output
         # was purged, and they would stop looking for something that is still there.
