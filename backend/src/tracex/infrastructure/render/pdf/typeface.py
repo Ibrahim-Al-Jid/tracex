@@ -46,15 +46,15 @@ class FaceUnreadable(RuntimeError):
 
 
 def _u16(data: bytes, at: int) -> int:
-    return struct.unpack_from(">H", data, at)[0]
+    return int(struct.unpack_from(">H", data, at)[0])
 
 
 def _i16(data: bytes, at: int) -> int:
-    return struct.unpack_from(">h", data, at)[0]
+    return int(struct.unpack_from(">h", data, at)[0])
 
 
 def _u32(data: bytes, at: int) -> int:
-    return struct.unpack_from(">I", data, at)[0]
+    return int(struct.unpack_from(">I", data, at)[0])
 
 
 class Face:
@@ -306,6 +306,14 @@ def stack(bold: bool = False, mono: bool = False) -> Stack:
     if bold:
         return Stack((load(_BOLD), *fallback))
     return Stack((load(_REGULAR), *fallback))
+
+
+def code_cell() -> float:
+    """The width of one cell of the code face, in ems: what a code line and its gutter are measured in."""
+    cell = stack(mono=True).cell
+    if cell is None:  # only a code stack carries one, and stack(mono=True) always builds one
+        raise FaceUnreadable("the code face states no cell width")
+    return cell
 
 
 def undrawable(text: str, bold: bool = False, mono: bool = False) -> int:

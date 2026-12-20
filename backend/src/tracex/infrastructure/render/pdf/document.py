@@ -19,7 +19,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Final
 
-from tracex.infrastructure.render.pdf.typeface import stack
+from tracex.infrastructure.render.pdf.typeface import code_cell
 
 PAGE_WIDTH: Final = 595.0
 PAGE_HEIGHT: Final = 842.0
@@ -631,7 +631,7 @@ def _code_lines(finding: dict[str, Any], block: int) -> tuple[Line, ...]:
     # The gutter is the mark column, a space, and the number right-aligned to the widest number in the block; one more
     # space separates it from the code. Every code line starts at that same x, which is what lets a wrapped line
     # continue under its own text rather than under the gutter.
-    gutter_width = (digits + 3) * CODE_SIZE * stack(mono=True).cell
+    gutter_width = (digits + 3) * CODE_SIZE * code_cell()
     lines: list[Line] = [Line(f"Code: {snippet.get('path') or '?'} {_range_words(snippet)} {VERIFIED_WORDS}",
                               block=block)]
     for stored_line in stored:

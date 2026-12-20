@@ -108,13 +108,13 @@ def _joins_forward(ch: str) -> bool:
     """Whether the letter joins to the one after it: a dual-joining letter has an initial form, a right-joining one has
     only a final form, and a non-joining one has neither."""
     forms = _FORMS.get(ch)
-    return bool(forms) and forms[2] != "\u0000"
+    return forms is not None and forms[2] != "\u0000"
 
 
 def _joins_backward(ch: str) -> bool:
     """Whether the letter joins to the one before it: every Arabic letter that has a final form does."""
     forms = _FORMS.get(ch)
-    return bool(forms) and forms[1] != "\u0000"
+    return forms is not None and forms[1] != "\u0000"
 
 
 def _neighbour(text: str, index: int, step: int) -> str | None:

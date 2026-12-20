@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import zlib
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Final
 
@@ -288,7 +289,7 @@ def _encode(text: str, size: float, bold: bool, mono: bool,
         face, glyph = resolved
         if face not in resources:  # first use of a face names its resource, in the order the document meets it
             resources[face] = f"F{len(resources) + 1}"
-        if face is not current and hexes:
+        if face is not current and hexes and current is not None:
             runs.append((resources[current], start, "".join(hexes)))
             hexes = []
             start = offset
@@ -360,7 +361,7 @@ def _descriptor(face: Face, file_object: int, key: str) -> bytes:
             f"/{key} {file_object} 0 R >>").encode("ascii")
 
 
-def _font(add, face: Face, used: dict[int, str]) -> int:
+def _font(add: Callable[[bytes], int], face: Face, used: dict[int, str]) -> int:
     """One embedded face as the objects a page names, returning the resource object.
 
     The file is embedded whole, not subset: the report's text is not known when the face is written, and a subset would
