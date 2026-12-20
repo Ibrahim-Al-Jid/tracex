@@ -28,6 +28,7 @@ from tracex.deterministic.dispatch.failure import (
     classify_failure,
 )
 from tracex.deterministic.dispatch.normalizers import NORMALIZERS, AccountingBroken, _tool_error_notes
+from tracex.deterministic.dispatch.status import ToolStatus
 from tracex.deterministic.vocabulary import is_lockfile
 from tracex.infrastructure.observability.redaction import redact_shapes
 
@@ -165,6 +166,10 @@ def adapt_output(normalizer: Any, data: Any, tool: dict[str, Any], tool_id: str)
     except AccountingBroken as exc:
         raise ToolFailure("output_accounting_broken", detail=str(exc), tool=tool_id) from exc
 
+
+#: The request contract this dispatcher speaks, and the runner refuses anything else. A request carries it explicitly so
+#: a runner from another release answers a refusal rather than reading a shape it does not know (IMP-20).
+RUNNER_REQUEST_VERSION = 1
 
 #: The fields a successful reply must carry, and the type each one has: the dispatcher reads every one of them.
 OK_REPLY_FIELDS = (("tool_version", str), ("elapsed_ms", int), ("cpu_ms", int), ("output_bytes", int))
@@ -347,11 +352,11 @@ def run_registered_tool(
         # A tree scanner reads every file in the snapshot, so there are no targets to name and no list to keep short.
         # An empty snapshot is still nothing to scan, and the tool is not started for it.
         if not any(path.is_file() for path in snapshot_root.rglob("*")):
-            return ToolResult(tool_id, tool.get("version", "unknown"), "no_targets", 0, 0, 0, scanned_paths=[])
+            return ToolResult(tool_id, tool.get("version", "unknown"), ToolStatus.NO_TARGETS, 0, 0, 0, scanned_paths=[])
         targets = None
     if mode in ("explicit_files", "lockfiles") and not targets:
         # nothing eligible: say so without starting the tool, never scan the whole tree instead
-        return ToolResult(tool_id, tool.get("version", "unknown"), "no_targets", 0, 0, 0, scanned_paths=[])
+        return ToolResult(tool_id, tool.get("version", "unknown"), ToolStatus.NO_TARGETS, 0, 0, 0, scanned_paths=[])
     config_check, config_path = "", ""
     if tool.get("config_file"):
         config_check, config_path = resolve_config(reg, tool, checks)
@@ -381,6 +386,7 @@ def run_registered_tool(
                 os.link(source, projected)
         json.dump(
             {
+                "request_version": RUNNER_REQUEST_VERSION,
                 "profile": tool["profile"], "tool_id": tool_id, "source_dir": str(source_dir),
                 # No fallback to a folder in the repository: the pipeline assembles the rule directory from the checks
                 # the run covers and hands it in. A tool that reads /work/rules and is given none fails in the sandbox
@@ -433,7 +439,7 @@ def run_registered_tool(
         except (ValueError, OSError, AttributeError, KeyError, TypeError):
             raise ToolFailure("invalid_output", tool=tool_id) from None
     relative = f"catalog/checks/{config_check}/rules/{tool['config_file']}" if config_path else None
-    return ToolResult(tool_id, outcome["tool_version"], "ok", outcome["elapsed_ms"], outcome["cpu_ms"],
+    return ToolResult(tool_id, outcome["tool_version"], ToolStatus.OK, outcome["elapsed_ms"], outcome["cpu_ms"],
                       outcome["output_bytes"], observations, scanned, notes, checks_seen=adapted.checks_seen,
                       config_path=relative,
                       config_paths={config_check: relative} if relative else {},

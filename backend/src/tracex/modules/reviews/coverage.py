@@ -19,9 +19,12 @@ from tracex.core.snapshot import SnapshotFile
 from tracex.deterministic.plan import file_matches
 
 
-#: Every state a coverage record may carry, which is every state the table's CHECK allows (migration 0001, with
-#: ``unclaimed`` added by 0032). The record and the row carry the same vocabulary; there is no state here that the
-#: database would refuse, and none the database allows that this module cannot write (ERR-20).
+#: Every state a coverage row may carry, which is every state the table's CHECK allows (migration 0001, with
+#: ``unclaimed`` added by 0032). Two writers produce them: this module computes ``executed``, ``skipped``,
+#: ``unsupported``, ``not_applicable`` and ``failed``, and the publish stage writes ``unclaimed`` (a check no capability
+#: owns) and ``budget_limited`` on an agent's own coverage row. The record and the row carry the same vocabulary; there
+#: is no state here that the database would refuse, and none the database allows that a writer here does not produce
+#: (ERR-20).
 COVERAGE_STATES = ("executed", "skipped", "unsupported", "not_applicable", "failed", "budget_limited", "unclaimed")
 
 

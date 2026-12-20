@@ -48,6 +48,10 @@ SYSTEM_BINDS = ["/usr", "/etc/alternatives", "/etc/ld.so.cache", "/etc/ld.so.con
 
 
 BACKENDS = ("bwrap", "podman")
+#: The request contract this runner speaks. A request names it; one that names another is refused rather than read as
+#: though the shape were the same. A request without the field is version 1, which is what every earlier caller sent
+#: (IMP-20).
+REQUEST_VERSION = 1
 # Seconds Podman's own --timeout sits past the client's wall-clock deadline; see podman_command.
 PODMAN_TIMEOUT_BACKSTOP = 5
 # Podman runs the tool from an image that already holds it; {tool_root} is the tool's path inside that image.
@@ -416,7 +420,19 @@ def derived_binds(root: Path, entry: str) -> list[list[str]]:
     return [[rel, "/work/checks/" + Path(rel).name] for rel in sorted(seen)]
 
 
+def checked_request_version(request: dict) -> int:
+    """The request's contract version, refused when it is one this runner does not speak.
+
+    Absent means 1: the field was added after the first callers existed, and their requests are the version 1 shape.
+    """
+    version = request.get("request_version", 1)
+    if type(version) is not int or version != REQUEST_VERSION:
+        raise RunnerError(f"unsupported request version {version!r}; this runner speaks {REQUEST_VERSION}")
+    return version
+
+
 def run(request: dict) -> dict:
+    checked_request_version(request)
     profile = load_profile(request.get("profile", ""), Path(request["profiles_dir"]) if request.get("profiles_dir") else None)
     tool = load_tool(request.get("tool_id", ""), Path(request["tool_dir"]) if request.get("tool_dir") else None)
     limits = dict(profile["limits"])
