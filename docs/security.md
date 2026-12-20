@@ -127,8 +127,9 @@ shares one bucket.
 - **`HEAD` and `OPTIONS`.** No route registers them separately; `HEAD` is answered from `GET`, and there is no
   CORS middleware, so no automatic `OPTIONS` handler exists.
 - **Roles and sharing.** An account is the only principal. There is no team, no sharing and no second role: team roles
-  and a role matrix were withdrawn by the owner on 12 December 2026, so every check here is "does this belong to the
-  caller", never "is this role allowed".
+  and a role matrix were withdrawn by the owner on 12 December 2026
+  ([record](records/2026-12-12-team-roles-ended.md)), so every check here is "does this belong to the caller", never "is
+  this role allowed".
 - **Rate limits per route.** Limits are per action (`login`, `register`, `password_reset`, `upload`, `scan`,
   `model_connection`, `mutation`), not per route. A route can be added without a new bucket.
 - **Object storage.** Artifacts are reachable only through these routes. There is no signed URL and no route
