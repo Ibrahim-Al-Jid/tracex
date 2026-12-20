@@ -52,3 +52,20 @@ def test_an_accented_project_name_is_on_the_page_as_it_was_stored() -> None:
     assert b"Caf\xe9 \xdcn\xefcode" in paper
     # The export keeps the characters themselves, so the two renderings of one report agree about the name.
     assert build_export(body, "a" * 64)["scan"]["project"]["name"] == "Café Ünïcode"
+
+
+def test_a_script_the_fonts_cannot_draw_is_named_on_the_page_with_its_count() -> None:
+    """A file that marks a name as question marks has to say so, or the reader has no way to know (IMP-02)."""
+    body = _body(project={"name": "مشروع تريس اكس"})
+    paper = report_pdf.render_body(body)
+    assert b"????? ???? ???" in paper
+    # Twelve letters, printed three times: in the project line, in the running header and in the title of the next page.
+    # The sentence wraps at the column, so the first line of it is what the page carries whole.
+    assert (b"36 characters in this report are printed as '?' because the PDF's built-in fonts carry no glyph for their"
+            in paper)
+
+
+def test_a_report_every_character_of_which_can_be_drawn_carries_no_such_note() -> None:
+    body = _body(project={"name": "Café Ünïcode"})
+    paper = report_pdf.render_body(body)
+    assert b"carry no glyph for their script" not in paper

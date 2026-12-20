@@ -14,7 +14,7 @@ knowing anything about page breaks.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Final
 
 from tracex.infrastructure.render.pdf.document import (
@@ -270,6 +270,9 @@ def _content(page: _Page, footer: tuple[str, str]) -> str:
 
 def render(document: Document) -> bytes:
     """The document as PDF bytes. Uncompressed, so a reader (and a test) can find the text it was given."""
+    count = undrawn(document)
+    if count:  # the note is ASCII, so adding it does not change the count it reports
+        document = _noted(document, count)
     layout = _Layout(document)
     layout._header()
     for section in document.sections:
@@ -312,6 +315,51 @@ def render(document: Document) -> bytes:
         out += f"{offset:010d} 00000 n \n".encode()
     out += (f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref_at}\n%%EOF\n").encode()
     return bytes(out)
+
+
+#: What the page says when it had to mark characters it could not draw. One sentence, in the limitations, so a file
+#: never quietly prints a project's own name as question marks with nothing to say about it (IMP-02). The JSON export
+#: carries the text itself, which is what makes the statement checkable rather than a promise.
+UNDRAWN_NOTE: Final = ("{count} {characters} in this report {is_are} printed as '{mark}' because the PDF's built-in "
+                       "fonts carry no glyph for their script. The JSON export of the same report carries the text as "
+                       "stored.")
+
+
+def _drawn_text(document: Document) -> list[str]:
+    """Every string the page will write, in the order it writes them: what the count has to be taken over.
+
+    Taken over the document and not over the body: the body carries keys, digests and identifiers the page never prints,
+    so counting there would report characters nobody was ever going to see.
+    """
+    text = [document.title, document.footer_left, document.running_header]
+    text.extend(line.text for line in document.header)
+    for section in document.sections:
+        text.append(section.title)
+        text.extend(line.text for line in section.lines)
+        for table in section.tables:
+            text.extend(table.columns)
+            text.extend(cell for row in table.rows for cell in row)
+    return text
+
+
+def undrawn(document: Document) -> int:
+    """How many characters the three faces cannot draw. What ``UNDRAWN_NOTE`` names, and what IMP-02 counts."""
+    return sum(undrawable(piece) for piece in _drawn_text(document))
+
+
+def _noted(document: Document, count: int) -> Document:
+    """The document with the note about undrawable characters added to its limitations.
+
+    Added to the last section when that is the limitations, so the reader meets it where the report already lists what it
+    could not do; otherwise as a section of its own at the end.
+    """
+    one = count == 1
+    line = Line(UNDRAWN_NOTE.format(count=count, characters="character" if one else "characters",
+                                    is_are="is" if one else "are", mark=UNDRAWABLE))
+    if document.sections and document.sections[-1].title == "Limitations":
+        last = document.sections[-1]
+        return replace(document, sections=(*document.sections[:-1], replace(last, lines=(*last.lines, line))))
+    return replace(document, sections=(*document.sections, Section("Limitations", lines=(line,))))
 
 
 def render_body(body: str) -> bytes:
