@@ -30,7 +30,7 @@ changed).
 | `isolation` | the analyzer sandbox's own suite against bubblewrap and against rootless Podman, plus one real Semgrep scan through the container |
 | `docker` | the compose stack builds, cold-starts three times, passes the HTTP smoke test and one real scan, and survives a stop and start |
 | `secret-scan` | gitleaks over the commits a pull request adds (all of main on a push) and over the working tree, with the finding count on the job summary |
-| `coverage-matrix`, `change-size`, `docs-paths`, `env-example`, `migration-rollback`, `traceability` | the coverage page agrees with the registry; the change is not larger than the limit; every document names paths that exist; `.env.example` names every setting the code reads and no name it does not; a migration upgrades, downgrades and upgrades again and a dump restores; every requirement row names something that exists |
+| `coverage-matrix`, `change-size`, `docs-paths`, `env-example`, `tree-facts`, `migration-rollback`, `traceability` | the coverage page agrees with the registry; the change is not larger than the limit; every document names paths that exist; `.env.example` names every setting the code reads and no name it does not; the figures [tree-facts.md](tree-facts.md) quotes are the tree's, and every advisory export has a capability that reads it; a migration upgrades, downgrades and upgrades again and a dump restores; every requirement row names something that exists |
 | `security-catalog` | the generated web catalogue (`frontend/src/generated/security-catalog.ts`) matches the registry; it has no condition, so a skip means the check did not happen rather than that it was not needed |
 | `corpus-owasp-python`, `corpus-near-miss`, `coverage-patch`, `dependency-audit` | the two corpora score what they scored before; a patch's coverage is measured; the dependency audit reports what it finds |
 | `skip-report` | nothing: it prints every skip with its class, says how many of the four shard lists it read, and exits zero |
@@ -44,11 +44,11 @@ three joins that job whether or not it needs a binary.
 
 ### Running the suite locally
 
-The suite is run as `python -m pytest` from `backend/`, not as the `pytest` console script. 101 of the files import
-from `tests.*` (`test_api_flow` 42 times, `helpers` 38, `conftest` 30, `test_foundation_units` 29,
-`test_pipeline_e2e` 18), and `tests` is a PEP 420 namespace package with no `__init__.py`, so it resolves only because
-`python -m pytest` puts the working directory on the path. Run the console script instead and collection fails with
-`ModuleNotFoundError: No module named 'tests'`. Both were measured on `895622f`. The rest of the command, including
+The suite is run as `python -m pytest` from `backend/`, not as the `pytest` console script. Most of the files import
+from `tests.*`, and [tree-facts.md](tree-facts.md) generates which module each one imports and how many files do it
+rather than quoting the counts here; `tests` is a PEP 420 namespace package with no `__init__.py`, so it resolves only
+because `python -m pytest` puts the working directory on the path. Run the console script instead and collection fails
+with `ModuleNotFoundError: No module named 'tests'`, which was measured on `895622f`. The rest of the command, including
 the analyzer binaries that some modules want, is in the [README](../README.md).
 
 ### What a green run does not prove

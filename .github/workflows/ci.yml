@@ -1099,6 +1099,20 @@ jobs:
       - run: pip install --require-hashes -r backend/requirements.lock
       - run: pip install --no-deps -e backend
       - run: python scripts/generate_coverage_matrix.py --check
+  # The figures the pages quote are generated from the tree (scripts/generate_tree_facts.py). This fails when the
+  # committed page and the tree disagree, so a page that states a count cannot leave it behind: the contract's split,
+  # the registry's totals, the advisory exports and the test tree are read from the tree itself. It also fails when an
+  # advisory export has no capability that reads it, which is a snapshot paid for and not used. Standard library only,
+  # so no install step.
+  tree-facts:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.12"}
+      - run: python scripts/generate_tree_facts.py --check
   # A pull request that adds far more files or bytes than a normal change fails here, before anything else reads it
   # (scripts/check_change_size.py). Deleting files never counts. A change that is large on purpose gets the
   # `large-change` label.
@@ -1248,7 +1262,7 @@ jobs:
     if: always()
     needs: [changes, backend, backend-static, contract, security-catalog, tool-e2e, tool-e2e-cover, corpus-near-miss, corpus-owasp-python, web,
             web-e2e, web-e2e-real, isolation, docker, secret-scan, dependency-audit, coverage-patch, coverage-matrix, change-size,
-            docs-paths, env-example, migration-rollback, traceability]
+            docs-paths, env-example, tree-facts, migration-rollback, traceability]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

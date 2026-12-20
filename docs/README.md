@@ -22,6 +22,8 @@ The map. Every document in this folder, one line each, so a reader can tell what
   invariant map, the web regression checklist, the accessibility audit.
 - [security.md](security.md): the authorization matrix, the tool and capability coverage, and the hybrid integration
   path that reads source and dependencies through a model.
+- [tree-facts.md](tree-facts.md): the figures the other pages quote, generated from the tree: the contract's
+  operations and what they answer with, the registry's totals, the advisory exports, the test tree.
 
 ## Decisions
 
