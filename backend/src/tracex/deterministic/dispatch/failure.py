@@ -163,6 +163,11 @@ def classify_failure(outcome: dict[str, Any], tool_id: str,
     if should_stop is not None and should_stop():
         return ToolCancelled()
     status = str(outcome.get("status"))
+    if status == "rejected":
+        # The runner refused the request before any tool started: a bad request, a missing profile, a host that cannot
+        # sandbox. That is the tool being unavailable, not a tool that failed and not our internal error, and the public
+        # reason table already has a word for it. The reply keeps its own word "rejected" on the wire (ERR-10).
+        status = "sandbox_failed"
     if tool_id == "osv-scanner" and status == "failed":
         if outcome.get("exit_code") == 128:
             status = "no_dependency_versions"

@@ -137,6 +137,21 @@ def _poll_process(proc: subprocess.Popen[str], should_stop: Callable[[], bool] |
         raise
 
 
+def poll_or_timeout(proc: subprocess.Popen[str], should_stop: Callable[[], bool] | None, tool_id: str,
+                    deadline: float, timeout_seconds: float) -> tuple[str, str]:
+    """Wait for the runner, and answer the dispatcher's own deadline with the one condition it means.
+
+    The dispatcher stops a run that outlives its wall clock. That is the same condition the runner reports as
+    ``timeout`` when its own timer fires first, so it gets the same status and the same public reason
+    (``tool_timeout``) instead of escaping as a subprocess exception, which nothing caught and which read as an
+    internal error (ERR-10).
+    """
+    try:
+        return _poll_process(proc, should_stop, tool_id, deadline, timeout_seconds)
+    except subprocess.TimeoutExpired as exc:
+        raise ToolFailure("timeout", tool=tool_id, facts={"wall_seconds": int(timeout_seconds)}) from exc
+
+
 def adapt_output(normalizer: Any, data: Any, tool: dict[str, Any], tool_id: str) -> Any:
     """Run one tool's normaliser and answer what a broken answer from it means for the run.
 
@@ -386,7 +401,7 @@ def run_registered_tool(
         # the sandbox, the CPU and the memory busy for work nobody would read.
         proc = _start_runner(runner, req.name)
         deadline = time.monotonic() + limits.analyzer_timeout_seconds + 30
-        stdout, _stderr = _poll_process(proc, should_stop, tool_id, deadline, limits.analyzer_timeout_seconds + 30)
+        stdout, _stderr = poll_or_timeout(proc, should_stop, tool_id, deadline, limits.analyzer_timeout_seconds + 30)
         outcome = runner_reply(stdout, tool_id)
         # A run that a stop asked to end is cancelled, whatever the tool's exit code says: see classify_failure.
         failed = classify_failure(outcome, tool_id, should_stop)
