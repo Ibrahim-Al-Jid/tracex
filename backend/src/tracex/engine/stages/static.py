@@ -242,7 +242,7 @@ def _unreported(results: list[Any], reg: Registry) -> list[str]:
     """
     out: set[str] = set()
     for res in results:
-        seen: frozenset[str] = getattr(res, "checks_seen", frozenset())
+        seen: frozenset[str] = res.checks_seen
         if not seen:
             continue
         tool = reg.tools.get(res.tool_id) or {}

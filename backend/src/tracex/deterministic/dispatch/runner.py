@@ -59,6 +59,11 @@ class ToolResult:
     #: Which check ran under which config file, repository-relative, for a tool that reads a config file. A check ships
     #: its own copy, so the file is the check's, not the run's.
     config_paths: dict[str, str] = field(default_factory=dict)
+    #: The check ids the tool reported on at all, failed or passed, when it names them (trivy does, and no other tool
+    #: does). It is what lets the static stage tell a check that passed from one the tool never mentioned: a check
+    #: nobody reported is not evidence of a clean file, and calling it executed publishes a run that did not happen
+    #: (ERR-14). Empty means the tool does not report per check, and then nothing is inferred from it.
+    checks_seen: frozenset[str] = frozenset()
     failure_reason: str | None = None
     #: What the tool itself wrote, scrubbed and bounded, for the record a disputed finding needs. The pipeline stores it
     #: and the diagnostics route serves it; it is never parsed again.
@@ -249,6 +254,8 @@ def merge_results(results: list[ToolResult]) -> ToolResult:
         observations=[obs for res in results for obs in res.observations],
         scanned_paths=merged_reads,
         notes=sorted({note for res in results for note in res.notes}),
+        # Every invocation's checks, so a tool run once per config reports what all of them saw (ERR-14).
+        checks_seen=frozenset(check for res in results for check in res.checks_seen),
         config_path=distinct[0] if len(distinct) == 1 else None, config_paths=paths,
         failure_reason=failed.failure_reason if failed is not None else None)
 
@@ -388,7 +395,7 @@ def run_registered_tool(
             raise ToolFailure("invalid_output", tool=tool_id) from None
     relative = f"catalog/checks/{config_check}/rules/{tool['config_file']}" if config_path else None
     return ToolResult(tool_id, outcome["tool_version"], "ok", outcome["elapsed_ms"], outcome["cpu_ms"],
-                      outcome["output_bytes"], observations, scanned, notes,
+                      outcome["output_bytes"], observations, scanned, notes, checks_seen=adapted.checks_seen,
                       config_path=relative,
                       config_paths={config_check: relative} if relative else {},
                       raw_output=record_of(raw_text, limits.analyzer_max_output_bytes))
