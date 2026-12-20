@@ -8196,6 +8196,7 @@
     },
     "/v1/projects/{project_id}/artifacts": {
       "get": {
+        "description": "One page of a project's artifact versions.\n\n``order=newest`` with ``limit=1`` is the bounded read for \"the latest artifact\": the client no longer has to\nwalk every page of an oldest-first list to reach it (IMP-48). The response shape is the same in both orders.",
         "operationId": "list_artifacts_v1_projects__project_id__artifacts_get",
         "parameters": [
           {
@@ -8238,6 +8239,22 @@
                 }
               ],
               "title": "Cursor"
+            }
+          },
+          {
+            "description": "Which end of the list to start from. `oldest` is the default and the order this route has always had; `newest` is the same rows from the other end, ordered by creation time and then version id, with its own cursor.",
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "oldest",
+              "description": "Which end of the list to start from. `oldest` is the default and the order this route has always had; `newest` is the same rows from the other end, ordered by creation time and then version id, with its own cursor.",
+              "enum": [
+                "oldest",
+                "newest"
+              ],
+              "title": "Order",
+              "type": "string"
             }
           }
         ],
@@ -12453,6 +12470,7 @@
     },
     "/v1/projects/{project_id}/upload-intents/{intent_id}/content": {
       "put": {
+        "description": "Accept the bytes one intent declared.\n\nNothing is held open while the body arrives. The authorization check and the intent read are one short\ntransaction that commits before the first chunk is read, and the write is a second transaction that opens\nafter the last one. The route used to run both on the request's own transaction, so the connection sat idle\ninside a transaction for as long as the client took to send the archive, and Postgres ends a session that\nidles past ``idle_in_transaction_timeout_ms`` (30 s by default): an upload slower than that lost its\nconnection after the body had been read, and the upload was lost with nothing recording why (ERR-24).\n\nEvery database call opens its own connection inside the thread that runs it, so no ``Connection`` is used\nfrom two threads and the handler is async for the body alone (IMP-11, UNC-01). The intent is re-read under\nits row lock in the writing transaction, because two uploads of one intent can now overlap while their\nbodies are in flight.",
         "operationId": "put_content_v1_projects__project_id__upload_intents__intent_id__content_put",
         "parameters": [
           {
