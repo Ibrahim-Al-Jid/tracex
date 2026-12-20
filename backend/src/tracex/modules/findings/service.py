@@ -294,8 +294,13 @@ def page(conn: Connection, *, project_id: Any, run_id: Any, size: int, cursor: s
 
 
 def find(conn: Connection, *, project_id: Any, run_id: Any, finding_id: Any) -> Finding:
-    """One finding of one run, read without touching the run's other findings."""
-    for f in _occurrences(conn, project_id=project_id, run_id=run_id, finding_id=finding_id):
+    """One finding of one run, read without touching the run's other findings.
+
+    One row, not the finding's whole history: a finding seen by many runs has one occurrence per run, and this read took
+    all of them with their evidence and returned the first. The docstring's promise that a single-finding read costs the
+    same whatever the run holds was true of the run's other findings and not of this finding's own past (IMP-28).
+    """
+    for f in _occurrences(conn, project_id=project_id, run_id=run_id, finding_id=finding_id, fetch=1):
         return f
     raise NotFound()
 
