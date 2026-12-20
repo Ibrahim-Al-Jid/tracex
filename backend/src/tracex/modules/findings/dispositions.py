@@ -28,7 +28,15 @@ REGRESSED_REASON = "observed again after the owner marked it fixed"
 
 
 class DispositionError(ValueError):
-    pass
+    """The decision cannot be recorded as it stands: an unknown state, a reason of the wrong length, a bad expiry."""
+
+
+class DispositionNotFound(DispositionError):
+    """The finding is not in this project: a 404, not a rejected decision (ERR-11).
+
+    A subclass rather than a flag so the route maps a type, the way every other refusal in the API is mapped, instead of
+    searching the message for "not found".
+    """
 
 
 @dataclass(frozen=True)
@@ -91,7 +99,7 @@ def set_disposition(conn: Connection, project_id: Any, finding_id: Any, *, state
             raise DispositionError("an expiry in the past would read as open the moment it was written")
     if conn.execute(text("SELECT 1 FROM findings WHERE project_id=:p AND id=:f"),
                     {"p": project_id, "f": finding_id}).first() is None:
-        raise DispositionError("finding not found in this project")
+        raise DispositionNotFound("finding not found in this project")
     conn.execute(
         text("INSERT INTO finding_dispositions(project_id,finding_id,state,reason,expires_at,actor_id,cause) "
              "VALUES (:p,:f,:s,:r,:e,:a,:c)"),

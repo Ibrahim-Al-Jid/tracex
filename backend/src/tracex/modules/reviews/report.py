@@ -2,6 +2,12 @@
 
 The report row is written once in the publish transaction. The report and export routes verify the stored body and
 share the same public projection. Older snippets with no redaction proof are withheld without rewriting the row.
+
+**One serialisation, hashed once.** A document is serialised in exactly one place and the digest recorded for it is the
+digest of those bytes, so a download can be matched against the row that records it (ERR-15). The export document is
+built here, serialised here by ``json_bytes``, and handed to the route as bytes; the route writes them out and
+serialises nothing. The stored report body follows the same rule in ``projection``: one string, hashed for
+``reports.projection_digest``, served unchanged by the report route (ERR-22, Role 4's half of the rule).
 """
 
 from __future__ import annotations
@@ -18,7 +24,8 @@ from sqlalchemy import Connection, text
 
 from tracex.core.errors import Conflict, DomainError
 from tracex.infrastructure.render import pdf as report_pdf
-from tracex.infrastructure.storage.objects import ObjectStore, ObjectStoreError
+from tracex.infrastructure.storage.checksums import sha256_bytes
+from tracex.infrastructure.storage.objects import ObjectStore, ObjectStoreError, ObjectUnavailable
 from tracex.modules.reviews.snippets import SNIPPET_REDACTION_VERSION
 from tracex.security import audit
 
@@ -27,6 +34,17 @@ _PREFIX = "inline:"
 _SEVERITIES = ("critical", "high", "medium", "low", "info", "none")
 _SEVERITY_ORDER = {severity: rank for rank, severity in enumerate(_SEVERITIES)}
 _LEGACY_SNIPPET_NOTICE = "Older code blocks were withheld because their redaction cannot be verified. Run a new review to view code."
+
+
+def json_bytes(document: dict[str, Any]) -> bytes:
+    """The one serialisation of a report document: the bytes a client receives, and the bytes its digest covers.
+
+    Sorted keys and no insignificant whitespace, so the same document is always the same bytes and two builds cannot
+    record different digests for it. ``ensure_ascii`` is off because the text is UTF-8 on the wire, which keeps a
+    project name in its own script readable in the file and keeps the digest over the characters a reader sees.
+    ``allow_nan`` is off because a stored body is strict JSON and a document built from it must stay strict.
+    """
+    return json.dumps(document, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
 
 
 def store(conn: Connection, *, project_id: Any, run_id: Any, schema_version: Any, digest: str, body: str,
@@ -108,10 +126,24 @@ def load_report(conn: Connection, project_id: Any, run_id: Any, public_state: st
 
 @dataclass(frozen=True)
 class ExportDocument:
-    """The export as the response needs it: the document, and the name a client saves it under."""
+    """The export as the response needs it: the bytes to serve, and the name a client saves them under.
 
-    content: dict[str, Any]
+    ``content`` is bytes rather than a document because the route must not serialise it again: whatever it wrote would
+    be a second encoding of the same report, and the digest recorded beside it would no longer be the digest of what the
+    client received (ERR-15).
+    """
+
+    content: bytes
     filename: str
+
+
+def _is_the_recorded_pdf(content: bytes, digest: str | None) -> bool:
+    """Whether these bytes are the ones the export row recorded, by the store's own digest helper.
+
+    A missing digest is not a match: a row that recorded none cannot prove anything, and treating it as verified would
+    make the check meaningless for exactly the rows it cannot cover.
+    """
+    return isinstance(digest, str) and bool(digest) and sha256_bytes(content) == digest
 
 
 def record_export(conn: Connection, *, project_id: Any, run_id: Any, fmt: str, actor_id: uuid.UUID | None,
@@ -145,17 +177,26 @@ def export(conn: Connection, *, project_id: Any, run_id: Any, public_state: str,
     audit.record(conn, event_type="scan.export", outcome="allowed", actor_id=actor_id, project_id=project_id,
                  target_id=str(review_id))
     document = build_export(body, digest)
-    record_export(conn, project_id=project_id, run_id=run_id, fmt="json", actor_id=actor_id,
-                  document=json.dumps(document, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode())
-    return ExportDocument(content=document, filename=f"tracex-{review_id}.json")
+    # One serialisation: these bytes are recorded and these bytes are served, so the row cannot describe a file nobody
+    # was given.
+    content = json_bytes(document)
+    record_export(conn, project_id=project_id, run_id=run_id, fmt="json", actor_id=actor_id, document=content)
+    return ExportDocument(content=content, filename=f"tracex-{review_id}.json")
 
 
 @dataclass(frozen=True)
 class PdfDocument:
-    """The report as paper: the bytes, and the name a client saves them under."""
+    """The report as paper: the bytes, and the names a client saves them under.
+
+    ``filename`` is ASCII and every client can save it. ``filename_utf8`` is the same name in the project's own
+    characters, for the ``filename*`` half of the header, and is None when the ASCII name already spells the project -
+    a project named in Arabic downloads as its own name on a browser and as the identifier on anything that reads only
+    the first one (IMP-03).
+    """
 
     content: bytes
     filename: str
+    filename_utf8: str | None = None
 
 
 def pdf(conn: Connection, *, project_id: Any, run_id: Any, public_state: str, review_id: Any,
@@ -176,21 +217,33 @@ def pdf(conn: Connection, *, project_id: Any, run_id: Any, public_state: str, re
     # The number is read from the row, where publish stamped it, not counted now: a saved file keeps its name.
     ordinal = conn.execute(text("SELECT ordinal FROM reports WHERE project_id=:p AND run_id=:r"),
                            {"p": project_id, "r": run_id}).scalar_one_or_none() or 1
-    name = report_pdf.file_name(json.loads(body), ordinal)
+    parsed = json.loads(body)
+    name, name_utf8 = report_pdf.file_name(parsed, ordinal), report_pdf.utf8_name(parsed, ordinal)
     key = f"projects/{project_id}/runs/report-{digest}.pdf"
-    stored = conn.execute(
-        text("SELECT e.object_ref FROM exports e JOIN reports rp ON rp.id=e.report_id AND rp.project_id=e.project_id "
-             "WHERE e.project_id=:p AND rp.run_id=:r AND e.format='pdf'"), {"p": project_id, "r": run_id}).scalar()
-    if isinstance(stored, str) and stored.startswith(key + "@"):
+    cached = conn.execute(
+        text("SELECT e.object_ref, e.digest FROM exports e JOIN reports rp ON rp.id=e.report_id "
+             "AND rp.project_id=e.project_id WHERE e.project_id=:p AND rp.run_id=:r AND e.format='pdf'"),
+        {"p": project_id, "r": run_id}).first()
+    if cached is not None and isinstance(cached.object_ref, str) and cached.object_ref.startswith(key + "@"):
+        # INTERIM, until the shared verified storage read exists (ERR-18, Role 2's port): the bytes read back are
+        # checked against the digest this row recorded for them, and anything else is treated as unverified rather than
+        # as valid - so a truncated or replaced object is drawn again instead of being handed to a customer. The check
+        # moves to the port call, in this same place, when that lands.
         try:
-            return PdfDocument(content=store.get(key, stored.rsplit("@", 1)[1]), filename=name)
+            content = store.get(key, cached.object_ref.rsplit("@", 1)[1])
+        except ObjectUnavailable:
+            # The store could not be reached. That is retryable and says nothing about the report, so it stays its own
+            # answer rather than becoming "draw it again": the report is fine and a retry may well succeed.
+            raise
         except ObjectStoreError:
-            pass  # the object is gone: draw it again rather than fail a download the report can still answer
+            content = None  # the object is not there: draw it again rather than fail a download the report can answer
+        if content is not None and _is_the_recorded_pdf(content, cached.digest):
+            return PdfDocument(content=content, filename=name, filename_utf8=name_utf8)
     content = report_pdf.render_body(body)
     written = store.put(key, content)
     record_export(conn, project_id=project_id, run_id=run_id, fmt="pdf", actor_id=actor_id, document=content,
                   object_ref=f"{written.key}@{written.version}")
-    return PdfDocument(content=content, filename=name)
+    return PdfDocument(content=content, filename=name, filename_utf8=name_utf8)
 
 
 def build_export(body: str, digest: str) -> dict[str, Any]:

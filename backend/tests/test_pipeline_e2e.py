@@ -247,8 +247,11 @@ def test_two_distinct_problems_in_one_file_are_two_findings_with_stable_identity
         assert all(f["merged_observations"] == 1 for f in rep["findings"])
         assert c.execute(text("SELECT count(*) FROM findings")).scalar_one() == 2
         assert c.execute(text("SELECT count(*) FROM finding_occurrences")).scalar_one() == 2
-    # identity is derived from weakness, file and enclosing function, so it can be recomputed without the run
+    # Identity is derived from the weakness, the file and the rule, with the ordinal ranking the findings of that rule in
+    # that file by line, so it can be recomputed without the run. The third argument is the rule now, not the enclosing
+    # function: both problems come from the same semgrep rule on the same file, so the ordinals separate them (ERR-17).
     from tracex.modules.findings.identity import fingerprint
 
-    expected = {fingerprint("WK-001", "app.js", "function:adminApp", 0), fingerprint("WK-001", "app.js", "function:publicApp", 0)}
+    rule = "tracex.wk-001.session-cookie-secure-false"
+    expected = {fingerprint("WK-001", "app.js", rule, 0), fingerprint("WK-001", "app.js", rule, 1)}
     assert {f["fingerprint"] for f in rep["findings"]} == expected

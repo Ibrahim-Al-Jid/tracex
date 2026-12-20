@@ -32,6 +32,7 @@ from tracex.infrastructure.render.pdf.document import (
     Table,
     build_document,
     file_name,
+    utf8_name,
 )
 from tracex.infrastructure.render.pdf.document import _location as _location  # re-exported for the tests that read the helpers directly
 from tracex.infrastructure.render.pdf.document import _reason_guarantee as _reason_guarantee
@@ -42,5 +43,5 @@ __all__ = [
     "BOTTOM", "CHAR_WIDTH", "CLOSING_LINE", "CODE_SIZE", "CONTENT_WIDTH", "DEGRADE", "ENFORCE", "GUTTER_MARK",
     "MARGIN", "MONO_CHAR_WIDTH", "NOT_RECORDED", "PAGE_HEIGHT", "PAGE_WIDTH", "REPORT_SCHEMA_WITH_REASONS", "SKIP",
     "VERIFIED_BLOCK", "VERIFIED_WORDS", "Document", "Line", "Section", "Table", "build_document", "file_name",
-    "render", "render_body",
+    "render", "render_body", "utf8_name",
 ]

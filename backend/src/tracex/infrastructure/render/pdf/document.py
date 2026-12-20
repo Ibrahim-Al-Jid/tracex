@@ -179,6 +179,33 @@ def _finding_ref(finding: dict[str, Any]) -> str:
     return str(finding.get("finding_id") or "")[:8]
 
 
+#: The priority vocabulary, worst first by number. Anything else sorts after every P-number rather than before one.
+_PRIORITY: Final = re.compile(r"^P(\d+)$")
+
+
+def _priority_rank(priority: str) -> int:
+    match = _PRIORITY.match(priority)
+    return int(match.group(1)) if match else 99
+
+
+def _reading_order(finding: dict[str, Any]) -> tuple[int, int, str, int]:
+    """Where one finding belongs in the report: worst severity, then priority, then the place in the file.
+
+    The body orders findings by weakness id, which is a stable identity and not an order a reader wants: a low finding
+    in WK-001 came before a critical one in WK-002. This is the order the table's caption has always claimed (ERR-21),
+    and the detail sections and the verdict read in it too, so the page never shows one finding first and another
+    worst.
+    """
+    locator = finding.get("locator") or {}
+    severity = _SEVERITY_RANK.get(str(finding.get("severity") or ""), -1)
+    return (-severity, _priority_rank(str(finding.get("priority") or "")),
+            str(locator.get("path") or ""), int(locator.get("start_line") or 0))
+
+
+def _reading_order_findings(findings: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return sorted(findings, key=_reading_order)
+
+
 def _weakness_label(finding: dict[str, Any]) -> str:
     identifier = str(finding.get("weakness_id") or "unknown")
     name = finding.get("weakness_name")
@@ -242,7 +269,9 @@ def _summary_line(body: dict[str, Any], findings: list[dict[str, Any]]) -> tuple
     if findings:
         worst = max((str(f.get("severity") or "") for f in findings), key=lambda word: _SEVERITY_RANK.get(word, -1),
                     default="")
-        where = _location(findings[0].get("locator") or {})
+        # The first finding in the report's own order, which is the worst one: the sentence points a reader at the place
+        # to look first, and that is not whichever row the body happened to list first (ERR-21).
+        where = _location(_reading_order_findings(findings)[0].get("locator") or {})
         noun = "finding" if len(findings) == 1 else "findings"
         about = f"{len(findings)} {noun}, worst severity {worst or 'unknown'}, first in {where}"
     else:
@@ -334,32 +363,71 @@ def _verdict_lines(body: dict[str, Any], findings: list[dict[str, Any]],
 
 
 def _slug(text: str) -> str:
-    """A file-name slug: lowercase, every run of other characters becomes one hyphen, no leading or trailing hyphen."""
-    cleaned = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
-    return cleaned or "report"
+    """A file-name slug: lowercase ASCII, every run of other characters becomes one hyphen.
+
+    Empty when the text has nothing a Latin slug keeps - which is what a project named in Arabic, Greek, Cyrillic or CJK
+    reaches. The caller then uses the identifier it has, and ``utf8_name`` spells the name itself in the second half of
+    the header.
+    """
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+
+
+#: What a saved file cannot carry on the platforms it is saved on, plus the control characters.
+_UNSAFE_IN_NAME: Final = re.compile(r'[\\/:*?"<>|\x00-\x1f\x7f]')
+
+
+def _saveable(text: str) -> str:
+    """A name kept as written and made safe to save: separators and control characters out, length bounded."""
+    return _UNSAFE_IN_NAME.sub("", text).strip().strip(".")[:80]
+
+
+def _day(body: dict[str, Any]) -> str:
+    generated = str(body.get("generated_at") or "")
+    return generated[:10] if len(generated) >= 10 and generated[4] == "-" else "undated"
+
+
+def _suffix(ordinal: int) -> str:
+    return "" if ordinal <= 1 else f"-{ordinal}"
 
 
 def file_name(body: dict[str, Any], ordinal: int) -> str:
-    """The name a downloaded report gets: project, day, and its number when it is not the first of that day.
+    """The ASCII name a downloaded report gets: project, day, and its number when it is not the first of that day.
 
-    The project slug comes from the body, so a download names what that run recorded rather than what the registry says
-    today. A body written before names were recorded has no project name, and then the asset identifier stands in, and
-    failing that the word "report": a name is never borrowed from a lookup.
+    The slug comes from the body, so a download names what that run recorded rather than what the registry says today.
+    A project name a Latin slug keeps nothing of - the Arabic case - falls through to the asset identifier and then to
+    the scan id, rather than to the word "report": the file still says which scan it is, and ``utf8_name`` carries the
+    name itself for the clients that read it. A body that records none of the three is "report", because a name is
+    never borrowed from a lookup.
     """
     project = body.get("project") or {}
     asset = body.get("asset") or {}
     name = project.get("name") if isinstance(project, dict) else None
     identifier = asset.get("identifier") if isinstance(asset, dict) else None
-    if isinstance(name, str) and name.strip():
-        slug = _slug(name)
-    elif isinstance(identifier, str) and identifier.strip():
-        slug = _slug(identifier)
-    else:
-        slug = "report"
-    generated = str(body.get("generated_at") or "")
-    day = generated[:10] if len(generated) >= 10 and generated[4] == "-" else "undated"
-    suffix = "" if ordinal <= 1 else f"-{ordinal}"
-    return f"TraceX-{slug}-{day}{suffix}.pdf"
+    slug = ""
+    for candidate in (name, identifier, body.get("scan_id")):
+        if isinstance(candidate, str) and candidate.strip():
+            slug = _slug(candidate)
+            if slug:
+                break
+    return f"TraceX-{slug or 'report'}-{_day(body)}{_suffix(ordinal)}.pdf"
+
+
+def utf8_name(body: dict[str, Any], ordinal: int) -> str | None:
+    """The same name in the project's own characters, for the ``filename*`` half of the download header.
+
+    None when the body records no project name, and when the name is ASCII: then the first name already spells it and a
+    second spelling would only give a client two names to choose between. A name that is not ASCII keeps its
+    characters, so a project named in Arabic downloads as that name on every client that reads RFC 5987 - which is every
+    browser - and as the identifier on one that does not.
+    """
+    project = body.get("project") or {}
+    name = project.get("name") if isinstance(project, dict) else None
+    if not isinstance(name, str) or name.strip().isascii():
+        return None
+    spelled = _saveable(name)
+    if not spelled:
+        return None
+    return f"TraceX-{spelled}-{_day(body)}{_suffix(ordinal)}.pdf"
 
 
 def _require_reasons(body: dict[str, Any], limitations: list[str]) -> None:
@@ -381,9 +449,9 @@ def _require_reasons(body: dict[str, Any], limitations: list[str]) -> None:
     mode = _reason_guarantee(body)
     if mode == SKIP:
         return
-    named = "\n".join(limitations)
     missing = [str(rec.get("check_id")) for rec in (body.get("coverage") or {}).get("records") or []
-               if rec.get("state") not in ("executed", "not_applicable") and str(rec.get("check_id")) not in named]
+               if rec.get("state") not in ("executed", "not_applicable")
+               and not any(names_a_run_check(line, (str(rec.get("check_id")),)) for line in limitations)]
     if mode == DEGRADE:
         # Held to the guarantee, but the failure is visible instead of fatal: a body that cannot say which schema it is
         # cannot claim to predate the guarantee, and it cannot be allowed to print a count with no reason either.
@@ -479,7 +547,7 @@ def _run_check_tokens(body: dict[str, Any]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(tokens))
 
 
-def _names_a_run_check(text: str, tokens: tuple[str, ...]) -> bool:
+def names_a_run_check(text: str, tokens: tuple[str, ...]) -> bool:
     """Whether this limitation names one of this run's checks, as a whole token.
 
     A substring is not a name: ``CAP-WK-001`` inside ``CAP-WK-0010`` is a different check, and matching it would put a
@@ -489,6 +557,10 @@ def _names_a_run_check(text: str, tokens: tuple[str, ...]) -> bool:
     """
     return any(re.search(r"(?<![A-Za-z0-9_\-:])" + re.escape(token) + r"(?![A-Za-z0-9_\-:])", text, re.IGNORECASE)
                for token in tokens)
+
+
+#: The name this rule had before the publish stage needed it too; kept so the call sites that spell it stay readable.
+_names_a_run_check = names_a_run_check
 
 
 def _limitations_section(body: dict[str, Any], limitations: list[str]) -> Section:
@@ -580,7 +652,7 @@ def _code_lines(finding: dict[str, Any], block: int) -> tuple[Line, ...]:
 
 def build_document(body: dict[str, Any]) -> Document:
     """The report as a document, from the stored body alone. No database, no registry, no file system."""
-    findings = list(body.get("findings") or [])
+    findings = _reading_order_findings(list(body.get("findings") or []))
     project_block = body.get("project") or {}
     scopes = body.get("scopes") or [{}]
     asset_block = body.get("asset") or {}
@@ -607,7 +679,7 @@ def build_document(body: dict[str, Any]) -> Document:
     findings_table = _findings_table(findings)
     if findings_table is not None:
         sections.append(Section("Findings",
-                                lines=(Line("One row per finding, ordered by priority, then severity, then location."),),
+                                lines=(Line("One row per finding, ordered by severity, then priority, then location."),),
                                 tables=(findings_table,)))
 
     detail_lines: list[Line] = []

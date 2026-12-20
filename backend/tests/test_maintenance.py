@@ -14,7 +14,7 @@ from datetime import timedelta
 import pytest
 from alembic import command
 from pydantic import SecretStr
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
 from tests.conftest import alembic_config
 from tests.helpers import KeyedClient
 from tests.test_foundation_units import NOW
@@ -22,7 +22,7 @@ from tests.test_foundation_units import NOW
 from tracex.api.app import create_app
 from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
-from tracex.infrastructure.storage.objects import LocalObjectStore
+from tracex.infrastructure.storage.objects import LocalObjectStore, ObjectUnavailable
 from tracex.modules.identity import sessions
 from tracex.modules.maintenance import service as maintenance_service
 from tracex.modules.maintenance.service import expire_idempotency_records, expire_upload_intents, run_pass
@@ -258,3 +258,235 @@ def test_the_pass_reports_the_raw_diagnostics_it_expired(env, monkeypatch) -> No
     eng, store, login = env
     monkeypatch.setattr(maintenance_service, "expire_raw_diagnostics", lambda *args, **kwargs: 3)
     assert run_pass(eng, store, load_limits(), NOW).raw_diagnostics == 3
+
+
+def test_a_rejected_archive_loses_its_bytes_on_the_next_pass(env) -> None:
+    """A rejection is committed by the request, so the pass is what reclaims the bytes (ERR-25).
+
+    The rejection path is the one hostile input takes: a rejected archive used to keep its bytes for the life of the
+    project, with no row any sweep would ever select. The state stays ``rejected``, because it is what tells the
+    person why their upload closed.
+    """
+    eng, store, login = env
+    client, headers = login("a")
+    pid, aid = project(client, headers, "rejected")
+    data = zip_bytes({"../escape.js": b"x=1"})
+    intent_id = upload(client, headers, pid, aid, data)
+    assert store.list_keys(f"projects/{pid}")
+
+    rejected = client.post(f"/v1/projects/{pid}/artifacts/finalize", headers=headers, json={"intent_id": intent_id})
+    assert rejected.status_code == 422, rejected.text
+    assert intent_state(eng, intent_id) == "rejected"
+    assert store.list_keys(f"projects/{pid}"), "the bytes are still there until the pass reclaims them"
+
+    report = run_pass(eng, store, load_limits(), NOW)
+
+    assert report.intent_objects == 1
+    assert store.list_keys(f"projects/{pid}") == []
+    assert intent_state(eng, intent_id) == "rejected"
+    # And a second pass has nothing left to do.
+    assert run_pass(eng, store, load_limits(), NOW).intent_objects == 0
+
+
+def test_bytes_another_intent_reuses_are_kept_when_a_rejected_one_is_swept(env) -> None:
+    """The reuse guard covers intents as well as artifact versions: a rejected intent's key may still be needed."""
+    eng, store, login = env
+    client, headers = login("a")
+    pid, aid = project(client, headers, "reuse-guard")
+    data = zip_bytes({"../escape.js": b"x=1"})
+    rejected_id = upload(client, headers, pid, aid, data)
+    with eng.begin() as c:
+        object_key = str(c.execute(text("SELECT object_key FROM upload_intents WHERE id=:i"),
+                                   {"i": rejected_id}).scalar_one())
+        key, version = object_key.split("@", 1)
+        # A second intent that reuses those bytes instead of writing its own (ADR-028). Its own key is distinct,
+        # which the unique constraint on object_key requires, and it owns no bytes of its own.
+        c.execute(text("INSERT INTO upload_intents(project_id,asset_id,created_by,artifact_kind,object_key,"
+                       "reuse_object_key,reuse_object_version,expected_digest,expected_size,expires_at) "
+                       "SELECT project_id,asset_id,created_by,artifact_kind,"
+                       "regexp_replace(object_key, '@.*$', '.reuse.zip'),:k,:v,expected_digest,"
+                       "expected_size,:e FROM upload_intents WHERE id=:i"),
+                  {"k": key, "v": version, "e": NOW + timedelta(days=1), "i": rejected_id})
+    assert client.post(f"/v1/projects/{pid}/artifacts/finalize", headers=headers,
+                       json={"intent_id": rejected_id}).status_code == 422
+
+    report = run_pass(eng, store, load_limits(), NOW)
+
+    assert report.intent_objects == 0
+    assert store.list_keys(f"projects/{pid}"), "bytes a later intent reuses are not this pass's to delete"
+
+
+def test_the_state_is_committed_before_any_bytes_are_deleted(env) -> None:
+    """The ordering the pass must keep: a state change that cannot be rolled back comes before a deletion (ERR-05).
+
+    The two are recorded as they happen, so the assertion is about the order and not about the row counts: a pass
+    that deleted first and committed afterwards could lose an upload whose intent still reads ``pending``.
+    """
+    eng, store, login = env
+    client, headers = login("a")
+    pid, aid = project(client, headers, "ordered")
+    intent_id = upload(client, headers, pid, aid, zip_bytes({"a.js": b"x=1"}))
+    expire_now(eng, intent_id, NOW - timedelta(seconds=1))
+    events: list[str] = []
+
+    class Recording:
+        def __init__(self, inner) -> None:
+            self.inner = inner
+
+        def delete_all_versions(self, key: str) -> int:
+            events.append("delete")
+            return self.inner.delete_all_versions(key)
+
+        def list_keys(self, prefix: str) -> list[str]:
+            return self.inner.list_keys(prefix)
+
+    event.listen(eng, "commit", lambda _conn: events.append("commit"))
+    expire_upload_intents(eng, Recording(store), NOW)  # type: ignore[arg-type]
+
+    assert events.index("commit") < events.index("delete")
+    assert intent_state(eng, intent_id) == "expired"
+
+
+def test_a_deletion_that_fails_leaves_the_state_committed_and_the_bytes_in_place(env) -> None:
+    """A store that cannot answer must not roll back the state change, and must not lose the bytes either."""
+    eng, store, login = env
+    client, headers = login("a")
+    pid, aid = project(client, headers, "store-down")
+    intent_id = upload(client, headers, pid, aid, zip_bytes({"a.js": b"x=1"}))
+    expire_now(eng, intent_id, NOW - timedelta(seconds=1))
+
+    class Unavailable:
+        def delete_all_versions(self, key: str) -> int:
+            raise ObjectUnavailable("object store call failed: SlowDown")
+
+        def list_keys(self, prefix: str) -> list[str]:
+            return store.list_keys(prefix)
+
+    expired, objects = expire_upload_intents(eng, Unavailable(), NOW)  # type: ignore[arg-type]
+
+    assert (expired, objects) == (1, 0)
+    assert intent_state(eng, intent_id) == "expired"
+    assert store.list_keys(f"projects/{pid}"), "a failed deletion is retried, not compensated by losing the row"
+
+
+def test_a_pass_that_could_not_delete_is_retried_by_the_next_one(env) -> None:
+    """The row keeps the version it points at until its bytes are gone, so a crash between the two is recoverable."""
+    eng, store, login = env
+    client, headers = login("a")
+    pid, aid = project(client, headers, "retry")
+    intent_id = upload(client, headers, pid, aid, zip_bytes({"a.js": b"x=1"}))
+    expire_now(eng, intent_id, NOW - timedelta(seconds=1))
+
+    class Unavailable:
+        def delete_all_versions(self, key: str) -> int:
+            raise ObjectUnavailable("object store call failed: SlowDown")
+
+        def list_keys(self, prefix: str) -> list[str]:
+            return store.list_keys(prefix)
+
+    assert expire_upload_intents(eng, Unavailable(), NOW)[0] == 1  # type: ignore[arg-type]
+    with eng.connect() as c:
+        pointer = c.execute(text("SELECT object_key FROM upload_intents WHERE id=:i"), {"i": intent_id}).scalar_one()
+    assert "@" in pointer, "the pointer stays, so the next pass can find the bytes it still owes"
+    assert store.list_keys(f"projects/{pid}")
+
+    assert expire_upload_intents(eng, store, NOW)[1] == 1
+
+    assert store.list_keys(f"projects/{pid}") == []
+    with eng.connect() as c:
+        cleared = c.execute(text("SELECT object_key FROM upload_intents WHERE id=:i"), {"i": intent_id}).scalar_one()
+    assert "@" not in cleared, "a finished row is not looked at again"
+
+
+def test_a_finished_intent_is_not_deleted_a_second_time(env) -> None:
+    eng, store, login = env
+    client, headers = login("a")
+    pid, aid = project(client, headers, "once")
+    intent_id = upload(client, headers, pid, aid, zip_bytes({"a.js": b"x=1"}))
+    expire_now(eng, intent_id, NOW - timedelta(seconds=1))
+    calls: list[str] = []
+
+    class Recording:
+        def delete_all_versions(self, key: str) -> int:
+            calls.append(key)
+            return store.delete_all_versions(key)
+
+        def list_keys(self, prefix: str) -> list[str]:
+            return store.list_keys(prefix)
+
+    assert expire_upload_intents(eng, Recording(), NOW)[1] == 1  # type: ignore[arg-type]
+    assert expire_upload_intents(eng, Recording(), NOW)[1] == 0  # type: ignore[arg-type]
+    assert len(calls) == 1
+
+
+def test_the_rows_four_features_leave_behind_are_swept(env) -> None:
+    """IMP-45: dead sessions, spent reset tokens, old exports and old verification history all grow with use."""
+    eng, store, login = env
+    client, headers = login("a")
+    pid, aid = project(client, headers, "sweep")
+    limits = load_limits()
+    long_ago = NOW - timedelta(days=limits.export_retention_days + 1)
+    with eng.begin() as c:
+        account = c.execute(text("SELECT id FROM accounts LIMIT 1")).scalar_one()
+        # One session long dead, one still live.
+        sessions.create_session(c, account, long_ago - timedelta(seconds=limits.dead_session_grace_seconds), 60)
+        sessions.create_session(c, account, NOW, 3600)
+        c.execute(text("INSERT INTO password_reset_tokens(account_id,token_hash,expires_at) "
+                       "VALUES (:a,'spent-token',:e)"), {"a": account, "e": long_ago})
+        review = c.execute(text("INSERT INTO reviews(project_id,request_digest,idempotency_key,requested_by) "
+                                "VALUES (:p,'d','sweep-key-0001',:a) RETURNING id"), {"p": pid, "a": account}).scalar_one()
+        run = c.execute(text("INSERT INTO review_runs(project_id,review_id) VALUES (:p,:r) RETURNING id"),
+                        {"p": pid, "r": review}).scalar_one()
+        report_id = c.execute(
+            text("INSERT INTO reports(project_id,run_id,schema_version,projection_digest,payload_ref,report_date,ordinal) "
+                 "VALUES (:p,:r,1,:d,'stored',current_date,1) RETURNING id"), {"p": pid, "r": run, "d": "0" * 64}).scalar_one()
+        c.execute(text("INSERT INTO exports(project_id,report_id,format,object_ref,digest,actor_id) "
+                       "VALUES (:p,:r,'pdf',:o,'d',:a)"),
+                  {"p": pid, "r": report_id, "a": account,
+                   "o": f"projects/{pid}/runs/report-old.pdf@{'0' * 16}-{'0' * 12}"})
+        c.execute(text("UPDATE exports SET created_at=:t"), {"t": long_ago})
+
+    report = run_pass(eng, store, limits, NOW)
+
+    assert (report.sessions, report.reset_tokens, report.exports) == (1, 1, 1)
+    with eng.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM sessions WHERE expires_at < :n"), {"n": NOW}).scalar() == 0
+        assert c.execute(text("SELECT count(*) FROM sessions WHERE expires_at > :n"), {"n": NOW}).scalar() >= 1
+        assert c.execute(text("SELECT count(*) FROM exports")).scalar() == 0
+
+
+def test_an_export_object_that_cannot_be_removed_is_logged_and_the_sweep_continues(env) -> None:
+    """The export row goes in the transaction; if the store then refuses, the row is still gone and the pass goes on."""
+    eng, store, login = env
+    client, headers = login("a")
+    pid, aid = project(client, headers, "export-store-down")
+    limits = load_limits()
+    long_ago = NOW - timedelta(days=limits.export_retention_days + 1)
+    with eng.begin() as c:
+        account = c.execute(text("SELECT id FROM accounts LIMIT 1")).scalar_one()
+        review = c.execute(text("INSERT INTO reviews(project_id,request_digest,idempotency_key,requested_by) "
+                                "VALUES (:p,'d','sweep-key-0002',:a) RETURNING id"), {"p": pid, "a": account}).scalar_one()
+        run = c.execute(text("INSERT INTO review_runs(project_id,review_id) VALUES (:p,:r) RETURNING id"),
+                        {"p": pid, "r": review}).scalar_one()
+        report_id = c.execute(
+            text("INSERT INTO reports(project_id,run_id,schema_version,projection_digest,payload_ref,report_date,ordinal) "
+                 "VALUES (:p,:r,1,:d,'stored',current_date,1) RETURNING id"), {"p": pid, "r": run, "d": "0" * 64}).scalar_one()
+        c.execute(text("INSERT INTO exports(project_id,report_id,format,object_ref,digest,actor_id) "
+                       "VALUES (:p,:r,'pdf',:o,'d',:a)"),
+                  {"p": pid, "r": report_id, "a": account,
+                   "o": f"projects/{pid}/runs/report-gone.pdf@{'0' * 16}-{'0' * 12}"})
+        c.execute(text("UPDATE exports SET created_at=:t"), {"t": long_ago})
+
+    class Unavailable:
+        def delete_all_versions(self, _key: str) -> int:
+            raise ObjectUnavailable("object store call failed: SlowDown")
+
+        def list_keys(self, _prefix: str) -> list[str]:
+            return []
+
+    _sessions, _resets, exports, _verifications = maintenance_service.sweep_finished_rows(
+        eng, Unavailable(), limits, NOW)  # type: ignore[arg-type]
+
+    assert exports == 1
+    with eng.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM exports")).scalar() == 0

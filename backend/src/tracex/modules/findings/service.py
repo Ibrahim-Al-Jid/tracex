@@ -254,7 +254,13 @@ def _occurrences(conn: Connection, *, project_id: Any, run_id: Any, after: list[
         text("SELECT o.id AS occ_id, f.id AS finding_id, f.weakness_id, o.validation_state, o.observation_state, "
              "r.severity, r.priority, r.confidence, r.score FROM finding_occurrences o "
              "JOIN findings f ON f.project_id=o.project_id AND f.id=o.finding_id "
-             "LEFT JOIN risk_assessments r ON r.project_id=o.project_id AND r.occurrence_id=o.id "
+             # One assessment per occurrence, the newest: the unique key is (occurrence_id, policy_version), so a second
+             # policy version re-assessing a stored occurrence is legal and a plain join would then return the finding
+             # twice with whichever severity the planner reached first, and the keyset cursor could repeat or skip a row
+             # (IMP-53, UNC-07). Nothing writes a second assessment today; this makes the read hold when one does.
+             "LEFT JOIN LATERAL (SELECT x.severity, x.priority, x.confidence, x.score FROM risk_assessments x "
+             "WHERE x.project_id=o.project_id AND x.occurrence_id=o.id "
+             "ORDER BY x.created_at DESC, x.seq DESC LIMIT 1) r ON true "
              "WHERE o.project_id=:p AND o.run_id=:r "
              "AND (CAST(:w AS text) IS NULL OR (f.weakness_id, f.id, o.id) > (CAST(:w AS text), CAST(:f AS uuid), CAST(:o AS uuid))) "
              "AND (CAST(:fid AS uuid) IS NULL OR o.finding_id = CAST(:fid AS uuid)) "
@@ -294,8 +300,13 @@ def page(conn: Connection, *, project_id: Any, run_id: Any, size: int, cursor: s
 
 
 def find(conn: Connection, *, project_id: Any, run_id: Any, finding_id: Any) -> Finding:
-    """One finding of one run, read without touching the run's other findings."""
-    for f in _occurrences(conn, project_id=project_id, run_id=run_id, finding_id=finding_id):
+    """One finding of one run, read without touching the run's other findings.
+
+    One row, not the finding's whole history: a finding seen by many runs has one occurrence per run, and this read took
+    all of them with their evidence and returned the first. The docstring's promise that a single-finding read costs the
+    same whatever the run holds was true of the run's other findings and not of this finding's own past (IMP-28).
+    """
+    for f in _occurrences(conn, project_id=project_id, run_id=run_id, finding_id=finding_id, fetch=1):
         return f
     raise NotFound()
 

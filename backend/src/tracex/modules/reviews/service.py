@@ -148,7 +148,7 @@ def create(conn: Connection, *, account_id: Any, project_id: Any, asset_id: Any,
     # the request and the claim would otherwise change what the report describes, and nothing afterwards could say so.
     version = conn.execute(
         text("SELECT av.id FROM artifacts a JOIN artifact_versions av ON av.artifact_id=a.id AND av.project_id=a.project_id "
-             "WHERE a.asset_id=:a AND a.project_id=:p ORDER BY av.created_at DESC, av.id DESC LIMIT 1"),
+             "WHERE a.asset_id=:a AND a.project_id=:p ORDER BY av.created_at DESC, av.seq DESC LIMIT 1"),
         {"a": asset_id, "p": project_id}).scalar()
     if version is None:
         raise Unprocessable("The asset has no uploaded artifact.")

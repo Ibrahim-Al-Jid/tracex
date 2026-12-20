@@ -1,6 +1,19 @@
 import { coverageSentence, findingsSentence, noFindingsOutcome } from "./coverage-summary";
+import type { CoverageRecord } from "../reports/api";
 
-const rec = (state: string) => ({ check_id: `C-${state}`, state, reason: null, eligible_count: 1, reviewed_count: 1 });
+/** A coverage record for a state the contract names. The parameter is the generated union, not a string, so a typo or a
+ *  state the contract drops is a compile error at the call site rather than a fixture that quietly stopped describing
+ *  the record. */
+const rec = (state: CoverageRecord["state"]): CoverageRecord => ({
+  check_id: `C-${state}`, state, reason: null, eligible_count: 1, reviewed_count: 1,
+});
+
+/** The one fixture that stands outside the contract on purpose: the sentence has to report a state this build has no
+ *  words for by its own name, and no value the union contains can prove that. The cast is the whole of the exception and
+ *  it lives here, so the escape from the union is one named call rather than something any fixture can do. */
+const recUnlistedState = (state: string): CoverageRecord => ({
+  check_id: `C-${state}`, state: state as CoverageRecord["state"], reason: null, eligible_count: 1, reviewed_count: 1,
+});
 
 describe("coverage sentence", () => {
   it("says what ran and what did not, in the record's own terms", () => {
@@ -23,7 +36,7 @@ describe("coverage sentence", () => {
   });
 
   it("reports a state this build has no words for by its own name", () => {
-    expect(coverageSentence([rec("deferred_by_policy")])).toContain("1 check deferred_by_policy");
+    expect(coverageSentence([recUnlistedState("deferred_by_policy")])).toContain("1 check deferred_by_policy");
   });
 });
 

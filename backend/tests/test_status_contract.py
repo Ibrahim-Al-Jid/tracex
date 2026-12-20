@@ -1,6 +1,7 @@
 """A6: run and stage states, safe messages, coverage, and the export built only from the stored report."""
 from __future__ import annotations
 
+import hashlib
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -20,8 +21,9 @@ from tracex.engine.run import Attempt, process_job
 from tracex.engine.stages import static as static_stage
 from tracex.infrastructure.jobs import leases
 from tracex.modules.ingestion.snapshot import extract_zip
+from tracex.modules.reviews import report as report_module
 from tracex.modules.reviews import status as pub
-from tracex.modules.reviews.report import build_export
+from tracex.modules.reviews.report import build_export, json_bytes
 
 SEMGREP = pytest.mark.skipif(not Path("/tmp/sg/bin/semgrep").exists(), reason="needs semgrep at /tmp/sg")
 SECRET_TEXT = "boom /etc/shadow TOKEN-123 Traceback"
@@ -302,15 +304,44 @@ def test_tampered_report_is_never_served_or_recomputed(env):  # noqa: F811
     exported = a.get(f"/v1/projects/{pid}/scans/{sid}/export")
     assert exported.status_code == 200 and exported.headers["content-type"] == "application/json"
     assert exported.headers["content-disposition"].startswith("attachment;")
-    assert '\n  "summary": {' in exported.text and exported.text.endswith("\n")
+    # One serialisation, and the row records the digest of exactly the bytes the client received (ERR-15). The exports
+    # row holds that digest and a reference to the report it was built from, not a copy of the bytes, so the bytes are
+    # compared where they can be seen: against the document the stored report row produces, byte for byte, and against
+    # the digest the export row recorded for what was sent.
+    with eng.begin() as c:
+        recorded = c.execute(text("SELECT digest FROM exports WHERE project_id=:p AND format='json'"),
+                             {"p": pid}).scalar_one()
+        stored_body, stored_digest = report_module.load_report(
+            c, pid, run, "completed", audit_denied=lambda *a, **k: None, actor_id=None, target=str(run))
+    assert hashlib.sha256(exported.content).hexdigest() == recorded
+    assert exported.content == json_bytes(report_module.build_export(stored_body, stored_digest))
     assert exported.json()["summary"]["total_findings"] == 0
+    with eng.begin() as c:
+        recorded_export = c.execute(text("SELECT digest, object_ref FROM exports WHERE project_id=:p AND format='json'"),
+                                    {"p": pid}).one()
     with eng.begin() as c:
         c.execute(text("ALTER TABLE reports DISABLE TRIGGER USER"))
         c.execute(text("UPDATE reports SET payload_ref='inline:{\"findings\":[1]}'"))
         c.execute(text("ALTER TABLE reports ENABLE TRIGGER USER"))
+    with eng.begin() as c:
+        tampered_report = c.execute(text("SELECT projection_digest, payload_ref FROM reports "
+                                        "WHERE project_id=:p AND run_id=:r"), {"p": pid, "r": run}).one()
     for path in ("report", "export"):
         r = a.get(f"/v1/projects/{pid}/scans/{sid}/{path}")
         assert r.status_code == 500 and r.json()["code"] == "report_integrity" and "findings" not in r.text
+    # A refused request records nothing: the row still says what was sent, so a reader can still match the file they
+    # hold against it, and the refused attempt cannot have replaced that record with one for a body that failed.
+    with eng.begin() as c:
+        after = c.execute(text("SELECT digest, object_ref FROM exports WHERE project_id=:p AND format='json'"),
+                          {"p": pid}).one()
+    assert (after.digest, after.object_ref) == (recorded_export.digest, recorded_export.object_ref)
+    # And the report row is left as the tampered body left it: neither the stored body nor the digest it is checked
+    # against was rewritten by a request that refused to serve it, so nothing was recomputed and stored in its place.
+    with eng.begin() as c:
+        after_report = c.execute(text("SELECT projection_digest, payload_ref FROM reports "
+                                      "WHERE project_id=:p AND run_id=:r"), {"p": pid, "r": run}).one()
+    assert (after_report.projection_digest, after_report.payload_ref) == (tampered_report.projection_digest,
+                                                                          tampered_report.payload_ref)
     with eng.connect() as c:
         assert c.execute(text("SELECT count(*) FROM audit_events WHERE event_type='report.integrity'")).scalar_one() == 2
 

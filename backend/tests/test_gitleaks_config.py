@@ -191,11 +191,21 @@ def test_a_config_that_does_not_hash_to_the_register_does_not_load(tmp_path: Pat
 
 
 def _allowlist_paths() -> list[str]:
-    """The path exceptions the repository's own secret scan carries, read from the config the scan runs with."""
+    """The path exceptions the repository's own secret scan carries, read from the config the scan runs with.
+
+    The config carries them as ``[[allowlists]]`` entries, one per purpose, so the helper collects the paths from every
+    entry rather than from one. The legacy single ``[allowlist]`` table is read as well, if a config ever has one, so
+    this follows the file instead of a form of it; gitleaks refuses the two forms together, which is why the array form
+    is the one in use and the one this reads.
+    """
     import tomllib
 
     document = tomllib.loads((ROOT / ".gitleaks.toml").read_text(encoding="utf-8"))
-    return list(document.get("allowlist", {}).get("paths", []))
+    entries = [*document.get("allowlists", [])]
+    legacy = document.get("allowlist")
+    if isinstance(legacy, dict):
+        entries.append(legacy)
+    return [path for entry in entries for path in entry.get("paths", [])]
 
 
 def test_the_only_path_exception_for_the_generated_config_is_that_one_file() -> None:
