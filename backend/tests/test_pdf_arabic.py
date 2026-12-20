@@ -64,3 +64,9 @@ def test_the_shapes_map_back_to_the_letters_that_were_stored() -> None:
     """What makes the PDF's text selectable as the text it was: every form and every ligature has a way back."""
     for word in ("\u0645\u0634\u0631\u0648\u0639", "\u0627\u0644\u0641\u062D\u0635", "\u0644\u0627"):
         assert arabic.original(arabic.shape(word)) == word
+
+
+def test_a_letter_that_joins_to_nothing_keeps_its_isolated_form() -> None:
+    """Hamza has one form and no neighbours to join to, which is the branch that takes no joining into account."""
+    assert arabic.shape("\u0621") == "\uFE80"
+    assert arabic.shape("\u0628\u0621") == "\uFE8F\uFE80"  # beh stays isolated: hamza joins to nothing
