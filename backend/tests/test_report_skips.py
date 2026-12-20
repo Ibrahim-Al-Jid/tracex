@@ -163,7 +163,7 @@ def test_the_shard_count_is_in_the_summary_table(
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
     assert report_skips.main(["--expect=4", str(tmp_path)]) == 0
     text = summary.read_text(encoding="utf-8")
-    assert "| Shard lists | 3 of 4 shard list(s) (missing: 3) |" in text
+    assert "| Skip lists | 3 of 4 shard list(s) (missing: 3) |" in text
 
 
 def test_a_bad_expect_value_is_a_note_and_not_a_failure(
@@ -201,3 +201,43 @@ def test_the_report_and_the_gate_classify_every_reason_the_same_way() -> None:
     assert check_skips.classify(
         "needs TRACEX_LIVE_GITHUB_APP_ID, TRACEX_LIVE_GITHUB_INSTALLATION_ID and TRACEX_LIVE_GITHUB_KEY_FILE"
     ) == "credential"
+
+
+def _tool(root: Path, number: int, text: str) -> None:
+    directory = root / f"tool-skips-{number}"
+    directory.mkdir()
+    _write(directory, text)
+
+
+def test_a_tool_parts_skip_list_is_read_and_counted(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for number in (1, 2, 3, 4):
+        _shard(tmp_path, number, SKIP)
+    _tool(tmp_path, 1, "SKIPPED [2] tests/test_live.py:9: TRACEX_TEST_OPENAI_API_KEY is not set\n")
+    _tool(tmp_path, 2, "SKIPPED [1] tests/test_live.py:20: TRACEX_TEST_ANTHROPIC_API_KEY is not set\n")
+    _tool(tmp_path, 3, "")
+    assert report_skips.main(["--expect", "4", "--expect-tool", "3", str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert "4 of 4 shard list(s); 3 of 3 tool list(s)" in out
+    assert _count(out, "credential") == 3
+
+
+def test_a_tool_part_that_uploaded_nothing_is_named(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for number in (1, 2, 3, 4):
+        _shard(tmp_path, number, SKIP)
+    _tool(tmp_path, 1, "SKIPPED [1] tests/test_live.py:9: TRACEX_TEST_OPENAI_API_KEY is not set\n")
+    _tool(tmp_path, 2, "")
+    assert report_skips.main(["--expect", "4", "--expect-tool", "3", str(tmp_path)]) == 0
+    assert "2 of 3 tool list(s) (missing: tool part 3)" in capsys.readouterr().out
+
+
+def test_shard_lists_alone_say_nothing_about_tool_lists(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for number in (1, 2, 3, 4):
+        _shard(tmp_path, number, SKIP)
+    assert report_skips.main(["--expect", "4", str(tmp_path)]) == 0
+    assert "tool list" not in capsys.readouterr().out

@@ -198,6 +198,9 @@ def process_job(attempt: Attempt) -> str:
         # worker's loop already treats StaleLease as "this claim is not usable", and the caller then learns what it
         # was holding instead of reading an AttributeError from inside a transaction with nothing to close.
         raise leases.StaleLease("process_job needs a claimed job; the queue returned none")
+    # Every run, stage and report row this attempt writes is stamped from the attempt clock, read when the row is
+    # written, not from the moment the job was claimed: a review that ran for an hour used to record every stage as
+    # starting at the claim (ERR-16). A caller that passes no clock keeps the fixed `now` it always had.
     clock = clock or (lambda: now)
     parallelism = tool_parallelism(parallelism, limits)
     watch = _stop_watch(attempt.stop, engine, job).start()
@@ -216,9 +219,9 @@ def process_job(attempt: Attempt) -> str:
         with engine.begin() as c:
             leases.require_current(c, job)
             runs.require_not_cancelled(c, job.run_id)
-            _set_run(c, job, "running", now)
+            _set_run(c, job, "running", clock())
             _ensure_stages(c, job)
-            _stage(c, job, stage_rows.INGEST, "running", now)
+            _stage(c, job, stage_rows.INGEST, "running", clock())
             scope = runs.pinned_scope(c, job.run_id)
             # The bound is read from the run's own start, so a resumed attempt inherits the time already spent instead
             # of getting a fresh window: one review, one wall clock.
@@ -235,8 +238,8 @@ def process_job(attempt: Attempt) -> str:
             with engine.begin() as c:
                 leases.require_current(c, job)
                 runs.require_not_cancelled(c, job.run_id)
-                _stage(c, job, stage_rows.INGEST, "completed", now)
-                _stage(c, job, stage_rows.STATIC_ANALYSIS, "running", now)
+                _stage(c, job, stage_rows.INGEST, "completed", clock())
+                _stage(c, job, stage_rows.STATIC_ANALYSIS, "running", clock())
                 checkpoint = recovery.committed(c, job, recovery.UNIT_STATIC_ANALYSIS)
             stage = stage_rows.STATIC_ANALYSIS  # the stage a failure inside this block is recorded against
 
@@ -253,7 +256,7 @@ def process_job(attempt: Attempt) -> str:
                 _require_within_wall_clock(deadline, clock)  # before the analyzers, the longest single piece of work
             static = static_stage.run(engine, job, store, scope, reg=reg, limits=limits, plan=plan, snap=snap,
                                       index=index, tool_root=tool_root, parallelism=parallelism, tool_cache=tool_cache,
-                                      checkpoint=checkpoint, cancelled=cancelled, now=now, clock=clock)
+                                      checkpoint=checkpoint, cancelled=cancelled, now=clock(), clock=clock)
             scanned, tool_notes = static.scanned, static.tool_notes
             tool_scanned, tool_failures, tool_configs = static.tool_scanned, static.tool_failures, static.tool_configs
             advisory_notes, inventory_note = static.advisory_notes, static.inventory_note
@@ -269,9 +272,9 @@ def process_job(attempt: Attempt) -> str:
                 runs.require_not_cancelled(c, job.run_id)
                 # The static stage is terminal as soon as its unit is committed or reloaded, on every path: a failure
                 # later in the run can never leave it "running".
-                _stage(c, job, stage_rows.STATIC_ANALYSIS, "skipped" if static.no_files else "completed", now,
+                _stage(c, job, stage_rows.STATIC_ANALYSIS, "skipped" if static.no_files else "completed", clock(),
                        "no_applicable_files" if static.no_files else "static_checks_failed" if tool_failures else None)
-                _stage(c, job, stage_rows.SPECIALIST_ANALYSIS, "running" if specialists else "skipped", now,
+                _stage(c, job, stage_rows.SPECIALIST_ANALYSIS, "running" if specialists else "skipped", clock(),
                        None if specialists else "model_not_configured")
             stage = stage_rows.SPECIALIST_ANALYSIS
             _require_claim(should_stop)  # a claim lost during the static stage stops before the model work starts
@@ -280,18 +283,18 @@ def process_job(attempt: Attempt) -> str:
             budget = _restored_budget(engine, job, limits) if specialists is not None else None
             spec = specialist.run_specialists(engine, job, specialists, budget, limits, reg=reg, plan=plan,
                                               snap_root=snap.root, files=files, index=index, known_obs=known_obs,
-                                              now=now, stop=stop_signal)
+                                              now=clock(), stop=stop_signal)
             if spec.cancelled:
                 raise RunCancelled()
             with engine.begin() as c:
                 leases.require_current(c, job)
                 runs.require_not_cancelled(c, job.run_id)
-                _stage(c, job, stage_rows.SPECIALIST_ANALYSIS, spec.stage_state, now, spec.stage_reason)
-                _stage(c, job, stage_rows.VALIDATION, "running", now)
+                _stage(c, job, stage_rows.SPECIALIST_ANALYSIS, spec.stage_state, clock(), spec.stage_reason)
+                _stage(c, job, stage_rows.VALIDATION, "running", clock())
             stage = stage_rows.VALIDATION  # the policy and the reviewer run here: their failures belong to it
             analysis = validation_stage.validate(engine, job, specialists, budget, limits, spec, reg=reg,
                                                  snap_root=snap.root, files=files, index=index, known_obs=known_obs,
-                                                 now=now, stop=stop_signal, eligible_paths=eligible, clock=clock)
+                                                 now=clock(), stop=stop_signal, eligible_paths=eligible, clock=clock)
             if analysis.cancelled:
                 raise RunCancelled()
             # Publication reads the snapshot: a finding's code block is proved against the bytes the scan ran on, so
@@ -299,14 +302,14 @@ def process_job(attempt: Attempt) -> str:
             # and changes nothing else about publication - the directory is removed when this call returns, as before.
             _require_claim(should_stop)  # nothing is published on behalf of a claim somebody else now holds
             return _publish(engine, job, Publication(
-                ctx=scope, snap=snap, reg=reg, now=now, index=index, plan=plan, analysis=analysis,
+                ctx=scope, snap=snap, reg=reg, now=clock(), index=index, plan=plan, analysis=analysis,
                 inventory_note=inventory_note, scanned=scanned,
                 model_enabled=specialists is not None, tool_notes=tool_notes,
                 tool_scanned=tool_scanned, tool_failures=tool_failures, advisory_notes=advisory_notes,
                 tool_configs=tool_configs, unclaimed=unclaimed, unreported=unreported))
     except RunCancelled:
         with engine.begin() as c:
-            _finish_cancelled(c, job, now)
+            _finish_cancelled(c, job, clock())
         return "cancelled"
     except leases.StaleLease:
         raise
@@ -326,13 +329,13 @@ def process_job(attempt: Attempt) -> str:
             # behind a cancel that arrived beside it.
             log.error("run cancelled instead: a stop was recorded and the exception is the stop")
             with engine.begin() as c:
-                _finish_cancelled(c, job, now)
+                _finish_cancelled(c, job, clock())
             return "cancelled"
         reason = failure_reason(exc)
         with engine.begin() as c:
             leases.require_current(c, job)
-            if runs.mark_failed(c, job.run_id, now):
-                _close_open_stages(c, job, now, stage, reason)
+            if runs.mark_failed(c, job.run_id, clock()):
+                _close_open_stages(c, job, clock(), stage, reason)
             leases.finish(c, job, "failed")
         return f"failed:{reason}"
     finally:

@@ -455,6 +455,7 @@
         "type": "object"
       },
       "AvailableInstallationOut": {
+        "description": "One installation this account may connect.\n\nThere is no field that says an installation is held by another account: an installation this account cannot use is\nnot listed at all, so it cannot be told apart from one that does not exist (ERR-04).",
         "properties": {
           "account_login": {
             "anyOf": [
@@ -477,10 +478,6 @@
               }
             ],
             "title": "Account Type"
-          },
-          "claimed": {
-            "title": "Claimed",
-            "type": "boolean"
           },
           "installation_id": {
             "title": "Installation Id",
@@ -513,7 +510,6 @@
           "permissions",
           "suspended",
           "registered",
-          "claimed",
           "read_only"
         ],
         "title": "AvailableInstallationOut",
@@ -1975,6 +1971,15 @@
             "type": "integer"
           },
           "state": {
+            "enum": [
+              "executed",
+              "skipped",
+              "unsupported",
+              "not_applicable",
+              "failed",
+              "budget_limited",
+              "unclaimed"
+            ],
             "title": "State",
             "type": "string"
           }
@@ -2078,6 +2083,26 @@
       },
       "ReportFindingOut": {
         "properties": {
+          "agent_notes": {
+            "description": "What the model recorded about this finding.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Agent Notes",
+            "type": "array"
+          },
+          "asset_criticality": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The asset's declared criticality it used.",
+            "title": "Asset Criticality"
+          },
           "confidence": {
             "title": "Confidence",
             "type": "string"
@@ -2092,6 +2117,18 @@
           "evidence_digest": {
             "title": "Evidence Digest",
             "type": "string"
+          },
+          "exposure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The asset's declared exposure the assessment used.",
+            "title": "Exposure"
           },
           "finding_id": {
             "title": "Finding Id",
@@ -2121,6 +2158,18 @@
           "occurrence_id": {
             "title": "Occurrence Id",
             "type": "string"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`rule` for a deterministic finding, `agent` for a model one.",
+            "title": "Origin"
           },
           "priority": {
             "title": "Priority",
@@ -2164,6 +2213,19 @@
             ],
             "title": "Suggested Resolution"
           },
+          "validation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The validation decision behind `validation_state`: evidence level, method, policy version, the predicates that were run and any contradiction found.",
+            "title": "Validation"
+          },
           "validation_state": {
             "title": "Validation State",
             "type": "string"
@@ -2171,6 +2233,18 @@
           "weakness_id": {
             "title": "Weakness Id",
             "type": "string"
+          },
+          "weakness_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The weakness record's name at publish time; null when the catalogue had none.",
+            "title": "Weakness Name"
           }
         },
         "required": [
@@ -4394,6 +4468,7 @@
     },
     "/v1/account/default-model": {
       "put": {
+        "description": "Choose the model a review uses by default, checked against the connection's own catalogue.\n\nNo connection is held while the provider is asked, and none is created on one thread and used on another: the\nread opens its own short transaction on the thread that runs it, the provider call runs with none open, and the\nwrite opens its own. The caller is signed in on a connection that is closed before this handler runs\n(ERR-24, UNC-01, IMP-11).",
         "operationId": "set_default_model_v1_account_default_model_put",
         "requestBody": {
           "content": {
@@ -4727,7 +4802,7 @@
         ],
         "responses": {
           "302": {
-            "description": "Send the browser back to the intake screen, with the outcome of the installation.",
+            "description": "Send the browser back to the intake screen, with the outcome of the installation. A refusal carries a reason in the `github_error` query parameter; `github_personal_installation_missing` means the signed-in user has no installation this account can use, personal or organizational.",
             "headers": {
               "Location": {
                 "description": "Where the browser goes next.",
@@ -8199,6 +8274,7 @@
     },
     "/v1/projects/{project_id}/artifacts": {
       "get": {
+        "description": "One page of a project's artifact versions.\n\n``order=newest`` with ``limit=1`` is the bounded read for \"the latest artifact\": the client no longer has to\nwalk every page of an oldest-first list to reach it (IMP-48). The response shape is the same in both orders.",
         "operationId": "list_artifacts_v1_projects__project_id__artifacts_get",
         "parameters": [
           {
@@ -8241,6 +8317,22 @@
                 }
               ],
               "title": "Cursor"
+            }
+          },
+          {
+            "description": "Which end of the list to start from. `oldest` is the default and the order this route has always had; `newest` is the same rows from the other end, ordered by creation time and then version id, with its own cursor.",
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "oldest",
+              "description": "Which end of the list to start from. `oldest` is the default and the order this route has always had; `newest` is the same rows from the other end, ordered by creation time and then version id, with its own cursor.",
+              "enum": [
+                "oldest",
+                "newest"
+              ],
+              "title": "Order",
+              "type": "string"
             }
           }
         ],
@@ -11601,8 +11693,22 @@
                 }
               }
             },
-            "description": "The stored report, exactly as it was published (ADR-050).",
+            "description": "The stored report, exactly as it was published (ADR-050), as the bytes that were stored.",
             "headers": {
+              "TraceX-Report-Digest": {
+                "description": "The sha-256 of the bytes in this response body, as `sha-256:<hex>`. It describes what was served, which is the stored body unless `TraceX-Report-Regenerated: true` says the body was rebuilt.",
+                "schema": {
+                  "example": "sha-256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "type": "string"
+                }
+              },
+              "TraceX-Report-Regenerated": {
+                "description": "Present with the value `true` only when the body was rebuilt because a legacy code block's redaction could not be verified. Absent when the body is the stored body; never `false`.",
+                "schema": {
+                  "example": "true",
+                  "type": "string"
+                }
+              },
               "X-Request-Id": {
                 "description": "The id of this request, the same one a failure body carries and the log line records.",
                 "schema": {
@@ -12442,6 +12548,7 @@
     },
     "/v1/projects/{project_id}/upload-intents/{intent_id}/content": {
       "put": {
+        "description": "Accept the bytes one intent declared.\n\nNothing is held open while the body arrives. The authorization check and the intent read are one short\ntransaction that commits before the first chunk is read, and the write is a second transaction that opens\nafter the last one. The route used to run both on the request's own transaction, so the connection sat idle\ninside a transaction for as long as the client took to send the archive, and Postgres ends a session that\nidles past ``idle_in_transaction_timeout_ms`` (30 s by default): an upload slower than that lost its\nconnection after the body had been read, and the upload was lost with nothing recording why (ERR-24).\n\nEvery database call opens its own connection inside the thread that runs it, so no ``Connection`` is used\nfrom two threads and the handler is async for the body alone (IMP-11, UNC-01). The intent is re-read under\nits row lock in the writing transaction, because two uploads of one intent can now overlap while their\nbodies are in flight.",
         "operationId": "put_content_v1_projects__project_id__upload_intents__intent_id__content_put",
         "parameters": [
           {

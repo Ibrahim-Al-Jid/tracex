@@ -41,12 +41,39 @@
 import { describe, expect, it } from "vitest";
 import fixture from "./report-body.fixture.json";
 import type {
-  ReportComparison, ReportFallback, ReportManifest, ReportNotComparableFinding, ReportNotObservedFinding, TracexReport,
+  CoverageRecord, ReportComparison, ReportFallback, ReportManifest, ReportNotComparableFinding,
+  ReportNotObservedFinding, TracexReport,
 } from "./api";
+
+/** The coverage states the contract names, keyed by the generated union rather than listed beside it. The `satisfies`
+ *  is what keeps this list from falling behind the contract: a state the union adds is a missing key and stops the
+ *  build until it is enumerated here, and a state the union drops is an excess key that stops it the same way. A plain
+ *  array of strings would have accepted either change silently and gone on testing a contract that had moved. */
+const COVERAGE_STATES = {
+  executed: true, skipped: true, unsupported: true, not_applicable: true, failed: true, budget_limited: true,
+  unclaimed: true,
+} satisfies Record<CoverageRecord["state"], true>;
+type CoverageState = CoverageRecord["state"];
+
+/** The fixture is JSON, so TypeScript widens its strings to `string` and `satisfies` cannot see the union. This narrows
+ *  the one field the union applies to, and it throws rather than casting: a state outside the seven is a fixture that
+ *  disagrees with the contract, which is what this file exists to catch. */
+function coverageState(value: string): CoverageState {
+  const found = (Object.keys(COVERAGE_STATES) as CoverageState[]).find((state) => state === value);
+  if (found === undefined) throw new Error(`the fixture carries a coverage state the contract does not name: ${value}`);
+  return found;
+}
 
 // `satisfies` and no cast: a field the type does not describe, or a type that describes a field the body lacks, stops
 // this file compiling. A double cast would have accepted anything.
-const body = fixture satisfies TracexReport as Record<string, unknown>;
+const typed = {
+  ...fixture,
+  coverage: {
+    ...fixture.coverage,
+    records: fixture.coverage.records.map((record) => ({ ...record, state: coverageState(record.state) })),
+  },
+} satisfies TracexReport;
+const body = typed as Record<string, unknown>;
 
 /** The keys this module claims the stored body has. A field the backend adds fails here until it is typed. */
 const REPORT_KEYS = [
@@ -99,7 +126,7 @@ describe("the report body the projection writes", () => {
   it("is what the frontend type describes", () => {
     // The proof is above, at the import: `fixture satisfies TracexReport` is a compile-time check of every field, and a
     // disagreement stops the build. What is left to assert here is that the values survived the trip.
-    const report: TracexReport = fixture;
+    const report: TracexReport = typed;
     expect(report.scan_id).toBe("s-fixture");
     expect(report.fallbacks?.[0]?.unit).toBe("agent:specialist-1");
     expect(report.comparison.not_comparable[0]?.reason).toBe("not_in_snapshot");

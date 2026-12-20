@@ -71,9 +71,10 @@ export function DispositionControl({
         state,
         reason: typedReason,
         // An expiry belongs to an accepted risk and to nothing else, so it is not sent for the other three states.
-        // The chosen date is the last day the risk is accepted, so the cutoff is that day's end in UTC - the same day
-        // the API compares against - rather than its first instant, which would expire a day early.
-        expires_at: state === "accepted_risk" && expires !== "" ? new Date(`${expires}T23:59:59.999Z`).toISOString() : null,
+        // The chosen date is the last day the risk is accepted, so the cutoff is the end of that day where the person
+        // choosing it is: 23:59:59.999 local, sent as the instant it is. Reading the date as UTC would end it at 01:59
+        // the next day in Cairo, a day later than the day they picked.
+        expires_at: state === "accepted_risk" && expires !== "" ? new Date(`${expires}T23:59:59.999`).toISOString() : null,
       });
       toast.show({ message: `This finding is now recorded as ${DISPOSITION_LABEL[answer.state] ?? answer.state}.` });
       setState("");

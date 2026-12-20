@@ -16,6 +16,22 @@ describe("ApiClient", () => {
     expect(f.mock.calls[0]![1].credentials).toBe("same-origin");
   });
 
+  it("asks for the session token once when two mutations start together on a cold client", async () => {
+    const f = vi.fn().mockImplementation(async (path: string) => {
+      if (path === "/v1/session") {
+        await Promise.resolve();
+        return res(200, { csrf_token: "tok1" });
+      }
+      return res(201, { id: "1" });
+    });
+    const c = createApiClient(f);
+    await Promise.all([
+      c.request("POST", "/v1/projects", { name: "a" }),
+      c.request("POST", "/v1/projects", { name: "b" }),
+    ]);
+    expect(f.mock.calls.filter((call) => call[0] === "/v1/session")).toHaveLength(1);
+  });
+
   it("fetches the session token once and sends it on mutations", async () => {
     const f = vi.fn()
       .mockResolvedValueOnce(res(200, { csrf_token: "tok1" }))
@@ -217,4 +233,66 @@ describe("ApiClient", () => {
     });
   });
 
+});
+
+describe("ApiClient upload retry", () => {
+  class FakeXhr {
+    static instances: FakeXhr[] = [];
+    upload: { onprogress: ((event: { lengthComputable: boolean; loaded: number; total: number }) => void) | null } = { onprogress: null };
+    status = 0;
+    responseText = "";
+    withCredentials = false;
+    headers: Record<string, string> = {};
+    onload: (() => void) | null = null;
+    onloadend: (() => void) | null = null;
+    onabort: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    constructor() { FakeXhr.instances.push(this); }
+    open(): void {}
+    setRequestHeader(name: string, value: string): void { this.headers[name] = value; }
+    addEventListener(): void {}
+    removeEventListener(): void {}
+    send(): void {}
+    abort(): void {}
+  }
+
+  function coldClient() {
+    const fetch = vi.fn().mockResolvedValue(res(200, { csrf_token: "tok1" }));
+    return createApiClient(fetch);
+  }
+
+  beforeEach(() => {
+    FakeXhr.instances = [];
+    vi.stubGlobal("XMLHttpRequest", FakeXhr);
+  });
+
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it("resends once on a transport failure, with the same idempotency key", async () => {
+    const client = coldClient();
+    const progress: number[] = [];
+    const sending = client.upload("/v1/projects/p1/upload-intents/i1/content", new Blob(["x"]), "application/zip", (p) => progress.push(p));
+    await vi.waitFor(() => expect(FakeXhr.instances).toHaveLength(1));
+    FakeXhr.instances[0]!.onerror?.();
+    await vi.waitFor(() => expect(FakeXhr.instances).toHaveLength(2));
+    const second = FakeXhr.instances[1]!;
+    second.upload.onprogress?.({ lengthComputable: true, loaded: 5, total: 10 });
+    second.status = 204;
+    second.onload?.();
+    await sending;
+    expect(FakeXhr.instances[0]!.headers["Idempotency-Key"]).toBe(second.headers["Idempotency-Key"]);
+    expect(progress).toEqual([50]);
+  });
+
+  it("does not retry a status the server chose", async () => {
+    const client = coldClient();
+    const sending = client.upload("/v1/projects/p1/upload-intents/i1/content", new Blob(["x"]), "application/zip");
+    await vi.waitFor(() => expect(FakeXhr.instances).toHaveLength(1));
+    const first = FakeXhr.instances[0]!;
+    first.status = 413;
+    first.responseText = JSON.stringify({ code: "too_large", message: "Too large." });
+    first.onload?.();
+    await expect(sending).rejects.toMatchObject({ status: 413 });
+    expect(FakeXhr.instances).toHaveLength(1);
+  });
 });

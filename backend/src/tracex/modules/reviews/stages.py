@@ -90,7 +90,8 @@ def queue(c: Connection, project_id: Any, run_id: Any) -> None:
     than swallowing. Runs created before stage rows existed go through :func:`ensure` instead.
     """
     for stage_id in STAGE_IDS:  # every stage is visible as queued from the moment the scan exists
-        c.execute(text("INSERT INTO stage_runs(project_id,run_id,stage_id,state) VALUES (:p,:r,:g,'queued')"),
+        c.execute(text("INSERT INTO stage_runs(project_id,run_id,stage_id,state,attempt) "
+                       "SELECT :p,:r,:g,'queued',attempt FROM review_runs WHERE id=:r AND project_id=:p"),
                   {"p": project_id, "r": run_id, "g": stage_id})
 
 
@@ -98,7 +99,8 @@ def ensure(c: Connection, project_id: Any, run_id: Any) -> None:
     """Give a run the stages it is missing, for runs created before stage rows existed or inserted directly by a test."""
     for stage_id in STAGE_IDS:
         c.execute(
-            text("INSERT INTO stage_runs(project_id,run_id,stage_id,state) VALUES (:p,:r,:g,'queued') "
+            text("INSERT INTO stage_runs(project_id,run_id,stage_id,state,attempt) "
+                 "SELECT :p,:r,:g,'queued',attempt FROM review_runs WHERE id=:r AND project_id=:p "
                  "ON CONFLICT (project_id,run_id,stage_id,attempt) DO NOTHING"),
             {"p": project_id, "r": run_id, "g": stage_id})
 
@@ -116,9 +118,15 @@ def move(c: Connection, project_id: Any, run_id: Any, stage_id: str, state: str,
         raise IllegalTransition(f"unknown stage {stage_id!r}")
     if state not in STAGE_STATES:
         raise IllegalTransition(f"unknown stage state {state!r}")
+    # Scoped to the attempt the run is on. Without the predicate every row for the stage moved, which is invisible
+    # while one attempt exists and rewrites two rows in place the moment a second does (UNC-05, IMP-42).
+    attempt = c.execute(text("SELECT attempt FROM review_runs WHERE id=:r AND project_id=:p"),
+                        {"p": project_id, "r": run_id}).scalar()
+    if attempt is None:
+        return  # no run row: there is nothing to move, which is the same answer as a run with no stage row
     current = list(c.execute(
-        text("SELECT state FROM stage_runs WHERE project_id=:p AND run_id=:r AND stage_id=:g"),
-        {"p": project_id, "r": run_id, "g": stage_id}).scalars())
+        text("SELECT state FROM stage_runs WHERE project_id=:p AND run_id=:r AND stage_id=:g AND attempt=:a"),
+        {"p": project_id, "r": run_id, "g": stage_id, "a": attempt}).scalars())
     if not current:
         return
     if all(was == state for was in current):
@@ -138,8 +146,9 @@ def move(c: Connection, project_id: Any, run_id: Any, stage_id: str, state: str,
     c.execute(
         text("UPDATE stage_runs SET state=:s, reason=:re, started_at=CASE WHEN :s IN ('queued') THEN started_at "
              "ELSE COALESCE(started_at,:n) END, ended_at=CASE WHEN :t THEN :n ELSE ended_at END, updated_at=:n "
-             "WHERE project_id=:p AND run_id=:r AND stage_id=:g AND state IN ('queued','running')"),
-        {"s": state, "re": reason, "n": now, "t": terminal, "p": project_id, "r": run_id, "g": stage_id})
+             "WHERE project_id=:p AND run_id=:r AND stage_id=:g AND attempt=:a AND state IN ('queued','running')"),
+        {"s": state, "re": reason, "n": now, "t": terminal, "p": project_id, "r": run_id, "g": stage_id,
+         "a": attempt})
 
 
 def cancel_open(c: Connection, project_id: Any, run_id: Any, now: datetime) -> None:

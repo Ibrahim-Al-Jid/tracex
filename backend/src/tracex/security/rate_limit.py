@@ -203,4 +203,8 @@ def client_key(request: Any, trusted_proxies: Sequence[str] = ()) -> str:
 DEFAULT_RULES: Rules = {
     "login": (10, 6.0), "register": (10, 6.0), "password_reset": (5, 12.0), "upload": (30, 2.0), "scan": (10, 6.0),
     "model_connection": (10, 6.0), "mutation": (120, 0.5),
+    #: Spent by the routes that call a provider or GitHub on the account's behalf: the model catalogue and the
+    #: installation discovery. Without it one account can drive a provider's rate limit or its bill without touching any
+    #: other limit, because those calls are not mutations and are not scans (IMP-46).
+    "provider_call": (20, 2.0),
 }

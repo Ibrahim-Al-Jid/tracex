@@ -56,15 +56,27 @@ class MaintenanceReport:
     idempotency_records: int = 0
     cache_entries: int = 0
     raw_diagnostics: int = 0
+    sessions: int = 0
+    reset_tokens: int = 0
+    exports: int = 0
+    verifications: int = 0
     audit_partitions: int = 0
     partitions_created: int = 0
 
 
 def _referenced(conn: Any, project_id: Any, key: str) -> bool:
-    """True when an artifact version in the project still names this stored object."""
+    """True when something in the project still names this stored object.
+
+    An artifact version is the ordinary case: identical bytes are stored once per project and reused (ADR-028). An
+    intent that reuses another intent's bytes names the same key without owning it, so it is checked too: deleting
+    the bytes a later finalize is about to read would close that upload as ``object_missing``.
+    """
     return (
         conn.execute(
-            text("SELECT 1 FROM artifact_versions WHERE project_id = :p AND object_key = :k LIMIT 1"),
+            text(
+                "SELECT 1 FROM artifact_versions WHERE project_id = :p AND object_key = :k "
+                "UNION ALL SELECT 1 FROM upload_intents WHERE project_id = :p AND reuse_object_key = :k LIMIT 1"
+            ),
             {"p": project_id, "k": key},
         ).first()
         is not None
@@ -74,38 +86,82 @@ def _referenced(conn: Any, project_id: Any, key: str) -> bool:
 def expire_upload_intents(
     engine: Engine, store: ObjectStore, now: datetime, *, limit: int = 200
 ) -> tuple[int, int]:
-    """Mark abandoned intents ``expired`` and delete the bytes nothing else references.
+    """Mark abandoned intents ``expired``, then reclaim the bytes no intent can still need.
 
     An intent is abandoned when it is still ``pending`` past its ``expires_at``: an intent was issued, the bytes may
     have been uploaded, and no finalize followed. The row stays, because it is the record of what was attempted and
     the project purge is what removes it; the bytes go.
 
-    Two sets of bytes are deliberately kept. The bytes an intent reuses rather than owns (``reuse_object_key``,
-    ADR-028) belong to another artifact. And any key an ``artifact_versions`` row in the project names, because
-    identical bytes are stored once per project and reused, so deleting them would break an artifact that is still
-    readable.
+    A ``rejected`` intent's bytes go the same way. ``ingestion.service.reject`` marks the intent and nothing else: the
+    rejection is committed by the request that made it (``CommitOnError``), and a deletion cannot be part of that
+    transaction because it cannot be rolled back. Without this sweep the bytes of every rejected archive, which is
+    exactly the path hostile input takes, stayed in the store for the life of the project with no row that would ever
+    delete them (ERR-25). The state stays ``rejected`` here: it is what tells the person why their upload closed.
+
+    Three steps, because only one of them is a transaction (ERR-05, IMP-05):
+
+    1. One transaction selects the intents that are due and marks them ``expired``. It commits before any byte moves,
+       so a failure afterwards cannot roll back a state whose bytes are already gone.
+    2. The bytes are deleted outside any transaction, for every intent that still names a stored version: the ones
+       just marked, and any a previous pass marked but could not finish, because the row keeps the version it points
+       at until its bytes are actually gone.
+    3. A second transaction clears that version pointer on the rows whose bytes are gone. That is what makes the
+       work recoverable: a crash between 2 and 3 leaves the pointer, so the next pass finds the row again, while a
+       finished row is not looked at twice. The key itself stays as the record of what was uploaded.
+
+    Two sets of bytes are deliberately kept, and keep their pointer: the bytes an intent reuses rather than owns
+    (``reuse_object_key``, ADR-028) belong to another artifact, and any key an artifact version or another intent in
+    the project names, because identical bytes are stored once per project and reused, so deleting them would break
+    something that is still readable.
     """
     expired = 0
-    objects = 0
     with engine.begin() as conn:
-        rows = conn.execute(
+        due = conn.execute(
             text(
-                "SELECT id, project_id, object_key, reuse_object_key FROM upload_intents "
-                "WHERE state = 'pending' AND expires_at <= :now "
+                "SELECT id FROM upload_intents WHERE state = 'pending' AND expires_at <= :now "
                 "ORDER BY expires_at LIMIT :limit FOR UPDATE SKIP LOCKED"
             ),
             {"now": now, "limit": limit},
         ).all()
-        for row in rows:
-            key = str(row.object_key).split("@", 1)[0]
-            if row.reuse_object_key is None and not _referenced(conn, row.project_id, key):
-                objects += store.delete_all_versions(key)
+        if due:
             conn.execute(
-                text("UPDATE upload_intents SET state = 'expired', updated_at = :now WHERE id = :i AND state = 'pending'"),
-                {"now": now, "i": row.id},
+                text("UPDATE upload_intents SET state = 'expired', updated_at = :now WHERE id = ANY(:ids)"),
+                {"now": now, "ids": [row.id for row in due]},
             )
-            expired += 1
-    if expired:
+            expired = len(due)
+
+    # What still owes a deletion: every expired or rejected intent whose key still carries a version.
+    with engine.begin() as conn:
+        owing = conn.execute(
+            text(
+                "SELECT id, project_id, object_key, reuse_object_key FROM upload_intents "
+                "WHERE state IN ('expired', 'rejected') AND object_key LIKE '%@%' "
+                "ORDER BY updated_at LIMIT :limit FOR UPDATE SKIP LOCKED"
+            ),
+            {"limit": limit},
+        ).all()
+        owed = [(row.id, str(row.object_key).split("@", 1)[0]) for row in owing
+                if row.reuse_object_key is None and not _referenced(conn, row.project_id, str(row.object_key).split("@", 1)[0])]
+
+    objects = 0
+    finished: list[Any] = []
+    for intent_id, key in owed:
+        try:
+            objects += store.delete_all_versions(key)
+        except ObjectStoreError:
+            # The store could not answer now. The pointer stays, so the next pass tries this one again rather than
+            # forgetting it, and nothing about the state is wrong in the meantime.
+            log.warning("upload bytes could not be removed; the next pass retries", extra={"fields": {"key": key}})
+            continue
+        finished.append(intent_id)
+    if finished:
+        with engine.begin() as conn:
+            conn.execute(
+                text("UPDATE upload_intents SET object_key = split_part(object_key, '@', 1), updated_at = :now "
+                     "WHERE id = ANY(:ids)"),
+                {"now": now, "ids": finished},
+            )
+    if expired or objects:
         log.info("expired %d abandoned upload intents, removed %d object versions", expired, objects)
     return expired, objects
 
@@ -210,22 +266,83 @@ def expire_raw_diagnostics(engine: Engine, store: ObjectStore, limits: Limits, n
     The output is what a disputed finding is answered with, so it is worth keeping; it is also the largest thing a
     review leaves behind, and ``raw_diagnostic_ttl_seconds`` is the limit that says for how long. The row keeps its
     place and loses its reference, so a reader can tell "expired" from "never kept".
+
+    The reference is cleared and committed before any object is deleted (IMP-35). The sweep used to hold row locks
+    across up to 200 deletions inside one transaction, which the module's own docstring says a request must not do and
+    which the pass had the same reason to avoid: the store is a different system, and a deletion cannot be rolled back
+    with the transaction that names it. A crash after the commit leaves an object nothing points at, which the project
+    purge removes; a crash before it leaves the rows exactly as they were.
     """
     cutoff = now - timedelta(seconds=limits.raw_diagnostic_ttl_seconds)
+    keys: list[str] = []
     with engine.begin() as c:
         rows = c.execute(
             text("SELECT id, project_id, raw_output_ref FROM tool_runs WHERE raw_output_ref IS NOT NULL "
                  "AND created_at < :cutoff ORDER BY created_at LIMIT :limit FOR UPDATE SKIP LOCKED"),
             {"cutoff": cutoff, "limit": limit}).all()
         for row in rows:
-            key = row.raw_output_ref.split("@", 1)[0]
-            try:
-                store.delete_all_versions(key)
-            except ObjectStoreError:
-                log.warning("raw diagnostic object could not be removed", extra={"key": key})
+            keys.append(str(row.raw_output_ref).split("@", 1)[0])
             c.execute(text("UPDATE tool_runs SET raw_output_ref=NULL WHERE id=:id AND project_id=:p"),
                       {"id": row.id, "p": row.project_id})
-    return len(rows)
+    for key in keys:
+        try:
+            store.delete_all_versions(key)
+        except ObjectStoreError:
+            # The row no longer points at it, so nothing reads it; the project purge removes what is left, and the
+            # line names the object so an operator can find it (ERR-43).
+            log.warning("raw diagnostic object could not be removed", extra={"fields": {"key": key}})
+    return len(keys)
+
+
+def sweep_finished_rows(engine: Engine, store: ObjectStore, limits: Limits, now: datetime, *,
+                        limit: int = 1000) -> tuple[int, int, int, int]:
+    """Delete the rows four other features leave behind: dead sessions, spent reset tokens, old exports and old
+    verification history.
+
+    All four grow with use and nothing removed them: the pass swept projects, intents, idempotency records, the tool
+    cache, raw diagnostics, partitions and audit events, and a search of this module for a delete against any of these
+    returned nothing (IMP-45). Each delete is bounded by ``limit`` and takes the oldest rows first, so one pass cannot
+    run long and a backlog drains over several passes.
+
+    An export row is removed with the object it names: the reference is deleted in the transaction and the bytes go
+    after the commit, which is the order every other deletion here follows. A session is removed only once it is past
+    its expiry by ``dead_session_grace_seconds``, so a support question about a sign-out still has the row to answer
+    it. Verification history keeps the newest ``verification_history_per_connection`` rows per connection, which is what
+    the audit trail is read for; older ones are the same answer repeated.
+    """
+    cutoff = now - timedelta(seconds=limits.dead_session_grace_seconds)
+    export_cutoff = now - timedelta(days=limits.export_retention_days)
+    export_keys: list[str] = []
+    with engine.begin() as conn:
+        sessions = conn.execute(
+            text("WITH due AS (SELECT id FROM sessions WHERE expires_at < :cutoff ORDER BY expires_at LIMIT :limit) "
+                 "DELETE FROM sessions WHERE id IN (SELECT id FROM due)"),
+            {"cutoff": cutoff, "limit": limit}).rowcount or 0
+        resets = conn.execute(
+            text("WITH due AS (SELECT id FROM password_reset_tokens "
+                 "WHERE expires_at < :cutoff OR (used_at IS NOT NULL AND used_at < :cutoff) "
+                 "ORDER BY expires_at LIMIT :limit) "
+                 "DELETE FROM password_reset_tokens WHERE id IN (SELECT id FROM due)"),
+            {"cutoff": cutoff, "limit": limit}).rowcount or 0
+        exports = conn.execute(
+            text("WITH due AS (SELECT id, object_ref FROM exports WHERE created_at < :cutoff "
+                 "ORDER BY created_at LIMIT :limit) "
+                 "DELETE FROM exports WHERE id IN (SELECT id FROM due) RETURNING object_ref"),
+            {"cutoff": export_cutoff, "limit": limit}).all()
+        export_keys = [str(row.object_ref).split("@", 1)[0] for row in exports if row.object_ref]
+        verifications = conn.execute(
+            text("WITH ranked AS (SELECT id, row_number() OVER (PARTITION BY model_connection_id "
+                 "ORDER BY verified_at DESC NULLS LAST, id DESC) AS position "
+                 "FROM model_connection_verification_history) "
+                 "DELETE FROM model_connection_verification_history WHERE id IN "
+                 "(SELECT id FROM ranked WHERE position > :keep)"),
+            {"keep": limits.verification_history_per_connection}).rowcount or 0
+    for key in export_keys:
+        try:
+            store.delete_all_versions(key)
+        except ObjectStoreError:
+            log.warning("export object could not be removed", extra={"fields": {"key": key}})
+    return int(sessions), int(resets), len(export_keys), int(verifications)
 
 
 def run_pass(
@@ -244,6 +361,7 @@ def run_pass(
     keys = expire_idempotency_records(engine, limits, now, limit=key_limit)
     cached = sweep_expired(engine, store, now)
     diagnostics = expire_raw_diagnostics(engine, store, limits, now)
+    sessions, resets, exports, verifications = sweep_finished_rows(engine, store, limits, now)
     created = ensure_partitions(engine, now)
     audit = expire_audit_events(engine, limits, now)
     report = MaintenanceReport(
@@ -255,6 +373,10 @@ def run_pass(
         idempotency_records=keys,
         cache_entries=cached,
         raw_diagnostics=diagnostics,
+        sessions=sessions,
+        reset_tokens=resets,
+        exports=exports,
+        verifications=verifications,
         audit_partitions=audit,
         partitions_created=created,
     )

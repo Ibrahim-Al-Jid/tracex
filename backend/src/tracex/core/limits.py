@@ -1,4 +1,11 @@
-"""Provisional limits, loaded from the single source ``configs/limits.json``."""
+"""Provisional limits, loaded from the single source ``configs/limits.json``.
+
+Every value here is read by something: a limit in a validated schema reads as enforced, so a declared value that
+nothing reads is a claim the tree does not keep. Three did nothing and were removed rather than left to look enforced
+(IMP-17): ``openapi_or_policy_bytes``, ``observations_max_bytes`` and ``observations_max_records``. The intake that
+would read them is not built, and the gap is recorded in ``docs/gaps.md`` and ADR-016; when that intake is written, the
+values come back with the code that enforces them. The ``_unenforced`` note in the config file names what is left.
+"""
 
 from __future__ import annotations
 
@@ -21,9 +28,6 @@ class Limits(BaseModel):
     zip_max_entries: int = Field(gt=0)
     zip_max_compression_ratio: int = Field(gt=0)
     model_eligible_file_bytes: int = Field(gt=0)
-    openapi_or_policy_bytes: int = Field(gt=0)
-    observations_max_bytes: int = Field(gt=0)
-    observations_max_records: int = Field(gt=0)
     active_reviews_per_account: int = Field(gt=0)
     analyzer_tasks_per_review: int = Field(gt=0)
     model_calls_per_review: int = Field(gt=0)
@@ -39,6 +43,9 @@ class Limits(BaseModel):
     idempotency_record_ttl_seconds: int = Field(gt=0)
     project_purge_grace_seconds: int = Field(ge=0)
     raw_diagnostic_ttl_seconds: int = Field(gt=0)
+    dead_session_grace_seconds: int = Field(gt=0)
+    export_retention_days: int = Field(gt=0)
+    verification_history_per_connection: int = Field(gt=0)
     audit_retention_days: int = Field(gt=0)
     lease_seconds: int = Field(gt=0)
     heartbeat_stale_seconds: int = Field(gt=0)

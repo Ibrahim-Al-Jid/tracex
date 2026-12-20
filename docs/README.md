@@ -22,6 +22,8 @@ The map. Every document in this folder, one line each, so a reader can tell what
   invariant map, the web regression checklist, the accessibility audit.
 - [security.md](security.md): the authorization matrix, the tool and capability coverage, and the hybrid integration
   path that reads source and dependencies through a model.
+- [tree-facts.md](tree-facts.md): the figures the other pages quote, generated from the tree: the contract's
+  operations and what they answer with, the registry's totals, the advisory exports, the test tree.
 
 ## Decisions
 
@@ -39,6 +41,8 @@ Dated, and meant to grow. Each file is named with the day it was written and say
   and what it did not.
 - [records/phase5-close.md](records/phase5-close.md) and [records/phase5-step-zero.md](records/phase5-step-zero.md):
   the two records of the capability-promotion programme, which is phase 3 work.
+- [records/2026-12-12-team-roles-ended.md](records/2026-12-12-team-roles-ended.md): the owner's decision that ended team
+  roles and the role matrix, and the five requirements and three stories the blueprint no longer declares.
 
 ## Testing pages
 
