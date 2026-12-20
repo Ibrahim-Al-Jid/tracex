@@ -168,7 +168,7 @@ describe("scan detail (B2)", () => {
 
 describe("upload panel (B2)", () => {
   it("rejects a non-zip archive before any request is sent", async () => {
-    const { calls } = setup("/projects/p1/input", {
+    const { calls } = setup("/projects/p1/intake/source", {
       "GET /v1/projects/p1": json(200, project),
       "GET /v1/projects/p1/artifacts?limit=1&order=newest": json(200, { items: [], next_cursor: null }),
       "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }),

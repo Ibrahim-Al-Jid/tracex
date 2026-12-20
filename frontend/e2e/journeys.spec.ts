@@ -81,7 +81,7 @@ test("creates a project and switches to it with the keyboard", async ({ page }) 
   await page.getByRole("button", { name: "Add project" }).click();
   await page.getByLabel("Project name").fill("Beta");
   await page.getByRole("button", { name: "Create project" }).click();
-  await expect(page).toHaveURL(/\/projects\/p2\/input$/);
+  await expect(page).toHaveURL(/\/projects\/p2\/intake\/source$/);
   await expect(page.getByRole("heading", { name: "Input" })).toBeVisible();
 
   await page.keyboard.press("ControlOrMeta+k");
@@ -90,6 +90,27 @@ test("creates a project and switches to it with the keyboard", async ({ page }) 
   await page.keyboard.type("alp");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/projects\/p1\/overview$/);
+});
+
+/**
+ * IMP-48's other half, asserted where the query is the subject rather than incidental: the fixtures answer the artifact
+ * list whatever query it carries, so this is the one place that pins what the client actually sends.
+ */
+test("asks the artifact list for the newest row, bounded, in one request", async ({ page }) => {
+  await signedIn(page);
+  const asked: string[] = [];
+  // Registered after the helper, so Playwright answers with this one first.
+  await page.route(artifactsList, async (r) => {
+    asked.push(new URL(r.request().url()).search);
+    await r.fulfill(json(200, { items: [], next_cursor: null }));
+  });
+  await page.goto("/projects/p1/overview");
+  await expect(page.getByRole("heading", { level: 1, name: "Alpha" })).toBeVisible();
+
+  await expect.poll(() => asked.length).toBe(1);
+  const query = new URLSearchParams(asked[0]);
+  expect(query.get("order"), "the route is asked for the other end").toBe("newest");
+  expect(query.get("limit"), "one row, not a page").toBe("1");
 });
 
 test("keeps Home after a reload", async ({ page }) => {
@@ -109,7 +130,7 @@ test("sends an expired session back to sign-in", async ({ page }) => {
 
 test("rejects a non-zip archive before uploading", async ({ page }) => {
   await signedIn(page);
-  await page.goto("/projects/p1/input");
+  await page.goto("/projects/p1/intake/source");
   await page.locator("#archive").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("not a zip") });
   await expect(page.getByText(/Upload a .zip archive/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Upload archive" })).toBeDisabled();
@@ -121,7 +142,7 @@ test("states and enforces the archive limit the account serves", async ({ page }
   await page.route("**/v1/account", (r) =>
     r.fulfill(json(200, { ...account, zip_max_compressed_bytes: 5 * 1024 * 1024 })),
   );
-  await page.goto("/projects/p1/input");
+  await page.goto("/projects/p1/intake/source");
   await expect(page.getByText("One ZIP archive, up to 5 MiB.")).toBeVisible();
   await page.locator("#archive").setInputFiles({
     name: "big.zip", mimeType: "application/zip", buffer: Buffer.alloc(6 * 1024 * 1024),
@@ -152,6 +173,30 @@ test("pins the connection and model picked for a scan", async ({ page }) => {
   await page.getByRole("button", { name: "Start review" }).click();
   await expect(page).toHaveURL(/\/projects\/p1\/scans\/s1$/);
   expect(body).toEqual({ asset_id: "a1", model_connection_id: "conn-ready", model_id: "example/text:free" });
+});
+
+/**
+ * The intake page answers to one address per input type, and the uploader's old address is a permanent move to its own.
+ * This is the proof the item was waiting for: from an old uploader bookmark, the address it lands on, the query string
+ * it kept, the controls it renders, and the screen it must not render - with the GitHub importer still its own screen.
+ */
+test("the old input address lands on the uploader, and the importer keeps its own", async ({ page }) => {
+  await signedIn(page);
+  // An old bookmark, with the query string the screen reads.
+  await page.goto("/projects/p1/input?github_connection=1");
+
+  // The address is the uploader's, exactly, and the query travelled with the redirect.
+  await expect(page).toHaveURL(/\/projects\/p1\/intake\/source\?github_connection=1$/);
+  // The uploader is rendered there: the dropzone's file input and the control it exists for.
+  await expect(page.locator("#archive")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Upload archive" })).toBeVisible();
+  // And it is the uploader, not the importer: that region must not be on this screen at all.
+  await expect(page.getByRole("heading", { name: "Import from GitHub" })).toHaveCount(0);
+
+  // The importer's own address still renders the importer.
+  await page.goto("/projects/p1/intake");
+  await expect(page.getByRole("heading", { name: "Import from GitHub" })).toBeVisible();
+  await expect(page.locator("#archive")).toHaveCount(0);
 });
 
 test("imports a repository through the intake screen", async ({ page }) => {

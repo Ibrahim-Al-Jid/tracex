@@ -38,7 +38,7 @@ export function GitHubIntakePage() {
       <PageHeader title="Input" titleId="intake-h" />
       <ProjectTabs projectId={projectId} />
       <nav aria-label="Input types" className="mt-4 flex flex-wrap gap-2">
-        {[{ label: "Source code", path: "input", active: !github },
+        {[{ label: "Source code", path: "intake/source", active: !github },
           { label: "GitHub repositories", path: "intake", active: github }].map((tab) => (
           <Link key={tab.path} to={`${base}/${tab.path}`} aria-current={tab.active ? "page" : undefined}
             className={cn("rounded-md px-3 py-2 text-sm font-medium", tab.active ? "bg-accent-soft text-fg" : "text-fg-muted hover:bg-surface-hover")}>

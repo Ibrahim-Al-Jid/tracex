@@ -55,7 +55,7 @@ test("creates a project and lands on its workspace", async ({ page }) => {
   await page.getByLabel("Project name").fill("e2e-workspace");
   await page.getByRole("button", { name: "Create project" }).click();
   // Creating a project opens it, so the workspace is the next screen, not the list.
-  await expect(page).toHaveURL(/\/projects\/[0-9a-f-]+\/input$/);
+  await expect(page).toHaveURL(/\/projects\/[0-9a-f-]+\/intake\/source$/);
   await expect(page.getByRole("heading", { name: "Input" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Upload source" })).toBeVisible();
 });

@@ -86,7 +86,7 @@ export function AssetDeclarations({ projectId, embedded = false }: { projectId: 
           line="Upload a ZIP or import a repository from Input to declare its exposure and criticality here."
           action={
             <Button variant="outline" size="sm" asChild>
-              <Link to={`/projects/${projectId}/input`}>Go to Input</Link>
+              <Link to={`/projects/${projectId}/intake/source`}>Go to Input</Link>
             </Button>
           }
         />

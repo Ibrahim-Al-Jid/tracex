@@ -94,8 +94,8 @@ export async function createProject(page: Page, name: string): Promise<string> {
   await openProjectForm(page);
   await page.getByLabel("Project name").fill(name);
   await page.getByRole("button", { name: "Create project" }).click();
-  await expect(page).toHaveURL(/\/projects\/[0-9a-f-]+\/input$/);
-  const match = /\/projects\/([0-9a-f-]+)\/input$/.exec(page.url());
+  await expect(page).toHaveURL(/\/projects\/[0-9a-f-]+\/intake\/source$/);
+  const match = /\/projects\/([0-9a-f-]+)\/intake\/source$/.exec(page.url());
   if (match === null || match[1] === undefined) throw new Error("no project id in the workspace URL");
   return match[1];
 }

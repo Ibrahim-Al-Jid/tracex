@@ -85,7 +85,7 @@ function ProjectOverview({ projectId }: { projectId: string }) {
         <div className="flex w-full flex-wrap gap-2 sm:w-auto">
           {p.state === "active" && (
             <Button variant={sources.size > 0 ? "outline" : "default"} asChild>
-              <Link to={{ pathname: `/projects/${projectId}/input`, search }}>
+              <Link to={{ pathname: `/projects/${projectId}/intake/source`, search }}>
                 <FileArchive size={16} aria-hidden="true" /> Add source
               </Link>
             </Button>

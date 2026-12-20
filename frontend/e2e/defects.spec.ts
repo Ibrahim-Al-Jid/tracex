@@ -75,7 +75,7 @@ for (const theme of ["light", "dark"] as const) {
 
     test("a disabled button's label stays readable and is not just the enabled one faded", async ({ page }) => {
       await answered(page);
-      await page.goto("/projects/p1/input");
+      await page.goto("/projects/p1/intake/source");
       const disabled = page.getByRole("button", { name: "Upload archive" });
       await expect(disabled).toBeDisabled();
       const p = await painted(disabled);

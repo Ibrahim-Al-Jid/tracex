@@ -1,5 +1,5 @@
 import { Suspense, type ComponentType } from "react";
-import { Navigate, useLocation, type RouteObject } from "react-router";
+import { Navigate, useLocation, useParams, type RouteObject } from "react-router";
 import { RequireSession } from "../../modules/authentication";
 import { SettingsLayout } from "../layouts/SettingsLayout";
 import { RouteTransition } from "../layouts/RouteTransition";
@@ -64,6 +64,25 @@ function LegacyProjects() {
   return <Navigate to={`/home${search}`} replace />;
 }
 
+/**
+ * The archive uploader's old address. `/input` was one of two live addresses for the intake page, and the page shows a
+ * different screen on each: the uploader at this one, the GitHub importer at `/intake`. The uploader now has its own
+ * address under the page, and this one redirects to it.
+ *
+ * In production the redirect is the host's: `frontend/nginx.conf` answers 301 for this path, so a bookmark, a crawler or
+ * a link checker is moved permanently without loading the bundle. This component is the same move for the dev server
+ * and for in-app history, where no host rule runs. The search string travels with it either way: the screen reads it
+ * (`github_error`, `github_connection`), so dropping it would land a connection callback on a page that cannot say what
+ * happened.
+ */
+function LegacyIntake() {
+  const { search } = useLocation();
+  const { projectId } = useParams();
+  // The address is built from the parameter rather than as a relative target: this route's path is absolute, so a
+  // relative one resolves against the layout above it and lands on `/intake`, which is not a project screen at all.
+  return <Navigate to={`/projects/${projectId}/intake/source${search}`} replace />;
+}
+
 export function buildRoutes(pages: Pages, workspace: Pick<RouteObject, "element" | "lazy">): RouteObject[] {
   return [
     // The public pages are chunks of their own: a landing page whose script never arrives is a blank screen unless the
@@ -93,7 +112,8 @@ export function buildRoutes(pages: Pages, workspace: Pick<RouteObject, "element"
                 { path: "/projects/:projectId/overview", element: page(pages.projectOverview, { transition: true }) },
                 { path: "/projects/:projectId/settings", element: page(pages.projectSettings, { transition: true }) },
                 { path: "/projects/:projectId/intake", element: page(pages.intake, { transition: true }) },
-                { path: "/projects/:projectId/input", element: page(pages.intake, { transition: true }) },
+                { path: "/projects/:projectId/intake/source", element: page(pages.intake, { transition: true }) },
+                { path: "/projects/:projectId/input", element: <LegacyIntake /> },
                 { path: "/projects/:projectId/reviews", element: page(pages.reviews, { transition: true }) },
                 { path: "/projects/:projectId/reviews/:scanId", element: page(pages.reviewWorkspace, { transition: true }) },
                 { path: "/projects/:projectId/findings", element: page(pages.findingsRedirect, { transition: true }) },
