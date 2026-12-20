@@ -73,12 +73,9 @@ def assess(weakness: dict[str, Any] | None, validation_state: str, evidence_coun
     """The priority of one occurrence. `exposure` and `criticality` are the asset's declaration, defaulting to unknown."""
     raw = (weakness or {}).get("default_severity")
     severity = raw if raw in SEVERITIES else "unassessed"
-    if validation_state == "validated" and evidence_count >= 1:
-        confidence = "high"
-    elif validation_state == "validated":
-        confidence = "low"  # validated without stored evidence is not a claim this policy will make
-    else:
-        confidence = "low"
+    # High needs a validated finding with at least one stored evidence item. Everything else is low, including a
+    # validated finding with nothing behind it: that is not a claim this policy will make (IMP-54).
+    confidence = "high" if validation_state == "validated" and evidence_count >= 1 else "low"
     if validation_state == "rejected":
         priority = "excluded"
     elif validation_state in ("needs_review", "candidate") or severity == "unassessed":

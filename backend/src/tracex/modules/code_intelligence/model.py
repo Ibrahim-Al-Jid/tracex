@@ -18,6 +18,10 @@ class IndexedFile:
     parse_state: str  # parsed | failed | unsupported
     reason: str | None = None  # why a file is unsupported or failed
     errors: tuple[dict[str, object], ...] = ()
+    #: The file's line count, measured when the indexer read it, or None when the indexer did not read it. It is not
+    #: persisted and it is not part of the index digest: it is a fact the run already paid for, carried so the
+    #: validation stage does not reopen every file to count the same lines again (IMP-31).
+    line_count: int | None = None
 
 
 @dataclass(frozen=True)
@@ -80,7 +84,10 @@ class CodeIndex:
             {
                 "v": INDEX_SCHEMA_VERSION,
                 "parser": self.parser_version,
-                "files": [asdict(f) for f in sorted(self.files, key=lambda x: x.path)],
+                # ``line_count`` is deliberately not in the digest: it measures the same bytes the digest already covers,
+                # and an index stored before it existed must hash to the value it did then.
+                "files": [{k: v for k, v in asdict(f).items() if k != "line_count"}
+                          for f in sorted(self.files, key=lambda x: x.path)],
                 "symbols": [asdict(s) for s in sorted(self.symbols, key=lambda x: x.key)],
                 "edges": [asdict(e) for e in sorted(self.edges, key=lambda x: (x.source, x.relation, x.target or "", x.line))],
                 "external": sorted(json.dumps(m, sort_keys=True) for m in self.external_modules),

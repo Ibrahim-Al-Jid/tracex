@@ -2,26 +2,77 @@
 
 One record per registered capability, plus one `unsupported` record for every other server framework the snapshot
 imports (ADR-017: Express only in R1), so a Fastify or Koa project is never reported as simply "not applicable".
-Eligible files are the snapshot files a capability applies to. Reviewed
-files are the eligible files the analyser reported as scanned, never an estimate. A capability with no eligible
-file is `not_applicable` with a reason; one whose eligible files were not read is `skipped` with a reason (the database
-CHECK has no `not_executed` state). A capability may declare `applicability.when_missing`: a documented skip, e.g. no lockfile.
+Eligible files are the snapshot files a capability applies to. Reviewed files are the eligible files the analyser
+reported reading, never an estimate, and a tool that reports no read set is recorded as exactly that rather than
+counted. A capability with no eligible file is `not_applicable` with a reason; one whose eligible files were not read is
+`skipped` with a reason. Every state this module writes is in COVERAGE_STATES, which is the set the database CHECK
+allows; `not_executed` is not one of them, and a state outside that tuple is a bug rather than a value the table would
+refuse at write time (ERR-20). A capability may declare `applicability.when_missing`: a documented skip, e.g. no
+lockfile.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
+from enum import StrEnum
 from typing import Any
 
 from tracex.core.snapshot import SnapshotFile
 from tracex.deterministic.plan import file_matches
 
 
+class CoverageState(StrEnum):
+    """The seven states a coverage row may carry, which are the seven the table's CHECK allows.
+
+    This is the run's answer about a check. It is not the status a tool run carries (``ToolStatus``), and one is never
+    substituted for the other: :func:`coverage_state_for` is the one documented mapping from a tool outcome to the state
+    a failed check is recorded in (ERR-20, IMP-19).
+    """
+
+    EXECUTED = "executed"
+    SKIPPED = "skipped"
+    UNSUPPORTED = "unsupported"
+    NOT_APPLICABLE = "not_applicable"
+    FAILED = "failed"
+    BUDGET_LIMITED = "budget_limited"
+    UNCLAIMED = "unclaimed"
+
+
+#: A tool outcome and the coverage state it puts the check in. Every status a tool run can carry is here, including the
+#: ones that are not the tool's fault: a timeout, a sandbox that would not start and a runner that refused the request
+#: all leave the check not executed, which the table records as ``failed`` with the tool's own reason beside it.
+TOOL_STATUS_TO_COVERAGE: dict[str, CoverageState] = {
+    "ok": CoverageState.EXECUTED,
+    "no_targets": CoverageState.SKIPPED,
+    "failed": CoverageState.FAILED,
+    "timeout": CoverageState.FAILED,
+    "killed": CoverageState.FAILED,
+    "sandbox_failed": CoverageState.FAILED,
+    "rejected": CoverageState.FAILED,
+    "missing_output": CoverageState.FAILED,
+    "output_too_large": CoverageState.FAILED,
+}
+
+
+def coverage_state_for(tool_status: str) -> CoverageState:
+    """The coverage state a tool outcome ends in. An unrecognised status is a failed check, never a clean one."""
+    return TOOL_STATUS_TO_COVERAGE.get(str(tool_status), CoverageState.FAILED)
+
+
+#: Every state a coverage row may carry, which is every state the table's CHECK allows (migration 0001, with
+#: ``unclaimed`` added by 0032). Two writers produce them: this module computes ``executed``, ``skipped``,
+#: ``unsupported``, ``not_applicable`` and ``failed``, and the publish stage writes ``unclaimed`` (a check no capability
+#: owns) and ``budget_limited`` on an agent's own coverage row. The record and the row carry the same vocabulary; there
+#: is no state here that the database would refuse, and none the database allows that a writer here does not produce
+#: (ERR-20).
+COVERAGE_STATES = tuple(state.value for state in CoverageState)
+
+
 @dataclass(frozen=True)
 class CoverageRecord:
     check_id: str
-    state: str  # executed | not_applicable | skipped
+    state: str  # one of COVERAGE_STATES: executed | skipped | unsupported | not_applicable | failed | budget_limited
     reason: str | None
     eligible: int
     reviewed: int
@@ -75,7 +126,7 @@ def framework_records(capabilities: dict[str, dict[str, Any]], modules: set[str]
 
 def compute_coverage(capabilities: dict[str, dict[str, Any]], files: list[SnapshotFile], scanned: set[str],
                      plan: Any = None, modules: set[str] | None = None, *,
-                     tool_scanned: dict[str, list[str]] | None = None,
+                     tool_scanned: dict[str, list[str] | None] | None = None,
                      tool_failures: dict[str, str] | None = None,
                      tool_configs: dict[str, str] | None = None) -> list[CoverageRecord]:
     """One record per capability, plus one `unsupported` record per other framework found in `modules` (ADR-017).
@@ -87,7 +138,9 @@ def compute_coverage(capabilities: dict[str, dict[str, Any]], files: list[Snapsh
     invokes the tool once per distinct copy, so the file named for a check is the one that check ran under.
     """
     records = []
-    reviewed_by_tool = {tool: set(paths) for tool, paths in (tool_scanned or {}).items()}
+    # A ``None`` value is a tool that does not report which files it read, and it is carried as that rather than
+    # flattened into an empty set: an empty set would say the tool read nothing (ERR-01).
+    reviewed_by_tool = {tool: (None if paths is None else set(paths)) for tool, paths in (tool_scanned or {}).items()}
     for cap_id in sorted(capabilities):
         cap = capabilities[cap_id]
         app = cap.get("applicability", {})
@@ -118,14 +171,25 @@ def compute_coverage(capabilities: dict[str, dict[str, Any]], files: list[Snapsh
         if tool_failures and tool_id in tool_failures:
             records.append(CoverageRecord(cap["id"], "failed", tool_failures[tool_id], len(eligible), 0))
             continue
-        tool_reads = reviewed_by_tool.get(tool_id, set()) if tool_id is not None else set()
+        tool_reads = (None if read_set_is_unknown(tool_id, tool_scanned)
+                      else reviewed_by_tool.get(tool_id, set()) if tool_id is not None else set())
+        if tool_reads is None:
+            # The tool ran and its output does not say which files it read. The check executed, and the record says
+            # what nobody can count instead of counting the tree the tool was handed (ERR-01).
+            records.append(CoverageRecord(
+                cap["id"], "executed",
+                f"{tool_id} does not report which files it read, so this record counts no files", len(eligible), 0))
+            continue
+        # `scanned` is the fallback for a caller that passes no map at all, and no production caller does: the stage
+        # supplies no per-tool answer and publish supplies the run's map. Only a capability with no tool behind it
+        # takes it, because every tool-backed check with no map has already returned above as unreported.
         paths = scanned if tool_scanned is None else tool_reads
         reviewed = [f for f in eligible if f.path in paths]
         if not reviewed:
             records.append(CoverageRecord(cap["id"], "skipped", "the analyser read none of the eligible files", len(eligible), 0))
         else:
-            # The gap is only knowable when the caller says what each tool read; a caller that passes one
-            # scanned set for the whole run has no per-tool answer, so it gets no gap.
+            # The gap is only knowable when the caller says what each tool read; a capability with no tool behind
+            # it has no per-tool answer, so it gets no gap.
             gap = ("the analyser did not report reading every eligible file"
                    if tool_scanned is not None and len(reviewed) < len(eligible) else None)
             records.append(CoverageRecord(cap["id"], "executed", gap, len(eligible), len(reviewed)))
@@ -138,14 +202,56 @@ def compute_coverage(capabilities: dict[str, dict[str, Any]], files: list[Snapsh
     records.extend(framework_records(capabilities, modules or set()))
     return records
 
+@dataclass(frozen=True)
+class IncompleteReporting:
+    """A tool that gave no verdict for a check we own and does not claim to name every check it evaluated.
+
+    The check is not recorded at all. Calling it ``executed`` would invent a verdict the tool never gave, and calling
+    it ``skipped`` would invent the other one - the tool may well have evaluated it. What is true is that its output
+    carries no verdict for this check and its output does not claim exhaustiveness, so the check is unknown, and the
+    only honest place for that is the report's limitations, where a reader is told which tool left it unknown.
+    """
+
+    tool_id: str
+    checks: int
+
+    def limitation(self) -> str:
+        """The line a reader sees. It claims only what the output shows, never what the tool did internally."""
+        noun = "check" if self.checks == 1 else "checks"
+        return (f"{self.tool_id}: the tool reported no verdict for {self.checks} registered {noun} and does not claim "
+                f"exhaustive reporting, so whether it evaluated them is unknown")
+
+
 def mark_unreported(records: list[CoverageRecord], rule_ids: set[str],
                     capabilities: dict[str, dict[str, Any]]) -> list[CoverageRecord]:
-    """An executed capability whose check the tool never mentioned is not observed, and the run says so.
+    """A check a non-exhaustive tool gave no verdict for is left out of the per-check result entirely.
 
-    A check absent from the tool's report was not evaluated on these files: the tool neither failed it nor passed it.
-    Calling that `executed` would let a report read complete because a check silently did not run, so the record becomes
-    `skipped` with the reason, which is what makes the run partial. Only a tool that names the checks it evaluated can
-    support this: for any other tool the caller passes no rule ids and nothing changes.
+    The tool reported no verdict for this check and does not claim exhaustive reporting, so whether it evaluated the
+    check is unknown: recording it as `executed` would invent a verdict, and recording it as `skipped` would invent the
+    opposite one. The check is therefore omitted, and the caller carries an :class:`IncompleteReporting` note so the
+    report's limitations say which tool left it unknown. Silence from such a tool is not a reason to call a run partial.
+
+    A tool that does claim exhaustive reporting is a different case and keeps the older answer: see
+    :func:`penalise_unreported`.
+    """
+    if not rule_ids:
+        return records
+    out: list[CoverageRecord] = []
+    for rec in records:
+        rule_id = (capabilities.get(rec.check_id) or {}).get("rule_id")
+        if rec.state == "executed" and rule_id in rule_ids:
+            continue  # no verdict, no record: unknown is not executed and not skipped
+        out.append(rec)
+    return out
+
+
+def penalise_unreported(records: list[CoverageRecord], rule_ids: set[str],
+                        capabilities: dict[str, dict[str, Any]]) -> list[CoverageRecord]:
+    """A check an exhaustive tool failed to mention was not evaluated, and the run says so.
+
+    Only a tool whose output contract declares that it names every check it evaluated can support this: silence from
+    it is evidence that the check did not run, which is not the same as a clean file, and the record becomes `skipped`
+    with the reason, which is what makes the run partial.
     """
     if not rule_ids:
         return records
@@ -154,16 +260,57 @@ def mark_unreported(records: list[CoverageRecord], rule_ids: set[str],
         rule_id = (capabilities.get(rec.check_id) or {}).get("rule_id")
         if rec.state == "executed" and rule_id in rule_ids:
             out.append(replace(rec, state="skipped",
-                               reason="the analyser did not report this check at all: it neither failed nor passed it "
-                                      "on the files it read"))
+                               reason="the analyser did not report this check and claims to name every check it "
+                                      "evaluated, so it did not evaluate it on the files it read"))
             continue
         out.append(rec)
     return out
 
 
 #: The four states a coverage row may hold, and the only ones the table accepts.
+def unknown_read_tools(tool_scanned: dict[str, list[str] | None] | None) -> set[str]:
+    """The tools that ran without saying which files they read.
+
+    A present set - even an empty one - is a measurement; ``None`` is the absence of one (ERR-01). One definition,
+    because two readers depend on it: the gap arithmetic below and the per-target rows, which cannot name an unread
+    target for a tool that never said what it read.
+    """
+    return {tool for tool, paths in (tool_scanned or {}).items() if paths is None}
+
+
+def read_set_is_unknown(tool_id: str | None, tool_scanned: dict[str, list[str] | None] | None) -> bool:
+    """Whether this tool's read set is unknown: an explicit ``None``, a tool the map does not mention, or no map.
+
+    A present set - even an empty one - is a measurement (ERR-01). An absent entry is unreported, just like an explicit
+    ``None``: a map that does not mention a tool says nothing about what that tool read, so the absence is never read
+    as a measured zero or as a shortfall, and callers do not have to supply a key for every executed tool. A map that
+    is ``None`` is a caller with no per-tool answer at all, so it says nothing about any tool either: every read set is
+    unreported there too, and no call site falls back to the single scanned set the caller passed. A capability with no
+    tool behind it has no read set to report, and is not this question.
+    """
+    if tool_id is None:
+        return False
+    if tool_scanned is None:
+        return True
+    return tool_id not in tool_scanned or tool_scanned[tool_id] is None
+
+
+def measured_gaps(records: list[CoverageRecord], capabilities: dict[str, dict[str, Any]],
+                  tool_scanned: dict[str, list[str] | None] | None) -> list[CoverageRecord]:
+    """The executed records whose tool read fewer eligible files than it was given, where the tool reports reads.
+
+    A gap is the difference between two counts, and a count needs a read set: a tool that does not report which files
+    it read leaves ``reviewed`` at zero without saying it read nothing, so the difference would be an inference from
+    silence rather than a finding (ERR-01, ERR-14). A tool that measured zero files of a non-empty eligible set is a
+    different record - it says so, in its own state and reason - and it stays a gap.
+    """
+    return [rec for rec in records
+            if rec.state == "executed" and rec.reviewed < rec.eligible
+            and not read_set_is_unknown((capabilities.get(rec.check_id) or {}).get("tool_id"), tool_scanned)]
+
+
 def coverage_rows(capabilities: dict[str, dict[str, Any]], files: list[SnapshotFile],
-                  records: list[CoverageRecord], tool_scanned: dict[str, list[str]] | None = None,
+                  records: list[CoverageRecord], tool_scanned: dict[str, list[str] | None] | None = None,
                   tools: dict[str, dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     """The ``coverage_records`` rows a run writes: one per check, and one per target when a target went unread.
 
@@ -176,11 +323,12 @@ def coverage_rows(capabilities: dict[str, dict[str, Any]], files: list[SnapshotF
     open, with the state ``skipped`` and a reason naming it, instead of leaving an absence that reads as clean. When it
     read every target, the single row against the snapshot says the same thing with fewer rows.
 
-    Nothing here invents a state. The row carries the state the record computed, from the same six values, and only the
-    unread target narrows it.
+    Nothing here invents a state. The row carries the state the record computed, from COVERAGE_STATES - seven values,
+    the same ones the table's CHECK allows - and only the unread target narrows it.
     """
     tools = tools or {}
-    scanned_by_tool = {tool: set(paths) for tool, paths in (tool_scanned or {}).items()}
+    scanned_by_tool = {tool: set(paths) for tool, paths in (tool_scanned or {}).items() if paths is not None}
+    unreported_tools = unknown_read_tools(tool_scanned)
     rows: list[dict[str, Any]] = []
     for record in records:
         cap = capabilities.get(record.check_id)
@@ -188,7 +336,8 @@ def coverage_rows(capabilities: dict[str, dict[str, Any]], files: list[SnapshotF
         tool_id = (cap or {}).get("tool_id")
         targets = coverage_targets(cap, files, record, tool, scanned_by_tool)
         unread = [path for path, read in targets if not read]
-        if record.state != "executed" or not unread:
+        unreported_reads = tool_id in unreported_tools or read_set_is_unknown(tool_id, tool_scanned)
+        if record.state != "executed" or not unread or unreported_reads:
             # one row: the record's verdict, and the record's counts, which are the check's numbers
             rows.append({"check_id": record.check_id, "target": ".", "state": record.state, "reason": record.reason,
                          "eligible_count": record.eligible, "reviewed_count": record.reviewed,
