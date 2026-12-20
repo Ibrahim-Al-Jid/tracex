@@ -29,6 +29,9 @@ FLOOR = 90.0
 #: migration job, not in a unit test.
 MEASURED = ("backend/src/", "scripts/")
 
+#: The only type the coverage tool measures: a licence, a README or a font is not code a test can run.
+COVERABLE = (".py",)
+
 #: Where the coverage configuration says what it measures. The roots are read from it rather than restated here, so this
 #: gate and the tool that produces its input cannot drift apart.
 COVERAGE_CONFIG = "backend/pyproject.toml"
@@ -115,7 +118,8 @@ def report(coverage: dict[str, Any], files: dict[str, set[int]], root: str = "")
     for path, lines in sorted(files.items()):
         data = known.get(_relative(path, root))
         if data is None:
-            problems.append(f"{path}: {len(lines)} added line(s) but the coverage report does not mention the file")
+            if Path(path).suffix in COVERABLE:
+                problems.append(f"{path}: {len(lines)} added line(s) but the coverage report does not mention the file")
             continue
         executable = set(data.get("executed_lines") or []) | set(data.get("missing_lines") or [])
         counted = lines & executable

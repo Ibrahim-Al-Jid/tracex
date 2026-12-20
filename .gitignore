@@ -11,6 +11,11 @@ node_modules/
 .mypy_cache/
 .local-secrets/
 dist/
+# The wheel build writes here when it is run from inside the repository (python -m build, uv build). It was
+# not ignored, so one `git add -A` after a packaging check put 206 files of duplicated source - and a second
+# copy of the report fonts - into a branch, which is what the change-size and Ruff jobs caught. Ignoring this
+# exact path is the prevention; the habit is to build in a scratch directory outside the checkout.
+/backend/build/
 loadtest/.data/
 
 # Local-only trees. The evaluation corpus is fetched into evaluation/, not committed, and apps/ is the old layout's

@@ -41,6 +41,12 @@ dev = [
 [tool.setuptools.packages.find]
 where = ["src"]
 
+# The report renderer embeds the fonts it measures, so the files have to travel with the package: an editable install
+# reads them from the source tree, a wheel does not unless they are declared here.
+[tool.setuptools.package-data]
+tracex = ["infrastructure/render/pdf/fonts/*.ttf", "infrastructure/render/pdf/fonts/*.otf",
+          "infrastructure/render/pdf/fonts/LICENSE*", "infrastructure/render/pdf/fonts/README.md"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # One configuration for the suite, and this is it. The repository root used to carry a second pytest.ini declaring the

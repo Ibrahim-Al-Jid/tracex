@@ -865,6 +865,11 @@ jobs:
             echo "- Installed Chrome channel: $(google-chrome --version 2>/dev/null || echo 'not installed in this job')"
             echo "- Playwright: $(npx playwright --version)"
           } | tee -a "$GITHUB_STEP_SUMMARY"
+      # The report journey reads the PDF the API serves with the same extractor a reader's PDF tool uses, so this job
+      # needs one. It is a step of its own rather than part of the Playwright install because it is the test's dependency,
+      # not the browser's: the spec fails with a message naming it when it is absent.
+      - name: Install the PDF text extractor the report journey reads with
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - run: cd frontend && npm run test:e2e:real
       # A journey that fails leaves one assertion behind: no page state, no network, and only the last hundred lines of
       # the API log from the step below. `playwright.real.config.ts` already runs `trace: on-first-retry` with one retry
