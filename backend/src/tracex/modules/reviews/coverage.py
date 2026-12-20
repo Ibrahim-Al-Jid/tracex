@@ -15,10 +15,50 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
+from enum import StrEnum
 from typing import Any
 
 from tracex.core.snapshot import SnapshotFile
 from tracex.deterministic.plan import file_matches
+
+
+class CoverageState(StrEnum):
+    """The seven states a coverage row may carry, which are the seven the table's CHECK allows.
+
+    This is the run's answer about a check. It is not the status a tool run carries (``ToolStatus``), and one is never
+    substituted for the other: :func:`coverage_state_for` is the one documented mapping from a tool outcome to the state
+    a failed check is recorded in (ERR-20, IMP-19).
+    """
+
+    EXECUTED = "executed"
+    SKIPPED = "skipped"
+    UNSUPPORTED = "unsupported"
+    NOT_APPLICABLE = "not_applicable"
+    FAILED = "failed"
+    BUDGET_LIMITED = "budget_limited"
+    UNCLAIMED = "unclaimed"
+
+
+#: A tool outcome and the coverage state it puts the check in. Every status a tool run can carry is here, including the
+#: ones that are not the tool's fault: a timeout, a sandbox that would not start and a runner that refused the request
+#: all leave the check not executed, which the table records as ``failed`` with the tool's own reason beside it.
+TOOL_STATUS_TO_COVERAGE: dict[str, CoverageState] = {
+    "ok": CoverageState.EXECUTED,
+    "no_targets": CoverageState.SKIPPED,
+    "failed": CoverageState.FAILED,
+    "timeout": CoverageState.FAILED,
+    "killed": CoverageState.FAILED,
+    "sandbox_failed": CoverageState.FAILED,
+    "rejected": CoverageState.FAILED,
+    "missing_output": CoverageState.FAILED,
+    "output_too_large": CoverageState.FAILED,
+}
+
+
+def coverage_state_for(tool_status: str) -> CoverageState:
+    """The coverage state a tool outcome ends in. An unrecognised status is a failed check, never a clean one."""
+    return TOOL_STATUS_TO_COVERAGE.get(str(tool_status), CoverageState.FAILED)
+
 
 #: Every state a coverage row may carry, which is every state the table's CHECK allows (migration 0001, with
 #: ``unclaimed`` added by 0032). Two writers produce them: this module computes ``executed``, ``skipped``,
@@ -26,7 +66,7 @@ from tracex.deterministic.plan import file_matches
 #: owns) and ``budget_limited`` on an agent's own coverage row. The record and the row carry the same vocabulary; there
 #: is no state here that the database would refuse, and none the database allows that a writer here does not produce
 #: (ERR-20).
-COVERAGE_STATES = ("executed", "skipped", "unsupported", "not_applicable", "failed", "budget_limited", "unclaimed")
+COVERAGE_STATES = tuple(state.value for state in CoverageState)
 
 
 @dataclass(frozen=True)
