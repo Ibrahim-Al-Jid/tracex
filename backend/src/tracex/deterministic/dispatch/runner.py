@@ -151,6 +151,33 @@ def adapt_output(normalizer: Any, data: Any, tool: dict[str, Any], tool_id: str)
         raise ToolFailure("output_accounting_broken", detail=str(exc), tool=tool_id) from exc
 
 
+#: The fields a successful reply must carry, and the type each one has: the dispatcher reads every one of them.
+OK_REPLY_FIELDS = (("tool_version", str), ("elapsed_ms", int), ("cpu_ms", int), ("output_bytes", int))
+
+
+def runner_reply(stdout: str, tool_id: str) -> dict[str, Any]:
+    """The runner's last line as a reply this dispatcher can read, or a protocol failure.
+
+    The runner writes one JSON object and nothing else. A reply that is empty, truncated, not an object, or missing a
+    field a successful run must carry means the runner and the dispatcher disagree about the protocol. That is a failed
+    tool run with a code of its own; it used to escape as a ``KeyError`` on the first field read, which nothing caught,
+    so the run reported ``internal_error`` and the customer was told something went wrong on our side (ERR-28).
+    """
+    lines = [line for line in stdout.strip().splitlines() if line.strip()]
+    try:
+        reply = json.loads(lines[-1]) if lines else None
+    except json.JSONDecodeError as exc:
+        raise ToolFailure("runner_protocol_error", tool=tool_id) from exc
+    if not isinstance(reply, dict) or not isinstance(reply.get("status"), str):
+        raise ToolFailure("runner_protocol_error", tool=tool_id)
+    if reply["status"] == "ok":
+        wrong = [name for name, kind in OK_REPLY_FIELDS if type(reply.get(name)) is not kind]
+        if wrong:
+            # Counted, not named: the count is what says how far the reply got, and the fields are ours.
+            raise ToolFailure("runner_protocol_error", tool=tool_id, facts={"missing_reply_fields": len(wrong)})
+    return reply
+
+
 def _start_runner(runner: Path, request_name: str) -> subprocess.Popen[str]:
     """Start the sandbox runner, with one bounded retry if the start itself fails.
 
@@ -360,10 +387,7 @@ def run_registered_tool(
         proc = _start_runner(runner, req.name)
         deadline = time.monotonic() + limits.analyzer_timeout_seconds + 30
         stdout, _stderr = _poll_process(proc, should_stop, tool_id, deadline, limits.analyzer_timeout_seconds + 30)
-        try:
-            outcome = json.loads(stdout.strip().splitlines()[-1])
-        except (IndexError, json.JSONDecodeError) as exc:
-            raise ToolFailure("runner_protocol_error", tool=tool_id) from exc
+        outcome = runner_reply(stdout, tool_id)
         # A run that a stop asked to end is cancelled, whatever the tool's exit code says: see classify_failure.
         failed = classify_failure(outcome, tool_id, should_stop)
         if failed is not None:
