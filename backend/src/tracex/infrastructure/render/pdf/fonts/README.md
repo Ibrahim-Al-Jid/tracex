@@ -1,6 +1,6 @@
 # The faces the report PDF is set in
 
-Three font files, embedded whole in every report the renderer writes. They are here because the page used to be set in
+Five font files, embedded whole in every report the renderer writes. They are here because the page used to be set in
 the base-14 faces every PDF reader already has, and those carry no non-Latin script: an Arabic project name was printed
 as question marks, and every width on the page came from an estimate of half an em per character rather than from a
 font, so a line of wide letters could run past the margin. The renderer reads these files at run time - their cmap for
@@ -42,12 +42,42 @@ and distribute the font, and to modify it provided a modified font is renamed; t
 every copy, and they forbid selling the typefaces by themselves. Nothing in either restricts embedding a font in a
 document.
 
+## The CJK pair
+
+| File | Bytes | SHA-256 | Downloaded from |
+| --- | --- | --- | --- |
+| `NotoSansSC-Regular.otf` | 8,331,336 | `faa6c9df652116dde789d351359f3d7e5d2285a2b2a1f04a2d7244df706d5ea9` | `18_NotoSansSC.zip` |
+| `NotoSansKR-Regular.otf` | 4,644,748 | `69975a0ac8472717870aefeab0a4d52739308d90856b9955313b2ad5e0148d68` | `17_NotoSansKR.zip` |
+
+Upstream: the Noto CJK project, repository `notofonts/noto-cjk`, release tag `Sans2.004` (published 2022-01-27),
+release page https://github.com/notofonts/noto-cjk/releases/tag/Sans2.004 . Each zip carries seven weights and these two
+files are the Regular from each, downloaded by direct asset URL:
+
+- `18_NotoSansSC.zip` - 50,077,940 bytes, SHA-256 `4d107c09ada479d3e48b6e78c83835773cbd9214bf6e12cdb7b60f8e068292ec`,
+  https://github.com/notofonts/noto-cjk/releases/download/Sans2.004/18_NotoSansSC.zip
+- `17_NotoSansKR.zip` - 26,036,461 bytes, SHA-256 `ac7eeb4e2b0d41de8ff31b2d6e1e2a41caf253fd5cefb380bfa1f40f1747b612`,
+  https://github.com/notofonts/noto-cjk/releases/download/Sans2.004/17_NotoSansKR.zip
+
+Licence: SIL Open Font License 1.1, whose own preamble states the fonts "can be bundled, embedded, redistributed". The
+licence text is `LICENSE-Noto.txt` beside the two faces, taken from the release archive (4,301 bytes, SHA-256
+`6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2`); it is identical in both zips. The copyright and
+trademark notices, read from each file's own name table rather than from the family's reputation: "(c) 2014-2021 Adobe
+(http://www.adobe.com/)." and "Noto is a trademark of Google Inc." Neither face is modified, so no reserved-font-name
+condition applies.
+
+Why two faces and not one: no single face under the size the batch allowed draws all three CJK languages. Measured
+against a sample of 21 non-ASCII characters spanning Japanese, Simplified Chinese and Korean, SC draws 16 of 21 and
+misses the five Hangul syllables; KR draws 19 of 21 and misses two simplified-only characters (U+8BC1, U+9A8C); together
+they draw 21 of 21. The only single face that drew 21 of 21 in the same test was NotoSansMonoCJKjp-Regular.otf at
+16,424,156 bytes, nearly twice the pair.
+
 ## What they cover, measured from the files
 
 `DejaVuSans.ttf` maps 5,918 characters: Latin, Latin-1, Greek, Cyrillic, punctuation including the em dash and the curly
 quotes, the Arabic block and its presentation forms (so an Arabic name is drawn joined and right to left rather than as
-question marks), and Hebrew. It carries no CJK: an ideograph is not in any of the three files, so a report containing one
-still prints the marker and says so in its limitations until a face that carries it is added here.
+question marks), and Hebrew. It carries no CJK, which is what the Noto pair above is for: the renderer tries the
+faces in order, so Latin and Arabic stay in the DejaVu faces and an ideograph or a Hangul syllable is drawn from the
+first Noto face that carries it.
 
 ## Adding a face
 
