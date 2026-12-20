@@ -538,7 +538,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Artifacts */
+        /**
+         * List Artifacts
+         * @description One page of a project's artifact versions.
+         *
+         *     ``order=newest`` with ``limit=1`` is the bounded read for "the latest artifact": the client no longer has to
+         *     walk every page of an oldest-first list to reach it (IMP-48). The response shape is the same in both orders.
+         */
         get: operations["list_artifacts_v1_projects__project_id__artifacts_get"];
         put?: never;
         post?: never;
@@ -946,7 +952,22 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Put Content */
+        /**
+         * Put Content
+         * @description Accept the bytes one intent declared.
+         *
+         *     Nothing is held open while the body arrives. The authorization check and the intent read are one short
+         *     transaction that commits before the first chunk is read, and the write is a second transaction that opens
+         *     after the last one. The route used to run both on the request's own transaction, so the connection sat idle
+         *     inside a transaction for as long as the client took to send the archive, and Postgres ends a session that
+         *     idles past ``idle_in_transaction_timeout_ms`` (30 s by default): an upload slower than that lost its
+         *     connection after the body had been read, and the upload was lost with nothing recording why (ERR-24).
+         *
+         *     Every database call opens its own connection inside the thread that runs it, so no ``Connection`` is used
+         *     from two threads and the handler is async for the body alone (IMP-11, UNC-01). The intent is re-read under
+         *     its row lock in the writing transaction, because two uploads of one intent can now overlap while their
+         *     bodies are in flight.
+         */
         put: operations["put_content_v1_projects__project_id__upload_intents__intent_id__content_put"];
         post?: never;
         delete?: never;
@@ -4889,6 +4910,8 @@ export interface operations {
             query?: {
                 limit?: number | null;
                 cursor?: string | null;
+                /** @description Which end of the list to start from. `oldest` is the default and the order this route has always had; `newest` is the same rows from the other end, ordered by creation time and then version id, with its own cursor. */
+                order?: "oldest" | "newest";
             };
             header?: never;
             path: {
