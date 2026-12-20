@@ -67,7 +67,7 @@ class Analysis:
     partial: bool
     cancelled: bool = False
 
-def _line_counts(root: Path, paths: set[str]) -> tuple[dict[str, int], frozenset[str]]:
+def _line_counts(root: Path, paths: set[str], index: CodeIndex | None = None) -> tuple[dict[str, int], frozenset[str]]:
     """Lines per file, and which of the named files could not be read at all.
 
     The two answers are kept apart on purpose. A file that is not in the snapshot and a file the snapshot holds but this
@@ -76,7 +76,14 @@ def _line_counts(root: Path, paths: set[str]) -> tuple[dict[str, int], frozenset
     """
     out: dict[str, int] = {}
     unreadable: set[str] = set()
+    # The index measured the files it read, so the count comes from there instead of opening the file again. A path the
+    # index did not read - a Python file, an unsupported format, one too large - is counted here as it always was
+    # (IMP-31).
+    measured = {f.path: f.line_count for f in (index.files if index is not None else []) if f.line_count is not None}
     for rel in paths:
+        if rel in measured:
+            out[rel] = measured[rel]
+            continue
         try:
             with (root / rel).open("rb") as handle:
                 total, last = 0, b""
@@ -104,7 +111,8 @@ def validate(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam | None
     partial = spec.partial
     # Tool observations are clustered first and fixed; a model candidate becomes a separate cluster (H4).
     clusters = cluster_candidates_apart(list(known_obs), list(spec.agent_obs), index)
-    counts, unreadable = _line_counts(snap_root, {str(o["locator"]["path"]) for cl in clusters for o in cl.observations})
+    counts, unreadable = _line_counts(snap_root, {str(o["locator"]["path"]) for cl in clusters for o in cl.observations},
+                                      index)
     # A path the snapshot does not hold at all is not unreadable; it is absent, and that is the locator's own problem.
     unreadable = frozenset(path for path in unreadable if path in files)
     ref_by_obs = {id(o): evidence_item(o).ref for cl in clusters for o in cl.observations}
