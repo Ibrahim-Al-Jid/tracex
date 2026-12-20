@@ -184,8 +184,8 @@ def plan_scan(reg: Registry, files: list[Any], root: Path, modules: set[str] | N
                     f"{', '.join(unreadable_manifests)} could not be read, so whether "
                     f"{' or '.join(deps)} is declared could not be established", ())
             else:
-                plan.capabilities[cap_id] = CapabilityPlan(
-                    cap_id, "not_applicable", f"{' or '.join(deps)} is neither declared in a package.json nor imported by a source file", ())
+                absent_dependency = f"{' or '.join(deps)} is neither declared in a package.json nor imported by a source file"
+                plan.capabilities[cap_id] = CapabilityPlan(cap_id, "not_applicable", absent_dependency, ())
         else:
             plan.capabilities[cap_id] = CapabilityPlan(cap_id, "applicable", None, eligible)
             if cap.get("tool_id") == "semgrep":
