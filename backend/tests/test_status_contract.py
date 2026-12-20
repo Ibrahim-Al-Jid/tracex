@@ -323,6 +323,9 @@ def test_tampered_report_is_never_served_or_recomputed(env):  # noqa: F811
         c.execute(text("ALTER TABLE reports DISABLE TRIGGER USER"))
         c.execute(text("UPDATE reports SET payload_ref='inline:{\"findings\":[1]}'"))
         c.execute(text("ALTER TABLE reports ENABLE TRIGGER USER"))
+    with eng.begin() as c:
+        tampered_report = c.execute(text("SELECT projection_digest, payload_ref FROM reports "
+                                        "WHERE project_id=:p AND run_id=:r"), {"p": pid, "r": run}).one()
     for path in ("report", "export"):
         r = a.get(f"/v1/projects/{pid}/scans/{sid}/{path}")
         assert r.status_code == 500 and r.json()["code"] == "report_integrity" and "findings" not in r.text
@@ -332,6 +335,13 @@ def test_tampered_report_is_never_served_or_recomputed(env):  # noqa: F811
         after = c.execute(text("SELECT digest, object_ref FROM exports WHERE project_id=:p AND format='json'"),
                           {"p": pid}).one()
     assert (after.digest, after.object_ref) == (recorded_export.digest, recorded_export.object_ref)
+    # And the report row is left as the tampered body left it: neither the stored body nor the digest it is checked
+    # against was rewritten by a request that refused to serve it, so nothing was recomputed and stored in its place.
+    with eng.begin() as c:
+        after_report = c.execute(text("SELECT projection_digest, payload_ref FROM reports "
+                                      "WHERE project_id=:p AND run_id=:r"), {"p": pid, "r": run}).one()
+    assert (after_report.projection_digest, after_report.payload_ref) == (tampered_report.projection_digest,
+                                                                          tampered_report.payload_ref)
     with eng.connect() as c:
         assert c.execute(text("SELECT count(*) FROM audit_events WHERE event_type='report.integrity'")).scalar_one() == 2
 
