@@ -57,7 +57,13 @@ def only_reads(permissions: dict[str, str]) -> bool:
     return bool(permissions) and all(level == "read" for level in permissions.values())
 
 
-def register_installation(conn: Connection, client: GitHubClient, account_id: UUID, installation_id: str) -> Any:
+def fetch_installation(client: GitHubClient, installation_id: str) -> Installation:
+    """Ask GitHub for one installation and hold it to the read-only rule, with no connection in hand.
+
+    The answer arrives over the network, so it is fetched before a transaction is opened: a transaction held across
+    the call sits idle until GitHub answers, and PostgreSQL terminates a session idle in a transaction past the
+    deployment's bound (ERR-24). ``store_installation`` writes what this returns.
+    """
     try:
         found: Installation = client.get_installation(installation_id)
     except AccessRevoked:
@@ -69,6 +75,11 @@ def register_installation(conn: Connection, client: GitHubClient, account_id: UU
     if not only_reads(found.permissions):
         raise Unprocessable("The installation grants more than read access. Reinstall with read-only permissions.",
                             code="github_permissions_not_read_only")
+    return found
+
+
+def store_installation(conn: Connection, account_id: UUID, installation_id: str, found: Installation) -> Any:
+    """Record an installation ``fetch_installation`` returned: one statement, one audit row, in the caller's transaction."""
     row = conn.execute(
         text("INSERT INTO github_connections(account_id, install_id, permissions, state) "
              "VALUES (:a, :i, CAST(:p AS jsonb), 'active') "

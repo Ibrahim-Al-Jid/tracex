@@ -132,34 +132,53 @@ def _iso(v: datetime | None) -> str | None:
     return v.isoformat() if v else None
 
 
+def _authorized_target(conn: Connection, p: Principal, project_id: str, body: ScanIn, project_for: Any,
+                       ) -> tuple[Any, Any, ModelConnection | None]:
+    """The project, the asset and the connection a scan request names, checked against the caller's own rows.
+
+    Called inside the transactions the route opens on either side of the provider call, and never on the event loop.
+    The model is the caller's choice to make: a connection without one, or a model without a connection, is refused
+    here, before anything is written.
+    """
+    proj = project_for(conn, p, project_id)
+    asset = assets.owned(conn, project_id=proj.id, asset_id=body.asset_id)
+    if body.model_connection_id is None:
+        if body.model_id is not None:
+            raise Unprocessable("Select a model connection first.")
+        return proj, asset, None
+    if body.model_id is None:
+        # A connection without a model used to fall through to the deterministic-only scan, so the scan the caller
+        # asked for was not the scan they got and nothing said so.
+        raise Unprocessable("Select a model for this connection.")
+    row = owned_connection(conn, p.account_id, body.model_connection_id)
+    return proj, asset, ModelConnection(row.provider, row.secret_ref, row.status, id=row.id, account_id=p.account_id)
+
+
 def register(app: FastAPI, d: Deps, gateway: ModelGateway) -> None:
-    limits, now, limiter, project_for, principal_dep, conn_dep = d.limits, d.now, d.limiter, d.project_for, d.principal_dep, d.conn_dep
+    limits, now, limiter, project_for, principal_dep, verify_principal_dep, conn_dep = (
+        d.limits, d.now, d.limiter, d.project_for, d.principal_dep, d.verify_principal_dep, d.conn_dep)
     secret = d.secret
 
     @app.post("/v1/projects/{project_id}/scans", status_code=202, response_model=ScanCreatedOut)
     async def create_scan(project_id: str, body: ScanIn, idempotency_key: idempotency.IdempotencyKey,
-                          p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> Any:
+                          p: Principal = Depends(verify_principal_dep)) -> Any:
+        # Two short transactions, one on either side of the provider call: a transaction left open while the provider
+        # answers sits idle, PostgreSQL terminates a session idle in a transaction past the deployment's bound
+        # (idle_in_transaction_timeout_ms), and the write that follows the provider call then fails on a session that is
+        # gone (ERR-24). The route takes no request-scoped connection for that reason, and signs the caller in on one
+        # that is closed before the handler runs: `principal_dep` holds a connection of its own for the whole request.
         def read_target() -> tuple[Any, Any, ModelConnection | None]:
-            proj = project_for(conn, p, project_id)
-            asset = assets.owned(conn, project_id=proj.id, asset_id=body.asset_id)
-            if body.model_connection_id is None:
-                if body.model_id is not None:
-                    raise Unprocessable("Select a model connection first.")
-                return proj, asset, None
-            if body.model_id is None:
-                # A connection without a model used to fall through to the deterministic-only scan, so the scan the
-                # caller asked for was not the scan they got and nothing said so. The model is the caller's choice to
-                # make, and it is refused here, before anything is written.
-                raise Unprocessable("Select a model for this connection.")
-            row = owned_connection(conn, p.account_id, body.model_connection_id)
-            return proj, asset, ModelConnection(row.provider, row.secret_ref, row.status, id=row.id, account_id=p.account_id)
+            with d.engine.begin() as conn:
+                return _authorized_target(conn, p, project_id, body, project_for)
 
         # The database work runs off the event loop, and the catalogue is awaited on it: the handler is async because the
         # catalogue is a provider round trip, not because the reads and writes are.
-        proj, asset, connection = await asyncio.to_thread(read_target)
-        # The catalogue is read before the account row is locked. Sign-in takes the same row FOR UPDATE
-        # (identity.service.sign_in), so a slow provider inside the lock would hold every login for this account behind
-        # it. A replayed request repeats the lookup: that costs a provider call, never a wrong scan.
+        _, _, connection = await asyncio.to_thread(read_target)
+        # The catalogue is read with no transaction open and before the account row is locked. Sign-in takes that row
+        # FOR UPDATE (identity.service.sign_in), so a slow provider inside the lock would hold every login for this
+        # account behind it, and a transaction left open across the call is terminated by PostgreSQL once it has been
+        # idle past the deployment's bound. A replayed request repeats the lookup: that costs a provider call, never a
+        # wrong scan.
         selected = None
         if connection is not None:
             try:
@@ -182,20 +201,26 @@ def register(app: FastAPI, d: Deps, gateway: ModelGateway) -> None:
                 selected = {"id": body.model_id, "profile": profile.model_dump(mode="json")}
 
         def write() -> Any:
-            service.lock_account(conn, p.account_id)  # before the key is read: two retries must not both miss it
-            done = idempotency.begin(conn, secret=secret, account_id=p.account_id, action="scan.create",
-                                     key=idempotency_key, project_id=proj.id, payload={
-                                         "asset_id": str(asset.asset_id), "model_connection_id": body.model_connection_id,
-                                         **({"model_id": body.model_id} if body.model_id is not None else {}),
-                                     })
-            if (stored := done.stored()) is not None:
-                return done.replay(stored)
-            rid = service.create(conn, account_id=p.account_id, project_id=proj.id, asset_id=asset.asset_id,
-                                 limits=limits, limiter=limiter, digest=done.digest, key=idempotency_key,
-                                 model_connection_id=body.model_connection_id, selected_model=selected)
-            view = ScanCreatedOut(scan_id=str(rid))
-            done.record(status_code=202, body=view.model_dump())
-            return view
+            with d.engine.begin() as conn:
+                # The checks that authorize the write run again here, in the transaction that writes: the ones above
+                # ran in a transaction that ended before the provider was asked, so the project, the asset and the
+                # connection are confirmed against the state the insert actually sees, as the intake route does.
+                proj, asset, _ = _authorized_target(conn, p, project_id, body, project_for)
+                service.lock_account(conn, p.account_id)  # before the key is read: two retries must not both miss it
+                done = idempotency.begin(conn, secret=secret, account_id=p.account_id, action="scan.create",
+                                         key=idempotency_key, project_id=proj.id, payload={
+                                             "asset_id": str(asset.asset_id),
+                                             "model_connection_id": body.model_connection_id,
+                                             **({"model_id": body.model_id} if body.model_id is not None else {}),
+                                         })
+                if (stored := done.stored()) is not None:
+                    return done.replay(stored)
+                rid = service.create(conn, account_id=p.account_id, project_id=proj.id, asset_id=asset.asset_id,
+                                     limits=limits, limiter=limiter, digest=done.digest, key=idempotency_key,
+                                     model_connection_id=body.model_connection_id, selected_model=selected)
+                view = ScanCreatedOut(scan_id=str(rid))
+                done.record(status_code=202, body=view.model_dump())
+                return view
 
         return await asyncio.to_thread(write)
 
