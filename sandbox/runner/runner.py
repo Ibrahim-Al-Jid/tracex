@@ -16,6 +16,14 @@ Isolation applied (each is verified by sandbox/tests/test_isolation.py):
   * environment cleared; no credentials, no host sockets, no /var/run, no home directories
   * RLIMIT CPU / address space / processes / open files / file size; core dumps off
   * wall-clock timeout kills the whole process group; output size is capped
+
+The mounts are the isolation, and this file is where they are written: the source and the rules are bound read-only,
+one scratch directory is bound writable, the writable tmpfs mounts carry the profile's size cap where the backend can
+set one, and the environment is cleared (UNC-03). The evidence that a host actually behaves this way is
+``sandbox/tests/test_isolation.py``, which attempts each forbidden action from inside a sandbox and asserts on what
+happened rather than on the command line; the Podman backend's argument list is pinned by
+``sandbox/tests/test_podman_command.py``. Those tests need bubblewrap or rootless Podman on the host and skip where it
+is absent, so on such a host this file is the design and the suite is the proof, not a run.
 """
 from __future__ import annotations
 

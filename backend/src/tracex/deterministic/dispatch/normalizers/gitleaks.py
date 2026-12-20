@@ -1,4 +1,15 @@
-"""Gitleaks: one observation per reported secret, never the secret itself."""
+"""Gitleaks: one observation per reported secret, never the secret itself.
+
+Declared file coverage and skip semantics (UNC-02), and what the evidence for this statement is. The pinned binary is
+8.30.1 with the default config it embeds (``catalog/advisories/gitleaks-config``, and the register beside it). Its JSON
+report is a list of findings, and a finding carries the rule id, the file, the line span and the matched text; there is
+no field that names the files the run read, and no field that reports a file it skipped. That is what this module's
+``scanned=None`` states, and it is the conclusion ``tests/test_gitleaks_tool.py`` pins.
+
+What that does not establish: whether the tool skips any class of file - binary, oversized, excluded by a rule's own
+allowlist - and how many, because its report does not say. That question is unverified rather than answered, and no
+coverage record here claims it: the check is recorded as executed with no file count, never as a tree fully read.
+"""
 
 from __future__ import annotations
 
