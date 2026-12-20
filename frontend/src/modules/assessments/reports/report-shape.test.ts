@@ -41,20 +41,25 @@
 import { describe, expect, it } from "vitest";
 import fixture from "./report-body.fixture.json";
 import type {
-  ReportComparison, ReportFallback, ReportManifest, ReportNotComparableFinding, ReportNotObservedFinding, TracexReport,
+  CoverageRecord, ReportComparison, ReportFallback, ReportManifest, ReportNotComparableFinding,
+  ReportNotObservedFinding, TracexReport,
 } from "./api";
 
-/** The seven coverage states the contract names, in the contract's order. */
-const COVERAGE_STATES = [
-  "executed", "skipped", "unsupported", "not_applicable", "failed", "budget_limited", "unclaimed",
-] as const;
-type CoverageState = (typeof COVERAGE_STATES)[number];
+/** The coverage states the contract names, keyed by the generated union rather than listed beside it. The `satisfies`
+ *  is what keeps this list from falling behind the contract: a state the union adds is a missing key and stops the
+ *  build until it is enumerated here, and a state the union drops is an excess key that stops it the same way. A plain
+ *  array of strings would have accepted either change silently and gone on testing a contract that had moved. */
+const COVERAGE_STATES = {
+  executed: true, skipped: true, unsupported: true, not_applicable: true, failed: true, budget_limited: true,
+  unclaimed: true,
+} satisfies Record<CoverageRecord["state"], true>;
+type CoverageState = CoverageRecord["state"];
 
 /** The fixture is JSON, so TypeScript widens its strings to `string` and `satisfies` cannot see the union. This narrows
  *  the one field the union applies to, and it throws rather than casting: a state outside the seven is a fixture that
  *  disagrees with the contract, which is what this file exists to catch. */
 function coverageState(value: string): CoverageState {
-  const found = COVERAGE_STATES.find((state) => state === value);
+  const found = (Object.keys(COVERAGE_STATES) as CoverageState[]).find((state) => state === value);
   if (found === undefined) throw new Error(`the fixture carries a coverage state the contract does not name: ${value}`);
   return found;
 }
