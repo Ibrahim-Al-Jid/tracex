@@ -69,9 +69,12 @@ def _trivy(data: Any, tool: dict[str, Any]) -> ToolOutput:
                       exclusions=[Exclusion("check_passed", passing,
                                             "checks the tool evaluated and passed")] if passing else [],
                       checks_seen=frozenset(seen),
-                      # Trivy's report is a list of results holding per-check verdicts. That the list is there and
-                      # empty is the tool saying it evaluated no check, which is not the same as a tool that never
-                      # reports per check (ERR-14).
-                      reports_checks=isinstance(data.get("Results"), list))
+                      # Trivy lists the checks its findings could have come from, and the passes it evaluated on the
+                      # resource types it found. It does not name every check it evaluated: a security-group check on a
+                      # bucket-only tree is absent because there is nothing for it to read, not because it did not run.
+                      # So absence from this report is not evidence either way, and this tool does not claim
+                      # exhaustiveness (ERR-14). Anything reading `checks_seen` must treat a missing check as unknown -
+                      # never as "did not run", and never as "ran".
+                      reports_checks=False)
 
 

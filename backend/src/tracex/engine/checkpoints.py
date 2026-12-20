@@ -200,7 +200,8 @@ def commit(engine: Engine, job: leases.ClaimedJob, reg: Registry, results: list[
            scanned: set[str], snap: Any, plan: ScanPlan, now: datetime,
            provenance: dict[str, str] | None = None, tool_notes: list[str] | None = None,
            advisory_notes: list[str] | None = None, unclaimed: list[dict[str, Any]] | None = None,
-           unreported: list[str] | None = None, store: ObjectStore | None = None,
+           unreported: list[str] | None = None, penalised: list[str] | None = None,
+           incomplete_reporting: list[dict[str, Any]] | None = None, store: ObjectStore | None = None,
            inventory_note: str | None = None) -> None:
     """Commit the static-analysis unit: tool runs, publishable observations and the unit's checkpoint.
 
@@ -283,6 +284,8 @@ def commit(engine: Engine, job: leases.ClaimedJob, reg: Registry, results: list[
                             for reason, row in sorted(by_reason.items())],
                         # registered checks the tool never reported, so a resumed unit marks the same ones not observed
                         "unreported": list(unreported or []),
+                        "penalised": list(penalised or []),
+                        "incomplete_reporting": list(incomplete_reporting or []),
                         "tool_scanned": {res.tool_id: res.scanned_paths for res in results},
                         "tool_configs": {check_id: path for res in results for check_id, path in res.config_paths.items()},
                         "tool_failures": {res.tool_id: res.failure_reason for res in results if res.failure_reason}})
@@ -300,7 +303,8 @@ def stored_inventory_note(checkpoint: recovery.Checkpoint) -> tuple[bool, str | 
 
 def resume(engine: Engine, job: leases.ClaimedJob, checkpoint: recovery.Checkpoint
            ) -> tuple[set[str], list[str], dict[str, list[str]] | None, dict[str, str],
-                      dict[str, str], list[str], list[dict[str, Any]], list[str]]:
+                      dict[str, str], list[str], list[dict[str, Any]], list[str], list[str],
+                      list[dict[str, Any]]]:
     """Reload a committed static-analysis unit instead of re-running it. The tools are not executed."""
     with engine.begin() as c:
         leases.require_current(c, job)
@@ -309,4 +313,5 @@ def resume(engine: Engine, job: leases.ClaimedJob, checkpoint: recovery.Checkpoi
     return (set(payload.get("scanned", [])), list(payload.get("tool_notes", [])),
             payload.get("tool_scanned"), payload.get("tool_failures", {}), payload.get("tool_configs", {}),
             list(payload.get("advisory_notes", [])), list(payload.get("unclaimed", [])),
-            list(payload.get("unreported", [])))
+            list(payload.get("unreported", [])), list(payload.get("penalised", [])),
+            list(payload.get("incomplete_reporting", [])))

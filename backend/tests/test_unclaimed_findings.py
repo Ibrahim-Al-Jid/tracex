@@ -73,18 +73,21 @@ def test_a_registered_check_the_tool_never_reported_is_not_observed_and_the_run_
 
     capability = {"id": "CAP-WK-027-kubernetes-use-specific-tags", "rule_id": "trivy.kubernetes-use-specific-tags",
                   "tool_id": "trivy", "weakness_id": "WK-027"}
-    (record,) = mark_unreported([CoverageRecord(capability["id"], "executed", None, 1, 1)],
-                                {"trivy.kubernetes-use-specific-tags"}, {capability["id"]: capability})
-    assert record.state == "skipped"
-    assert record.reason and "did not report this check at all" in record.reason
+    # ERR-14: trivy does not claim exhaustive reporting, so a check it never mentioned is one it gave no verdict for.
+    # The record is omitted rather than skipped, because either state would invent an answer it did not give.
+    assert mark_unreported([CoverageRecord(capability["id"], "executed", None, 1, 1)],
+                           {"trivy.kubernetes-use-specific-tags"}, {capability["id"]: capability}) == []
     # the same run says which registered checks trivy never mentioned, from the check ids it did report
     reg = SimpleNamespace(capabilities={capability["id"]: capability},
                           tools={"trivy": {"check_ids": {"KSV-0013": "trivy.kubernetes-use-specific-tags",
                                                          "KSV-0017": "trivy.kubernetes-no-privileged-containers"}}})
     reported = SimpleNamespace(tool_id="trivy", observations=[], checks_seen=frozenset({"KSV-0017"}))
-    assert _unreported([reported], reg) == ["trivy.kubernetes-use-specific-tags"]
-    # a tool that reports nothing per check leaves the list empty, so nothing is downgraded on a guess
-    assert _unreported([SimpleNamespace(tool_id="trivy", observations=[], checks_seen=frozenset())], reg) == []
+    unknown, penalised, notes = _unreported([reported], reg)
+    assert unknown == ["trivy.kubernetes-use-specific-tags"]
+    assert penalised == [], "a tool that does not claim exhaustiveness penalises nothing"
+    assert [(note.tool_id, note.checks) for note in notes] == [("trivy", 1)]
+    # a tool that reports nothing per check leaves the lists empty, so nothing is downgraded on a guess
+    assert _unreported([SimpleNamespace(tool_id="trivy", observations=[], checks_seen=frozenset())], reg) == ([], [], [])
 
 
 def test_the_static_stage_keeps_no_second_copy_of_the_publish_filter() -> None:
