@@ -340,9 +340,12 @@ class SharedReviewBudget(ReviewBudget):
     def try_reserve(self, tokens: int, request_id: UUID | None = None) -> Reservation | RefusalReason:
         """Spend one call slot and its token reservation in one statement, or refuse and say why.
 
-        The ``spent`` CTE only runs when the request has a live row, so a reservation that cannot be
-        recorded never moves the counters, and the ceiling is part of the same ``UPDATE``: two
-        processes racing here are serialised by the row lock, and the loser is refused.
+        The request row is taken with ``FOR UPDATE`` before anything is charged, and it is held for the rest of the
+        transaction. That is what makes one request worth at most one reservation: a second caller waits on that row
+        and then reads it as reserved, instead of charging the budget and setting the same row open again. The
+        ceiling is part of the same statement as the charge, so a reservation that cannot be recorded never moves
+        the counters. A caller that reserves twice for one request without settling the first is breaking the
+        contract ``begin`` exists to enforce, and is told so rather than being charged twice.
         """
         with self._engine.begin() as c:
             if request_id is None:
@@ -353,19 +356,23 @@ class SharedReviewBudget(ReviewBudget):
                     text("INSERT INTO model_requests(project_id,run_id,attempt,request_id,state) "
                          "VALUES (:p,:r,:a,gen_random_uuid(),'in_flight') RETURNING request_id"),
                     {**self._keys, "a": self._attempt}).scalar_one()
-            row_id = c.execute(
-                text(
-                    "WITH target AS (SELECT id FROM model_requests WHERE project_id=:p AND run_id=:r "
-                    "AND attempt=:a AND request_id=:q AND state='in_flight' AND NOT open), "
-                    "spent AS (UPDATE review_budgets SET calls=calls+1, charged_tokens=charged_tokens+:t "
-                    "WHERE project_id=:p AND run_id=:r AND NOT stopped AND calls < call_limit "
-                    "AND charged_tokens + :t <= token_limit AND EXISTS (SELECT 1 FROM target) RETURNING id) "
-                    "UPDATE model_requests SET open=true, tokens=:t WHERE id=(SELECT id FROM target) "
-                    "AND EXISTS (SELECT 1 FROM spent) RETURNING id"
-                ),
-                {**self._keys, "t": tokens, "a": self._attempt, "q": request_id}).scalar_one_or_none()
-            if row_id is not None:
-                return Reservation(tokens, row_id)
+            held = c.execute(
+                text("SELECT id, open FROM model_requests WHERE project_id=:p AND run_id=:r AND attempt=:a "
+                     "AND request_id=:q AND state='in_flight' FOR UPDATE"),
+                {**self._keys, "a": self._attempt, "q": request_id}).first()
+            if held is not None and held.open:
+                raise RuntimeError("this request already holds a reservation: settle or abandon it before reserving "
+                                   "again")
+            if held is not None:
+                charged = c.execute(
+                    text("UPDATE review_budgets SET calls=calls+1, charged_tokens=charged_tokens+:t "
+                         "WHERE project_id=:p AND run_id=:r AND NOT stopped AND calls < call_limit "
+                         "AND charged_tokens + :t <= token_limit RETURNING id"),
+                    {**self._keys, "t": tokens}).scalar_one_or_none()
+                if charged is not None:
+                    c.execute(text("UPDATE model_requests SET open=true, tokens=:t WHERE id=:i"),
+                              {"i": held.id, "t": tokens})
+                    return Reservation(tokens, held.id)
             state = c.execute(
                 text("SELECT stopped, calls >= call_limit AS at_call_limit, "
                      "EXISTS (SELECT 1 FROM model_requests WHERE project_id=:p AND run_id=:r AND attempt=:a "
