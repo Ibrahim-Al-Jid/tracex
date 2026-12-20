@@ -94,6 +94,28 @@ def load_profile(profile_id: str, profiles_dir: Path | None = None) -> dict:
     return profile
 
 
+def checked_limits(requested: object, allowed: dict) -> dict:
+    """The limits a request may tighten, refused when a value is not a limit the runner can enforce.
+
+    The request comes from the worker. The runner used to filter it with ``v <= limits[k]`` and no type check, so a
+    string raised a TypeError out of the runner as a traceback instead of a refusal, a negative number was accepted as a
+    bound, and a bool was accepted as 1. A value above the profile's own is clamped, which is the existing rule: a
+    request can only tighten what the profile allows (IMP-04).
+    """
+    if requested is None:
+        return {}
+    if not isinstance(requested, dict):
+        raise RunnerError("limits must be an object")
+    out = {}
+    for key, value in requested.items():
+        if key not in allowed:
+            raise RunnerError(f"{key} is not a limit this profile carries")
+        if type(value) is not int or value < 1:
+            raise RunnerError(f"{key} must be a positive whole number")
+        out[key] = min(value, allowed[key])
+    return out
+
+
 def load_tool(tool_id: str, tool_dir: Path | None = None) -> dict:
     if not ID_RE.match(tool_id):
         raise RunnerError("invalid tool id")
@@ -398,7 +420,7 @@ def run(request: dict) -> dict:
     profile = load_profile(request.get("profile", ""), Path(request["profiles_dir"]) if request.get("profiles_dir") else None)
     tool = load_tool(request.get("tool_id", ""), Path(request["tool_dir"]) if request.get("tool_dir") else None)
     limits = dict(profile["limits"])
-    limits.update({k: v for k, v in request.get("limits", {}).items() if k in limits and v <= limits[k]})  # only tighten
+    limits.update(checked_limits(request.get("limits"), limits))  # only tighten, and only with values that are limits
     src = Path(request["source_dir"]).resolve()
     out = Path(request["output_dir"]).resolve()
     rules = Path(request["rules_dir"]).resolve() if request.get("rules_dir") else None
