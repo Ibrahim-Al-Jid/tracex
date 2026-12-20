@@ -651,6 +651,10 @@ def test_the_file_name_falls_back_without_borrowing_a_name() -> None:
     body.pop("project")
     assert report_pdf.file_name(body, 1) == "TraceX-acme-payments-2026-12-07.pdf"
     body.pop("asset")
+    # The scan id stands in next, so a body with no recorded name still downloads under something a reader can place
+    # rather than under the word "report" (IMP-03).
+    assert report_pdf.file_name(body, 1) == f"TraceX-{body['scan_id']}-2026-12-07.pdf"
+    body.pop("scan_id")
     assert report_pdf.file_name(body, 1) == "TraceX-report-2026-12-07.pdf"
     body.pop("generated_at")
     assert report_pdf.file_name(body, 1) == "TraceX-report-undated.pdf"

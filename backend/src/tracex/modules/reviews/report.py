@@ -176,10 +176,17 @@ def export(conn: Connection, *, project_id: Any, run_id: Any, public_state: str,
 
 @dataclass(frozen=True)
 class PdfDocument:
-    """The report as paper: the bytes, and the name a client saves them under."""
+    """The report as paper: the bytes, and the names a client saves them under.
+
+    ``filename`` is ASCII and every client can save it. ``filename_utf8`` is the same name in the project's own
+    characters, for the ``filename*`` half of the header, and is None when the ASCII name already spells the project -
+    a project named in Arabic downloads as its own name on a browser and as the identifier on anything that reads only
+    the first one (IMP-03).
+    """
 
     content: bytes
     filename: str
+    filename_utf8: str | None = None
 
 
 def pdf(conn: Connection, *, project_id: Any, run_id: Any, public_state: str, review_id: Any,
@@ -200,21 +207,22 @@ def pdf(conn: Connection, *, project_id: Any, run_id: Any, public_state: str, re
     # The number is read from the row, where publish stamped it, not counted now: a saved file keeps its name.
     ordinal = conn.execute(text("SELECT ordinal FROM reports WHERE project_id=:p AND run_id=:r"),
                            {"p": project_id, "r": run_id}).scalar_one_or_none() or 1
-    name = report_pdf.file_name(json.loads(body), ordinal)
+    parsed = json.loads(body)
+    name, name_utf8 = report_pdf.file_name(parsed, ordinal), report_pdf.utf8_name(parsed, ordinal)
     key = f"projects/{project_id}/runs/report-{digest}.pdf"
     stored = conn.execute(
         text("SELECT e.object_ref FROM exports e JOIN reports rp ON rp.id=e.report_id AND rp.project_id=e.project_id "
              "WHERE e.project_id=:p AND rp.run_id=:r AND e.format='pdf'"), {"p": project_id, "r": run_id}).scalar()
     if isinstance(stored, str) and stored.startswith(key + "@"):
         try:
-            return PdfDocument(content=store.get(key, stored.rsplit("@", 1)[1]), filename=name)
+            return PdfDocument(content=store.get(key, stored.rsplit("@", 1)[1]), filename=name, filename_utf8=name_utf8)
         except ObjectStoreError:
             pass  # the object is gone: draw it again rather than fail a download the report can still answer
     content = report_pdf.render_body(body)
     written = store.put(key, content)
     record_export(conn, project_id=project_id, run_id=run_id, fmt="pdf", actor_id=actor_id, document=content,
                   object_ref=f"{written.key}@{written.version}")
-    return PdfDocument(content=content, filename=name)
+    return PdfDocument(content=content, filename=name, filename_utf8=name_utf8)
 
 
 def build_export(body: str, digest: str) -> dict[str, Any]:

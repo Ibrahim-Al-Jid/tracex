@@ -6,6 +6,8 @@ carry the download headers a browser needs to save the file under the name the r
 
 from __future__ import annotations
 
+from urllib.parse import quote
+
 from fastapi import Depends, FastAPI, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy import Connection
@@ -14,6 +16,19 @@ from tracex.api.deps import Deps
 from tracex.modules.reviews import report
 from tracex.modules.reviews.service import find_scan
 from tracex.security.authorization import Principal
+
+
+def _disposition(document: report.PdfDocument) -> str:
+    """The download header: an ASCII name every client can save, and the project's own name beside it (IMP-03).
+
+    RFC 6266 lets one header carry both, and RFC 5987 says how the second is spelled: ``filename*`` with the UTF-8
+    charset and every character that is not an RFC 5987 attribute character percent-encoded. A client that understands
+    it saves the report under the project's own name; one that does not saves it under the ASCII one.
+    """
+    header = f'attachment; filename="{document.filename}"'
+    if document.filename_utf8:
+        header += "; filename*=UTF-8''" + quote(document.filename_utf8, safe="")
+    return header
 
 
 def register(app: FastAPI, d: Deps) -> None:
@@ -53,4 +68,4 @@ def register(app: FastAPI, d: Deps) -> None:
         document = report.pdf(conn, project_id=proj.id, run_id=v.run_id, public_state=v.state,
                               review_id=v.review_id, actor_id=p.account_id, audit_denied=audit_denied, store=d.store)
         return Response(content=document.content, media_type="application/pdf",
-                        headers={"Content-Disposition": f'attachment; filename="{document.filename}"'})
+                        headers={"Content-Disposition": _disposition(document)})

@@ -69,3 +69,48 @@ def test_a_report_every_character_of_which_can_be_drawn_carries_no_such_note() -
     body = _body(project={"name": "Café Ünïcode"})
     paper = report_pdf.render_body(body)
     assert b"carry no glyph for their script" not in paper
+
+
+def test_a_project_named_in_another_script_downloads_under_a_name_that_names_it() -> None:
+    """The fallback chain and the second header half: a file whose name is `report` says nothing (IMP-03)."""
+    from tracex.infrastructure.render.pdf import document as document_module
+
+    body = _body(project={"name": "مشروع تريس اكس"}, asset={"identifier": "acme/app"},
+                 generated_at="2026-12-19T15:07:00Z", scan_id="s")
+    parsed = json.loads(body)
+    # ASCII: the identifier stands in, so the file still says which project it came from.
+    assert document_module.file_name(parsed, 1) == "TraceX-acme-app-2026-12-19.pdf"
+    # UTF-8: the project's own name, spelled with its own characters.
+    assert document_module.utf8_name(parsed, 1) == "TraceX-مشروع تريس اكس-2026-12-19.pdf"
+
+
+def test_a_name_that_is_already_ascii_needs_no_second_spelling() -> None:
+    from tracex.infrastructure.render.pdf import document as document_module
+
+    parsed = json.loads(_body(project={"name": "Acme App"}, asset={"identifier": "acme/app"}))
+    assert document_module.file_name(parsed, 1) == "TraceX-acme-app-2026-01-01.pdf"
+    assert document_module.utf8_name(parsed, 1) is None
+
+
+def test_a_body_that_records_no_name_still_downloads_under_its_scan() -> None:
+    from tracex.infrastructure.render.pdf import document as document_module
+
+    parsed = json.loads(_body(project={}, asset={}, scan_id="7cad9c58-9c51-4808-9075-c02a45657ff3"))
+    assert document_module.file_name(parsed, 1) == "TraceX-7cad9c58-9c51-4808-9075-c02a45657ff3-2026-01-01.pdf"
+    assert document_module.utf8_name(parsed, 1) is None
+
+
+def test_the_download_header_carries_the_ascii_name_and_the_project_s_own() -> None:
+    """RFC 6266: one header, two spellings, so a client that reads neither half saves nothing wrong (IMP-03)."""
+    from tracex.api.routes.reports import _disposition
+    from tracex.modules.reviews.report import PdfDocument
+
+    arabic = PdfDocument(content=b"%PDF", filename="TraceX-acme-app-2026-12-19.pdf",
+                         filename_utf8="TraceX-مشروع تريس اكس-2026-12-19.pdf")
+    header = _disposition(arabic)
+    assert header.startswith('attachment; filename="TraceX-acme-app-2026-12-19.pdf"; filename*=UTF-8\'\'')
+    assert "%D9%85" in header  # the first letter of the name, as UTF-8 percent-encoded bytes
+    assert " " not in header.rsplit("''", 1)[1]  # every character of the second half is encoded
+    # A Latin name needs one half: there is nothing the first spelling drops.
+    plain = PdfDocument(content=b"%PDF", filename="TraceX-acme-app-2026-12-19.pdf")
+    assert _disposition(plain) == 'attachment; filename="TraceX-acme-app-2026-12-19.pdf"'

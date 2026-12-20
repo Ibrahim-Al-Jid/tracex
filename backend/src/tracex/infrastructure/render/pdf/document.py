@@ -334,32 +334,71 @@ def _verdict_lines(body: dict[str, Any], findings: list[dict[str, Any]],
 
 
 def _slug(text: str) -> str:
-    """A file-name slug: lowercase, every run of other characters becomes one hyphen, no leading or trailing hyphen."""
-    cleaned = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
-    return cleaned or "report"
+    """A file-name slug: lowercase ASCII, every run of other characters becomes one hyphen.
+
+    Empty when the text has nothing a Latin slug keeps - which is what a project named in Arabic, Greek, Cyrillic or CJK
+    reaches. The caller then uses the identifier it has, and ``utf8_name`` spells the name itself in the second half of
+    the header.
+    """
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+
+
+#: What a saved file cannot carry on the platforms it is saved on, plus the control characters.
+_UNSAFE_IN_NAME: Final = re.compile(r'[\\/:*?"<>|\x00-\x1f\x7f]')
+
+
+def _saveable(text: str) -> str:
+    """A name kept as written and made safe to save: separators and control characters out, length bounded."""
+    return _UNSAFE_IN_NAME.sub("", text).strip().strip(".")[:80]
+
+
+def _day(body: dict[str, Any]) -> str:
+    generated = str(body.get("generated_at") or "")
+    return generated[:10] if len(generated) >= 10 and generated[4] == "-" else "undated"
+
+
+def _suffix(ordinal: int) -> str:
+    return "" if ordinal <= 1 else f"-{ordinal}"
 
 
 def file_name(body: dict[str, Any], ordinal: int) -> str:
-    """The name a downloaded report gets: project, day, and its number when it is not the first of that day.
+    """The ASCII name a downloaded report gets: project, day, and its number when it is not the first of that day.
 
-    The project slug comes from the body, so a download names what that run recorded rather than what the registry says
-    today. A body written before names were recorded has no project name, and then the asset identifier stands in, and
-    failing that the word "report": a name is never borrowed from a lookup.
+    The slug comes from the body, so a download names what that run recorded rather than what the registry says today.
+    A project name a Latin slug keeps nothing of - the Arabic case - falls through to the asset identifier and then to
+    the scan id, rather than to the word "report": the file still says which scan it is, and ``utf8_name`` carries the
+    name itself for the clients that read it. A body that records none of the three is "report", because a name is
+    never borrowed from a lookup.
     """
     project = body.get("project") or {}
     asset = body.get("asset") or {}
     name = project.get("name") if isinstance(project, dict) else None
     identifier = asset.get("identifier") if isinstance(asset, dict) else None
-    if isinstance(name, str) and name.strip():
-        slug = _slug(name)
-    elif isinstance(identifier, str) and identifier.strip():
-        slug = _slug(identifier)
-    else:
-        slug = "report"
-    generated = str(body.get("generated_at") or "")
-    day = generated[:10] if len(generated) >= 10 and generated[4] == "-" else "undated"
-    suffix = "" if ordinal <= 1 else f"-{ordinal}"
-    return f"TraceX-{slug}-{day}{suffix}.pdf"
+    slug = ""
+    for candidate in (name, identifier, body.get("scan_id")):
+        if isinstance(candidate, str) and candidate.strip():
+            slug = _slug(candidate)
+            if slug:
+                break
+    return f"TraceX-{slug or 'report'}-{_day(body)}{_suffix(ordinal)}.pdf"
+
+
+def utf8_name(body: dict[str, Any], ordinal: int) -> str | None:
+    """The same name in the project's own characters, for the ``filename*`` half of the download header.
+
+    None when the body records no project name, and when the name is ASCII: then the first name already spells it and a
+    second spelling would only give a client two names to choose between. A name that is not ASCII keeps its
+    characters, so a project named in Arabic downloads as that name on every client that reads RFC 5987 - which is every
+    browser - and as the identifier on one that does not.
+    """
+    project = body.get("project") or {}
+    name = project.get("name") if isinstance(project, dict) else None
+    if not isinstance(name, str) or name.strip().isascii():
+        return None
+    spelled = _saveable(name)
+    if not spelled:
+        return None
+    return f"TraceX-{spelled}-{_day(body)}{_suffix(ordinal)}.pdf"
 
 
 def _require_reasons(body: dict[str, Any], limitations: list[str]) -> None:
