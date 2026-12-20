@@ -180,6 +180,11 @@ def client_key(request: Any, trusted_proxies: Sequence[str] = ()) -> str:
     The chain is walked from the right, because each proxy appends the address it saw: a hop that is one of our own
     proxies is skipped and the first address that is not ours is the caller. A chain that contains something that is
     not an address is not trusted at all, and the socket peer is used instead.
+
+    A trusted proxy that sends no header leaves nothing to key a caller on, and the key becomes the proxy's own
+    address: every caller behind that proxy shares one bucket, so one of them can spend the limit for all of them. That
+    is the fail-closed direction, chosen because the alternative is a key the caller can pick, and it is why a proxy in
+    front of this service has to set the header. The shipped nginx does.
     """
     peer = getattr(request.client, "host", None)
     peer_ip = _ip(str(peer)) if peer else None
