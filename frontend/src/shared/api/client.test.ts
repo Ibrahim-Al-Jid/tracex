@@ -16,6 +16,22 @@ describe("ApiClient", () => {
     expect(f.mock.calls[0]![1].credentials).toBe("same-origin");
   });
 
+  it("asks for the session token once when two mutations start together on a cold client", async () => {
+    const f = vi.fn().mockImplementation(async (path: string) => {
+      if (path === "/v1/session") {
+        await Promise.resolve();
+        return res(200, { csrf_token: "tok1" });
+      }
+      return res(201, { id: "1" });
+    });
+    const c = createApiClient(f);
+    await Promise.all([
+      c.request("POST", "/v1/projects", { name: "a" }),
+      c.request("POST", "/v1/projects", { name: "b" }),
+    ]);
+    expect(f.mock.calls.filter((call) => call[0] === "/v1/session")).toHaveLength(1);
+  });
+
   it("fetches the session token once and sends it on mutations", async () => {
     const f = vi.fn()
       .mockResolvedValueOnce(res(200, { csrf_token: "tok1" }))
