@@ -28,5 +28,8 @@
   "queue_age_alert_seconds": 300,
   "page_size_default": 50,
   "page_size_max": 200,
-  "max_json_body_bytes": 1048576
+  "max_json_body_bytes": 1048576,
+  "dead_session_grace_seconds": 604800,
+  "export_retention_days": 30,
+  "verification_history_per_connection": 20
 }

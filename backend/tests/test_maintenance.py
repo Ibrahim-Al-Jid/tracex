@@ -417,3 +417,39 @@ def test_a_finished_intent_is_not_deleted_a_second_time(env) -> None:
     assert expire_upload_intents(eng, Recording(), NOW)[1] == 1  # type: ignore[arg-type]
     assert expire_upload_intents(eng, Recording(), NOW)[1] == 0  # type: ignore[arg-type]
     assert len(calls) == 1
+
+
+def test_the_rows_four_features_leave_behind_are_swept(env) -> None:
+    """IMP-45: dead sessions, spent reset tokens, old exports and old verification history all grow with use."""
+    eng, store, login = env
+    client, headers = login("a")
+    pid, aid = project(client, headers, "sweep")
+    limits = load_limits()
+    long_ago = NOW - timedelta(days=limits.export_retention_days + 1)
+    with eng.begin() as c:
+        account = c.execute(text("SELECT id FROM accounts LIMIT 1")).scalar_one()
+        # One session long dead, one still live.
+        sessions.create_session(c, account, long_ago - timedelta(seconds=limits.dead_session_grace_seconds), 60)
+        sessions.create_session(c, account, NOW, 3600)
+        c.execute(text("INSERT INTO password_reset_tokens(account_id,token_hash,expires_at) "
+                       "VALUES (:a,'spent-token',:e)"), {"a": account, "e": long_ago})
+        review = c.execute(text("INSERT INTO reviews(project_id,request_digest,idempotency_key,requested_by) "
+                                "VALUES (:p,'d','sweep-key-0001',:a) RETURNING id"), {"p": pid, "a": account}).scalar_one()
+        run = c.execute(text("INSERT INTO review_runs(project_id,review_id) VALUES (:p,:r) RETURNING id"),
+                        {"p": pid, "r": review}).scalar_one()
+        report_id = c.execute(
+            text("INSERT INTO reports(project_id,run_id,schema_version,projection_digest,payload_ref,report_date,ordinal) "
+                 "VALUES (:p,:r,1,:d,'stored',current_date,1) RETURNING id"), {"p": pid, "r": run, "d": "0" * 64}).scalar_one()
+        c.execute(text("INSERT INTO exports(project_id,report_id,format,object_ref,digest,actor_id) "
+                       "VALUES (:p,:r,'pdf',:o,'d',:a)"),
+                  {"p": pid, "r": report_id, "a": account,
+                   "o": f"projects/{pid}/runs/report-old.pdf@{'0' * 16}-{'0' * 12}"})
+        c.execute(text("UPDATE exports SET created_at=:t"), {"t": long_ago})
+
+    report = run_pass(eng, store, limits, NOW)
+
+    assert (report.sessions, report.reset_tokens, report.exports) == (1, 1, 1)
+    with eng.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM sessions WHERE expires_at < :n"), {"n": NOW}).scalar() == 0
+        assert c.execute(text("SELECT count(*) FROM sessions WHERE expires_at > :n"), {"n": NOW}).scalar() >= 1
+        assert c.execute(text("SELECT count(*) FROM exports")).scalar() == 0

@@ -56,6 +56,10 @@ class MaintenanceReport:
     idempotency_records: int = 0
     cache_entries: int = 0
     raw_diagnostics: int = 0
+    sessions: int = 0
+    reset_tokens: int = 0
+    exports: int = 0
+    verifications: int = 0
     audit_partitions: int = 0
     partitions_created: int = 0
 
@@ -290,6 +294,57 @@ def expire_raw_diagnostics(engine: Engine, store: ObjectStore, limits: Limits, n
     return len(keys)
 
 
+def sweep_finished_rows(engine: Engine, store: ObjectStore, limits: Limits, now: datetime, *,
+                        limit: int = 1000) -> tuple[int, int, int, int]:
+    """Delete the rows four other features leave behind: dead sessions, spent reset tokens, old exports and old
+    verification history.
+
+    All four grow with use and nothing removed them: the pass swept projects, intents, idempotency records, the tool
+    cache, raw diagnostics, partitions and audit events, and a search of this module for a delete against any of these
+    returned nothing (IMP-45). Each delete is bounded by ``limit`` and takes the oldest rows first, so one pass cannot
+    run long and a backlog drains over several passes.
+
+    An export row is removed with the object it names: the reference is deleted in the transaction and the bytes go
+    after the commit, which is the order every other deletion here follows. A session is removed only once it is past
+    its expiry by ``dead_session_grace_seconds``, so a support question about a sign-out still has the row to answer
+    it. Verification history keeps the newest ``verification_history_per_connection`` rows per connection, which is what
+    the audit trail is read for; older ones are the same answer repeated.
+    """
+    cutoff = now - timedelta(seconds=limits.dead_session_grace_seconds)
+    export_cutoff = now - timedelta(days=limits.export_retention_days)
+    export_keys: list[str] = []
+    with engine.begin() as conn:
+        sessions = conn.execute(
+            text("WITH due AS (SELECT id FROM sessions WHERE expires_at < :cutoff ORDER BY expires_at LIMIT :limit) "
+                 "DELETE FROM sessions WHERE id IN (SELECT id FROM due)"),
+            {"cutoff": cutoff, "limit": limit}).rowcount or 0
+        resets = conn.execute(
+            text("WITH due AS (SELECT id FROM password_reset_tokens "
+                 "WHERE expires_at < :cutoff OR (used_at IS NOT NULL AND used_at < :cutoff) "
+                 "ORDER BY expires_at LIMIT :limit) "
+                 "DELETE FROM password_reset_tokens WHERE id IN (SELECT id FROM due)"),
+            {"cutoff": cutoff, "limit": limit}).rowcount or 0
+        exports = conn.execute(
+            text("WITH due AS (SELECT id, object_ref FROM exports WHERE created_at < :cutoff "
+                 "ORDER BY created_at LIMIT :limit) "
+                 "DELETE FROM exports WHERE id IN (SELECT id FROM due) RETURNING object_ref"),
+            {"cutoff": export_cutoff, "limit": limit}).all()
+        export_keys = [str(row.object_ref).split("@", 1)[0] for row in exports if row.object_ref]
+        verifications = conn.execute(
+            text("WITH ranked AS (SELECT id, row_number() OVER (PARTITION BY model_connection_id "
+                 "ORDER BY verified_at DESC NULLS LAST, id DESC) AS position "
+                 "FROM model_connection_verification_history) "
+                 "DELETE FROM model_connection_verification_history WHERE id IN "
+                 "(SELECT id FROM ranked WHERE position > :keep)"),
+            {"keep": limits.verification_history_per_connection}).rowcount or 0
+    for key in export_keys:
+        try:
+            store.delete_all_versions(key)
+        except ObjectStoreError:
+            log.warning("export object could not be removed", extra={"fields": {"key": key}})
+    return int(sessions), int(resets), len(export_keys), int(verifications)
+
+
 def run_pass(
     engine: Engine,
     store: ObjectStore,
@@ -306,6 +361,7 @@ def run_pass(
     keys = expire_idempotency_records(engine, limits, now, limit=key_limit)
     cached = sweep_expired(engine, store, now)
     diagnostics = expire_raw_diagnostics(engine, store, limits, now)
+    sessions, resets, exports, verifications = sweep_finished_rows(engine, store, limits, now)
     created = ensure_partitions(engine, now)
     audit = expire_audit_events(engine, limits, now)
     report = MaintenanceReport(
@@ -317,6 +373,10 @@ def run_pass(
         idempotency_records=keys,
         cache_entries=cached,
         raw_diagnostics=diagnostics,
+        sessions=sessions,
+        reset_tokens=resets,
+        exports=exports,
+        verifications=verifications,
         audit_partitions=audit,
         partitions_created=created,
     )
