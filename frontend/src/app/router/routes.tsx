@@ -93,7 +93,8 @@ export function buildRoutes(pages: Pages, workspace: Pick<RouteObject, "element"
                 { path: "/projects/:projectId/overview", element: page(pages.projectOverview, { transition: true }) },
                 { path: "/projects/:projectId/settings", element: page(pages.projectSettings, { transition: true }) },
                 { path: "/projects/:projectId/intake", element: page(pages.intake, { transition: true }) },
-                { path: "/projects/:projectId/input", element: page(pages.intake, { transition: true }) },
+                // The old name, kept so a link or a bookmark still lands somewhere true: one screen, one address.
+                { path: "/projects/:projectId/input", element: <Navigate to="../intake" replace /> },
                 { path: "/projects/:projectId/reviews", element: page(pages.reviews, { transition: true }) },
                 { path: "/projects/:projectId/reviews/:scanId", element: page(pages.reviewWorkspace, { transition: true }) },
                 { path: "/projects/:projectId/findings", element: page(pages.findingsRedirect, { transition: true }) },
