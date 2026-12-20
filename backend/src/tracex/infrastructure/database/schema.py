@@ -639,6 +639,11 @@ check(exports, "format", _in("format", ("json", "pdf")))
 #: key it was given. It exists so the re-key can be undone, and so a collision - two findings that would take one key -
 #: is visible as data rather than as a log line nobody kept. Null new_fingerprint means the row could not be placed and
 #: kept its own key. Nothing writes it after the migration.
+#:
+#: A finding that is deleted leaves its row here (decided in #356). The row can only restore that finding's key, so
+#: deleting it would preserve nothing and would lose the record of what the re-key did; a downgrade over a row whose
+#: finding is gone updates no row, raises nothing and never re-creates the finding. The project purge is the one thing
+#: that removes these rows, and it removes them with the project, which is where retention ends.
 finding_rekey_0044 = sa.Table(
     "finding_rekey_0044", metadata,
     sa.Column("finding_id", UUID, primary_key=True),
