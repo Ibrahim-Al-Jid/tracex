@@ -299,3 +299,25 @@ def test_a_key_with_a_dot_segment_is_refused(tmp_path, key) -> None:
 
     with pytest.raises(ObjectStoreError):
         store.put(key, b"archive")
+
+
+def test_an_empty_object_is_stored_and_read_back(tmp_path) -> None:
+    """The write path skips an empty chunk rather than hashing it, and an empty object is still an object."""
+    store = LocalObjectStore(tmp_path / "obj")
+
+    stored = store.put(KEY, b"")
+
+    assert (stored.size, stored.digest) == (0, hashlib.sha256(b"").hexdigest())
+    assert store.get_verified(KEY, stored.version, stored.digest) == b""
+
+
+def test_a_project_directory_that_leads_out_of_the_store_is_refused(tmp_path) -> None:
+    """A prefix that passes the shape but resolves outside the root is refused by containment, not by the pattern."""
+    store = LocalObjectStore(tmp_path / "obj")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (store.root / "projects").mkdir(parents=True, exist_ok=True)
+    (store.root / "projects" / "00000000-0000-0000-0000-000000000001").symlink_to(outside)
+
+    with pytest.raises(ObjectStoreError):
+        store.list_keys("projects/00000000-0000-0000-0000-000000000001")

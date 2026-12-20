@@ -453,3 +453,40 @@ def test_the_rows_four_features_leave_behind_are_swept(env) -> None:
         assert c.execute(text("SELECT count(*) FROM sessions WHERE expires_at < :n"), {"n": NOW}).scalar() == 0
         assert c.execute(text("SELECT count(*) FROM sessions WHERE expires_at > :n"), {"n": NOW}).scalar() >= 1
         assert c.execute(text("SELECT count(*) FROM exports")).scalar() == 0
+
+
+def test_an_export_object_that_cannot_be_removed_is_logged_and_the_sweep_continues(env) -> None:
+    """The export row goes in the transaction; if the store then refuses, the row is still gone and the pass goes on."""
+    eng, store, login = env
+    client, headers = login("a")
+    pid, aid = project(client, headers, "export-store-down")
+    limits = load_limits()
+    long_ago = NOW - timedelta(days=limits.export_retention_days + 1)
+    with eng.begin() as c:
+        account = c.execute(text("SELECT id FROM accounts LIMIT 1")).scalar_one()
+        review = c.execute(text("INSERT INTO reviews(project_id,request_digest,idempotency_key,requested_by) "
+                                "VALUES (:p,'d','sweep-key-0002',:a) RETURNING id"), {"p": pid, "a": account}).scalar_one()
+        run = c.execute(text("INSERT INTO review_runs(project_id,review_id) VALUES (:p,:r) RETURNING id"),
+                        {"p": pid, "r": review}).scalar_one()
+        report_id = c.execute(
+            text("INSERT INTO reports(project_id,run_id,schema_version,projection_digest,payload_ref,report_date,ordinal) "
+                 "VALUES (:p,:r,1,:d,'stored',current_date,1) RETURNING id"), {"p": pid, "r": run, "d": "0" * 64}).scalar_one()
+        c.execute(text("INSERT INTO exports(project_id,report_id,format,object_ref,digest,actor_id) "
+                       "VALUES (:p,:r,'pdf',:o,'d',:a)"),
+                  {"p": pid, "r": report_id, "a": account,
+                   "o": f"projects/{pid}/runs/report-gone.pdf@{'0' * 16}-{'0' * 12}"})
+        c.execute(text("UPDATE exports SET created_at=:t"), {"t": long_ago})
+
+    class Unavailable:
+        def delete_all_versions(self, _key: str) -> int:
+            raise ObjectUnavailable("object store call failed: SlowDown")
+
+        def list_keys(self, _prefix: str) -> list[str]:
+            return []
+
+    _sessions, _resets, exports, _verifications = maintenance_service.sweep_finished_rows(
+        eng, Unavailable(), limits, NOW)  # type: ignore[arg-type]
+
+    assert exports == 1
+    with eng.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM exports")).scalar() == 0
