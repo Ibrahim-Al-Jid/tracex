@@ -456,7 +456,7 @@ def test_a_store_that_cannot_be_read_does_not_reject_the_intent(env, monkeypatch
     def unavailable(*_a: object, **_k: object) -> bytes:
         raise ObjectUnavailable("object store call failed: SlowDown")
 
-    monkeypatch.setattr(store, "get", unavailable)
+    monkeypatch.setattr(store, "get_verified", unavailable)
     final = client.post(f"/v1/projects/{pid}/artifacts/finalize", headers=headers, json={"intent_id": intent_id})
     assert final.status_code == 503, final.text
     assert final.json().get("retryable") is True

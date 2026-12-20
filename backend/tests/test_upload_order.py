@@ -46,6 +46,10 @@ class RecordingStore:
         self.events.append("store.get")
         return self.inner.get(key, version)
 
+    def get_verified(self, key: str, version: str, expected_digest: str) -> bytes:
+        self.events.append("store.get_verified")
+        return self.inner.get_verified(key, version, expected_digest)
+
     def head(self, key: str, version: str) -> StoredObject:
         return self.inner.head(key, version)
 
@@ -110,7 +114,7 @@ def test_finalize_reads_the_stored_bytes_before_it_writes_an_artifact(env) -> No
     events.clear()
     final = client.post(f"/v1/projects/{pid}/artifacts/finalize", headers=headers, json={"intent_id": intent_id})
     assert final.status_code == 201, final.text
-    assert events == ["select upload_intents", "store.get", "insert artifacts", "insert artifact_versions",
+    assert events == ["select upload_intents", "store.get_verified", "insert artifacts", "insert artifact_versions",
                       "update upload_intents"]
 
 
@@ -125,7 +129,7 @@ def test_a_rejected_archive_never_writes_an_artifact(env) -> None:
     events.clear()
     final = client.post(f"/v1/projects/{pid}/artifacts/finalize", headers=headers, json={"intent_id": intent_id})
     assert final.status_code == 422 and final.json()["message"] == "Archive rejected: unsafe_path"
-    assert events == ["select upload_intents", "store.get", "update upload_intents"]  # read, then close; no insert
+    assert events == ["select upload_intents", "store.get_verified", "update upload_intents"]  # read, then close; no insert
     with eng.connect() as c:
         assert c.execute(text("SELECT state FROM upload_intents WHERE id=:i"), {"i": intent_id}).scalar_one() == "rejected"
         assert c.execute(text("SELECT count(*) FROM artifacts")).scalar_one() == 0
@@ -141,6 +145,6 @@ def test_the_bytes_are_read_once_and_their_digest_is_the_stored_one(env) -> None
     events.clear()
     assert client.post(f"/v1/projects/{pid}/artifacts/finalize", headers=headers,
                        json={"intent_id": intent_id}).status_code == 201
-    assert events.count("store.get") == 1
+    assert events.count("store.get_verified") == 1
     with eng.connect() as c:
         assert c.execute(text("SELECT digest FROM artifact_versions")).scalar_one() == hashlib.sha256(data).hexdigest()
