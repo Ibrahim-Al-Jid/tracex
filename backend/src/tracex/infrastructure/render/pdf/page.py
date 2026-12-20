@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
+from typing import Final
 
 from tracex.infrastructure.render.pdf.document import (
     BOTTOM,
@@ -200,16 +201,56 @@ class _Layout:
         return self.pages
 
 
+def _winansi() -> dict[str, int]:
+    """Unicode to the byte WinAnsi prints it with, built from the codec that table is.
+
+    The three base-14 faces this file writes declare ``/Encoding /WinAnsiEncoding``, which is CP1252 with two bytes
+    named differently and the same meaning: 0xA0 is a space and 0xAD a hyphen. Reading the map out of the codec keeps
+    the table honest without a hand-typed list of two hundred entries, and leaves the four undefined slots (0x81, 0x8D,
+    0x8F, 0x90, 0x9D) out of it, which is what the encoding says they are.
+    """
+    mapping: dict[str, int] = {}
+    for byte in range(32, 256):
+        try:
+            mapping.setdefault(bytes([byte]).decode("cp1252"), byte)
+        except UnicodeDecodeError:
+            continue
+    return mapping
+
+
+_WINANSI = _winansi()
+
+#: What a character the faces cannot draw is printed as. It is visible and it is countable, which is what a reader
+#: needs; the page cannot draw the character itself without a font that covers its script.
+UNDRAWABLE: Final = "?"
+
+
 def _escape(text: str) -> str:
-    out = []
+    """The text as a PDF literal string in WinAnsi, which is what the three faces in this file declare.
+
+    Three things happen to a character, in this order: the two parentheses and the backslash are escaped, because they
+    end or alter a literal string; a character WinAnsi prints is written as the byte it prints with, so ``é``,
+    ``—``, ``…`` and ``’`` reach the page as themselves instead of as question marks (ERR-02); and a character the
+    encoding has no byte for - Arabic, CJK, and any script outside CP1252 - becomes ``?``.
+
+    That last case is a real limit of a base-14 font and not a defect of this function: the faces are the ones every
+    reader already has, and none of them carries a non-Latin script. ``undrawable`` counts what a caller would have to
+    say on the page, and the report says it.
+    """
+    out: list[str] = []
     for ch in text:
         if ch in "()\\":
             out.append("\\" + ch)
-        elif 32 <= ord(ch) < 127:
-            out.append(ch)
+        elif ch in _WINANSI:
+            out.append(chr(_WINANSI[ch]))
         else:
-            out.append("?")
+            out.append(UNDRAWABLE)
     return "".join(out)
+
+
+def undrawable(text: str) -> int:
+    """How many characters of ``text`` the faces cannot draw: what a limitation line would have to name."""
+    return sum(1 for ch in text if ch not in "()\\" and ch not in _WINANSI)
 
 
 def _content(page: _Page, footer: tuple[str, str]) -> str:
