@@ -437,6 +437,11 @@ tool_runs = table(
     # fill it from, and a run whose output was never stored has nothing to digest, so a reader treats null as
     # unverified and only a present digest can disagree.
     c("output_digest", sa.Text, nullable=True),
+    # The digest of the tool's whole output *before* the record is scrubbed and cut at the byte limit, which is a
+    # different value from ``output_digest`` and must never be derived from it: one proves what was stored, the other
+    # proves what the tool said (IMP-21). Null means not measured. Keeping only the digest is the point - a disputed
+    # finding can be answered without retaining the unredacted text, which is thrown away.
+    c("untruncated_output_digest", sa.Text, nullable=True),
     c("state", sa.Text, default="'queued'"),
     mutable=True, run_scoped_parent=True,
 )
@@ -444,6 +449,7 @@ project_fk(tool_runs, "run_id", "review_runs")
 run_fk(tool_runs, "stage_run_id", "stage_runs")
 check(tool_runs, "state", _in("state", STAGE_STATES))
 check(tool_runs, "output_digest_sha256", "output_digest ~ '^[0-9a-f]{64}$'")
+check(tool_runs, "untruncated_output_digest_sha256", "untruncated_output_digest ~ '^[0-9a-f]{64}$'")
 
 run_checkpoints = table(
     "run_checkpoints", c("run_id", UUID), c("stage_id", sa.Text), c("generation", sa.BigInteger), c("state_ref", sa.Text),
