@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Request, Response
 from pydantic import BaseModel, Field
@@ -71,23 +72,30 @@ def register(app: FastAPI, d: Deps, delivery: reset.ResetDelivery) -> None:
         except Exception:  # delivery trouble must not change the response (no enumeration); never log the token
             log.error("password reset delivery failed")
 
-    def _pre_session(request: Request, bucket: str) -> None:
-        """Pre-session POSTs have no CSRF token yet: Origin is required and the caller is rate limited.
+    def pre_session(bucket: str) -> Callable[..., None]:
+        """The guard the pre-session POSTs depend on: Origin is required and the caller is rate limited.
 
-        This runs before the body is looked at, so a refused caller never reaches a password comparison or a database
-        read, and an attempt that is over budget does not spend one of the account's lockout slots.
+        Declared as a dependency, not called from the handler body, because FastAPI solves dependencies before it
+        validates the endpoint's own body parameter: a call inside the handler runs after the body has been parsed and
+        validated, so a malformed body was answered 422 without the Origin check and without spending a rate-limit
+        token. As a dependency the guard runs first, so a refused caller never reaches a password comparison, a
+        database read, or one of the account's lockout slots, whatever the body looks like.
         """
-        if not origin_ok(request.headers.get("origin"), settings.allowed_origins):
-            audit_denied("csrf.origin", None)
-            raise Forbidden("Origin not allowed.")
-        limiter.check(bucket, client_key(request, settings.trusted_proxies))
+        def check(request: Request) -> None:
+            if not origin_ok(request.headers.get("origin"), settings.allowed_origins):
+                audit_denied("csrf.origin", None)
+                raise Forbidden("Origin not allowed.")
+            limiter.check(bucket, client_key(request, settings.trusted_proxies))
+
+        return check
 
     @app.post("/auth/register", status_code=201, responses={
         201: {"description": "The account exists and is signed in: the session cookie is set and the body is its id.",
               "headers": {"Set-Cookie": {"description": f"`{COOKIE_NAME}`: the session, httpOnly, SameSite=Lax.",
                                          "schema": {"type": "string"}}}},
     })
-    def register_account(body: RegisterIn, request: Request, response: Response) -> dict[str, str]:
+    def register_account(body: RegisterIn, request: Request, response: Response,
+                         _: None = Depends(pre_session("register"))) -> dict[str, str]:
         """Create the account and its first session in one transaction.
 
         Sign-up used to be two calls: this route made the account and returned its id with no session, and the client
@@ -96,7 +104,6 @@ def register(app: FastAPI, d: Deps, delivery: reset.ResetDelivery) -> None:
         into it, and pressing Create account again answered that the email was taken. An account and the session it
         starts with are one thing, so they are made together and the response keeps the shape it had.
         """
-        _pre_session(request, "register")
         with engine.begin() as c:
             account_id = service.register(c, email=body.email, password=body.password,
                                           display_name=body.display_name, username=body.username, settings=settings)
@@ -109,8 +116,7 @@ def register(app: FastAPI, d: Deps, delivery: reset.ResetDelivery) -> None:
               "headers": {"Set-Cookie": {"description": f"`{COOKIE_NAME}`: the session, httpOnly, SameSite=Lax.",
                                          "schema": {"type": "string"}}}},
     })
-    def login(body: LoginIn, request: Request) -> Response:
-        _pre_session(request, "login")
+    def login(body: LoginIn, request: Request, _: None = Depends(pre_session("login"))) -> Response:
         identifier = body.identifier if body.identifier is not None else body.email
         if identifier is None or not identifier.strip():
             raise Unauthenticated(BAD_CREDENTIALS)
@@ -126,8 +132,8 @@ def register(app: FastAPI, d: Deps, delivery: reset.ResetDelivery) -> None:
         return resp
 
     @app.post("/auth/password-reset/request", status_code=202)
-    def reset_request(body: ResetRequestIn, request: Request, background: BackgroundTasks) -> dict[str, str]:
-        _pre_session(request, "password_reset")
+    def reset_request(body: ResetRequestIn, request: Request, background: BackgroundTasks,
+                      _: None = Depends(pre_session("password_reset"))) -> dict[str, str]:
         with engine.begin() as c:
             email, token = service.request_reset(c, email=body.email, now=now(), settings=settings)
         if token and email:
@@ -137,8 +143,8 @@ def register(app: FastAPI, d: Deps, delivery: reset.ResetDelivery) -> None:
         return {"status": "accepted"}
 
     @app.post("/auth/password-reset/confirm", status_code=204)
-    def reset_confirm(body: ResetConfirmIn, request: Request) -> Response:
-        _pre_session(request, "password_reset")
+    def reset_confirm(body: ResetConfirmIn, request: Request,
+                      _: None = Depends(pre_session("password_reset"))) -> Response:
         with engine.begin() as c:
             account_id = service.confirm_reset(c, token=body.token, new_password=body.new_password, now=now(),
                                                settings=settings)

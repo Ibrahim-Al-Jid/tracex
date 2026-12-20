@@ -60,7 +60,7 @@ def build_request_deps(
 
     def project_for(conn: Connection, p: Principal, project_id: str) -> Any:
         try:
-            return require_project(conn, p, project_id, audit_denial=False)
+            return require_project(conn, p, project_id)
         except NotFound:
             audit_denied("project.access", p.account_id, project_id[:64])
             raise

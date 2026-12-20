@@ -98,8 +98,10 @@ def sign_in(conn: Connection, *, email: str, password: str, now: datetime, setti
 
     The row is locked for the length of the transaction so two attempts cannot both read the same failure count and
     both write it back. A refusal still writes: the counter goes up, and at the threshold the account is locked. A
-    success clears the counter, rotates the session (an earlier one never survives a new login) and records the audit
-    entry. Nothing here decides whether the request may be attempted at all: the caller's rate limiter has already run.
+    success clears the counter, rotates the session that made the request (the browser signing in again does not keep its
+    old token, and its previous session is revoked) and records the audit entry. Sessions on the account's other devices
+    are left alone: signing in on a phone does not sign the laptop out. Nothing here decides whether the request may be
+    attempted at all: the caller's rate limiter has already run.
     """
     value = email.strip().lower()
     if "@" in value:
@@ -130,7 +132,10 @@ def sign_in(conn: Connection, *, email: str, password: str, now: datetime, setti
                          {"u": now + timedelta(seconds=settings.lockout_seconds), "a": acc.id})
             audit.record(conn, event_type="auth.lockout", outcome="denied", actor_id=acc.id)
         return SignIn(token=None, account_id=None, failure_actor=acc.id)
-    return SignIn(token=None, account_id=None, failure_actor=None)
+    # A locked or disabled account is known: only the outcome is refused. Naming it here is what makes a burst of
+    # attempts during a lockout visible as a probe of that account rather than as noise against addresses that do not
+    # exist, and it says nothing to the caller, who gets the same answer either way (IMP-38).
+    return SignIn(token=None, account_id=None, failure_actor=acc.id if acc is not None else None)
 
 
 def request_reset(conn: Connection, *, email: str, now: datetime,

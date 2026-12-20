@@ -56,6 +56,11 @@ class RepositoryListOut(BaseModel):
 
 
 class AvailableInstallationOut(BaseModel):
+    """One installation this account may connect.
+
+    There is no field that says an installation is held by another account: an installation this account cannot use is
+    not listed at all, so it cannot be told apart from one that does not exist (ERR-04).
+    """
     installation_id: str
     #: The GitHub account the installation belongs to (login, and User or Organization), so a picker can name it.
     account_login: str | None
@@ -63,7 +68,6 @@ class AvailableInstallationOut(BaseModel):
     permissions: dict[str, str]
     suspended: bool
     registered: bool
-    claimed: bool
     read_only: bool
 
 
@@ -140,7 +144,10 @@ def register(app: FastAPI, d: Deps, client: GitHubClient, verify_principal_dep: 
         return redirect(oauth.authorization_url(settings, base + INSTALL_CALLBACK_PATH, state, d.secret))
 
     @app.get(INSTALL_CALLBACK_PATH, status_code=302, response_class=RedirectResponse, responses={
-        302: {"description": "Send the browser back to the intake screen, with the outcome of the installation.",
+        302: {"description": "Send the browser back to the intake screen, with the outcome of the installation. A "
+                             "refusal carries a reason in the `github_error` query parameter; "
+                             "`github_personal_installation_missing` means the signed-in user has no installation this "
+                             "account can use, personal or organizational.",
               "headers": {"Location": {"description": "Where the browser goes next.", "schema": {"type": "string"}}}},
     })
     def install_callback(state: str = Query(min_length=1, max_length=200),
@@ -148,8 +155,7 @@ def register(app: FastAPI, d: Deps, client: GitHubClient, verify_principal_dep: 
                          installation_id: str | None = Query(default=None, max_length=20),
                          code: str | None = Query(default=None, max_length=512),
                          error: str | None = Query(default=None, max_length=200),
-                         p: Principal = Depends(principal_dep),
-                         conn: Connection = Depends(conn_dep, scope="function")) -> RedirectResponse:
+                         p: Principal = Depends(verify_principal_dep)) -> RedirectResponse:
         """Register the installation GitHub just made and put the browser back on the intake screen.
 
         The state GitHub returns is compared against the one this session was issued, and it has to be young enough to
@@ -157,7 +163,14 @@ def register(app: FastAPI, d: Deps, client: GitHubClient, verify_principal_dep: 
         match and registers nothing twice. A refusal from the read-only rule is sent back to the screen as a reason
         rather than shown as an API error, because a browser arrives here and a person is looking at it.
         """
-        project_id, failure = flow.take_state(conn, session_id=p.session_id, state=state, now=d.now())
+        # Each step that touches the database is its own short transaction, and GitHub is called with none open: the
+        # OAuth exchange and the installation lookup are network round trips, and a transaction held across them sits
+        # idle until PostgreSQL terminates the session at the deployment's bound (ERR-24). The caller is signed in on a
+        # connection that is closed before the handler runs, for the same reason: `principal_dep` holds one for the
+        # whole request. Spending the state is committed on its own, so a replay finds nothing to match even when a
+        # later step fails.
+        with d.engine.begin() as conn:
+            project_id, failure = flow.take_state(conn, session_id=p.session_id, state=state, now=d.now())
         base = web_base(settings)
         if failure is not None:
             # A browser arrives here, not an API client: every outcome is a redirect to the screen with a reason it can
@@ -174,16 +187,21 @@ def register(app: FastAPI, d: Deps, client: GitHubClient, verify_principal_dep: 
                 return redirect(intake_url(base, project_id, error="github_authorization_denied"))
             callback = base + INSTALL_CALLBACK_PATH
             if state.startswith("install."):
-                state = flow.save_state(conn, session_id=p.session_id, project_id=project_id, now=d.now(), phase="finish.")
+                with d.engine.begin() as conn:
+                    state = flow.save_state(conn, session_id=p.session_id, project_id=project_id, now=d.now(),
+                                            phase="finish.", installation_id=installation_id)
                 return redirect(oauth.authorization_url(settings, callback, state, d.secret))
             if not code:
                 return redirect(intake_url(base, project_id, error="github_install_incomplete"))
             try:
-                installation_id = oauth.personal_installation(settings, callback, code, state, d.secret)
+                installation_id = oauth.personal_installation(settings, callback, code, state, d.secret,
+                                                              flow.installation_from_state(state))
             except GitHubUnavailable:
                 return redirect(intake_url(base, project_id, error="github_authorization_failed"))
             if installation_id is None and state.startswith("authorize."):
-                state = flow.save_state(conn, session_id=p.session_id, project_id=project_id, now=d.now(), phase="install.")
+                with d.engine.begin() as conn:
+                    state = flow.save_state(conn, session_id=p.session_id, project_id=project_id, now=d.now(),
+                                            phase="install.")
                 slug = settings.github_app_slug.strip()
                 return redirect(GITHUB_INSTALL_URL.format(slug=slug) + "?" + urlencode({"state": state}))
             if installation_id is None:
@@ -191,15 +209,16 @@ def register(app: FastAPI, d: Deps, client: GitHubClient, verify_principal_dep: 
         if setup_action not in {"install", "update"} or not installation_id or not installation_id.isascii() or not installation_id.isdigit():
             return redirect(intake_url(base, project_id, error="github_install_incomplete"))
         try:
-            connection = service.register_installation(conn, client, p.account_id, installation_id)
+            found = service.fetch_installation(client, installation_id)
         except DomainError as exc:
             return redirect(intake_url(base, project_id, error=exc.code))
+        with d.engine.begin() as conn:
+            connection = service.store_installation(conn, p.account_id, installation_id, found)
         return redirect(intake_url(base, project_id, connection_id=str(connection.id)))
 
     @app.post("/v1/github/installations", status_code=201, response_model=InstallationOut)
     def register_installation(body: InstallationIn, idempotency_key: idempotency.IdempotencyKey,
-                              p: Principal = Depends(verify_principal_dep),
-                              conn: Connection = Depends(conn_dep, scope="function")) -> Any:
+                              p: Principal = Depends(verify_principal_dep)) -> Any:
         """Register an installation by its numeric id, for a trusted client only.
 
         A number is not proof of ownership: the App's own credentials can read every installation it has, so anyone
@@ -209,14 +228,27 @@ def register(app: FastAPI, d: Deps, client: GitHubClient, verify_principal_dep: 
         """
         if not legacy:
             raise Unavailable("Connect your GitHub account through the GitHub App.")
-        done = idempotency.begin(conn, secret=d.secret, account_id=p.account_id, action="github_connection.register",
-                                 key=idempotency_key, payload={"installation_id": body.installation_id})
-        if (stored := done.stored()) is not None:
-            return done.replay(stored)
-        row = service.register_installation(conn, client, p.account_id, body.installation_id)
-        out = service.view(row)
-        done.record(status_code=201, body=out)
-        return out
+        def checked(conn: Connection) -> Any:
+            done = idempotency.begin(conn, secret=d.secret, account_id=p.account_id,
+                                     action="github_connection.register", key=idempotency_key,
+                                     payload={"installation_id": body.installation_id})
+            return done, done.stored()
+
+        # The same three short transactions as the intake route: the key is read, GitHub is asked with no transaction
+        # open, then the key is taken again and the answer is stored (ERR-24).
+        with d.engine.begin() as conn:
+            done, stored = checked(conn)
+            if stored is not None:
+                return done.replay(stored)
+        found = service.fetch_installation(client, body.installation_id)
+        with d.engine.begin() as conn:
+            done, stored = checked(conn)
+            if stored is not None:
+                return done.replay(stored)
+            row = service.store_installation(conn, p.account_id, body.installation_id, found)
+            out = service.view(row)
+            done.record(status_code=201, body=out)
+            return out
 
     @app.get("/v1/github/installations", response_model=InstallationListOut)
     def list_installations(p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function"),
@@ -236,6 +268,9 @@ def register(app: FastAPI, d: Deps, client: GitHubClient, verify_principal_dep: 
     def available_installations(p: Principal = Depends(principal_dep),
                                 conn: Connection = Depends(conn_dep, scope="function")) -> dict[str, Any]:
         """What the App can see on GitHub, so the screen offers a list instead of asking for a numeric id."""
+        # Listing the App's installations is a GitHub round trip made on the account's behalf: it spends the account's
+        # provider bucket, so one account cannot drive GitHub's limit for everyone else (IMP-46).
+        d.limiter.check("provider_call", str(p.account_id))
         return {"items": service.available_installations(conn, client, p.account_id)}
 
     @app.get("/v1/github/installations/{github_connection_id}/repositories", response_model=RepositoryListOut)

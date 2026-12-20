@@ -103,9 +103,10 @@ def test_an_installation_that_reports_no_permissions_is_refused(stubbed):
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
 
 
-def test_available_installations_lists_what_github_reports_and_marks_another_accounts_claim(stubbed):
-    """Discovery replaces typing a numeric id. An installation another account already holds is shown as claimed, not
-    offered: registering it would give this account read access to a grant that is not its own."""
+def test_available_installations_lists_only_what_this_account_may_connect(stubbed):
+    """Discovery replaces typing a numeric id. An installation another account already holds is not listed at all:
+    held-by-someone-else and does-not-exist have to look the same, or one account can read the others off this route
+    (ERR-04)."""
     eng, stub, as_account = stubbed
     a, ha = as_account("a")
     assert a.post("/v1/github/installations", json={"installation_id": "111"}, headers=ha).status_code == 201
@@ -113,15 +114,18 @@ def test_available_installations_lists_what_github_reports_and_marks_another_acc
     listed = b.get("/v1/github/available-installations")
     assert listed.status_code == 200, listed.text
     items = {i["installation_id"]: i for i in listed.json()["items"]}
-    assert set(items) == {"111", "222"}
-    assert items["111"]["claimed"] is True and items["111"]["registered"] is False
-    assert items["222"]["claimed"] is False and items["222"]["registered"] is False
-    assert items["111"]["read_only"] is True
-    # a picker needs a name, not a numeric id: the account GitHub reports travels with each installation
-    assert items["111"]["account_login"] == "ibrahim-al-jid" and items["111"]["account_type"] == "User"
-    # the caller's own installation is marked as registered, and it is not claimed from its own point of view
+    # Another account's installation is absent, not present and marked: the difference is the whole fix.
+    assert set(items) == {"222"}
+    assert items["222"]["registered"] is False and items["222"]["read_only"] is True
+    # The other account's installation appears nowhere in the body, in any field. Its login is not asserted on: the
+    # stub reports both installations on one GitHub account, so that login legitimately names the installation this
+    # caller may connect.
+    assert "111" not in listed.text
+    assert set(items["222"]) == {"installation_id", "account_login", "account_type", "permissions", "suspended",
+                                 "registered", "read_only"}
+    # The caller's own installation stays listed, marked registered.
     mine = {i["installation_id"]: i for i in a.get("/v1/github/available-installations").json()["items"]}
-    assert mine["111"]["registered"] is True and mine["111"]["claimed"] is False
+    assert mine["111"]["registered"] is True and set(mine) == {"111", "222"}
 
 
 def test_refs_lists_the_branches_and_tags_of_a_granted_repository(stubbed):

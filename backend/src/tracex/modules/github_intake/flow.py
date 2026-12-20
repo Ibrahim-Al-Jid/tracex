@@ -49,9 +49,15 @@ def intake_url(base: str, project_id: Any, *, connection_id: str | None = None, 
     return f"{base}{path}"
 
 
-def save_state(conn: Connection, *, session_id: Any, project_id: Any, now: Any, phase: str = "") -> str:
-    """Issue a state for this session and keep only its hash, with the screen to come back to."""
-    state = phase + new_token(32)
+def save_state(conn: Connection, *, session_id: Any, project_id: Any, now: Any, phase: str = "",
+               installation_id: str | None = None) -> str:
+    """Issue a state for this session and keep only its hash, with the screen to come back to.
+
+    ``installation_id`` travels inside the state rather than in a column: GitHub sends it on the install callback and not
+    on the OAuth one, and the leg that needs it is the OAuth one. The whole state is hashed and compared as before, so
+    carrying it costs no schema change and cannot be forged any more than the token could.
+    """
+    state = phase + (f"{installation_id}." if installation_id else "") + new_token(32)
     conn.execute(
         text("UPDATE sessions SET github_install_state_hash=:h, github_install_project_id=CAST(:p AS uuid), "
              "github_install_started_at=:n WHERE id=:s"),
@@ -77,3 +83,10 @@ def take_state(conn: Connection, *, session_id: Any, state: str, now: Any) -> tu
             or (now - started).total_seconds() > INSTALL_STATE_TTL_SECONDS):
         return project_id, STATE_INVALID
     return project_id, None
+
+
+def installation_from_state(state: str) -> str | None:
+    """The installation id a state this flow issued carries, or None when it carries none."""
+    _, _, rest = state.partition(".")
+    head, _, _ = rest.partition(".")
+    return head if head.isdigit() else None
