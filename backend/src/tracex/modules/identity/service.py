@@ -132,7 +132,10 @@ def sign_in(conn: Connection, *, email: str, password: str, now: datetime, setti
                          {"u": now + timedelta(seconds=settings.lockout_seconds), "a": acc.id})
             audit.record(conn, event_type="auth.lockout", outcome="denied", actor_id=acc.id)
         return SignIn(token=None, account_id=None, failure_actor=acc.id)
-    return SignIn(token=None, account_id=None, failure_actor=None)
+    # A locked or disabled account is known: only the outcome is refused. Naming it here is what makes a burst of
+    # attempts during a lockout visible as a probe of that account rather than as noise against addresses that do not
+    # exist, and it says nothing to the caller, who gets the same answer either way (IMP-38).
+    return SignIn(token=None, account_id=None, failure_actor=acc.id if acc is not None else None)
 
 
 def request_reset(conn: Connection, *, email: str, now: datetime,
