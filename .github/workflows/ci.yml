@@ -1126,6 +1126,19 @@ jobs:
       - uses: actions/setup-python@v7
         with: {python-version: "3.12"}
       - run: python scripts/check_docs_paths.py
+  # `.env.example` says every setting the code reads appears in it, and six did not: the two worker settings an operator
+  # could not discover, and the four test-only e2e switches the file's claim did not carve out. The check reads the
+  # settings class and the example file and fails on a difference in either direction (scripts/check_env_example.py).
+  # Standard library only, so no install step: it compares the tree it is standing in.
+  env-example:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.12"}
+      - run: python scripts/check_env_example.py
   migration-rollback:
     needs: [changes]
     if: needs.changes.outputs.backend == 'true'
@@ -1235,7 +1248,7 @@ jobs:
     if: always()
     needs: [changes, backend, backend-static, contract, security-catalog, tool-e2e, tool-e2e-cover, corpus-near-miss, corpus-owasp-python, web,
             web-e2e, web-e2e-real, isolation, docker, secret-scan, dependency-audit, coverage-patch, coverage-matrix, change-size,
-            docs-paths, migration-rollback, traceability]
+            docs-paths, env-example, migration-rollback, traceability]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
