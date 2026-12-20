@@ -137,10 +137,12 @@ def test_the_invocations_merge_into_one_result_per_tool() -> None:
     first = ToolResult("gitleaks", "8.30.1", "ok", 10, 5, 100, observations=[{"rule": "a"}],
                        scanned_paths=["app.py", "b.env"], notes=["note one"],
                        config_path="catalog/checks/A/rules/gitleaks.toml",
-                       config_paths={"A": "catalog/checks/A/rules/gitleaks.toml"})
+                       config_paths={"A": "catalog/checks/A/rules/gitleaks.toml"},
+                       checks_seen=frozenset({"KSV-0013"}))
     second = ToolResult("gitleaks", "8.30.1", "ok", 20, 7, 200, observations=[{"rule": "b"}],
                         scanned_paths=["c.env"], config_path="catalog/checks/B/rules/gitleaks.toml",
-                        config_paths={"B": "catalog/checks/B/rules/gitleaks.toml"})
+                        config_paths={"B": "catalog/checks/B/rules/gitleaks.toml"},
+                        checks_seen=frozenset({"KSV-0017"}))
     merged = merge_results([first, second])
     assert merged.tool_id == "gitleaks" and merged.status == "ok" and merged.failure_reason is None
     assert merged.observations == [{"rule": "a"}, {"rule": "b"}]
@@ -150,6 +152,8 @@ def test_the_invocations_merge_into_one_result_per_tool() -> None:
                                   "B": "catalog/checks/B/rules/gitleaks.toml"}
     # No single file stands for the tool's run, so the one-value field stays empty rather than picking one.
     assert merged.config_path is None
+    # What the tool reported on is the union: a check named under either invocation was evaluated.
+    assert merged.checks_seen == frozenset({"KSV-0013", "KSV-0017"})
 
 
 def test_an_invocation_that_failed_fails_the_tool() -> None:

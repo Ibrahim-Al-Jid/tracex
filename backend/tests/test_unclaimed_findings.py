@@ -68,6 +68,7 @@ def test_a_check_no_capability_owns_is_recorded_as_unclaimed_once_per_check() ->
 
 def test_a_registered_check_the_tool_never_reported_is_not_observed_and_the_run_is_partial() -> None:
     """Silence from the tool is not a clean file: a check it never mentioned is skipped, with the reason, and partial."""
+    from tracex.deterministic.dispatch.runner import ToolResult
     from tracex.engine.stages.static import _unreported
     from tracex.modules.reviews.coverage import CoverageRecord, mark_unreported
 
@@ -77,14 +78,27 @@ def test_a_registered_check_the_tool_never_reported_is_not_observed_and_the_run_
                                 {"trivy.kubernetes-use-specific-tags"}, {capability["id"]: capability})
     assert record.state == "skipped"
     assert record.reason and "did not report this check at all" in record.reason
-    # the same run says which registered checks trivy never mentioned, from the check ids it did report
+    # the same run says which registered checks trivy never mentioned, from the check ids it did report. The result is
+    # the real one the stage holds, not a stand-in: the field it reads has to exist on what the runner returns.
     reg = SimpleNamespace(capabilities={capability["id"]: capability},
                           tools={"trivy": {"check_ids": {"KSV-0013": "trivy.kubernetes-use-specific-tags",
                                                          "KSV-0017": "trivy.kubernetes-no-privileged-containers"}}})
-    reported = SimpleNamespace(tool_id="trivy", observations=[], checks_seen=frozenset({"KSV-0017"}))
+    reported = ToolResult("trivy", "0.77.0", "ok", 10, 5, 100, checks_seen=frozenset({"KSV-0017"}))
     assert _unreported([reported], reg) == ["trivy.kubernetes-use-specific-tags"]
     # a tool that reports nothing per check leaves the list empty, so nothing is downgraded on a guess
-    assert _unreported([SimpleNamespace(tool_id="trivy", observations=[], checks_seen=frozenset())], reg) == []
+    assert _unreported([ToolResult("trivy", "0.77.0", "ok", 10, 5, 100)], reg) == []
+
+
+def test_the_check_ids_the_normaliser_saw_are_carried_on_the_result() -> None:
+    """The normaliser's answer used to stop at the normaliser: the result had no field for it, so coverage read none."""
+    from dataclasses import fields
+
+    from tracex.deterministic.dispatch.runner import ToolResult
+
+    adapted = _trivy(_report(_finding("KSV-0013", "MEDIUM"),
+                             {**_finding("KSV-0017", "HIGH"), "Status": "PASS"}), {"check_ids": {}})
+    assert adapted.checks_seen == frozenset({"KSV-0013", "KSV-0017"})
+    assert "checks_seen" in {field.name for field in fields(ToolResult)}
 
 
 def test_the_static_stage_keeps_no_second_copy_of_the_publish_filter() -> None:

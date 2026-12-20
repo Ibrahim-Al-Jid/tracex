@@ -187,6 +187,15 @@ def test_a_stored_result_comes_back_equal_and_only_for_the_same_inputs(world):
     assert "source" not in str(row.versions)  # inputs and digests only
 
 
+def test_the_check_ids_a_result_carries_survive_the_cache(world):
+    """A set is not JSON, so the stored form is a list; a cached result comes back with the ids it was stored with."""
+    eng, w, store, doc = world
+    result = ToolResult("trivy", "0.77.0", "ok", 10, 5, 100, checks_seen=frozenset({"KSV-0017", "KSV-0013"}))
+    assert cache.store_result(eng, store, w["project_id"], doc, result, NOW)
+    loaded = cache.lookup(eng, store, w["project_id"], doc, NOW)
+    assert loaded is not None and loaded.checks_seen == frozenset({"KSV-0017", "KSV-0013"})
+
+
 def test_only_an_ok_result_is_stored(world):
     eng, w, store, doc = world
     assert not cache.store_result(eng, store, w["project_id"], doc, _result("no_targets"), NOW)

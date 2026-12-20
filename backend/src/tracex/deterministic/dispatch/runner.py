@@ -61,6 +61,11 @@ class ToolResult:
     #: What the tool itself wrote, scrubbed and bounded, for the record a disputed finding needs. The pipeline stores it
     #: and the diagnostics route serves it; it is never parsed again.
     raw_output: str | None = None
+    #: The check ids the tool reported on at all, passed or failed, when it names them. Only trivy does, and coverage
+    #: needs the answer: a registered check the tool never mentioned was not evaluated, which is not the same as a clean
+    #: file. Carried on the result because coverage reads results, and a field the normaliser sets but the result drops
+    #: is a mechanism that silently does nothing.
+    checks_seen: frozenset[str] = frozenset()
 
 
 def _stop(proc: subprocess.Popen[str]) -> None:
@@ -236,6 +241,8 @@ def merge_results(results: list[ToolResult]) -> ToolResult:
     failed = next((res for res in results if res.failure_reason is not None), None)
     paths = {check_id: path for res in results for check_id, path in res.config_paths.items()}
     distinct = sorted(set(paths.values()))
+    # What each invocation reported on, unioned: one check the tool mentioned under any config is a check it evaluated.
+    seen: frozenset[str] = frozenset().union(*(res.checks_seen for res in results))
     return ToolResult(
         first.tool_id, first.tool_version, "failed" if failed is not None else first.status,
         sum(res.elapsed_ms for res in results), sum(res.cpu_ms for res in results),
@@ -244,7 +251,8 @@ def merge_results(results: list[ToolResult]) -> ToolResult:
         scanned_paths=sorted({path for res in results for path in res.scanned_paths}),
         notes=sorted({note for res in results for note in res.notes}),
         config_path=distinct[0] if len(distinct) == 1 else None, config_paths=paths,
-        failure_reason=failed.failure_reason if failed is not None else None)
+        failure_reason=failed.failure_reason if failed is not None else None,
+        checks_seen=seen)
 
 
 def runner_limits(limits: Limits) -> dict[str, int]:
@@ -390,7 +398,8 @@ def run_registered_tool(
                       outcome["output_bytes"], observations, scanned, notes,
                       config_path=relative,
                       config_paths={config_check: relative} if relative else {},
-                      raw_output=record_of(raw_text, limits.analyzer_max_output_bytes))
+                      raw_output=record_of(raw_text, limits.analyzer_max_output_bytes),
+                      checks_seen=adapted.checks_seen)
 
 
 # The only entries a tool may list in its "errors" without failing the scan: (tool, entry type, level). Each is a file

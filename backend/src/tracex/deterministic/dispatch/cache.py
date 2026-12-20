@@ -149,6 +149,9 @@ def lookup(engine: Engine, store: ObjectStore, project_id: Any, doc: dict[str, A
         if sha256_bytes(data) != row.versions["object_sha256"]:
             return None
         body = json.loads(data)
+        # A set is not JSON: the stored form is a sorted list, so a result that came back from the cache carries the
+        # check ids it was stored with, in the type the rest of the pipeline reads.
+        body["checks_seen"] = frozenset(body.get("checks_seen") or ())
         return ToolResult(**body)
     except (ObjectStoreError, KeyError, TypeError, ValueError):
         log.warning("cache entry unreadable, treated as a miss")
@@ -161,7 +164,9 @@ def store_result(engine: Engine, store: ObjectStore, project_id: Any, doc: dict[
     if result.status != "ok":
         return False
     digest = key_digest(doc)
-    data = _canon(asdict(result))
+    body = asdict(result)
+    body["checks_seen"] = sorted(result.checks_seen)  # a set is not JSON; the list is sorted so the bytes are stable
+    data = _canon(body)
     key = _object_key(project_id, digest)
     stored = store.put(key, data)
     versions = {**doc, "object_version": stored.version, "object_sha256": sha256_bytes(data)}
