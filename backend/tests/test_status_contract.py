@@ -1,6 +1,7 @@
 """A6: run and stage states, safe messages, coverage, and the export built only from the stored report."""
 from __future__ import annotations
 
+import hashlib
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -21,7 +22,7 @@ from tracex.engine.stages import static as static_stage
 from tracex.infrastructure.jobs import leases
 from tracex.modules.ingestion.snapshot import extract_zip
 from tracex.modules.reviews import status as pub
-from tracex.modules.reviews.report import build_export
+from tracex.modules.reviews.report import build_export, json_bytes
 
 SEMGREP = pytest.mark.skipif(not Path("/tmp/sg/bin/semgrep").exists(), reason="needs semgrep at /tmp/sg")
 SECRET_TEXT = "boom /etc/shadow TOKEN-123 Traceback"
@@ -302,7 +303,14 @@ def test_tampered_report_is_never_served_or_recomputed(env):  # noqa: F811
     exported = a.get(f"/v1/projects/{pid}/scans/{sid}/export")
     assert exported.status_code == 200 and exported.headers["content-type"] == "application/json"
     assert exported.headers["content-disposition"].startswith("attachment;")
-    assert '\n  "summary": {' in exported.text and exported.text.endswith("\n")
+    # One serialisation, and the row records the digest of exactly the bytes the client received (ERR-15). What the
+    # file's whitespace looks like is the wire format's business, so it is not asserted here: the property that matters
+    # is that the bytes served and the bytes digested are the same bytes.
+    with eng.begin() as c:
+        recorded = c.execute(text("SELECT digest FROM exports WHERE project_id=:p AND format='json'"),
+                             {"p": pid}).scalar_one()
+    assert hashlib.sha256(exported.content).hexdigest() == recorded
+    assert exported.content == json_bytes(exported.json())
     assert exported.json()["summary"]["total_findings"] == 0
     with eng.begin() as c:
         c.execute(text("ALTER TABLE reports DISABLE TRIGGER USER"))
