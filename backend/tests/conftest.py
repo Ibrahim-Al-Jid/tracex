@@ -16,8 +16,8 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.engine import make_url
-
 from tests.tool_requirements import DEFAULT_TOOL_ROOT
+
 from tracex.core.limits import load_limits
 from tracex.deterministic.catalog import load_registry
 from tracex.engine.run import Attempt
