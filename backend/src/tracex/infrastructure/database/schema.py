@@ -635,6 +635,18 @@ project_fk(exports, "report_id", "reports")
 exports.append_constraint(sa.UniqueConstraint("report_id", "format"))
 check(exports, "format", _in("format", ("json", "pdf")))
 
+#: The record of the one-time finding re-key (migration 0044, ERR-17): the old fingerprint each finding had and the new
+#: key it was given. It exists so the re-key can be undone, and so a collision - two findings that would take one key -
+#: is visible as data rather than as a log line nobody kept. Null new_fingerprint means the row could not be placed and
+#: kept its own key. Nothing writes it after the migration.
+finding_rekey_0044 = sa.Table(
+    "finding_rekey_0044", metadata,
+    sa.Column("finding_id", UUID, primary_key=True),
+    sa.Column("project_id", UUID, nullable=False),
+    sa.Column("old_fingerprint", sa.Text, nullable=False),
+    sa.Column("new_fingerprint", sa.Text, nullable=True),
+)
+
 # --- telemetry and audit --------------------------------------------------------------------------
 model_usage = table(
     "model_usage", c("run_id", UUID), c("agent_run_id", UUID), c("provider", sa.Text), c("model", sa.Text, nullable=True),
