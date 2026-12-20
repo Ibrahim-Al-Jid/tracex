@@ -299,7 +299,8 @@ def merge_results(results: list[ToolResult]) -> ToolResult:
     # One invocation that does not report a read set leaves the whole tool without one: the union of "these files" and
     # "nobody can say" is not a read set, and a partial answer would read as the complete one (ERR-01).
     reads = [res.scanned_paths for res in results]
-    merged_reads = None if any(paths is None for paths in reads) else sorted({path for paths in reads for path in paths})
+    merged_reads = (None if any(paths is None for paths in reads)
+                    else sorted({path for paths in reads if paths is not None for path in paths}))
     paths = {check_id: path for res in results for check_id, path in res.config_paths.items()}
     distinct = sorted(set(paths.values()))
     return ToolResult(

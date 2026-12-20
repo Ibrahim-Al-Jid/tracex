@@ -21,7 +21,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from collections.abc import Mapping, Sequence
+from collections.abc import Coroutine, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -157,7 +157,7 @@ async def _watched_run(profile: Any, task: Any, ctx: Any, user_suffix: str, mode
                 await watcher
 
 @contextlib.contextmanager
-def one_loop():
+def one_loop() -> Iterator[asyncio.AbstractEventLoop]:
     """One event loop for a whole stage's model work, closed when the stage is done.
 
     Every model task used to call ``asyncio.run``, which builds a loop, runs one coroutine and tears the loop down again
@@ -172,7 +172,7 @@ def one_loop():
         loop.close()
 
 
-def run_in(loop: asyncio.AbstractEventLoop, coro):  # noqa: ANN001, ANN201 - the coroutine type is asyncio's own
+def run_in(loop: asyncio.AbstractEventLoop, coro: Coroutine[Any, Any, Any]) -> Any:  # the coroutine type is asyncio's own
     """Run one coroutine on the stage's loop and return its result, raising whatever it raised."""
     return loop.run_until_complete(coro)
 

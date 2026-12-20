@@ -107,7 +107,7 @@ class Publication:
     scanned: set[str]
     model_enabled: bool
     tool_notes: list[str] | None
-    tool_scanned: dict[str, list[str]] | None
+    tool_scanned: dict[str, list[str] | None] | None
     tool_failures: dict[str, str] | None
     advisory_notes: list[str] | None
     tool_configs: dict[str, str] | None
@@ -283,7 +283,7 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
         # A check the tool never mentioned is one it gave no verdict for. That is not evidence it ran and not
         # evidence it did not, so it is omitted below rather than recorded either way (ERR-14).
         records = mark_unreported(records, unreported, reg.capabilities)
-        records = penalise_unreported(records, pub.penalised or set(), reg.capabilities)
+        records = penalise_unreported(records, set(pub.penalised or ()), reg.capabilities)
         coverage_records: list[dict[str, Any]] = [
             {"check_id": rec.check_id, "state": rec.state, "reason": rec.reason,
              "eligible_count": rec.eligible, "reviewed_count": rec.reviewed,
