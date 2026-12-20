@@ -367,3 +367,53 @@ def test_a_deletion_that_fails_leaves_the_state_committed_and_the_bytes_in_place
     assert (expired, objects) == (1, 0)
     assert intent_state(eng, intent_id) == "expired"
     assert store.list_keys(f"projects/{pid}"), "a failed deletion is retried, not compensated by losing the row"
+
+
+def test_a_pass_that_could_not_delete_is_retried_by_the_next_one(env) -> None:
+    """The row keeps the version it points at until its bytes are gone, so a crash between the two is recoverable."""
+    eng, store, login = env
+    client, headers = login("a")
+    pid, aid = project(client, headers, "retry")
+    intent_id = upload(client, headers, pid, aid, zip_bytes({"a.js": b"x=1"}))
+    expire_now(eng, intent_id, NOW - timedelta(seconds=1))
+
+    class Unavailable:
+        def delete_all_versions(self, key: str) -> int:
+            raise ObjectUnavailable("object store call failed: SlowDown")
+
+        def list_keys(self, prefix: str) -> list[str]:
+            return store.list_keys(prefix)
+
+    assert expire_upload_intents(eng, Unavailable(), NOW)[0] == 1  # type: ignore[arg-type]
+    with eng.connect() as c:
+        pointer = c.execute(text("SELECT object_key FROM upload_intents WHERE id=:i"), {"i": intent_id}).scalar_one()
+    assert "@" in pointer, "the pointer stays, so the next pass can find the bytes it still owes"
+    assert store.list_keys(f"projects/{pid}")
+
+    assert expire_upload_intents(eng, store, NOW)[1] == 1
+
+    assert store.list_keys(f"projects/{pid}") == []
+    with eng.connect() as c:
+        cleared = c.execute(text("SELECT object_key FROM upload_intents WHERE id=:i"), {"i": intent_id}).scalar_one()
+    assert "@" not in cleared, "a finished row is not looked at again"
+
+
+def test_a_finished_intent_is_not_deleted_a_second_time(env) -> None:
+    eng, store, login = env
+    client, headers = login("a")
+    pid, aid = project(client, headers, "once")
+    intent_id = upload(client, headers, pid, aid, zip_bytes({"a.js": b"x=1"}))
+    expire_now(eng, intent_id, NOW - timedelta(seconds=1))
+    calls: list[str] = []
+
+    class Recording:
+        def delete_all_versions(self, key: str) -> int:
+            calls.append(key)
+            return store.delete_all_versions(key)
+
+        def list_keys(self, prefix: str) -> list[str]:
+            return store.list_keys(prefix)
+
+    assert expire_upload_intents(eng, Recording(), NOW)[1] == 1  # type: ignore[arg-type]
+    assert expire_upload_intents(eng, Recording(), NOW)[1] == 0  # type: ignore[arg-type]
+    assert len(calls) == 1

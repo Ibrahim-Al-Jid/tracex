@@ -82,7 +82,7 @@ def _referenced(conn: Any, project_id: Any, key: str) -> bool:
 def expire_upload_intents(
     engine: Engine, store: ObjectStore, now: datetime, *, limit: int = 200
 ) -> tuple[int, int]:
-    """Mark abandoned intents ``expired``, and delete the bytes no intent can still need.
+    """Mark abandoned intents ``expired``, then reclaim the bytes no intent can still need.
 
     An intent is abandoned when it is still ``pending`` past its ``expires_at``: an intent was issued, the bytes may
     have been uploaded, and no finalize followed. The row stays, because it is the record of what was attempted and
@@ -94,46 +94,69 @@ def expire_upload_intents(
     exactly the path hostile input takes, stayed in the store for the life of the project with no row that would ever
     delete them (ERR-25). The state stays ``rejected`` here: it is what tells the person why their upload closed.
 
-    Two sets of bytes are deliberately kept. The bytes an intent reuses rather than owns (``reuse_object_key``,
-    ADR-028) belong to another artifact, and any key an artifact version or another intent in the project names,
-    because identical bytes are stored once per project and reused, so deleting them would break something that is
-    still readable.
+    Three steps, because only one of them is a transaction (ERR-05, IMP-05):
+
+    1. One transaction selects the intents that are due and marks them ``expired``. It commits before any byte moves,
+       so a failure afterwards cannot roll back a state whose bytes are already gone.
+    2. The bytes are deleted outside any transaction, for every intent that still names a stored version: the ones
+       just marked, and any a previous pass marked but could not finish, because the row keeps the version it points
+       at until its bytes are actually gone.
+    3. A second transaction clears that version pointer on the rows whose bytes are gone. That is what makes the
+       work recoverable: a crash between 2 and 3 leaves the pointer, so the next pass finds the row again, while a
+       finished row is not looked at twice. The key itself stays as the record of what was uploaded.
+
+    Two sets of bytes are deliberately kept, and keep their pointer: the bytes an intent reuses rather than owns
+    (``reuse_object_key``, ADR-028) belong to another artifact, and any key an artifact version or another intent in
+    the project names, because identical bytes are stored once per project and reused, so deleting them would break
+    something that is still readable.
     """
     expired = 0
-    keys: list[str] = []
-    # The state change and the list of keys, in one transaction that commits before any byte moves. Deleting inside
-    # it meant a failure after the first deletion rolled the transaction back and left the intents pending with their
-    # bytes gone: the next finalize read object_missing and told the person their upload was bad, and nothing recorded
-    # why (ERR-05).
     with engine.begin() as conn:
-        rows = conn.execute(
+        due = conn.execute(
             text(
-                "SELECT id, project_id, state, object_key, reuse_object_key FROM upload_intents "
-                "WHERE (state = 'pending' AND expires_at <= :now) OR state = 'rejected' "
+                "SELECT id FROM upload_intents WHERE state = 'pending' AND expires_at <= :now "
                 "ORDER BY expires_at LIMIT :limit FOR UPDATE SKIP LOCKED"
             ),
             {"now": now, "limit": limit},
         ).all()
-        for row in rows:
-            key = str(row.object_key).split("@", 1)[0]
-            if row.reuse_object_key is None and not _referenced(conn, row.project_id, key):
-                keys.append(key)
-            if row.state == "pending":
-                conn.execute(
-                    text("UPDATE upload_intents SET state = 'expired', updated_at = :now "
-                         "WHERE id = :i AND state = 'pending'"),
-                    {"now": now, "i": row.id},
-                )
-                expired += 1
-    # The bytes, now that the state that names them is committed and cannot be rolled back.
+        if due:
+            conn.execute(
+                text("UPDATE upload_intents SET state = 'expired', updated_at = :now WHERE id = ANY(:ids)"),
+                {"now": now, "ids": [row.id for row in due]},
+            )
+            expired = len(due)
+
+    # What still owes a deletion: every expired or rejected intent whose key still carries a version.
+    with engine.begin() as conn:
+        owing = conn.execute(
+            text(
+                "SELECT id, project_id, object_key, reuse_object_key FROM upload_intents "
+                "WHERE state IN ('expired', 'rejected') AND object_key LIKE '%@%' "
+                "ORDER BY updated_at LIMIT :limit FOR UPDATE SKIP LOCKED"
+            ),
+            {"limit": limit},
+        ).all()
+        owed = [(row.id, str(row.object_key).split("@", 1)[0]) for row in owing
+                if row.reuse_object_key is None and not _referenced(conn, row.project_id, str(row.object_key).split("@", 1)[0])]
+
     objects = 0
-    for key in keys:
+    finished: list[Any] = []
+    for intent_id, key in owed:
         try:
             objects += store.delete_all_versions(key)
         except ObjectStoreError:
-            # A store that cannot answer now is tried again by the next pass rather than failing this one: the state
-            # is committed, so nothing was lost and nothing is inconsistent.
+            # The store could not answer now. The pointer stays, so the next pass tries this one again rather than
+            # forgetting it, and nothing about the state is wrong in the meantime.
             log.warning("upload bytes for %s could not be removed; the next pass retries", key)
+            continue
+        finished.append(intent_id)
+    if finished:
+        with engine.begin() as conn:
+            conn.execute(
+                text("UPDATE upload_intents SET object_key = split_part(object_key, '@', 1), updated_at = :now "
+                     "WHERE id = ANY(:ids)"),
+                {"now": now, "ids": finished},
+            )
     if expired or objects:
         log.info("expired %d abandoned upload intents, removed %d object versions", expired, objects)
     return expired, objects
