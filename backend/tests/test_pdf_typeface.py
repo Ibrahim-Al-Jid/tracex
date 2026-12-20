@@ -206,3 +206,28 @@ def test_a_line_draws_nothing_when_no_face_has_the_marker_either(monkeypatch: py
     markerless = typeface.Stack((typeface.Face(_font(cmap=_cmap4([(ord("A"), 1)])), "markerless.ttf"),), cell=0.6)
     monkeypatch.setattr(page_module, "_faces", lambda bold, mono: markerless)
     assert page_module._encode("\u4e2d", 10.0, False, False, {}, {}) == []
+
+
+def test_a_directory_that_claims_a_record_the_file_does_not_hold_is_refused_by_name() -> None:
+    """A corrupted directory: the count states one record more than the file holds, and the reader must stop there.
+
+    With that termination removed the truncated file raises ``struct.error`` out of ``unpack_from`` - it wants 140 bytes
+    in a 136-byte buffer, from the length read in ``_read_tables`` - so what this pins is that a corrupt or truncated face
+    directory surfaces as ``FaceUnreadable`` naming the file instead of leaking the low-level parse error out of the
+    parser. The surviving records point inside the header, so they pass the length check and the loop reaches the missing
+    record; the face is then refused for the table it cannot find rather than the parser running off the end of the
+    bytes it was given.
+    """
+    tags = (b"cmap", b"glyf", b"head", b"hhea", b"hmtx", b"maxp", b"name")
+    data = bytearray(136)  # ends inside where the eighth record would be, so the last record is not there at all
+    data[0:4] = b"\x00\x01\x00\x00"
+    struct.pack_into(">H", data, 4, len(tags) + 1)
+    for index, tag in enumerate(tags):
+        at = 12 + 16 * index
+        data[at:at + 4] = tag
+        struct.pack_into(">I", data, at + 8, 0)   # every table claims offset 0 and length 0
+        struct.pack_into(">I", data, at + 12, 0)
+    struct.pack_into(">H", data, 18, 1000)  # the em the header is read for, from offset 0 + 18
+    struct.pack_into(">H", data, 34, 1)     # the metrics count, from offset 0 + 34
+    with pytest.raises(typeface.FaceUnreadable, match="cut-directory.ttf"):
+        typeface.Face(bytes(data), "cut-directory.ttf")
