@@ -88,17 +88,40 @@ class RejectedArchiveTooLarge(PayloadTooLarge, CommitOnError):
     """413 for an archive over one of the size limits, which is the same condition the intent creation refuses."""
 
 
-def page_artifacts(conn: Connection, *, project_id: Any, size: int, cursor: str | None, secret: bytes
-                   ) -> tuple[list[ArtifactVersion], str | None]:
-    """One page of a project's artifact versions, oldest first, with the cursor that continues it."""
-    scope = f"artifacts:{project_id}"
+#: One page of artifact versions, oldest first by creation time and then version id: the listing's original order.
+_OLDEST_FIRST_PAGE = (
+    "SELECT a.id AS artifact_id, a.asset_id, a.kind, v.id AS version_id, v.digest, v.size_bytes, v.created_at "
+    "FROM artifacts a JOIN artifact_versions v ON v.project_id=a.project_id AND v.artifact_id=a.id "
+    "WHERE a.project_id=:p "
+    "AND (CAST(:ts AS timestamptz) IS NULL OR (v.created_at, v.id) > (CAST(:ts AS timestamptz), CAST(:id AS uuid))) "
+    "ORDER BY v.created_at, v.id LIMIT :l"
+)
+
+#: The same page from the other end: the exact mirror of the order above, keyset predicate included, so a tie on the
+#: timestamp is broken by the version id in both directions rather than by whatever the database returns (IMP-48).
+_NEWEST_FIRST_PAGE = (
+    "SELECT a.id AS artifact_id, a.asset_id, a.kind, v.id AS version_id, v.digest, v.size_bytes, v.created_at "
+    "FROM artifacts a JOIN artifact_versions v ON v.project_id=a.project_id AND v.artifact_id=a.id "
+    "WHERE a.project_id=:p "
+    "AND (CAST(:ts AS timestamptz) IS NULL OR (v.created_at, v.id) < (CAST(:ts AS timestamptz), CAST(:id AS uuid))) "
+    "ORDER BY v.created_at DESC, v.id DESC LIMIT :l"
+)
+
+
+def page_artifacts(conn: Connection, *, project_id: Any, size: int, cursor: str | None, secret: bytes,
+                   newest_first: bool = False) -> tuple[list[ArtifactVersion], str | None]:
+    """One page of a project's artifact versions, with the cursor that continues it.
+
+    Oldest first by ``(created_at, version id)``, which is the order this listing has always had. ``newest_first``
+    asks for the same rows from the other end: the order is the exact mirror, ``created_at DESC, id DESC``, and the
+    keyset predicate flips with it, so a tie on the timestamp is broken by the version id in both directions rather
+    than by whatever the database returns (IMP-48). The two orders have their own cursor scopes, because a cursor
+    carries the sort key of the last row it saw and would otherwise be replayable in the other direction.
+    """
+    scope = f"artifacts:{project_id}" + (":newest" if newest_first else "")
     after = decode_cursor(secret, scope, cursor, 2) if cursor else None
     rows = conn.execute(
-        text("SELECT a.id AS artifact_id, a.asset_id, a.kind, v.id AS version_id, v.digest, v.size_bytes, v.created_at "
-             "FROM artifacts a JOIN artifact_versions v ON v.project_id=a.project_id AND v.artifact_id=a.id "
-             "WHERE a.project_id=:p "
-             "AND (CAST(:ts AS timestamptz) IS NULL OR (v.created_at, v.id) > (CAST(:ts AS timestamptz), CAST(:id AS uuid))) "
-             "ORDER BY v.created_at, v.id LIMIT :l"),
+        text(_NEWEST_FIRST_PAGE if newest_first else _OLDEST_FIRST_PAGE),
         {"p": project_id, "l": size + 1, "ts": after[0] if after else None,
          "id": after[1] if after else None}).all()
     found = paginate(rows, size, secret, scope, lambda r: [ts_key(r.created_at), str(r.version_id)])

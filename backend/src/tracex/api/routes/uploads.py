@@ -136,10 +136,22 @@ def register(app: FastAPI, d: Deps) -> None:
 
     @app.get("/v1/projects/{project_id}/artifacts", response_model=ArtifactListOut)
     def list_artifacts(project_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function"),
-                       limit: int | None = Query(default=None, ge=1), cursor: str | None = None) -> ArtifactListOut:
+                       limit: int | None = Query(default=None, ge=1), cursor: str | None = None,
+                       order: Literal["oldest", "newest"] = Query(
+                           default="oldest",
+                           description="Which end of the list to start from. `oldest` is the default and the order "
+                                       "this route has always had; `newest` is the same rows from the other end, "
+                                       "ordered by creation time and then version id, with its own cursor."),
+                       ) -> ArtifactListOut:
+        """One page of a project's artifact versions.
+
+        ``order=newest`` with ``limit=1`` is the bounded read for "the latest artifact": the client no longer has to
+        walk every page of an oldest-first list to reach it (IMP-48). The response shape is the same in both orders.
+        """
         proj = project_for(conn, p, project_id)
         rows, next_cursor = ingestion.page_artifacts(conn, project_id=proj.id, size=page_size(limits, limit),
-                                                     cursor=cursor, secret=d.secret)
+                                                     cursor=cursor, secret=d.secret,
+                                                     newest_first=order == "newest")
         return ArtifactListOut(
             items=[ArtifactOut(artifact_id=str(r.artifact_id), asset_id=str(r.asset_id), kind=r.kind,
                                artifact_version_id=str(r.version_id), digest=r.digest, size_bytes=r.size_bytes,
