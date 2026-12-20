@@ -41,10 +41,41 @@ def test_the_maintenance_service_reports_whether_passes_are_running() -> None:
 def test_the_pass_stamps_the_file_the_healthcheck_reads(tmp_path) -> None:
     from datetime import UTC, datetime
 
+    from pydantic import SecretStr
+
+    from tracex.core.settings import Settings
     from tracex.worker import maintenance
 
     path = tmp_path / "heartbeat"
     assert not path.exists()
-    maintenance.write_heartbeat(path, datetime(2026, 12, 20, 12, 0, tzinfo=UTC))
+    assert maintenance.write_heartbeat(path, datetime(2026, 12, 20, 12, 0, tzinfo=UTC)) is True
     assert path.read_text(encoding="utf-8") == "2026-12-20T12:00:00+00:00"
-    assert maintenance.heartbeat_path().name == "maintenance-heartbeat"
+    settings = Settings(session_secret=SecretStr("s" * 40), object_store_dir=tmp_path / "data" / "objects")
+    assert maintenance.heartbeat_path(settings) == tmp_path / "data" / maintenance.HEARTBEAT_FILENAME
+
+
+def test_a_configured_heartbeat_path_wins(monkeypatch, tmp_path) -> None:
+    from pydantic import SecretStr
+
+    from tracex.core.settings import Settings
+    from tracex.worker import maintenance
+
+    monkeypatch.setenv(maintenance.HEARTBEAT_PATH_ENV, str(tmp_path / "configured"))
+    settings = Settings(session_secret=SecretStr("s" * 40), object_store_dir=tmp_path / "data" / "objects")
+
+    assert maintenance.heartbeat_path(settings) == tmp_path / "configured"
+
+
+def test_a_heartbeat_that_cannot_be_written_is_logged_and_not_raised(tmp_path) -> None:
+    """The runner may deny the directory. A pass that has done its work must not exit non-zero over the stamp."""
+    from datetime import UTC, datetime
+
+    from tracex.worker import maintenance
+
+    blocked = tmp_path / "readonly"
+    blocked.mkdir()
+    blocked.chmod(0o500)
+    try:
+        assert maintenance.write_heartbeat(blocked / "heartbeat", datetime.now(UTC)) is False
+    finally:
+        blocked.chmod(0o700)

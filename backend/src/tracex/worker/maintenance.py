@@ -28,20 +28,36 @@ from tracex.infrastructure.database.session import make_engine
 from tracex.infrastructure.observability.logging import configure_logging, install_safe_excepthooks
 from tracex.modules.maintenance.service import MaintenanceReport, run_pass
 
-#: Where a finished pass stamps its heartbeat, and how old a stamp may be before the container reads as unhealthy.
-#: The compose service passes both; the defaults are what a pass run by hand writes.
+#: Where a finished pass stamps its heartbeat. The compose service names it; a pass run by hand writes it beside the
+#: stores, in the data directory the settings already name, so nothing depends on a path that may not exist.
 HEARTBEAT_PATH_ENV = "TRACEX_MAINTENANCE_HEARTBEAT"
-DEFAULT_HEARTBEAT_PATH = Path("/data/maintenance-heartbeat")
+HEARTBEAT_FILENAME = "maintenance-heartbeat"
 
 
-def heartbeat_path() -> Path:
-    return Path(os.environ.get(HEARTBEAT_PATH_ENV, str(DEFAULT_HEARTBEAT_PATH)))
+def heartbeat_path(settings: Settings) -> Path:
+    """The heartbeat file's path: configured, or beside the stores in the data directory the settings already name."""
+    configured = os.environ.get(HEARTBEAT_PATH_ENV)
+    if configured:
+        return Path(configured)
+    return Path(settings.object_store_dir).parent / HEARTBEAT_FILENAME
 
 
-def write_heartbeat(path: Path, now: datetime) -> None:
-    """Stamp that a pass finished. The healthcheck in ``compose.yaml`` reads this file's age (ERR-44)."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(now.isoformat(), encoding="utf-8")
+def write_heartbeat(path: Path, now: datetime) -> bool:
+    """Stamp that a pass finished, and say whether the stamp was written.
+
+    The healthcheck in ``compose.yaml`` reads this file's age (ERR-44). A directory that cannot be created or written
+    is logged and the pass continues: the heartbeat is how a crash loop becomes visible, and it must not be the reason
+    a pass that has already done its work exits non-zero. A container that cannot write it reads as unhealthy, which is
+    the signal, not a second failure.
+    """
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(now.isoformat(), encoding="utf-8")
+        return True
+    except OSError:
+        logging.getLogger("tracex.maintenance").warning(
+            "maintenance heartbeat could not be written", extra={"fields": {"path": str(path)}})
+        return False
 
 
 def build_engine(settings: Settings) -> Engine:
@@ -92,7 +108,7 @@ def main() -> None:
         report.idempotency_records,
         report.cache_entries,
     )
-    write_heartbeat(heartbeat_path(), datetime.now(UTC))
+    write_heartbeat(heartbeat_path(settings), datetime.now(UTC))
 
 
 if __name__ == "__main__":
