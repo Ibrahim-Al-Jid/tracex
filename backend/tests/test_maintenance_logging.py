@@ -72,3 +72,32 @@ def test_a_raw_diagnostic_that_could_not_be_removed_is_named_in_the_line(engine,
     line = [row for row in captured.lines() if "could not be removed" in str(row.get("msg"))]
     assert line, captured.stream.getvalue()
     assert line[-1]["key"] == key
+
+
+def test_the_reference_is_committed_before_the_diagnostic_object_is_deleted(engine, tmp_path) -> None:
+    """IMP-35: the row lock is not held across a store call, and the deletion follows the commit that clears the row."""
+    from sqlalchemy import event
+
+    world = make_world(engine, with_artifact_version=True)
+    run_id = _tool_run(engine, world)
+    store = LocalObjectStore(tmp_path / "obj")
+    with engine.begin() as c:
+        checkpoints.store_raw_output(c, store, project_id=world["project_id"], run_id=world["run_id"],
+                                     tool_run_id=run_id, tool_id="semgrep", raw_output=TOOL_TEXT)
+    later = datetime.now(UTC) + timedelta(seconds=load_limits().raw_diagnostic_ttl_seconds + 60)
+    events: list[str] = []
+
+    class Recording:
+        def delete_all_versions(self, key: str) -> int:
+            events.append("delete")
+            return store.delete_all_versions(key)
+
+        def list_keys(self, prefix: str) -> list[str]:
+            return store.list_keys(prefix)
+
+    event.listen(engine, "commit", lambda _conn: events.append("commit"))
+    assert maintenance.expire_raw_diagnostics(engine, Recording(), load_limits(), later) == 1  # type: ignore[arg-type]
+
+    assert events.index("commit") < events.index("delete")
+    with engine.begin() as c:
+        assert c.execute(text("SELECT raw_output_ref FROM tool_runs WHERE id=:i"), {"i": run_id}).scalar() is None

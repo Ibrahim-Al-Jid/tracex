@@ -262,22 +262,32 @@ def expire_raw_diagnostics(engine: Engine, store: ObjectStore, limits: Limits, n
     The output is what a disputed finding is answered with, so it is worth keeping; it is also the largest thing a
     review leaves behind, and ``raw_diagnostic_ttl_seconds`` is the limit that says for how long. The row keeps its
     place and loses its reference, so a reader can tell "expired" from "never kept".
+
+    The reference is cleared and committed before any object is deleted (IMP-35). The sweep used to hold row locks
+    across up to 200 deletions inside one transaction, which the module's own docstring says a request must not do and
+    which the pass had the same reason to avoid: the store is a different system, and a deletion cannot be rolled back
+    with the transaction that names it. A crash after the commit leaves an object nothing points at, which the project
+    purge removes; a crash before it leaves the rows exactly as they were.
     """
     cutoff = now - timedelta(seconds=limits.raw_diagnostic_ttl_seconds)
+    keys: list[str] = []
     with engine.begin() as c:
         rows = c.execute(
             text("SELECT id, project_id, raw_output_ref FROM tool_runs WHERE raw_output_ref IS NOT NULL "
                  "AND created_at < :cutoff ORDER BY created_at LIMIT :limit FOR UPDATE SKIP LOCKED"),
             {"cutoff": cutoff, "limit": limit}).all()
         for row in rows:
-            key = row.raw_output_ref.split("@", 1)[0]
-            try:
-                store.delete_all_versions(key)
-            except ObjectStoreError:
-                log.warning("raw diagnostic object could not be removed", extra={"fields": {"key": key}})
+            keys.append(str(row.raw_output_ref).split("@", 1)[0])
             c.execute(text("UPDATE tool_runs SET raw_output_ref=NULL WHERE id=:id AND project_id=:p"),
                       {"id": row.id, "p": row.project_id})
-    return len(rows)
+    for key in keys:
+        try:
+            store.delete_all_versions(key)
+        except ObjectStoreError:
+            # The row no longer points at it, so nothing reads it; the project purge removes what is left, and the
+            # line names the object so an operator can find it (ERR-43).
+            log.warning("raw diagnostic object could not be removed", extra={"fields": {"key": key}})
+    return len(keys)
 
 
 def run_pass(
