@@ -147,7 +147,7 @@ def expire_upload_intents(
         except ObjectStoreError:
             # The store could not answer now. The pointer stays, so the next pass tries this one again rather than
             # forgetting it, and nothing about the state is wrong in the meantime.
-            log.warning("upload bytes for %s could not be removed; the next pass retries", key)
+            log.warning("upload bytes could not be removed; the next pass retries", extra={"fields": {"key": key}})
             continue
         finished.append(intent_id)
     if finished:
@@ -274,7 +274,7 @@ def expire_raw_diagnostics(engine: Engine, store: ObjectStore, limits: Limits, n
             try:
                 store.delete_all_versions(key)
             except ObjectStoreError:
-                log.warning("raw diagnostic object could not be removed", extra={"key": key})
+                log.warning("raw diagnostic object could not be removed", extra={"fields": {"key": key}})
             c.execute(text("UPDATE tool_runs SET raw_output_ref=NULL WHERE id=:id AND project_id=:p"),
                       {"id": row.id, "p": row.project_id})
     return len(rows)

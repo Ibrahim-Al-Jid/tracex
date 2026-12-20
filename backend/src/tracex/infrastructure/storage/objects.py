@@ -262,7 +262,8 @@ class LocalObjectStore:
             except (FileNotFoundError, NotADirectoryError):
                 continue  # it went away while the listing was walking it: the next pass removes what is left
             except OSError:
-                log.warning("object directory %s could not be listed; a later pass removes what is left", directory)
+                log.warning("an object directory could not be listed; a later pass removes what is left",
+                            extra={"fields": {"path": str(directory)}})
                 continue
             relative = str(directory.relative_to(self.root))
             if holds_a_version and _KEY.fullmatch(relative):
