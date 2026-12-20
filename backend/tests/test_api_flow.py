@@ -11,7 +11,7 @@ import pytest
 from alembic import command
 from pydantic import SecretStr
 from sqlalchemy import create_engine, text
-from tests.conftest import alembic_config
+from tests.conftest import TOOL_ROOT, alembic_config
 from tests.helpers import KeyedClient
 from tests.test_foundation_units import NOW
 from tests.tool_requirements import tool_reason
@@ -27,7 +27,6 @@ from tracex.infrastructure.storage.objects import LocalObjectStore
 from tracex.modules.identity import sessions
 from tracex.security.session_policy import COOKIE_NAME, csrf_for, hash_token
 
-TOOL_ROOT = Path("/tmp/sg")
 needs_semgrep = pytest.mark.skipif(
     not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,
     reason=tool_reason("semgrep", bubblewrap=True))

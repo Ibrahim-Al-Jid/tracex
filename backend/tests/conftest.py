@@ -17,6 +17,7 @@ from alembic.config import Config
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.engine import make_url
 
+from tests.tool_requirements import DEFAULT_TOOL_ROOT
 from tracex.core.limits import load_limits
 from tracex.deterministic.catalog import load_registry
 from tracex.engine.run import Attempt
@@ -29,8 +30,10 @@ os.environ.setdefault("TRACEX_ENVIRONMENT", "development")
 
 #: The clock every end-to-end test runs on, and the directory the sandbox tools are installed under. Both live here now
 #: because the run setup below needs them; test_pipeline_e2e re-exports them for the files that already import them there.
+#: The tool root follows `TRACEX_ANALYZER_TOOL_ROOT`, the same variable the application reads, so a developer whose
+#: analyzers live elsewhere gets real runs rather than silent skips from some files and real runs from others.
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
-TOOL_ROOT = Path("/tmp/sg")
+TOOL_ROOT = Path(os.environ.get("TRACEX_ANALYZER_TOOL_ROOT", str(DEFAULT_TOOL_ROOT)))
 
 
 def run_attempt(engine, job, store, **extra):
