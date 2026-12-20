@@ -144,7 +144,10 @@ def register(app: FastAPI, d: Deps, client: GitHubClient, verify_principal_dep: 
         return redirect(oauth.authorization_url(settings, base + INSTALL_CALLBACK_PATH, state, d.secret))
 
     @app.get(INSTALL_CALLBACK_PATH, status_code=302, response_class=RedirectResponse, responses={
-        302: {"description": "Send the browser back to the intake screen, with the outcome of the installation.",
+        302: {"description": "Send the browser back to the intake screen, with the outcome of the installation. A "
+                             "refusal carries a reason in the `github_error` query parameter; "
+                             "`github_personal_installation_missing` means the signed-in user has no installation this "
+                             "account can use, personal or organizational.",
               "headers": {"Location": {"description": "Where the browser goes next.", "schema": {"type": "string"}}}},
     })
     def install_callback(state: str = Query(min_length=1, max_length=200),
@@ -186,12 +189,13 @@ def register(app: FastAPI, d: Deps, client: GitHubClient, verify_principal_dep: 
             if state.startswith("install."):
                 with d.engine.begin() as conn:
                     state = flow.save_state(conn, session_id=p.session_id, project_id=project_id, now=d.now(),
-                                            phase="finish.")
+                                            phase="finish.", installation_id=installation_id)
                 return redirect(oauth.authorization_url(settings, callback, state, d.secret))
             if not code:
                 return redirect(intake_url(base, project_id, error="github_install_incomplete"))
             try:
-                installation_id = oauth.personal_installation(settings, callback, code, state, d.secret)
+                installation_id = oauth.personal_installation(settings, callback, code, state, d.secret,
+                                                              flow.installation_from_state(state))
             except GitHubUnavailable:
                 return redirect(intake_url(base, project_id, error="github_authorization_failed"))
             if installation_id is None and state.startswith("authorize."):

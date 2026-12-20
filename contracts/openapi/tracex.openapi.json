@@ -4724,7 +4724,7 @@
         ],
         "responses": {
           "302": {
-            "description": "Send the browser back to the intake screen, with the outcome of the installation.",
+            "description": "Send the browser back to the intake screen, with the outcome of the installation. A refusal carries a reason in the `github_error` query parameter; `github_personal_installation_missing` means the signed-in user has no installation this account can use, personal or organizational.",
             "headers": {
               "Location": {
                 "description": "Where the browser goes next.",

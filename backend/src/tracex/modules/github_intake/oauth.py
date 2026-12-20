@@ -35,7 +35,16 @@ def _revoke(client: httpx.Client, settings: Settings, token: str) -> None:
                        headers={"Accept": "application/vnd.github+json"}, json={"access_token": token})
 
 
-def personal_installation(settings: Settings, callback: str, code: str, state: str, secret: bytes) -> str | None:
+def personal_installation(settings: Settings, callback: str, code: str, state: str, secret: bytes,
+                          wanted: str | None = None) -> str | None:
+    """The installation this user may connect, proved by the installations GitHub says the user can reach.
+
+    ``wanted`` is the installation id this flow carried in its own state. It is accepted when it appears in
+    ``/user/installations``, which lists what the authenticated user can reach, organisations included: whether the
+    account behind an installation is a person or an organisation is not the test, and treating it as one left every
+    organisation installation with no way to connect (ERR-07). With no id to check, the answer is the caller's own
+    personal installation, which is what the authorize leg can derive on its own.
+    """
     try:
         with httpx.Client(timeout=settings.github_timeout_seconds) as client:
             exchange = client.post("https://github.com/login/oauth/access_token", headers={"Accept": "application/json"},
@@ -46,15 +55,21 @@ def personal_installation(settings: Settings, callback: str, code: str, state: s
             token = exchange.json()["access_token"]
             try:
                 headers = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"}
-                user = client.get("https://api.github.com/user", headers=headers)
-                user.raise_for_status()
-                user_id = user.json()["id"]
+                user_id = None
+                if wanted is None:
+                    user = client.get("https://api.github.com/user", headers=headers)
+                    user.raise_for_status()
+                    user_id = user.json()["id"]
                 for page in range(1, 11):
                     response = client.get("https://api.github.com/user/installations", headers=headers,
                                           params={"per_page": 100, "page": page})
                     response.raise_for_status()
                     installations = response.json()["installations"]
                     for installation in installations:
+                        if wanted is not None:
+                            if str(installation["id"]) == wanted:
+                                return wanted
+                            continue
                         account = installation.get("account") or {}
                         if account.get("type") == "User" and account.get("id") == user_id:
                             return str(installation["id"])
