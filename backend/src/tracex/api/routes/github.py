@@ -268,6 +268,9 @@ def register(app: FastAPI, d: Deps, client: GitHubClient, verify_principal_dep: 
     def available_installations(p: Principal = Depends(principal_dep),
                                 conn: Connection = Depends(conn_dep, scope="function")) -> dict[str, Any]:
         """What the App can see on GitHub, so the screen offers a list instead of asking for a numeric id."""
+        # Listing the App's installations is a GitHub round trip made on the account's behalf: it spends the account's
+        # provider bucket, so one account cannot drive GitHub's limit for everyone else (IMP-46).
+        d.limiter.check("provider_call", str(p.account_id))
         return {"items": service.available_installations(conn, client, p.account_id)}
 
     @app.get("/v1/github/installations/{github_connection_id}/repositories", response_model=RepositoryListOut)

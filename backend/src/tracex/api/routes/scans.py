@@ -176,7 +176,13 @@ def register(app: FastAPI, d: Deps, gateway: ModelGateway) -> None:
         # that is closed before the handler runs: `principal_dep` holds a connection of its own for the whole request.
         def read_target() -> tuple[Any, Any, ModelConnection | None]:
             with d.engine.begin() as conn:
-                return _authorized_target(conn, p, project_id, body, project_for)
+                target = _authorized_target(conn, p, project_id, body, project_for)
+            if target[2] is not None:
+                # One account must not be able to drive a provider's rate limit or bill through this route: the call
+                # below is a provider round trip, and it spends the account's provider bucket (IMP-46). Spent here, in
+                # the thread that runs this function, because the limiter is a synchronous call.
+                limiter.check("provider_call", str(p.account_id))
+            return target
 
         # The database work runs off the event loop, and the catalogue is awaited on it: the handler is async because the
         # catalogue is a provider round trip, not because the reads and writes are.

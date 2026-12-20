@@ -84,7 +84,11 @@ def register(app: FastAPI, d: Deps, gateway: ModelGateway) -> None:
         def read(chosen: AccountModel) -> ModelConnection:
             with d.engine.begin() as conn:
                 row = owned_connection(conn, p.account_id, chosen.connection_id)
-                return ModelConnection(row.provider, row.secret_ref, row.status, id=row.id, account_id=p.account_id)
+                connection = ModelConnection(row.provider, row.secret_ref, row.status, id=row.id, account_id=p.account_id)
+            # The catalogue read below is a provider round trip: it spends the account's provider bucket, in this thread
+            # because the limiter is a synchronous call (IMP-46).
+            d.limiter.check("provider_call", str(p.account_id))
+            return connection
 
         if preference is not None:
             connection = await asyncio.to_thread(read, preference)
