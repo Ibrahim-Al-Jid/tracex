@@ -64,6 +64,7 @@ def test_the_late_retry_replays_the_stored_response_after_both_asked_github(worl
     eng, stub, client, headers = world
     both_in_the_fetch = threading.Barrier(2, timeout=TIMEOUT)
     first_store = threading.Event()
+    store_calls: list[tuple[str, str]] = []
     order_lock = threading.Lock()
     arrivals: list[int] = []
     real_fetch = stub.get_installation
@@ -81,6 +82,8 @@ def test_the_late_retry_replays_the_stored_response_after_both_asked_github(worl
         return real_fetch(installation_id)
 
     def watched_store(conn, account_id, installation_id, found):  # noqa: ANN001, ANN202
+        # Counted before the call, so a second attempt that the transaction later rolls back is still visible here.
+        store_calls.append((str(account_id), installation_id))
         row = real_store(conn, account_id, installation_id, found)
         first_store.set()
         return row
@@ -108,7 +111,15 @@ def test_the_late_retry_replays_the_stored_response_after_both_asked_github(worl
     replayed = [r for r in bodies if r.headers.get("Idempotency-Replayed") == "true"]
     assert len(replayed) == 1, "exactly one of the two requests is the replay"
     stored_answer = [r for r in bodies if r.headers.get("Idempotency-Replayed") != "true"][0]
-    assert replayed[0].json() == stored_answer.json(), "the replay answered a different body"
+    # Compared by value, not by bytes: the stored body is the dict the writer returned, so its key order is the
+    # writer's, while the first response is serialised from the response model. The values, including the timestamp
+    # and its offset, are identical; making the bytes identical would take a route change that re-serialises the
+    # stored body through the response model on replay, which is outside this test.
+    assert replayed[0].json() == stored_answer.json(), "the replay answered different values from the stored response"
+
+    # The row counts alone cannot tell one write from a second attempt that was rolled back, so the attempt itself is
+    # counted: the invariant is one call to the writer, not one surviving row.
+    assert len(store_calls) == 1, f"store_installation was called {len(store_calls)} times: {store_calls}"
 
     with eng.connect() as c:
         assert c.execute(text("SELECT count(*) FROM github_connections")).scalar_one() == 1
