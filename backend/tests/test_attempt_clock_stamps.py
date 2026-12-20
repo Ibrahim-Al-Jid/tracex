@@ -20,6 +20,8 @@ from tests.test_api_flow import NOW, env, fixture_zip, setup_project  # noqa: F4
 
 from tracex.core.limits import load_limits
 from tracex.deterministic.catalog import load_registry
+from tracex.deterministic.dispatch.failure import ToolCancelled
+from tracex.engine import run as pipeline
 from tracex.engine.run import Attempt, process_job
 from tracex.infrastructure.jobs import leases
 
@@ -91,3 +93,37 @@ def test_without_a_clock_the_attempt_still_stamps_the_claim_time(env) -> None:  
     assert started.astimezone(UTC) == NOW and ended.astimezone(UTC) == NOW, (started, ended)
     assert stamps["generated_at"] == NOW.isoformat(), stamps["generated_at"]
     assert stamps["report_date"] == NOW.date().isoformat(), stamps["report_date"]
+
+
+def test_a_stop_recorded_beside_a_cancel_stamps_the_cancelled_run_from_the_clock(env, caplog) -> None:  # noqa: F811
+    """The path where a stop landed and what was raised is the stop itself: the run ends cancelled, stamped from the clock.
+
+    Without this the line that closes a run this way was never executed by any test, which the patch gate reported as one
+    uncovered added line: a cancellation nobody exercises is a cancellation nobody has checked.
+    """
+    eng, store, job = _queued(env)
+    clock = _Clock(LATER)
+
+    def cut_off(*_args, **_kwargs):  # noqa: ANN002, ANN003, ANN202
+        raise ToolCancelled()
+
+    original_run = pipeline.static_stage.run
+    pipeline.static_stage.run = cut_off
+    original_stop = pipeline._stop_asked_for
+    pipeline._stop_asked_for = lambda *_a, **_k: True
+    try:
+        state = process_job(Attempt(engine=eng, job=job, store=store, reg=load_registry(), limits=load_limits(),
+                                    tool_root=None, now=NOW, clock=clock))  # type: ignore[arg-type]
+    finally:
+        pipeline.static_stage.run = original_run
+        pipeline._stop_asked_for = original_stop
+
+    assert state == "cancelled"
+    # The branch this test exists for is the one that reads a recorded stop beside an exception that is the stop itself;
+    # its log line is how the test knows it went that way rather than through the plain cancel path.
+    assert any("run cancelled instead" in record.getMessage() for record in caplog.records), \
+        [record.getMessage() for record in caplog.records]
+    with eng.begin() as c:
+        row = c.execute(text("SELECT state, ended_at FROM review_runs WHERE id=:r"), {"r": job.run_id}).one()
+    assert row.state == "cancelled"
+    assert row.ended_at.astimezone(UTC) == LATER, "the cancelled run was stamped with the claim time"
