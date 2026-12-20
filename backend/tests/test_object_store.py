@@ -9,7 +9,15 @@ from __future__ import annotations
 import threading
 from pathlib import Path
 
-from tracex.infrastructure.storage.objects import LocalObjectStore
+import pytest
+
+from tracex.infrastructure.storage.objects import (
+    LocalObjectStore,
+    ObjectDigestMismatch,
+    ObjectNotFound,
+    ObjectStoreError,
+    ObjectUnavailable,
+)
 
 KEY = "projects/00000000-0000-0000-0000-000000000001/uploads/intent.zip"
 
@@ -80,3 +88,44 @@ def test_a_key_that_goes_between_the_check_and_the_listing_is_skipped_not_raised
 
     monkeypatch.setattr(Path, "iterdir", gone)
     assert store.delete_all_versions(KEY) == 0
+
+
+# --- the verifying read (ERR-18) ------------------------------------------------------------------
+
+def test_a_verified_read_returns_the_bytes_the_digest_names(tmp_path) -> None:
+    store = LocalObjectStore(tmp_path / "obj")
+    stored = store.put(KEY, b"archive")
+
+    assert store.get_verified(KEY, stored.version, stored.digest) == b"archive"
+
+
+def test_a_verified_read_refuses_bytes_that_are_not_the_ones_the_digest_names(tmp_path) -> None:
+    """A truncated, replaced or half-copied object used to be handed back as if it were the stored one.
+
+    ``get`` compares nothing, and the version name only carries the first 16 hex characters of the digest, so a
+    damaged disk read as a successful review of the wrong bytes. The caller passes the digest from its own row.
+    """
+    store = LocalObjectStore(tmp_path / "obj")
+    stored = store.put(KEY, b"archive")
+    (store.root / KEY / stored.version).chmod(0o640)
+    (store.root / KEY / stored.version).write_bytes(b"archivX")
+
+    with pytest.raises(ObjectDigestMismatch):
+        store.get_verified(KEY, stored.version, stored.digest)
+    assert store.get(KEY, stored.version) == b"archivX"  # the unchecked read still hands it back
+
+
+def test_a_verified_read_of_a_missing_version_says_so(tmp_path) -> None:
+    store = LocalObjectStore(tmp_path / "obj")
+    stored = store.put(KEY, b"archive")
+    store.delete_all_versions(KEY)
+
+    with pytest.raises(ObjectNotFound):
+        store.get_verified(KEY, stored.version, stored.digest)
+
+
+def test_a_digest_mismatch_is_an_object_store_error_and_nothing_else(tmp_path) -> None:
+    """The two failures above the port keep their meanings: missing is not retryable, unavailable is."""
+    assert issubclass(ObjectDigestMismatch, ObjectStoreError)
+    assert not issubclass(ObjectDigestMismatch, ObjectUnavailable)
+    assert not issubclass(ObjectDigestMismatch, ObjectNotFound)

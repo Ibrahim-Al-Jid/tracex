@@ -1,8 +1,12 @@
 """Private, versioned, immutable object storage port and the local-filesystem adapter.
 
 This module holds the port and the only adapter the application constructs: the local-filesystem store. What the port
-promises is ADR-004's: private, immutable, versioned objects with a digest checked on read, and the local store is held to
-it by ``tests/test_object_store.py``. The local store is the only adapter there is.
+promises is ADR-004's: private, immutable, versioned objects with a digest checked on read. A read that has a digest to
+check against goes through ``get_verified``, which compares the bytes it read with the digest the caller's row holds and
+raises ``ObjectDigestMismatch`` when they differ; a plain ``get`` cannot check anything and says so. The version name
+carries the first 16 hex characters of the digest, so ``_file`` also refuses a name that does not match the bytes it is
+about to serve, and that is a 64-bit check rather than verification: ``get_verified`` is the verification.
+``tests/test_object_store.py`` holds the adapter to all of it.
 Keys are opaque and project-scoped (Blueprint 03): ``projects/{project_id}/...``.
 A put never overwrites: every put creates a new immutable version identified by its content digest
 plus a unique suffix, so a finalized version cannot be replaced by a retried upload.
@@ -46,6 +50,16 @@ class ObjectNotFound(ObjectStoreError):
     """The key or version is not in the store. A retry returns the same answer."""
 
 
+class ObjectDigestMismatch(ObjectStoreError):
+    """The bytes in the store are not the bytes the caller's row says they are.
+
+    A truncated, replaced or half-copied object is handed back by a plain read as if it were the stored one, and the
+    readers of this store are the source snapshot a review analyses, a cached report PDF and a tool's raw output: a
+    damaged disk would become a successful review of the wrong bytes. The caller passes the digest it already read
+    from its own row, and a mismatch is this type rather than a silent success.
+    """
+
+
 class ObjectUnavailable(ObjectStoreError):
     """The store could not be reached, or answered that it cannot serve the call right now.
 
@@ -68,6 +82,7 @@ class ObjectStore(Protocol):
     def put(self, key: str, data: bytes) -> StoredObject: ...
     def put_stream(self, key: str, source: IO[bytes]) -> StoredObject: ...
     def get(self, key: str, version: str) -> bytes: ...
+    def get_verified(self, key: str, version: str, expected_digest: str) -> bytes: ...
     def head(self, key: str, version: str) -> StoredObject: ...
     def delete_all_versions(self, key: str) -> int: ...
     def list_keys(self, prefix: str) -> list[str]: ...
@@ -136,7 +151,20 @@ class LocalObjectStore:
         return path
 
     def get(self, key: str, version: str) -> bytes:
+        """The stored bytes, unchecked: the caller has no digest to compare them with."""
         return self._file(key, version).read_bytes()
+
+    def get_verified(self, key: str, version: str, expected_digest: str) -> bytes:
+        """The stored bytes, refused unless they are the ones ``expected_digest`` names (ERR-18).
+
+        ``expected_digest`` is the digest of the bytes that were stored, as the caller's own row records it
+        (``artifact_versions.digest``, ``exports.digest``, ``tool_runs.output_digest``). A row that carries no digest
+        cannot verify anything and reads with ``get`` instead, which is why the contract says null means unverified.
+        """
+        data = self._file(key, version).read_bytes()
+        if sha256_bytes(data) != expected_digest:
+            raise ObjectDigestMismatch("stored object does not match its recorded digest")
+        return data
 
     def head(self, key: str, version: str) -> StoredObject:
         data = self._file(key, version).read_bytes()

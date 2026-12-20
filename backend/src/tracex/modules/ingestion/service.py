@@ -13,7 +13,6 @@ leave behind a row describing an archive nobody validated.
 
 from __future__ import annotations
 
-import hashlib
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -33,7 +32,12 @@ from tracex.core.errors import (
 from tracex.core.ids import new_id, parse_id
 from tracex.core.limits import Limits
 from tracex.core.pagination import decode_cursor, paginate, ts_key
-from tracex.infrastructure.storage.objects import ObjectStore, ObjectStoreError, ObjectUnavailable
+from tracex.infrastructure.storage.objects import (
+    ObjectDigestMismatch,
+    ObjectStore,
+    ObjectStoreError,
+    ObjectUnavailable,
+)
 from tracex.modules.ingestion.spool import SpooledBody
 from tracex.modules.ingestion.validators.archive import SIZE_LIMIT_CODES, ArchiveRejected, validate_zip
 
@@ -183,7 +187,8 @@ def finalize(conn: Connection, *, intent: UploadIntent, store: ObjectStore, limi
              deny: Callable[..., None], account_id: Any) -> FinalizedArtifact:
     """Turn a stored upload into an artifact, or close the intent as rejected.
 
-    The order is the point. The stored bytes are read, their digest is recomputed and the archive is validated before
+    The order is the point. The stored bytes are read with the digest the intent declared, so a substituted or damaged
+    object is refused by the store rather than analysed (``get_verified``, ERR-18), and the archive is validated before
     the artifact rows are written, so a rejection that commits (``CommitOnError``) leaves the intent closed and no
     artifact behind. Digest pinning means the bytes that get reviewed are the stored ones, never the digest the intent
     declared (REQ-003; Blueprint 06, upload version race).
@@ -213,15 +218,18 @@ def finalize(conn: Connection, *, intent: UploadIntent, store: ObjectStore, limi
     if version is None:
         raise Conflict("No content was uploaded for this intent.")
     try:
-        data = store.get(key, version)
+        data = store.get_verified(key, version, intent.expected_digest)
     except ObjectUnavailable as exc:
         # A store that could not answer is not a rejected archive. Closing the intent as rejected here would tell the
         # person their upload was refused when nothing was read at all, and the intent can never be reused after that.
         raise Unavailable("The object store could not be read. Try again.") from exc
+    except ObjectDigestMismatch as exc:
+        # The stored bytes are not the bytes the intent declared, which is the same condition as a substituted object:
+        # the review must not read them, and the person is told the upload did not match (ERR-18).
+        raise reject("digest_mismatch") from exc
     except ObjectStoreError as exc:
         raise reject("object_missing") from exc
-    digest = hashlib.sha256(data).hexdigest()
-    if len(data) != intent.expected_size or digest != intent.expected_digest:
+    if len(data) != intent.expected_size:
         raise reject("digest_mismatch")
     try:
         validate_zip(data, limits)
@@ -233,7 +241,7 @@ def finalize(conn: Connection, *, intent: UploadIntent, store: ObjectStore, limi
     av = conn.execute(
         text("INSERT INTO artifact_versions(project_id,artifact_id,object_key,object_version,digest,size_bytes,"
              "provenance) VALUES (:p,:a,:k,:v,:d,:s,CAST(:prov AS jsonb)) RETURNING id"),
-        {"p": intent.project_id, "a": art, "k": key, "v": version, "d": digest, "s": len(data),
+        {"p": intent.project_id, "a": art, "k": key, "v": version, "d": intent.expected_digest, "s": len(data),
          "prov": json.dumps({"upload_intent_id": str(intent.intent_id), "reused": reused})}).scalar_one()
     conn.execute(text("UPDATE upload_intents SET state='finalized', updated_at=:n WHERE id=:i"),
                  {"n": now, "i": intent.intent_id})
