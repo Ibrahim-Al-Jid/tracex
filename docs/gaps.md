@@ -265,3 +265,21 @@ decision is history and is corrected by a later decision, not by editing it, and
 record under `docs/records/`. `0035_drop_unused_tables.py` and its tests are the record of the deletion and stay as
 they are. The name `expire_audit_events` also stays, because the retention value, the maintenance pass and the runbook
 all call it that.
+
+## Three web items left open, and why (20 December 2026)
+
+- The intake screen reads a project's whole artifact history on every load, to show the latest snapshot: `readEveryPage`
+  in `frontend/src/modules/intake/archive/hooks.ts` walks every page and reverses the list, because
+  `/v1/projects/{project_id}/artifacts` (`backend/src/tracex/api/routes/uploads.py`) pages oldest first and offers no
+  order or limit parameter. The fix is a newest-first order or a bounded limit on that route, which belongs to the lane
+  that owns it; the frontend half is one hook once the parameter exists. Not done here, and not worked around by
+  assuming a branch-only parameter.
+- Hashing an archive before upload holds the whole file in memory: `frontend/src/shared/utilities/digest.ts` hands the
+  entire blob to a one-shot digest, where the API bounds an archive at 50 MiB and the backend spools for the same reason.
+  A bounded-memory streaming digest needs an incremental SHA-256 and compatibility tests against the digest the server
+  checks; it is not done in this lane, and no dependency was added for it.
+- The intake screen still has two live URLs: `/projects/:projectId/input` renders the same page as
+  `/projects/:projectId/intake`. A redirect was written and withdrawn in the same pass, because the unit harness mounts
+  that route on its own, so the redirect resolves to nothing there and the upload panel's own test stops finding the
+  screen. Proving it needs a router-level test that renders the tree and asserts the address changes, or the browser
+  suite; until then two URLs that work beat one redirect that might not.
