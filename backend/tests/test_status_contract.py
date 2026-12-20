@@ -317,12 +317,21 @@ def test_tampered_report_is_never_served_or_recomputed(env):  # noqa: F811
     assert exported.content == json_bytes(report_module.build_export(stored_body, stored_digest))
     assert exported.json()["summary"]["total_findings"] == 0
     with eng.begin() as c:
+        recorded_export = c.execute(text("SELECT digest, object_ref FROM exports WHERE project_id=:p AND format='json'"),
+                                    {"p": pid}).one()
+    with eng.begin() as c:
         c.execute(text("ALTER TABLE reports DISABLE TRIGGER USER"))
         c.execute(text("UPDATE reports SET payload_ref='inline:{\"findings\":[1]}'"))
         c.execute(text("ALTER TABLE reports ENABLE TRIGGER USER"))
     for path in ("report", "export"):
         r = a.get(f"/v1/projects/{pid}/scans/{sid}/{path}")
         assert r.status_code == 500 and r.json()["code"] == "report_integrity" and "findings" not in r.text
+    # A refused request records nothing: the row still says what was sent, so a reader can still match the file they
+    # hold against it, and the refused attempt cannot have replaced that record with one for a body that failed.
+    with eng.begin() as c:
+        after = c.execute(text("SELECT digest, object_ref FROM exports WHERE project_id=:p AND format='json'"),
+                          {"p": pid}).one()
+    assert (after.digest, after.object_ref) == (recorded_export.digest, recorded_export.object_ref)
     with eng.connect() as c:
         assert c.execute(text("SELECT count(*) FROM audit_events WHERE event_type='report.integrity'")).scalar_one() == 2
 
