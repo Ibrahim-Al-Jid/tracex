@@ -179,6 +179,33 @@ def _finding_ref(finding: dict[str, Any]) -> str:
     return str(finding.get("finding_id") or "")[:8]
 
 
+#: The priority vocabulary, worst first by number. Anything else sorts after every P-number rather than before one.
+_PRIORITY: Final = re.compile(r"^P(\d+)$")
+
+
+def _priority_rank(priority: str) -> int:
+    match = _PRIORITY.match(priority)
+    return int(match.group(1)) if match else 99
+
+
+def _reading_order(finding: dict[str, Any]) -> tuple[int, int, str, int]:
+    """Where one finding belongs in the report: worst severity, then priority, then the place in the file.
+
+    The body orders findings by weakness id, which is a stable identity and not an order a reader wants: a low finding
+    in WK-001 came before a critical one in WK-002. This is the order the table's caption has always claimed (ERR-21),
+    and the detail sections and the verdict read in it too, so the page never shows one finding first and another
+    worst.
+    """
+    locator = finding.get("locator") or {}
+    severity = _SEVERITY_RANK.get(str(finding.get("severity") or ""), -1)
+    return (-severity, _priority_rank(str(finding.get("priority") or "")),
+            str(locator.get("path") or ""), int(locator.get("start_line") or 0))
+
+
+def _reading_order_findings(findings: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return sorted(findings, key=_reading_order)
+
+
 def _weakness_label(finding: dict[str, Any]) -> str:
     identifier = str(finding.get("weakness_id") or "unknown")
     name = finding.get("weakness_name")
@@ -242,7 +269,9 @@ def _summary_line(body: dict[str, Any], findings: list[dict[str, Any]]) -> tuple
     if findings:
         worst = max((str(f.get("severity") or "") for f in findings), key=lambda word: _SEVERITY_RANK.get(word, -1),
                     default="")
-        where = _location(findings[0].get("locator") or {})
+        # The first finding in the report's own order, which is the worst one: the sentence points a reader at the place
+        # to look first, and that is not whichever row the body happened to list first (ERR-21).
+        where = _location(_reading_order_findings(findings)[0].get("locator") or {})
         noun = "finding" if len(findings) == 1 else "findings"
         about = f"{len(findings)} {noun}, worst severity {worst or 'unknown'}, first in {where}"
     else:
@@ -619,7 +648,7 @@ def _code_lines(finding: dict[str, Any], block: int) -> tuple[Line, ...]:
 
 def build_document(body: dict[str, Any]) -> Document:
     """The report as a document, from the stored body alone. No database, no registry, no file system."""
-    findings = list(body.get("findings") or [])
+    findings = _reading_order_findings(list(body.get("findings") or []))
     project_block = body.get("project") or {}
     scopes = body.get("scopes") or [{}]
     asset_block = body.get("asset") or {}
@@ -646,7 +675,7 @@ def build_document(body: dict[str, Any]) -> Document:
     findings_table = _findings_table(findings)
     if findings_table is not None:
         sections.append(Section("Findings",
-                                lines=(Line("One row per finding, ordered by priority, then severity, then location."),),
+                                lines=(Line("One row per finding, ordered by severity, then priority, then location."),),
                                 tables=(findings_table,)))
 
     detail_lines: list[Line] = []
