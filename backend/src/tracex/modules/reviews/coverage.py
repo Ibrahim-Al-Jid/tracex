@@ -2,11 +2,13 @@
 
 One record per registered capability, plus one `unsupported` record for every other server framework the snapshot
 imports (ADR-017: Express only in R1), so a Fastify or Koa project is never reported as simply "not applicable".
-Eligible files are the snapshot files a capability applies to. Reviewed
-files are the eligible files the analyser reported as scanned, never an estimate. A capability with no eligible
-file is `not_applicable` with a reason; one whose eligible files were not read is `skipped` with a reason. Every state
-this module writes is in COVERAGE_STATES, which is the set the database CHECK allows; `not_executed` is not one of
-them, and a state that is not one of them is a bug rather than a value the table would refuse at write time (ERR-20). A capability may declare `applicability.when_missing`: a documented skip, e.g. no lockfile.
+Eligible files are the snapshot files a capability applies to. Reviewed files are the eligible files the analyser
+reported reading, never an estimate, and a tool that reports no read set is recorded as exactly that rather than
+counted. A capability with no eligible file is `not_applicable` with a reason; one whose eligible files were not read is
+`skipped` with a reason. Every state this module writes is in COVERAGE_STATES, which is the set the database CHECK
+allows; `not_executed` is not one of them, and a state outside that tuple is a bug rather than a value the table would
+refuse at write time (ERR-20). A capability may declare `applicability.when_missing`: a documented skip, e.g. no
+lockfile.
 """
 
 from __future__ import annotations
@@ -17,7 +19,6 @@ from typing import Any
 
 from tracex.core.snapshot import SnapshotFile
 from tracex.deterministic.plan import file_matches
-
 
 #: Every state a coverage row may carry, which is every state the table's CHECK allows (migration 0001, with
 #: ``unclaimed`` added by 0032). Two writers produce them: this module computes ``executed``, ``skipped``,
