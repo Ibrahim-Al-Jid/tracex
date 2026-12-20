@@ -78,13 +78,15 @@ def test_a_payload_without_the_omission_decision_fails_the_resume_and_publishes_
         process_job(run_attempt(eng, job, store))
     before = _counts(eng, w["run_id"], w["project_id"])
     assert before["reports"] == 0 and before["coverage_records"] == 0
-    # The payload as a build before this change wrote it: same rows, no marker and none of the three keys. The table
-    # is append-only by trigger, so the old payload is a newer generation rather than an edit of the committed one.
+    # The payload as a build before this change wrote it: same rows, no marker, none of the three keys, and no
+    # per-tool read sets either. The table is append-only by trigger, so the old payload is a newer generation rather
+    # than an edit of the committed one. The marker is the older guard, so a payload old enough to lack the read sets
+    # is refused here rather than reaching publish with no answer about what any tool read.
     with eng.begin() as c:
         payload = c.execute(text("SELECT payload FROM run_checkpoints")).scalar_one()
         generation = c.execute(text("SELECT max(generation) FROM run_checkpoints")).scalar_one()
         state_ref = recovery.digest_of(checkpoints.digest_rows(c, job))
-        for key in ("omission_decision", "unreported", "penalised", "incomplete_reporting"):
+        for key in ("omission_decision", "unreported", "penalised", "incomplete_reporting", "tool_scanned"):
             payload.pop(key, None)
         c.execute(text("INSERT INTO run_checkpoints(project_id, run_id, stage_id, generation, state_ref, payload) "
                        "VALUES (:pr, :r, 'static_analysis', :g, :s, CAST(:p AS jsonb))"),
@@ -126,3 +128,60 @@ def test_a_current_payload_resumes_and_publishes_what_a_fresh_run_publishes(fres
     assert resumed["tool_runs"] == committed["tool_runs"] and resumed["observations"] == committed["observations"]
     assert resumed["tool_runs"] == fresh["tool_runs"] and resumed["observations"] == fresh["observations"]
     assert resumed["reports"] == 1 and resumed["coverage_records"] == fresh["coverage_records"]
+
+
+@NEEDS_TOOLS
+def test_a_marked_payload_without_the_per_tool_map_resumes_to_unreported_reads_not_the_tree(
+        fresh_db_url, tmp_path, monkeypatch) -> None:
+    """The marker is there and the per-tool read sets are not: the resume says unreported, it does not measure the tree.
+
+    This is the payload shape the marker cannot rule out by age - a unit committed by a build that wrote the omission
+    decision and the three lists but not the map. Nothing is re-run, no row claims a file was read, no gap is measured
+    from a map that was never carried, and the run is not partial for it.
+    """
+    eng, w, store, job = _setup(fresh_db_url, tmp_path, "positive")
+    _crash_first_publish(monkeypatch)
+    with pytest.raises(Crash):
+        process_job(run_attempt(eng, job, store))
+    before = _counts(eng, w["run_id"], w["project_id"])
+    assert before["reports"] == 0 and before["coverage_records"] == 0
+    with eng.begin() as c:
+        payload = c.execute(text("SELECT payload FROM run_checkpoints")).scalar_one()
+        generation = c.execute(text("SELECT max(generation) FROM run_checkpoints")).scalar_one()
+        state_ref = recovery.digest_of(checkpoints.digest_rows(c, job))
+        assert payload["omission_decision"] == checkpoints.OMISSION_DECISION, "this payload keeps the marker"
+        payload.pop("tool_scanned")
+        c.execute(text("INSERT INTO run_checkpoints(project_id, run_id, stage_id, generation, state_ref, payload) "
+                       "VALUES (:pr, :r, 'static_analysis', :g, :s, CAST(:p AS jsonb))"),
+                  {"pr": job.project_id, "r": job.run_id, "g": generation + 1, "s": state_ref,
+                   "p": json.dumps(payload)})
+
+    job2 = _reclaim(eng)
+    assert process_job(run_attempt(eng, job2, store)) == "completed", (
+        "the checks ran; the map is what is missing, so the run is not partial for it")
+    after = _counts(eng, w["run_id"], w["project_id"])
+    assert after["reports"] == 1, "the resumed unit published nothing"
+    assert after["tool_runs"] == before["tool_runs"] and after["observations"] == before["observations"], (
+        "the failed resume re-ran the tools instead of reloading the committed unit")
+    with eng.connect() as c:
+        rows = c.execute(text(
+            "SELECT check_id, target, state, reason, eligible_count, reviewed_count FROM coverage_records "
+            "WHERE run_id=:r AND check_id NOT LIKE 'agent:%' AND check_id NOT LIKE 'unclaimed:%' "
+            "AND check_id NOT LIKE 'framework:%'"), {"r": w["run_id"]}).all()
+    assert len(rows) == len({(row.check_id, row.target) for row in rows}), (
+        f"the resumed run published a duplicate coverage row: {len(rows)} rows for "
+        f"{len({(row.check_id, row.target) for row in rows})} check/target pairs")
+    assert {row.target for row in rows} == {"."}, (
+        "a per-target row was published, and a row per target is only written when one went unread: "
+        f"{sorted({row.target for row in rows} - {'.'})}")
+    unreported = [row for row in rows if "does not report which files it read" in (row.reason or "")]
+    assert unreported, "no check was published as having an unreported read set"
+    assert all(row.state == "executed" and row.reviewed_count == 0 for row in unreported), (
+        "an unreported record claims a count, or is not an executed record")
+    assert all(row.eligible_count > 0 for row in unreported), "the eligible count is measured and stays measured"
+    assert not [row for row in rows if "did not report reading every eligible file" in (row.reason or "")], (
+        "a gap was measured from a map the payload never carried")
+    assert not [row for row in rows if row.reason == "the analyser read none of the eligible files"], (
+        "a check was measured against the run's single scanned set instead of being reported as unreported")
+    assert not [row for row in rows if row.state == "executed" and row.reviewed_count], (
+        "a row claims files were read from a payload that says nothing about what any tool read")

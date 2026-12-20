@@ -78,3 +78,38 @@ def test_the_signal_is_per_tool_not_per_run() -> None:
     assert by_check[CAP["id"]] == ("executed", 2, 0)
     assert by_check[REPORTING_CAP["id"]] == ("executed", 2, 1)
     assert [g.check_id for g in measured_gaps(records, caps, scanned)] == [REPORTING_CAP["id"]]
+
+
+def test_a_tool_the_map_does_not_mention_is_unknown_and_not_a_measured_zero() -> None:
+    """An executed tool with no entry in the map at all: the producer named nothing about it, so it is unknown.
+
+    The map is expected to carry an entry for every tool that ran, but a reader must not depend on that: an absent key
+    and an explicit ``None`` both say the read set is unknown, while a present empty list says the tool read nothing.
+    Reading the absence as zero would turn a missing entry into a measured shortfall and a partial run.
+    """
+    records = _records({"semgrep": ["main.tf"]})  # trivy ran, and the map does not mention it
+    assert [(r.state, r.eligible, r.reviewed) for r in records] == [("executed", 2, 0)]
+    assert "does not report which files it read" in records[0].reason
+    assert measured_gaps(records, CAPS, {"semgrep": ["main.tf"]}) == []
+    # The per-target rows agree: no target is named as unread for a tool that never said what it read.
+    assert [row["target"] for row in coverage_rows(CAPS, FILES, records, {"semgrep": ["main.tf"]})] == ["."]
+    # And a tool that IS in the map with an empty list stays a measured zero, which is the case that must not move.
+    measured = _records({"trivy": []})
+    assert [(r.state, r.reviewed) for r in measured] == [("skipped", 0)]
+
+
+def test_a_run_with_no_per_tool_map_at_all_is_unreported_rather_than_measured() -> None:
+    """The whole map is None: the caller has no per-tool answer, so no tool's reads are counted against the tree.
+
+    One scanned set for the whole run is not a read set. It is the tree the tools were handed, and counting it is the
+    inference ERR-01 refuses, so a None map is unreported for every tool: the check executed, nothing is counted, no
+    gap is measured and no target is named as unread. A capability with no tool behind it is the one exception, and it
+    is not a read set either.
+    """
+    records = _records(None)
+    assert [(r.state, r.eligible, r.reviewed) for r in records] == [("executed", 2, 0)]
+    assert "does not report which files it read" in records[0].reason
+    assert records[0].state != "skipped", "a check that ran is not a skip, so a run is not partial for it"
+    assert measured_gaps(records, CAPS, None) == []
+    # The per-target rows agree with the record: one row, the record's verdict, no target named as unread.
+    assert [row["target"] for row in coverage_rows(CAPS, FILES, records, None)] == ["."]

@@ -171,7 +171,8 @@ def compute_coverage(capabilities: dict[str, dict[str, Any]], files: list[Snapsh
         if tool_failures and tool_id in tool_failures:
             records.append(CoverageRecord(cap["id"], "failed", tool_failures[tool_id], len(eligible), 0))
             continue
-        tool_reads = reviewed_by_tool.get(tool_id, set()) if tool_id is not None else set()
+        tool_reads = (None if read_set_is_unknown(tool_id, tool_scanned)
+                      else reviewed_by_tool.get(tool_id, set()) if tool_id is not None else set())
         if tool_reads is None:
             # The tool ran and its output does not say which files it read. The check executed, and the record says
             # what nobody can count instead of counting the tree the tool was handed (ERR-01).
@@ -179,13 +180,16 @@ def compute_coverage(capabilities: dict[str, dict[str, Any]], files: list[Snapsh
                 cap["id"], "executed",
                 f"{tool_id} does not report which files it read, so this record counts no files", len(eligible), 0))
             continue
+        # `scanned` is the fallback for a caller that passes no map at all, and no production caller does: the stage
+        # supplies no per-tool answer and publish supplies the run's map. Only a capability with no tool behind it
+        # takes it, because every tool-backed check with no map has already returned above as unreported.
         paths = scanned if tool_scanned is None else tool_reads
         reviewed = [f for f in eligible if f.path in paths]
         if not reviewed:
             records.append(CoverageRecord(cap["id"], "skipped", "the analyser read none of the eligible files", len(eligible), 0))
         else:
-            # The gap is only knowable when the caller says what each tool read; a caller that passes one
-            # scanned set for the whole run has no per-tool answer, so it gets no gap.
+            # The gap is only knowable when the caller says what each tool read; a capability with no tool behind
+            # it has no per-tool answer, so it gets no gap.
             gap = ("the analyser did not report reading every eligible file"
                    if tool_scanned is not None and len(reviewed) < len(eligible) else None)
             records.append(CoverageRecord(cap["id"], "executed", gap, len(eligible), len(reviewed)))
@@ -274,6 +278,23 @@ def unknown_read_tools(tool_scanned: dict[str, list[str] | None] | None) -> set[
     return {tool for tool, paths in (tool_scanned or {}).items() if paths is None}
 
 
+def read_set_is_unknown(tool_id: str | None, tool_scanned: dict[str, list[str] | None] | None) -> bool:
+    """Whether this tool's read set is unknown: an explicit ``None``, a tool the map does not mention, or no map.
+
+    A present set - even an empty one - is a measurement (ERR-01). An absent entry is unreported, just like an explicit
+    ``None``: a map that does not mention a tool says nothing about what that tool read, so the absence is never read
+    as a measured zero or as a shortfall, and callers do not have to supply a key for every executed tool. A map that
+    is ``None`` is a caller with no per-tool answer at all, so it says nothing about any tool either: every read set is
+    unreported there too, and no call site falls back to the single scanned set the caller passed. A capability with no
+    tool behind it has no read set to report, and is not this question.
+    """
+    if tool_id is None:
+        return False
+    if tool_scanned is None:
+        return True
+    return tool_id not in tool_scanned or tool_scanned[tool_id] is None
+
+
 def measured_gaps(records: list[CoverageRecord], capabilities: dict[str, dict[str, Any]],
                   tool_scanned: dict[str, list[str] | None] | None) -> list[CoverageRecord]:
     """The executed records whose tool read fewer eligible files than it was given, where the tool reports reads.
@@ -283,10 +304,9 @@ def measured_gaps(records: list[CoverageRecord], capabilities: dict[str, dict[st
     silence rather than a finding (ERR-01, ERR-14). A tool that measured zero files of a non-empty eligible set is a
     different record - it says so, in its own state and reason - and it stays a gap.
     """
-    unknown = unknown_read_tools(tool_scanned)
     return [rec for rec in records
             if rec.state == "executed" and rec.reviewed < rec.eligible
-            and (capabilities.get(rec.check_id) or {}).get("tool_id") not in unknown]
+            and not read_set_is_unknown((capabilities.get(rec.check_id) or {}).get("tool_id"), tool_scanned)]
 
 
 def coverage_rows(capabilities: dict[str, dict[str, Any]], files: list[SnapshotFile],
@@ -316,7 +336,7 @@ def coverage_rows(capabilities: dict[str, dict[str, Any]], files: list[SnapshotF
         tool_id = (cap or {}).get("tool_id")
         targets = coverage_targets(cap, files, record, tool, scanned_by_tool)
         unread = [path for path, read in targets if not read]
-        unreported_reads = tool_id in unreported_tools
+        unreported_reads = tool_id in unreported_tools or read_set_is_unknown(tool_id, tool_scanned)
         if record.state != "executed" or not unread or unreported_reads:
             # one row: the record's verdict, and the record's counts, which are the check's numbers
             rows.append({"check_id": record.check_id, "target": ".", "state": record.state, "reason": record.reason,

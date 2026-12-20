@@ -224,7 +224,10 @@ def _advisory_snapshot_notes(plan: ScanPlan, scanned_paths: list[str]) -> list[s
 
 def _no_applicable_files(reg: Registry, snap: Any, scanned: set[str], plan: ScanPlan, index: CodeIndex) -> bool:
     """True when nothing had anything to run on: every registered check was not applicable or declared its own skip."""
-    records = compute_coverage(reg.capabilities, snap.files, scanned, plan, {str(m["specifier"]) for m in index.external_modules})
+    # The question here is applicability, not what each tool read: no per-tool read sets are supplied, so a check with
+    # something to run on is neither not_applicable nor a declared skip, whatever its tool said about its reads.
+    records = compute_coverage(reg.capabilities, snap.files, scanned, plan,
+                               {str(m["specifier"]) for m in index.external_modules}, tool_scanned={})
     return all(rec.state == "not_applicable" or rec.declared for rec in records if not rec.check_id.startswith("framework:"))
 
 def _unclaimed(results: list[Any], reg: Registry) -> list[dict[str, Any]]:
