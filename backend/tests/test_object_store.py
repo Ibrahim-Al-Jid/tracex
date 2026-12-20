@@ -274,7 +274,8 @@ def test_a_listing_starts_at_its_prefix(tmp_path) -> None:
     other_project = KEY.replace("00000000-0000-0000-0000-000000000001", "00000000-0000-0000-0000-000000000002")
     store.put(other_project, b"another")
 
-    assert store.list_keys("projects/00000000-0000-0000-0000-000000000001") == [KEY.split("/", 2)[0] + "/" + KEY.split("/", 2)[1] + "/uploads/intent.zip"]
+    project = "/".join(KEY.split("/", 2)[:2])
+    assert store.list_keys(project) == [KEY]
     assert store.list_keys("projects/00000000-0000-0000-0000-000000000001/uploads") == [KEY]
     assert store.get_verified(KEY, mine.version, mine.digest) == b"archive"
 
