@@ -13,10 +13,12 @@ point at - same run, same weakness and path, and a span containing the evidence 
 no cluster, or more than one, keeps its old fingerprint as its identity and is recorded in ``finding_rekey_0044`` with a
 null new fingerprint: guessing would silently move somebody's disposition onto the wrong finding.
 
-**Duplicates.** Two old rows can collapse onto one new key. The earliest survives; the other's occurrences, dispositions,
-overrides and assessments move to it and the other row is deleted. ``finding_rekey_0044`` records every old fingerprint,
-and ``downgrade`` puts them back for the rows that still exist. A merge cannot be undone: the row it removed was deleted
-after its children moved, and nothing here keeps a copy of it.
+**Collisions stop the migration.** Two old rows can propose the same new key. Nothing is merged, deleted or moved
+between findings: the migration preflights every proposed key, and if two rows would share one it aborts before writing
+anything, naming the project, the key and the row ids and nothing else - no paths, no evidence, no content, because the
+message goes to a deployment log. A person decides what to do with the pair. That is the same stance the unmatched rows
+take, and it is why this migration has no downgrade gap: there is no merge, so no row is ever deleted and every old
+fingerprint is still there to restore.
 
 Nothing is migrated outside a test database by this pull request; the migration is written and tested, not run.
 """
@@ -83,30 +85,27 @@ def _votes(conn: sa.Connection, index: dict[tuple[str, str, str, str], list[tupl
     return votes
 
 
-def _merge(conn: sa.Connection, survivor: object, loser: object) -> None:
-    """Move one row's children onto the survivor and delete it, without duplicating a row the survivor already has."""
-    conn.execute(sa.text(
-        "INSERT INTO finding_occurrences(project_id, run_id, scope_id, finding_id, validation_state, observation_state) "
-        "SELECT project_id, run_id, scope_id, :s, validation_state, observation_state "
-        "FROM finding_occurrences WHERE finding_id = :l ON CONFLICT DO NOTHING"), {"s": survivor, "l": loser})
-    # What is left on the loser is what the survivor already had, or what it had and the survivor did not: either way it
-    # goes with the row, and its evidence links and assessments go first so nothing is orphaned.
-    conn.execute(sa.text("DELETE FROM finding_evidence WHERE occurrence_id IN "
-                         "(SELECT id FROM finding_occurrences WHERE finding_id = :l)"), {"l": loser})
-    conn.execute(sa.text("DELETE FROM risk_assessments WHERE occurrence_id IN "
-                         "(SELECT id FROM finding_occurrences WHERE finding_id = :l)"), {"l": loser})
-    conn.execute(sa.text("DELETE FROM finding_occurrences WHERE finding_id = :l"), {"l": loser})
-    conn.execute(sa.text("UPDATE finding_dispositions SET finding_id = :s WHERE finding_id = :l"),
-                 {"s": survivor, "l": loser})
-    conn.execute(sa.text("UPDATE finding_overrides SET finding_id = :s WHERE finding_id = :l"),
-                 {"s": survivor, "l": loser})
-    conn.execute(sa.text("DELETE FROM findings WHERE id = :l"), {"l": loser})
+class FindingCollision(RuntimeError):
+    """Two stored findings would take the same key, so the migration stops and a person looks at the pair.
+
+    The message names the project, the key and the row ids. Nothing else: no path, no evidence, no payload. It is read in
+    a deployment log by whoever is on call, and a migration is not a place to copy a customer's code into.
+    """
+
+
+def _collisions(new_key: dict[str, str | None], findings: list[object]) -> list[str]:
+    """Every proposed key that more than one row would take, as ``project key row,row``, sorted and deduplicated."""
+    seen: dict[tuple[str, str], list[str]] = {}
+    for finding in findings:
+        key = new_key[str(finding.id)]
+        if key is not None:
+            seen.setdefault((str(finding.project_id), key), []).append(str(finding.id))
+    return [f"project {project} key {key} rows {', '.join(sorted(rows))}"
+            for (project, key), rows in sorted(seen.items()) if len(rows) > 1]
 
 
 def upgrade() -> None:
     conn = op.get_bind()
-    op.execute(f"CREATE TABLE {SIDE} (finding_id uuid PRIMARY KEY, project_id uuid NOT NULL, "
-               "old_fingerprint text NOT NULL, new_fingerprint text)")
     index = _clusters(_observation_groups(conn))
     votes = _votes(conn, index)
     findings = conn.execute(sa.text(
@@ -117,23 +116,22 @@ def upgrade() -> None:
         got = votes.get(str(finding.id), set())
         new_key[str(finding.id)] = next(iter(got)) if len(got) == 1 else None
 
-    groups: dict[tuple[str, str], list[object]] = {}
-    for finding in findings:
-        key = new_key[str(finding.id)]
-        if key is not None:
-            groups.setdefault((str(finding.project_id), key), []).append(finding)
-    for (_project, key), rows in groups.items():
-        survivor, losers = rows[0], rows[1:]
-        conn.execute(sa.text("UPDATE findings SET fingerprint = :f, fingerprint_version = :v WHERE id = :i"),
-                     {"f": key, "v": FP_VERSION, "i": survivor.id})
-        for loser in losers:
-            _merge(conn, survivor.id, loser.id)
+    # Nothing is written before this check: a collision stops the migration with the rows untouched, so a person can look
+    # at the pair and decide, and no finding's state is ever transferred to another finding.
+    collisions = _collisions(new_key, findings)
+    if collisions:
+        raise FindingCollision("finding re-key collision; nothing was changed: " + "; ".join(collisions))
 
+    op.execute(f"CREATE TABLE {SIDE} (finding_id uuid PRIMARY KEY, project_id uuid NOT NULL, "
+               "old_fingerprint text NOT NULL, new_fingerprint text)")
     for finding in findings:
         key = new_key[str(finding.id)]
         if key is None:  # unmapped: it keeps its own identity, and the version moves with it so the key stays unique
             conn.execute(sa.text("UPDATE findings SET fingerprint_version = :v WHERE id = :i"),
                          {"v": FP_VERSION, "i": finding.id})
+        else:
+            conn.execute(sa.text("UPDATE findings SET fingerprint = :f, fingerprint_version = :v WHERE id = :i"),
+                         {"f": key, "v": FP_VERSION, "i": finding.id})
         conn.execute(sa.text("INSERT INTO finding_rekey_0044(finding_id, project_id, old_fingerprint, new_fingerprint) "
                              "VALUES (:i, :p, :o, :n)"),
                      {"i": finding.id, "p": finding.project_id, "o": finding.fingerprint, "n": key})
