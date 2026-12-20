@@ -11598,8 +11598,22 @@
                 }
               }
             },
-            "description": "The stored report, exactly as it was published (ADR-050).",
+            "description": "The stored report, exactly as it was published (ADR-050), as the bytes that were stored.",
             "headers": {
+              "TraceX-Report-Digest": {
+                "description": "The sha-256 of the bytes in this response body, as `sha-256:<hex>`. It describes what was served, which is the stored body unless `TraceX-Report-Regenerated: true` says the body was rebuilt.",
+                "schema": {
+                  "example": "sha-256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "type": "string"
+                }
+              },
+              "TraceX-Report-Regenerated": {
+                "description": "Present with the value `true` only when the body was rebuilt because a legacy code block's redaction could not be verified. Absent when the body is the stored body; never `false`.",
+                "schema": {
+                  "example": "true",
+                  "type": "string"
+                }
+              },
               "X-Request-Id": {
                 "description": "The id of this request, the same one a failure body carries and the log line records.",
                 "schema": {

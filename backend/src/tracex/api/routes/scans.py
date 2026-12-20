@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import asyncio
-import json
+import hashlib
 import logging
 from datetime import datetime
 from typing import Any
 
-from fastapi import Depends, FastAPI, Query
-from fastapi.responses import JSONResponse
+from fastapi import Depends, FastAPI, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import Connection
 
@@ -21,6 +20,7 @@ from tracex.core.model_connections import ModelConnection
 from tracex.core.pagination import page_size
 from tracex.modules.assets import service as assets
 from tracex.modules.model_connections.verification import owned_connection
+from tracex.modules.reviews import report as reports
 from tracex.modules.reviews import service
 from tracex.security.authorization import Principal
 
@@ -130,6 +130,13 @@ class ScanCancelledOut(BaseModel):
 
 def _iso(v: datetime | None) -> str | None:
     return v.isoformat() if v else None
+
+
+#: The digest of the served report body, and the disclosure that the body was rebuilt rather than served from the row.
+#: The names are the coordinator's: `TraceX-` prefixed so they cannot be confused with the `Digest` and `Content-Digest`
+#: headers, and the value keeps the `sha-256:` form the rest of this codebase writes digests in.
+DIGEST_HEADER = "TraceX-Report-Digest"
+REGENERATED_HEADER = "TraceX-Report-Regenerated"
 
 
 def _authorized_target(conn: Connection, p: Principal, project_id: str, body: ScanIn, project_for: Any,
@@ -265,13 +272,36 @@ def register(app: FastAPI, d: Deps, gateway: ModelGateway) -> None:
         return view
 
     @app.get("/v1/projects/{project_id}/scans/{scan_id}/report", responses={
-        200: {"description": "The stored report, exactly as it was published (ADR-050).",
+        200: {"description": "The stored report, exactly as it was published (ADR-050), as the bytes that were stored.",
               "content": {"application/json": {
-                  "schema": {"$ref": "#/components/schemas/TracexReport"}}}},
+                  "schema": {"$ref": "#/components/schemas/TracexReport"}}},
+              "headers": {
+                  DIGEST_HEADER: {
+                      "description": "The sha-256 of the bytes in this response body, as `sha-256:<hex>`. It "
+                                     "describes what was served, which is the stored body unless "
+                                     f"`{REGENERATED_HEADER}: true` says the body was rebuilt.",
+                      "schema": {"type": "string", "example": "sha-256:" + "0" * 64}},
+                  REGENERATED_HEADER: {
+                      "description": "Present with the value `true` only when the body was rebuilt because a legacy "
+                                     "code block's redaction could not be verified. Absent when the body is the "
+                                     "stored body; never `false`.",
+                      "schema": {"type": "string", "example": "true"}},
+              }},
     })
     def get_report(project_id: str, scan_id: str, p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> Any:
         proj = project_for(conn, p, project_id)
         scan = service.find_scan(conn, proj.id, scan_id)
-        body = service.report_body(conn, project_id=proj.id, scan=scan, audit_denied=d.audit_denied,
-                                   actor_id=p.account_id)
-        return JSONResponse(content=json.loads(body))
+        # The stored body is served as it was stored: the route does not parse it and does not let a second
+        # serialiser write it, so the bytes a client receives are the bytes the digest covers (ERR-22). The digest is
+        # taken over the bytes served, which are the stored bytes unless a legacy snippet forced a rebuild; in that
+        # case the stored publication digest describes bytes nobody receives, so the header carries the digest of the
+        # rebuilt body and says the body was regenerated.
+        body, stored_digest = reports.load_report(conn, proj.id, scan.run_id, scan.state,
+                                                  audit_denied=d.audit_denied, actor_id=p.account_id,
+                                                  target=str(scan.review_id))
+        served = body.encode("utf-8")
+        digest = hashlib.sha256(served).hexdigest()
+        headers = {DIGEST_HEADER: f"sha-256:{digest}"}
+        if digest != stored_digest:
+            headers[REGENERATED_HEADER] = "true"
+        return Response(content=served, media_type="application/json", headers=headers)
