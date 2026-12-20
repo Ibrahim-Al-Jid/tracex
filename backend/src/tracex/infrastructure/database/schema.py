@@ -418,12 +418,21 @@ sa.Index("uq_agent_runs_run_id_unit_id_attempt", agent_runs.c.run_id, agent_runs
 
 tool_runs = table(
     "tool_runs", c("run_id", UUID), c("stage_run_id", UUID), c("tool_id", sa.Text), c("tool_version", sa.Text),
-    c("config_digest", sa.Text), c("raw_output_ref", sa.Text, nullable=True), c("state", sa.Text, default="'queued'"),
+    c("config_digest", sa.Text), c("raw_output_ref", sa.Text, nullable=True),
+    # The SHA-256 of the exact bytes behind ``raw_output_ref``, so a read of a tool's own output is checked against what
+    # was stored instead of against the 16-hex prefix in the version name, which reads as a digest and is not one
+    # (ERR-18). The archive, the snapshot, the evidence and the export rows each carry their digest; this is the tool
+    # run's. Null is a real state and not a mismatch: a row written before the column existed has no full digest to
+    # fill it from, and a run whose output was never stored has nothing to digest, so a reader treats null as
+    # unverified and only a present digest can disagree.
+    c("output_digest", sa.Text, nullable=True),
+    c("state", sa.Text, default="'queued'"),
     mutable=True, run_scoped_parent=True,
 )
 project_fk(tool_runs, "run_id", "review_runs")
 run_fk(tool_runs, "stage_run_id", "stage_runs")
 check(tool_runs, "state", _in("state", STAGE_STATES))
+check(tool_runs, "output_digest_sha256", "output_digest ~ '^[0-9a-f]{64}$'")
 
 run_checkpoints = table(
     "run_checkpoints", c("run_id", UUID), c("stage_id", sa.Text), c("generation", sa.BigInteger), c("state_ref", sa.Text),
