@@ -173,3 +173,42 @@ def test_a_failed_stream_leaves_no_temporary_file_and_no_version(tmp_path) -> No
         store.put_stream(KEY, Broken())
 
     assert list((store.root / KEY).iterdir()) == []
+
+
+# --- a cheap head and a chunked read (IMP-13) ------------------------------------------------------
+
+def test_head_answers_from_the_directory_entry_without_reading_the_object(tmp_path) -> None:
+    """A metadata call used to read the whole object and hash it. It answers from os.stat now.
+
+    The version file is made unreadable, so anything that opens it fails: head still answers, because it never opens
+    it. Its digest is empty on purpose, because the 16-hex prefix in the name is not a verified digest.
+    """
+    store = LocalObjectStore(tmp_path / "obj")
+    stored = store.put(KEY, b"archive")
+    (store.root / KEY / stored.version).chmod(0o000)
+
+    found = store.head(KEY, stored.version)
+
+    assert (found.size, found.version, found.digest) == (7, stored.version, "")
+    with pytest.raises(PermissionError):
+        store.get(KEY, stored.version)
+
+
+def test_a_chunked_read_yields_the_stored_bytes_and_closes_the_file(tmp_path) -> None:
+    store = LocalObjectStore(tmp_path / "obj")
+    body = b"z" * ((1 << 20) + 17)
+    stored = store.put(KEY, body)
+
+    chunks = list(store.get_stream(KEY, stored.version))
+
+    assert len(chunks) > 1, "the read is in fixed chunks, not one piece"
+    assert b"".join(chunks) == body
+
+
+def test_a_verified_read_goes_through_the_chunked_read(tmp_path) -> None:
+    store = LocalObjectStore(tmp_path / "obj")
+    stored = store.put(KEY, b"archive")
+
+    assert store.get_verified(KEY, stored.version, stored.digest) == b"archive"
+    with pytest.raises(ObjectDigestMismatch):
+        store.get_verified(KEY, stored.version, hashlib.sha256(b"other").hexdigest())

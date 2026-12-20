@@ -20,12 +20,10 @@ import os
 import re
 import tempfile
 import uuid
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, Protocol
-
-from tracex.infrastructure.storage.checksums import sha256_bytes
 
 log = logging.getLogger("tracex.objects")
 
@@ -83,6 +81,7 @@ class ObjectStore(Protocol):
     def put(self, key: str, data: bytes) -> StoredObject: ...
     def put_stream(self, key: str, source: IO[bytes]) -> StoredObject: ...
     def get(self, key: str, version: str) -> bytes: ...
+    def get_stream(self, key: str, version: str) -> Iterator[bytes]: ...
     def get_verified(self, key: str, version: str, expected_digest: str) -> bytes: ...
     def head(self, key: str, version: str) -> StoredObject: ...
     def delete_all_versions(self, key: str) -> int: ...
@@ -156,6 +155,15 @@ class LocalObjectStore:
         """The stored bytes, unchecked: the caller has no digest to compare them with."""
         return self._file(key, version).read_bytes()
 
+    def get_stream(self, key: str, version: str) -> Iterator[bytes]:
+        """The stored bytes in fixed chunks, for a caller that does not need them all at once (IMP-13).
+
+        The file is opened when the iteration starts and closed when it ends or the caller stops early, so the
+        chunks are valid for the life of the iterator and nothing is held afterwards.
+        """
+        with self._file(key, version).open("rb") as fh:
+            yield from iter(lambda: fh.read(_COPY_CHUNK), b"")
+
     def get_verified(self, key: str, version: str, expected_digest: str) -> bytes:
         """The stored bytes, refused unless they are the ones ``expected_digest`` names (ERR-18).
 
@@ -163,14 +171,24 @@ class LocalObjectStore:
         (``artifact_versions.digest``, ``exports.digest``, ``tool_runs.output_digest``). A row that carries no digest
         cannot verify anything and reads with ``get`` instead, which is why the contract says null means unverified.
         """
-        data = self._file(key, version).read_bytes()
-        if sha256_bytes(data) != expected_digest:
+        digest = hashlib.sha256()
+        parts: list[bytes] = []
+        for chunk in self.get_stream(key, version):
+            digest.update(chunk)
+            parts.append(chunk)
+        if digest.hexdigest() != expected_digest:
             raise ObjectDigestMismatch("stored object does not match its recorded digest")
-        return data
+        return b"".join(parts)
 
     def head(self, key: str, version: str) -> StoredObject:
-        data = self._file(key, version).read_bytes()
-        return StoredObject(key, version, len(data), sha256_bytes(data))
+        """The object's size and version from the directory entry, without reading it (IMP-13).
+
+        ``digest`` is left empty on purpose. The version name carries the first 16 hex characters of the digest, and
+        filling the field from it would hand a caller a 64-bit prefix that reads as a verified digest: a caller that
+        wants a digest to trust reads the object with ``get_verified``.
+        """
+        size = self._file(key, version).stat().st_size
+        return StoredObject(key, version, size, "")
 
     def delete_all_versions(self, key: str) -> int:
         """Remove every version of one key, and count the versions this call actually removed.
