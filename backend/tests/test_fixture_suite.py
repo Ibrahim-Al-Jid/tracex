@@ -277,6 +277,25 @@ QUIET_CASES = [(cap_id, kind) for cap_id in sorted(REGISTRY.capabilities)
                if kind in REGISTRY.capabilities[cap_id].get("fixtures", {}) and (cap_id, kind) not in NOT_QUIET]
 
 
+@pytest.mark.parametrize(("cap_id", "kind"), sorted(NOT_QUIET), ids=[f"{c}:{k}" for c, k in sorted(NOT_QUIET)])
+def test_a_known_false_positive_is_still_the_one_we_recorded(pg_admin_url, tmp_path, cap_id, kind):
+    """The quiet trees we do not assert as quiet, asserted the other way round (ERR-19, IMP-22).
+
+    Three cases across two checks fire on a tree written to be clean for them, and the rule that fires is an external
+    one we do not own: the fixture is right and the rule is wrong. Leaving them unasserted means that if the upstream
+    rule is corrected, nothing here notices and the note goes stale. So the expectation is written down: this tree
+    still produces a finding for its own weakness. The day it stops, this test fails and the note and the rule digests
+    get revisited, which is the point of recording a known defect rather than skipping it.
+    """
+    cap = REGISTRY.capabilities[cap_id]
+    with _database(pg_admin_url) as url:
+        state, payload = run_fixture(url, tmp_path, cap["fixtures"][kind])
+    assert state == "completed", payload["limitations"]
+    own = [row for row in payload["findings"] if row["weakness_id"] == cap["weakness_id"]]
+    assert own, (f"{cap_id} {kind} no longer fires: the upstream rule may have been corrected, so "
+                 f"{NOT_QUIET[(cap_id, kind)]} needs revisiting")
+
+
 @pytest.mark.parametrize(("cap_id", "kind"), QUIET_CASES, ids=[f"{c}:{k}" for c, k in QUIET_CASES])
 def test_a_quiet_tree_is_actually_reviewed(pg_admin_url, tmp_path, cap_id, kind):
     cap = REGISTRY.capabilities[cap_id]
