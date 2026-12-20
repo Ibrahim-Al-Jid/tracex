@@ -253,6 +253,22 @@ def undrawable(text: str) -> int:
     return sum(1 for ch in text if ch not in "()\\" and ch not in _WINANSI)
 
 
+#: Helvetica's advance widths, in thousandths of an em, for the characters the footer and the page number are made of.
+#: These are the standard-14 metrics every reader already has; nothing here is measured at run time because there is no
+#: font file to measure.
+_HELVETICA: Final = {
+    " ": 278, "a": 556, "e": 556, "f": 278, "g": 556, "o": 556, "P": 667,
+    **{digit: 556 for digit in "0123456789"},
+}
+
+
+def _text_width(text: str, size: float) -> float:
+    """How wide a string sets, from the face's advance widths. A character the table does not carry is charged at the
+    widest one it does, so the answer is never narrower than the text."""
+    widest = max(_HELVETICA.values())
+    return sum(_HELVETICA.get(ch, widest) for ch in text) / 1000.0 * size
+
+
 def _content(page: _Page, footer: tuple[str, str]) -> str:
     parts = ["BT"]
     for x, y, text, size, bold, mono in page.ops:
@@ -263,7 +279,10 @@ def _content(page: _Page, footer: tuple[str, str]) -> str:
         parts.append(f"0.5 w 0.6 G {x1:.2f} {y:.2f} m {x2:.2f} {y:.2f} l S")
     parts.append(f"BT /F1 8 Tf 1 0 0 1 {MARGIN:.2f} 30.00 Tm ({_escape(footer[0])}) Tj ET")
     right = f"Page {footer[1]}"
-    parts.append(f"BT /F1 8 Tf 1 0 0 1 {PAGE_WIDTH - MARGIN - len(right) * 4.0:.2f} 30.00 Tm "
+    # Right-aligned from the face's own advance widths, not from a per-character guess: at 8 pt the guess was 4.0 points
+    # per character while Helvetica's digits are 4.45, so a three-digit page count started further right than the room
+    # it had and could run into the left footer text (IMP-43, UNC-11).
+    parts.append(f"BT /F1 8 Tf 1 0 0 1 {PAGE_WIDTH - MARGIN - _text_width(right, 8.0):.2f} 30.00 Tm "
                  f"({_escape(right)}) Tj ET")
     return "\n".join(parts)
 
