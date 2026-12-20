@@ -81,7 +81,8 @@ def test_a_registered_check_the_tool_never_reported_is_not_observed_and_the_run_
     reg = SimpleNamespace(capabilities={capability["id"]: capability},
                           tools={"trivy": {"check_ids": {"KSV-0013": "trivy.kubernetes-use-specific-tags",
                                                          "KSV-0017": "trivy.kubernetes-no-privileged-containers"}}})
-    reported = SimpleNamespace(tool_id="trivy", observations=[], checks_seen=frozenset({"KSV-0017"}))
+    reported = SimpleNamespace(tool_id="trivy", observations=[], checks_seen=frozenset({"KSV-0017"}),
+                               names_verdicts=True)
     unknown, penalised, notes = _unreported([reported], reg)
     assert unknown == ["trivy.kubernetes-use-specific-tags"]
     assert penalised == [], "a tool that does not claim exhaustiveness penalises nothing"

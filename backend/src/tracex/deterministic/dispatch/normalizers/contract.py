@@ -53,6 +53,11 @@ class ToolOutput:
     #: every registered check went unmentioned, which is a gap; the same empty set from any other tool means nothing
     #: (ERR-14).
     reports_checks: bool = False
+    #: Whether this output names per-check verdicts at all - a passed check as well as a failed one. A tool that
+    #: reports findings only has nothing to say about the checks it did not flag, and one that names verdicts has
+    #: said something about every check it does not name: nothing. The two are different contracts, so the
+    #: difference is declared here rather than inferred from how many ids one run happened to produce (ERR-14).
+    names_verdicts: bool = False
 
     def __post_init__(self) -> None:
         excluded = sum(exclusion.count for exclusion in self.exclusions)

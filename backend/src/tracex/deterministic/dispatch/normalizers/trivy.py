@@ -75,6 +75,11 @@ def _trivy(data: Any, tool: dict[str, Any]) -> ToolOutput:
                       # So absence from this report is not evidence either way, and this tool does not claim
                       # exhaustiveness (ERR-14). Anything reading `checks_seen` must treat a missing check as unknown -
                       # never as "did not run", and never as "ran".
-                      reports_checks=False)
+                      reports_checks=False,
+                      # It does name per-check verdicts: every check it evaluated on a resource type it found is
+                      # in the report, passing or failing. What it does not claim is exhaustiveness over the
+                      # whole catalogue, which is the field above. So a run that names no check at all has said
+                      # nothing about every registered check, and coverage reads that as unknown.
+                      names_verdicts=True)
 
 

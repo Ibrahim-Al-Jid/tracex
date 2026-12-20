@@ -53,7 +53,8 @@ def test_the_dispatcher_result_carries_them_and_a_merge_unions_them() -> None:
 
 
 def test_a_non_exhaustive_tool_leaves_the_check_unknown_rather_than_unreported() -> None:
-    result = ToolResult("trivy", "0.60.0", "ok", 1, 1, 1, checks_seen=frozenset({"DS-0002"}), reports_checks=False)
+    result = ToolResult("trivy", "0.60.0", "ok", 1, 1, 1, checks_seen=frozenset({"DS-0002"}), reports_checks=False,
+                        names_verdicts=True)
     unknown, penalised, notes = _unreported([result], _registry())
 
     assert unknown == ["trivy.dockerfile-no-healthcheck"]
@@ -62,7 +63,8 @@ def test_a_non_exhaustive_tool_leaves_the_check_unknown_rather_than_unreported()
 
 
 def test_an_exhaustive_tool_is_still_held_to_its_silence() -> None:
-    result = ToolResult("trivy", "0.60.0", "ok", 1, 1, 1, checks_seen=frozenset({"DS-0002"}), reports_checks=True)
+    result = ToolResult("trivy", "0.60.0", "ok", 1, 1, 1, checks_seen=frozenset({"DS-0002"}), reports_checks=True,
+                        names_verdicts=True)
     unknown, penalised, notes = _unreported([result], _registry())
 
     assert (unknown, notes) == ([], [])
@@ -70,7 +72,8 @@ def test_an_exhaustive_tool_is_still_held_to_its_silence() -> None:
 
 
 def test_a_check_the_tool_reported_passing_is_never_unreported() -> None:
-    result = ToolResult("trivy", "0.60.0", "ok", 1, 1, 1, checks_seen=frozenset({"DS-0002", "DS-0026"}))
+    result = ToolResult("trivy", "0.60.0", "ok", 1, 1, 1, checks_seen=frozenset({"DS-0002", "DS-0026"}),
+                               names_verdicts=True)
     assert _unreported([result], _registry()) == ([], [], [])
 
 
@@ -112,7 +115,7 @@ def test_the_note_names_the_tool_and_claims_nothing_about_its_internals() -> Non
 def test_a_trivy_report_with_verdicts_names_only_what_it_evaluated() -> None:
     adapted = _trivy(REPORT, TOOL)  # one check passing, one failing, both named
     result = ToolResult("trivy", "0.60.0", "ok", 1, 1, 1, checks_seen=adapted.checks_seen,
-                        reports_checks=adapted.reports_checks)
+                        reports_checks=adapted.reports_checks, names_verdicts=adapted.names_verdicts)
     assert _unreported([result], _registry()) == ([], [], [])
 
 
@@ -120,5 +123,11 @@ def test_an_empty_trivy_report_is_not_a_claim_that_nothing_ran() -> None:
     """A report that lists nothing says nothing: it is not the tool declaring that every check failed to run."""
     empty = _trivy({"Results": []}, TOOL)
     assert empty.checks_seen == frozenset() and empty.reports_checks is False
-    assert _unreported([ToolResult("trivy", "0.60.0", "ok", 1, 1, 1, checks_seen=empty.checks_seen,
-                                   reports_checks=empty.reports_checks)], _registry()) == ([], [], [])
+    unknown, penalised, notes = _unreported([ToolResult("trivy", "0.60.0", "ok", 1, 1, 1,
+                                                       checks_seen=empty.checks_seen,
+                                                       reports_checks=empty.reports_checks,
+                                                       names_verdicts=empty.names_verdicts)], _registry())
+    # Every registered check trivy could answer for is unknown, and the note names the tool. What it does not say is
+    # that the checks failed to run - that is the claim this case has always refused to make.
+    assert unknown == sorted(TOOL["check_ids"].values())
+    assert penalised == [] and len(notes) == 1 and notes[0].tool_id == "trivy"

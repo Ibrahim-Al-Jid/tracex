@@ -270,10 +270,12 @@ def _unreported(results: list[Any], reg: Registry
     for res in results:
         seen: frozenset[str] = res.checks_seen
         exhaustive = bool(getattr(res, "reports_checks", False))
-        # A result built by a caller that predates the field reports nothing per check, which is the conservative
-        # reading: an empty set infers nothing rather than marking every check unreported.
-        if not seen and not exhaustive:
-            continue  # a tool that does not report per check says nothing by naming nothing
+        # The question is what the tool's output can answer, not how many checks one report happened to name. A tool
+        # that reports findings only has no per-check verdict to be missing, whatever this run's output holds. A tool
+        # that names verdicts and names none has given no verdict for every registered check it could have answered -
+        # that is the empty report, and this branch used to read it as silence about the run (ERR-14).
+        if not getattr(res, "names_verdicts", False):
+            continue
         tool = reg.tools.get(res.tool_id) or {}
         missing = {str(rule_id) for check, rule_id in (tool.get("check_ids") or {}).items() if check not in seen}
         if not missing:

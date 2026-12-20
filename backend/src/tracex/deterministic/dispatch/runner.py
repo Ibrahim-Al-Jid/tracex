@@ -68,6 +68,11 @@ class ToolResult:
     #: Whether the tool's output carries per-check verdicts at all, so an empty reported set from such a tool is read as
     #: "it named none" rather than as "it does not report per check" (ERR-14).
     reports_checks: bool = False
+    #: Whether this result carries per-check verdicts at all - a passed check as well as a failed one. A tool that
+    #: reports findings only has nothing to say about the checks it did not flag, and one that names verdicts has
+    #: said something about every check it does not name: nothing. The two are different contracts, so the
+    #: difference is declared here rather than inferred from how many ids one run happened to produce (ERR-14).
+    names_verdicts: bool = False
     failure_reason: str | None = None
     #: What the tool itself wrote, scrubbed and bounded, for the record a disputed finding needs. The pipeline stores it
     #: and the diagnostics route serves it; it is never parsed again.
@@ -307,6 +312,7 @@ def merge_results(results: list[ToolResult]) -> ToolResult:
         # Every invocation's checks, so a tool run once per config reports what all of them saw (ERR-14).
         checks_seen=frozenset(check for res in results for check in res.checks_seen),
         reports_checks=any(res.reports_checks for res in results),
+        names_verdicts=any(getattr(res, "names_verdicts", False) for res in results),
         config_path=distinct[0] if len(distinct) == 1 else None, config_paths=paths,
         failure_reason=failed.failure_reason if failed is not None else None)
 
@@ -445,7 +451,7 @@ def run_registered_tool(
     relative = f"catalog/checks/{config_check}/rules/{tool['config_file']}" if config_path else None
     return ToolResult(tool_id, outcome["tool_version"], ToolStatus.OK, outcome["elapsed_ms"], outcome["cpu_ms"],
                       outcome["output_bytes"], observations, scanned, notes, checks_seen=adapted.checks_seen,
-                      reports_checks=adapted.reports_checks,
+                      reports_checks=adapted.reports_checks, names_verdicts=adapted.names_verdicts,
                       config_path=relative,
                       config_paths={config_check: relative} if relative else {},
                       raw_output=record_of(raw_text, limits.analyzer_max_output_bytes))
