@@ -64,6 +64,15 @@ export class ApiClient {
     } catch (error) {
       signal.throwIfAborted();
       if (error instanceof ApiError && error.status === 401) this.csrf = null;
+      // A connection that drops during a large upload is worth one more attempt, and the same key makes it the same
+      // intent: the content route replays a completed put for that key and the intent stays open on a transport
+      // failure. Only a transport failure retries - a status the server chose is an answer, not a lost packet - and
+      // the progress readout starts again from the retry's own bytes rather than adding the two attempts together.
+      if (error instanceof ApiError && error.status === 0) {
+        await putUpload(path, body, contentType, csrf, key, signal, onProgress);
+        signal.throwIfAborted();
+        return;
+      }
       throw error;
     }
   }
