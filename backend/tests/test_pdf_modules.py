@@ -63,7 +63,8 @@ def test_an_empty_line_and_a_character_the_font_cannot_print_still_render() -> N
         title="TraceX scan report",
         header=(Line("header"),),
         sections=(
-            Section(title="Findings", lines=(Line(""), Line("caf\u00e9 - \u2014 42"))),
+            Section(title="Findings", lines=(Line(""), Line("caf\u00e9 - \u2014 42"),
+                                              Line("\u2192 \u0645\u0634\u0631\u0648\u0639"))),
             # A code block with a blank line inside it: the block is measured before it is drawn, so the blank line is
             # measured too - which is the one path in _height that no body without a blank code line reaches.
             Section(title="Evidence", lines=(Line("", block=1), Line("x = 1", block=1, mono=True))),
@@ -73,7 +74,9 @@ def test_an_empty_line_and_a_character_the_font_cannot_print_still_render() -> N
     )
     data = render(report)
     assert data.startswith(b"%PDF")
-    assert b"?" in data  # the unprintable characters were replaced, not dropped or written raw
+    # What the encoding prints is written as its own byte, so the page and the JSON agree about the text (ERR-02).
+    assert b"caf\xe9" in data and b" \x97 42" in data
+    assert b"?" in data  # and a script it cannot print is replaced, not dropped or written raw
 
 
 def test_a_blank_line_inside_a_measured_block_takes_its_height() -> None:
@@ -97,3 +100,21 @@ def test_a_blank_line_inside_a_measured_block_takes_its_height() -> None:
     before = layout.y
     layout._line(Line(""))
     assert before - layout.y == 6.0
+
+
+def test_the_page_number_is_right_aligned_from_the_face_s_widths() -> None:
+    """IMP-43: the footer estimate was 4.0 points per character; Helvetica's digits are 4.45 at 8 pt.
+
+    With a three-digit page count the guess left the number starting further right than the room it had, so it could run
+    into the left footer text. The width now comes from the face's own advance widths.
+    """
+    from tracex.infrastructure.render.pdf import page as page_module
+
+    left = "TraceX scan report, Café Ünïcode"
+    right = "Page 10 of 120"
+    guessed = page_module.PAGE_WIDTH - page_module.MARGIN - len(right) * 4.0
+    measured = page_module.PAGE_WIDTH - page_module.MARGIN - page_module._text_width(right, 8.0)
+    # The four-points-per-character guess was wider than the string sets, so it pushed the number left - towards the
+    # text it has to stay clear of. Placed by its measured width it starts further right, and the gap is asserted.
+    assert measured > guessed
+    assert measured > page_module.MARGIN + page_module._text_width(left, 8.0) + 12.0

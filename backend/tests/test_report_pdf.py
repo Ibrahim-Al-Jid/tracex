@@ -483,7 +483,9 @@ def test_all_this_scan_limitations_print_a_numbered_list_with_no_sub_heading() -
 def test_a_shorter_check_id_inside_a_longer_one_is_not_a_match() -> None:
     """The match is the whole token: CAP-WK-001 is not named by a line about CAP-WK-0010."""
     body = _body(limitations=["check CAP-WK-0010-express-session did not run"])
-    body["coverage"]["records"] = [{"check_id": "CAP-WK-001", "state": "failed"}]
+    # `not_applicable` because this test is about which group a line falls in, not about the reason guarantee: a failed
+    # check with no line naming it is now refused, which is the other half of IMP-47 and the right answer there.
+    body["coverage"]["records"] = [{"check_id": "CAP-WK-001", "state": "not_applicable"}]
     lines = [line.text for line in next(s for s in report_pdf.build_document(body).sections
                                        if s.title == "Limitations").lines]
     assert lines == ["Standing limitations", "check CAP-WK-0010-express-session did not run"]
@@ -651,6 +653,10 @@ def test_the_file_name_falls_back_without_borrowing_a_name() -> None:
     body.pop("project")
     assert report_pdf.file_name(body, 1) == "TraceX-acme-payments-2026-12-07.pdf"
     body.pop("asset")
+    # The scan id stands in next, so a body with no recorded name still downloads under something a reader can place
+    # rather than under the word "report" (IMP-03).
+    assert report_pdf.file_name(body, 1) == f"TraceX-{body['scan_id']}-2026-12-07.pdf"
+    body.pop("scan_id")
     assert report_pdf.file_name(body, 1) == "TraceX-report-2026-12-07.pdf"
     body.pop("generated_at")
     assert report_pdf.file_name(body, 1) == "TraceX-report-undated.pdf"

@@ -11,7 +11,7 @@ A change on either side is a change to a published document (ADR-050), so the ke
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -67,6 +67,8 @@ class ReportFindingOut(BaseModel):
     finding_id: str
     fingerprint: str
     weakness_id: str
+    weakness_name: str | None = Field(
+        default=None, description="The weakness record's name at publish time; null when the catalogue had none.")
     validation_state: str
     locator: dict[str, Any]
     evidence_digest: str
@@ -74,8 +76,18 @@ class ReportFindingOut(BaseModel):
     severity: str
     confidence: str
     priority: str
+    # What the assessment escalated on, recorded with the finding so a later change to the asset cannot rewrite it
+    # (ADR-036). Optional because a body published before the assessment read them does not carry them.
+    exposure: str | None = Field(default=None, description="The asset's declared exposure the assessment used.")
+    asset_criticality: str | None = Field(default=None, description="The asset's declared criticality it used.")
     occurrence_id: str
     needs_review: bool
+    origin: str | None = Field(default=None, description="`rule` for a deterministic finding, `agent` for a model one.")
+    agent_notes: list[str] = Field(default_factory=list, description="What the model recorded about this finding.")
+    validation: dict[str, Any] | None = Field(
+        default=None,
+        description="The validation decision behind `validation_state`: evidence level, method, policy version, the "
+                    "predicates that were run and any contradiction found.")
     lifecycle: str
     evidence: list[ReportEvidenceOut]
     suggested_resolution: str | None = None
@@ -85,9 +97,14 @@ class ReportFindingOut(BaseModel):
         default=None, description="Why there is no block, e.g. `digest_mismatch` or `not_stored`.")
 
 
+#: The coverage states a record can carry, from the schema's own vocabulary: the CHECK on ``coverage_records.state`` is
+#: built from this tuple, so the database, the code and this contract name the same seven words (ERR-20, IMP-19).
+CoverageState = Literal["executed", "skipped", "unsupported", "not_applicable", "failed", "budget_limited", "unclaimed"]
+
+
 class ReportCoverageRecordOut(BaseModel):
     check_id: str
-    state: str
+    state: CoverageState
     reason: str | None = None
     eligible_count: int
     reviewed_count: int

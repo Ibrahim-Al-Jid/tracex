@@ -19,7 +19,16 @@ from tracex.security import audit
 
 
 class OverrideError(ValueError):
-    pass
+    """The request cannot be recorded as it stands: a priority outside the vocabulary, or a reason of the wrong length."""
+
+
+class OverrideNotFound(OverrideError):
+    """The finding is not in this project.
+
+    Its own type because the answer to it is a 404 and not a 422, and a route that has to tell the two apart by reading
+    the exception's English turns a reworded message into a wrong status code (ERR-11). The message stays, because a log
+    line and a caller's own handling may still want to read it.
+    """
 
 
 def current(conn: Connection, project_id: Any, finding_id: Any) -> Override | None:
@@ -37,7 +46,7 @@ def set_override(conn: Connection, project_id: Any, finding_id: Any, priority: s
     if not 3 <= len(reason) <= 500:
         raise OverrideError("a reason of 3 to 500 characters is required")
     if conn.execute(text("SELECT 1 FROM findings WHERE project_id=:p AND id=:f"), {"p": project_id, "f": finding_id}).first() is None:
-        raise OverrideError("finding not found in this project")
+        raise OverrideNotFound("finding not found in this project")
     conn.execute(text("INSERT INTO finding_overrides(project_id,finding_id,priority,reason,actor_id) VALUES (:p,:f,:pr,:r,:a)"),
                  {"p": project_id, "f": finding_id, "pr": priority, "r": reason, "a": actor_id})
     audit.record(conn, event_type="finding.override" if priority else "finding.override_removed", outcome="allowed",

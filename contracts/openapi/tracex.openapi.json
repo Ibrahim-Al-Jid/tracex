@@ -1971,6 +1971,15 @@
             "type": "integer"
           },
           "state": {
+            "enum": [
+              "executed",
+              "skipped",
+              "unsupported",
+              "not_applicable",
+              "failed",
+              "budget_limited",
+              "unclaimed"
+            ],
             "title": "State",
             "type": "string"
           }
@@ -2074,6 +2083,26 @@
       },
       "ReportFindingOut": {
         "properties": {
+          "agent_notes": {
+            "description": "What the model recorded about this finding.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Agent Notes",
+            "type": "array"
+          },
+          "asset_criticality": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The asset's declared criticality it used.",
+            "title": "Asset Criticality"
+          },
           "confidence": {
             "title": "Confidence",
             "type": "string"
@@ -2088,6 +2117,18 @@
           "evidence_digest": {
             "title": "Evidence Digest",
             "type": "string"
+          },
+          "exposure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The asset's declared exposure the assessment used.",
+            "title": "Exposure"
           },
           "finding_id": {
             "title": "Finding Id",
@@ -2117,6 +2158,18 @@
           "occurrence_id": {
             "title": "Occurrence Id",
             "type": "string"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`rule` for a deterministic finding, `agent` for a model one.",
+            "title": "Origin"
           },
           "priority": {
             "title": "Priority",
@@ -2160,6 +2213,19 @@
             ],
             "title": "Suggested Resolution"
           },
+          "validation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The validation decision behind `validation_state`: evidence level, method, policy version, the predicates that were run and any contradiction found.",
+            "title": "Validation"
+          },
           "validation_state": {
             "title": "Validation State",
             "type": "string"
@@ -2167,6 +2233,18 @@
           "weakness_id": {
             "title": "Weakness Id",
             "type": "string"
+          },
+          "weakness_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The weakness record's name at publish time; null when the catalogue had none.",
+            "title": "Weakness Name"
           }
         },
         "required": [

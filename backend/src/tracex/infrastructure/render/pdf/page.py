@@ -14,7 +14,8 @@ knowing anything about page breaks.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from typing import Final
 
 from tracex.infrastructure.render.pdf.document import (
     BOTTOM,
@@ -200,16 +201,72 @@ class _Layout:
         return self.pages
 
 
+def _winansi() -> dict[str, int]:
+    """Unicode to the byte WinAnsi prints it with, built from the codec that table is.
+
+    The three base-14 faces this file writes declare ``/Encoding /WinAnsiEncoding``, which is CP1252 with two bytes
+    named differently and the same meaning: 0xA0 is a space and 0xAD a hyphen. Reading the map out of the codec keeps
+    the table honest without a hand-typed list of two hundred entries, and leaves the four undefined slots (0x81, 0x8D,
+    0x8F, 0x90, 0x9D) out of it, which is what the encoding says they are.
+    """
+    mapping: dict[str, int] = {}
+    for byte in range(32, 256):
+        try:
+            mapping.setdefault(bytes([byte]).decode("cp1252"), byte)
+        except UnicodeDecodeError:
+            continue
+    return mapping
+
+
+_WINANSI = _winansi()
+
+#: What a character the faces cannot draw is printed as. It is visible and it is countable, which is what a reader
+#: needs; the page cannot draw the character itself without a font that covers its script.
+UNDRAWABLE: Final = "?"
+
+
 def _escape(text: str) -> str:
-    out = []
+    """The text as a PDF literal string in WinAnsi, which is what the three faces in this file declare.
+
+    Three things happen to a character, in this order: the two parentheses and the backslash are escaped, because they
+    end or alter a literal string; a character WinAnsi prints is written as the byte it prints with, so ``é``,
+    ``—``, ``…`` and ``’`` reach the page as themselves instead of as question marks (ERR-02); and a character the
+    encoding has no byte for - Arabic, CJK, and any script outside CP1252 - becomes ``?``.
+
+    That last case is a real limit of a base-14 font and not a defect of this function: the faces are the ones every
+    reader already has, and none of them carries a non-Latin script. ``undrawable`` counts what a caller would have to
+    say on the page, and the report says it.
+    """
+    out: list[str] = []
     for ch in text:
         if ch in "()\\":
             out.append("\\" + ch)
-        elif 32 <= ord(ch) < 127:
-            out.append(ch)
+        elif ch in _WINANSI:
+            out.append(chr(_WINANSI[ch]))
         else:
-            out.append("?")
+            out.append(UNDRAWABLE)
     return "".join(out)
+
+
+def undrawable(text: str) -> int:
+    """How many characters of ``text`` the faces cannot draw: what a limitation line would have to name."""
+    return sum(1 for ch in text if ch not in "()\\" and ch not in _WINANSI)
+
+
+#: Helvetica's advance widths, in thousandths of an em, for the characters the footer and the page number are made of.
+#: These are the standard-14 metrics every reader already has; nothing here is measured at run time because there is no
+#: font file to measure.
+_HELVETICA: Final = {
+    " ": 278, "a": 556, "e": 556, "f": 278, "g": 556, "o": 556, "P": 667,
+    **{digit: 556 for digit in "0123456789"},
+}
+
+
+def _text_width(text: str, size: float) -> float:
+    """How wide a string sets, from the face's advance widths. A character the table does not carry is charged at the
+    widest one it does, so the answer is never narrower than the text."""
+    widest = max(_HELVETICA.values())
+    return sum(_HELVETICA.get(ch, widest) for ch in text) / 1000.0 * size
 
 
 def _content(page: _Page, footer: tuple[str, str]) -> str:
@@ -222,13 +279,19 @@ def _content(page: _Page, footer: tuple[str, str]) -> str:
         parts.append(f"0.5 w 0.6 G {x1:.2f} {y:.2f} m {x2:.2f} {y:.2f} l S")
     parts.append(f"BT /F1 8 Tf 1 0 0 1 {MARGIN:.2f} 30.00 Tm ({_escape(footer[0])}) Tj ET")
     right = f"Page {footer[1]}"
-    parts.append(f"BT /F1 8 Tf 1 0 0 1 {PAGE_WIDTH - MARGIN - len(right) * 4.0:.2f} 30.00 Tm "
+    # Right-aligned from the face's own advance widths, not from a per-character guess: at 8 pt the guess was 4.0 points
+    # per character while Helvetica's digits are 4.45, so a three-digit page count started further right than the room
+    # it had and could run into the left footer text (IMP-43, UNC-11).
+    parts.append(f"BT /F1 8 Tf 1 0 0 1 {PAGE_WIDTH - MARGIN - _text_width(right, 8.0):.2f} 30.00 Tm "
                  f"({_escape(right)}) Tj ET")
     return "\n".join(parts)
 
 
 def render(document: Document) -> bytes:
     """The document as PDF bytes. Uncompressed, so a reader (and a test) can find the text it was given."""
+    count = undrawn(document)
+    if count:  # the note is ASCII, so adding it does not change the count it reports
+        document = _noted(document, count)
     layout = _Layout(document)
     layout._header()
     for section in document.sections:
@@ -271,6 +334,51 @@ def render(document: Document) -> bytes:
         out += f"{offset:010d} 00000 n \n".encode()
     out += (f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref_at}\n%%EOF\n").encode()
     return bytes(out)
+
+
+#: What the page says when it had to mark characters it could not draw. One sentence, in the limitations, so a file
+#: never quietly prints a project's own name as question marks with nothing to say about it (IMP-02). The JSON export
+#: carries the text itself, which is what makes the statement checkable rather than a promise.
+UNDRAWN_NOTE: Final = ("{count} {characters} in this report {is_are} printed as '{mark}' because the PDF's built-in "
+                       "fonts carry no glyph for their script. The JSON export of the same report carries the text as "
+                       "stored.")
+
+
+def _drawn_text(document: Document) -> list[str]:
+    """Every string the page will write, in the order it writes them: what the count has to be taken over.
+
+    Taken over the document and not over the body: the body carries keys, digests and identifiers the page never prints,
+    so counting there would report characters nobody was ever going to see.
+    """
+    text = [document.title, document.footer_left, document.running_header]
+    text.extend(line.text for line in document.header)
+    for section in document.sections:
+        text.append(section.title)
+        text.extend(line.text for line in section.lines)
+        for table in section.tables:
+            text.extend(table.columns)
+            text.extend(cell for row in table.rows for cell in row)
+    return text
+
+
+def undrawn(document: Document) -> int:
+    """How many characters the three faces cannot draw. What ``UNDRAWN_NOTE`` names, and what IMP-02 counts."""
+    return sum(undrawable(piece) for piece in _drawn_text(document))
+
+
+def _noted(document: Document, count: int) -> Document:
+    """The document with the note about undrawable characters added to its limitations.
+
+    Added to the last section when that is the limitations, so the reader meets it where the report already lists what it
+    could not do; otherwise as a section of its own at the end.
+    """
+    one = count == 1
+    line = Line(UNDRAWN_NOTE.format(count=count, characters="character" if one else "characters",
+                                    is_are="is" if one else "are", mark=UNDRAWABLE))
+    if document.sections and document.sections[-1].title == "Limitations":
+        last = document.sections[-1]
+        return replace(document, sections=(*document.sections[:-1], replace(last, lines=(*last.lines, line))))
+    return replace(document, sections=(*document.sections, Section("Limitations", lines=(line,))))
 
 
 def render_body(body: str) -> bytes:

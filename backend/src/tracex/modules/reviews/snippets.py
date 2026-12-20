@@ -66,12 +66,43 @@ class Snippet:
                           for line in self.lines]}
 
 
-def _window(line_count: int, start_line: int, end_line: int) -> tuple[int, int]:
-    """The line range a block shows: the offending range widened by the context, clamped to the file.
+def _lines(text: str) -> list[str]:
+    """The text split the way the tools count lines: only ``\\n`` ends a line.
+
+    ``str.splitlines`` also breaks on form feed, the four information separators, NEL and the Unicode line and
+    paragraph separators, while every tool that reports a locator counts ``\\n``. A file containing one of those
+    characters was therefore numbered differently here than by the tool that named the line: with one, the two counts
+    agreed and every line after it was compared against the wrong text, so the block showed a shifted line and counted a
+    redaction that never happened; with two, the counts differed and the block was refused as
+    ``redaction_unverified``, which says the redaction could not be verified when what happened is a disagreement about
+    where a line ends (ERR-23).
+
+    ``agents/models/scope.py`` carries this rule as ``split_lines`` for the same reason, and this module cannot import
+    it: a feature module may not reach into the model layer, which ``tests/test_backend_boundaries.py`` enforces with no
+    exception. So the rule is written here and a test holds the two to the same answer, which is what stops them
+    drifting without an import between them.
+    """
+    lines = text.split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    return [line[:-1] if line.endswith("\r") else line for line in lines]
+
+
+def _window(line_count: int, start_line: int, end_line: int) -> tuple[int, int] | None:
+    """The line range a block shows, or None when the locator names a line the file does not have.
 
     A block is never shorter than the context allows and never starts below line 1: a one-line finding at the top of a
     file shows three lines, not a negative line number.
+
+    Both ends of that sentence used to be false in one direction each, and both produced a block that claimed more than
+    it showed. A start line past the end of the file clamped the *last* line to the file's length and left the first
+    where it was, so the range came out inverted and empty while the caller still reported ``shown`` and the body still
+    stored ``digest_verified`` with no lines (ERR-06). A start line of 0 clamped to line 1 and produced lines 1 and 2 -
+    a block with no offending line in it, presented as the finding's own (UNC-08). A locator outside the file is now a
+    refusal with a name, in both directions.
     """
+    if start_line < 1 or start_line > line_count:
+        return None
     first = max(1, start_line - SNIPPET_CONTEXT_LINES)
     last = min(line_count, max(end_line, start_line) + SNIPPET_CONTEXT_LINES)
     return first, last
@@ -79,7 +110,8 @@ def _window(line_count: int, start_line: int, end_line: int) -> tuple[int, int]:
 
 def read_snippet(snap_root: Path, path: str, start_line: int, end_line: int,
                  expected_digest: str) -> tuple[Snippet | None, str]:
-    """Read one block, or say why there is none: ``shown``, ``file_missing``, ``digest_mismatch``, ``not_text``.
+    """Read one block, or say why there is none: ``shown``, ``file_missing``, ``digest_mismatch``, ``not_text``,
+    ``line_out_of_range``.
 
     ``expected_digest`` is the digest the scan recorded for that file when it read it. The block is returned only when
     the bytes on disk now hash to that same value, which is what proves the block is the code that was scanned and not
@@ -104,15 +136,20 @@ def read_snippet(snap_root: Path, path: str, start_line: int, end_line: int,
         text = raw.decode("utf-8")
     except UnicodeDecodeError:
         return None, "not_text"
-    file_lines = text.splitlines()
+    file_lines = _lines(text)
     if not file_lines:
         return None, "file_missing"
     # Mask before cutting the window, including when the window begins inside a multiline value.
     safe_text, _ = redact_shapes("\n".join(file_lines))
-    safe_lines = safe_text.split("\n")
+    safe_lines = _lines(safe_text)
     if len(safe_lines) != len(file_lines):
         return None, "redaction_unverified"
-    first, last = _window(len(file_lines), start_line, end_line)
+    window = _window(len(file_lines), start_line, end_line)
+    if window is None:
+        # A tool that reports a line past the end of the file - a stale rule, a generated map, an off-by-one in a
+        # normaliser - gets a status that says so, rather than an empty block marked shown and verified (ERR-06).
+        return None, "line_out_of_range"
+    first, last = window
     lines: list[SnippetLine] = []
     masked = 0
     for number in range(first, last + 1):

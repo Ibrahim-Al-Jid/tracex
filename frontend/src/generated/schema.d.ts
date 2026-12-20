@@ -1654,8 +1654,11 @@ export interface components {
             reason?: string | null;
             /** Reviewed Count */
             reviewed_count: number;
-            /** State */
-            state: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "executed" | "skipped" | "unsupported" | "not_applicable" | "failed" | "budget_limited" | "unclaimed";
         };
         /**
          * ReportEvidenceOut
@@ -1706,12 +1709,27 @@ export interface components {
         };
         /** ReportFindingOut */
         ReportFindingOut: {
+            /**
+             * Agent Notes
+             * @description What the model recorded about this finding.
+             */
+            agent_notes?: string[];
+            /**
+             * Asset Criticality
+             * @description The asset's declared criticality it used.
+             */
+            asset_criticality?: string | null;
             /** Confidence */
             confidence: string;
             /** Evidence */
             evidence: components["schemas"]["ReportEvidenceOut"][];
             /** Evidence Digest */
             evidence_digest: string;
+            /**
+             * Exposure
+             * @description The asset's declared exposure the assessment used.
+             */
+            exposure?: string | null;
             /** Finding Id */
             finding_id: string;
             /** Fingerprint */
@@ -1728,6 +1746,11 @@ export interface components {
             needs_review: boolean;
             /** Occurrence Id */
             occurrence_id: string;
+            /**
+             * Origin
+             * @description `rule` for a deterministic finding, `agent` for a model one.
+             */
+            origin?: string | null;
             /** Priority */
             priority: string;
             /** Severity */
@@ -1741,10 +1764,22 @@ export interface components {
             snippet_status?: string | null;
             /** Suggested Resolution */
             suggested_resolution?: string | null;
+            /**
+             * Validation
+             * @description The validation decision behind `validation_state`: evidence level, method, policy version, the predicates that were run and any contradiction found.
+             */
+            validation?: {
+                [key: string]: unknown;
+            } | null;
             /** Validation State */
             validation_state: string;
             /** Weakness Id */
             weakness_id: string;
+            /**
+             * Weakness Name
+             * @description The weakness record's name at publish time; null when the catalogue had none.
+             */
+            weakness_name?: string | null;
         };
         /** ReportInapplicableOut */
         ReportInapplicableOut: {

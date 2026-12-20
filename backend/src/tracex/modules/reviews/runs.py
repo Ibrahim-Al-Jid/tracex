@@ -37,9 +37,15 @@ class RunCancelled(Exception):
 
 
 def start(conn: Connection, run_id: Any, now: datetime) -> None:
-    """Record that the run has started. ``started_at`` is set once, on the first attempt."""
+    """Record that the run has started. ``started_at`` is set once, on the first attempt.
+
+    ``ended_at IS NULL`` is the module's own first rule, and until now this was the one statement that did not carry it:
+    the invariant held because every caller checks for a cancellation first and because the ``terminal_has_end`` CHECK
+    aborts the transaction otherwise, which is the opposite of the no-op this promises (ERR-35).
+    """
     conn.execute(
-        text("UPDATE review_runs SET state='running', started_at=COALESCE(started_at,:n), updated_at=:n WHERE id=:r"),
+        text("UPDATE review_runs SET state='running', started_at=COALESCE(started_at,:n), updated_at=:n "
+             "WHERE id=:r AND ended_at IS NULL"),
         {"n": now, "r": run_id},
     )
 

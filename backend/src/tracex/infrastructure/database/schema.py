@@ -277,9 +277,14 @@ artifacts = table("artifacts", c("asset_id", UUID), c("kind", sa.Text), c("label
 project_fk(artifacts, "asset_id", "assets")
 check(artifacts, "kind", _in("kind", ("zip", "github")))
 
+# `seq` is what "the newest version" means: two versions written in one transaction share `created_at`, and the scan
+# that pins one used to break the tie on a random id, which made "newest" a coin flip between them (ERR-12). The comment
+# stays above the declaration rather than inside it: the schema readers in the tests parse the table name straight after
+# ``table(``, and a comment in between hides the table from them.
 artifact_versions = table(
     "artifact_versions", c("artifact_id", UUID), c("object_key", sa.Text), c("object_version", sa.Text),
     c("digest", sa.Text), c("size_bytes", sa.BigInteger), c("provenance", JSONB, default="'{}'::jsonb"),
+    sa.Column("seq", sa.BigInteger, sa.Identity(always=True), nullable=False),
 )
 project_fk(artifact_versions, "artifact_id", "artifacts")
 # Unique per artifact, not per project: two artifacts whose bytes are identical reference one stored object
@@ -293,11 +298,19 @@ check(artifact_versions, "size_nonnegative", "size_bytes >= 0")
 
 upload_intents = table(
     "upload_intents", c("asset_id", UUID), account_fk("created_by"), c("artifact_kind", sa.Text), c("object_key", sa.Text),
+    # The version the put produced, once there is one. The key and the version are two values; they were packed into one
+    # string with an "@" between them, which made "has the put happened" a substring search on a path and left the two
+    # readers splitting it differently (IMP-52). NULL means no version yet, which is how every intent is created.
+    # This column lands first and the readers follow: until they do, nothing writes it and the packed key still decides.
+    c("object_version", sa.Text, nullable=True),
     c("expected_digest", sa.Text), c("expected_size", sa.BigInteger), c("expires_at", TS),
     c("state", sa.Text, default="'pending'"), c("reuse_object_key", sa.Text, nullable=True),
     c("reuse_object_version", sa.Text, nullable=True), mutable=True,
 )
 project_fk(upload_intents, "asset_id", "assets")
+# Still one intent per object key while the readers still pack the version into it. The pair replaces this in the step
+# that moves the version out of the key, together with the split and its preflight (IMP-52, deferred by the coordinator
+# until the ingestion readers handle both shapes).
 upload_intents.append_constraint(sa.UniqueConstraint("object_key"))
 check(upload_intents, "reuse_pair", "(reuse_object_key IS NULL) = (reuse_object_version IS NULL)")
 check(upload_intents, "state", _in("state", UPLOAD_STATES))
@@ -418,12 +431,27 @@ sa.Index("uq_agent_runs_run_id_unit_id_attempt", agent_runs.c.run_id, agent_runs
 
 tool_runs = table(
     "tool_runs", c("run_id", UUID), c("stage_run_id", UUID), c("tool_id", sa.Text), c("tool_version", sa.Text),
-    c("config_digest", sa.Text), c("raw_output_ref", sa.Text, nullable=True), c("state", sa.Text, default="'queued'"),
+    c("config_digest", sa.Text), c("raw_output_ref", sa.Text, nullable=True),
+    # The SHA-256 of the exact bytes behind ``raw_output_ref``, so a read of a tool's own output is checked against what
+    # was stored instead of against the 16-hex prefix in the version name, which reads as a digest and is not one
+    # (ERR-18). The archive, the snapshot, the evidence and the export rows each carry their digest; this is the tool
+    # run's. Null is a real state and not a mismatch: a row written before the column existed has no full digest to
+    # fill it from, and a run whose output was never stored has nothing to digest, so a reader treats null as
+    # unverified and only a present digest can disagree.
+    c("output_digest", sa.Text, nullable=True),
+    # The digest of the tool's whole output *before* the record is scrubbed and cut at the byte limit, which is a
+    # different value from ``output_digest`` and must never be derived from it: one proves what was stored, the other
+    # proves what the tool said (IMP-21). Null means not measured. Keeping only the digest is the point - a disputed
+    # finding can be answered without retaining the unredacted text, which is thrown away.
+    c("untruncated_output_digest", sa.Text, nullable=True),
+    c("state", sa.Text, default="'queued'"),
     mutable=True, run_scoped_parent=True,
 )
 project_fk(tool_runs, "run_id", "review_runs")
 run_fk(tool_runs, "stage_run_id", "stage_runs")
 check(tool_runs, "state", _in("state", STAGE_STATES))
+check(tool_runs, "output_digest_sha256", "output_digest ~ '^[0-9a-f]{64}$'")
+check(tool_runs, "untruncated_output_digest_sha256", "untruncated_output_digest ~ '^[0-9a-f]{64}$'")
 
 run_checkpoints = table(
     "run_checkpoints", c("run_id", UUID), c("stage_id", sa.Text), c("generation", sa.BigInteger), c("state_ref", sa.Text),
@@ -551,6 +579,10 @@ risk_assessments = table(
     # The asset declaration the assessment used, kept with it so a later change to the asset does not rewrite history
     # (ADR-036). Null on the assessments policy 2 wrote, which read neither.
     c("exposure", sa.Text, nullable=True), c("asset_criticality", sa.Text, nullable=True),
+    # What "the newest assessment" means. created_at is the transaction timestamp, so two assessments written in one
+    # transaction tie to the microsecond and the id tie-break was a random UUID, which made the newest a coin flip
+    # (IMP-53, UNC-07). `seq` is monotonic, the same answer ERR-12 gave artifact_versions and finding_dispositions uses.
+    sa.Column("seq", sa.BigInteger, sa.Identity(always=True), nullable=False),
 )
 project_fk(risk_assessments, "occurrence_id", "finding_occurrences")
 check(risk_assessments, "score_range", "score IS NULL OR (score >= 0 AND score <= 10)")
@@ -602,6 +634,18 @@ exports = table("exports", c("report_id", UUID), c("format", sa.Text), c("object
 project_fk(exports, "report_id", "reports")
 exports.append_constraint(sa.UniqueConstraint("report_id", "format"))
 check(exports, "format", _in("format", ("json", "pdf")))
+
+#: The record of the one-time finding re-key (migration 0044, ERR-17): the old fingerprint each finding had and the new
+#: key it was given. It exists so the re-key can be undone, and so a collision - two findings that would take one key -
+#: is visible as data rather than as a log line nobody kept. Null new_fingerprint means the row could not be placed and
+#: kept its own key. Nothing writes it after the migration.
+finding_rekey_0044 = sa.Table(
+    "finding_rekey_0044", metadata,
+    sa.Column("finding_id", UUID, primary_key=True),
+    sa.Column("project_id", UUID, nullable=False),
+    sa.Column("old_fingerprint", sa.Text, nullable=False),
+    sa.Column("new_fingerprint", sa.Text, nullable=True),
+)
 
 # --- telemetry and audit --------------------------------------------------------------------------
 model_usage = table(

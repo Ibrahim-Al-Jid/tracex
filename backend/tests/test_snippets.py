@@ -168,3 +168,68 @@ def test_a_block_says_it_was_digest_verified(tmp_path: Path) -> None:
     body = snippet.as_body()
     assert body["verification"] == "digest_verified"
     assert body["digest"] == digest
+
+
+def test_a_line_past_the_end_of_the_file_is_refused_rather_than_shown_empty(tmp_path: Path) -> None:
+    """ERR-06: the range came out inverted, the loop yielded nothing, and the block was stored as shown and verified."""
+    digest = _write(tmp_path, "app.js", SOURCE)
+    snippet, status = read_snippet(tmp_path, "app.js", 50, 50, digest)
+    assert snippet is None
+    assert status == "line_out_of_range"
+
+
+def test_a_line_of_zero_is_refused_rather_than_showing_the_first_two_lines(tmp_path: Path) -> None:
+    """UNC-08: a locator with no line produced lines 1 and 2, neither of them the finding, under a verified block."""
+    digest = _write(tmp_path, "app.js", SOURCE)
+    snippet, status = read_snippet(tmp_path, "app.js", 0, 0, digest)
+    assert snippet is None
+    assert status == "line_out_of_range"
+
+
+def test_the_last_line_of_a_file_is_still_a_line_that_shows(tmp_path: Path) -> None:
+    """The boundary is the file's own length, not one short of it."""
+    digest = _write(tmp_path, "app.js", SOURCE)
+    snippet, status = read_snippet(tmp_path, "app.js", 9, 9, digest)
+    assert status == "shown" and snippet is not None
+    assert (snippet.start_line, snippet.end_line) == (7, 9)
+
+
+def test_a_refused_block_is_counted_so_the_limitations_name_it(tmp_path: Path) -> None:
+    digest = _write(tmp_path, "app.js", SOURCE)
+    finding = {"finding_id": "f1", "severity": "high", "evidence_digest": digest,
+               "locator": {"path": "app.js", "start_line": 50, "end_line": 50}}
+    counts = attach_snippets(tmp_path, [finding])
+    assert counts == {"line_out_of_range": 1}
+    assert finding["snippet"] is None and finding["snippet_status"] == "line_out_of_range"
+
+
+def test_a_form_feed_does_not_shift_the_lines_of_a_block(tmp_path: Path) -> None:
+    """ERR-23: `splitlines` breaks on a form feed, the tools count `\\n`, so every line after one was compared wrongly."""
+    text = "a = 1\nb = 2\n\x0cc = 3\nd = 4\n"
+    digest = _write(tmp_path, "form.py", text)
+    snippet, status = read_snippet(tmp_path, "form.py", 3, 3, digest)
+    assert status == "shown" and snippet is not None
+    # Lines 1 to 4 of the file as the tools number them, with the form feed kept inside line 3 where it belongs.
+    assert [line.number for line in snippet.lines] == [1, 2, 3, 4]
+    assert snippet.lines[2].text == "\x0cc = 3"
+    assert [line.offending for line in snippet.lines] == [False, False, True, False]
+    assert snippet.masked_lines == 0  # nothing was masked, so nothing may be counted as masked
+
+
+def test_two_form_feeds_no_longer_read_as_a_failed_redaction(tmp_path: Path) -> None:
+    """The block was refused with `redaction_unverified`, which blamed the redaction for a line-splitting disagreement."""
+    text = "a\n\x0cb\n\x0cc\nd\n"
+    digest = _write(tmp_path, "feeds.py", text)
+    snippet, status = read_snippet(tmp_path, "feeds.py", 3, 3, digest)
+    assert status == "shown" and snippet is not None
+    assert [line.number for line in snippet.lines] == [1, 2, 3, 4]
+    assert snippet.masked_lines == 0
+
+
+def test_the_line_rule_here_and_the_one_the_model_side_uses_agree() -> None:
+    """The module cannot import the rule, so a test holds the two answers together instead."""
+    from tracex.agents.models.scope import split_lines
+    from tracex.modules.reviews.snippets import _lines
+
+    for text in ("a\nb\n", "a\nb", "", "\n", "a\r\nb\r\n", "a\x0cb\nc\n", "a\u2028b\nc\n", "a\x85b\n"):
+        assert _lines(text) == split_lines(text), repr(text)
