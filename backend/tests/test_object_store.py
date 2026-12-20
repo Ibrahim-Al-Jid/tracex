@@ -277,3 +277,24 @@ def test_a_listing_starts_at_its_prefix(tmp_path) -> None:
     assert store.list_keys("projects/00000000-0000-0000-0000-000000000001") == [KEY.split("/", 2)[0] + "/" + KEY.split("/", 2)[1] + "/uploads/intent.zip"]
     assert store.list_keys("projects/00000000-0000-0000-0000-000000000001/uploads") == [KEY]
     assert store.get_verified(KEY, mine.version, mine.digest) == b"archive"
+
+
+# --- the key pattern closes on a newline (IMP-36) --------------------------------------------------
+
+def test_a_key_that_ends_in_a_newline_is_refused(tmp_path) -> None:
+    """``$`` matches before a final newline, so the pattern accepted a key that created a file named with one."""
+    store = LocalObjectStore(tmp_path / "obj")
+
+    with pytest.raises(ObjectStoreError):
+        store.put(KEY + "\n", b"archive")
+    assert list((store.root).iterdir()) == []
+
+
+@pytest.mark.parametrize("key", [KEY.replace("uploads/intent.zip", "uploads/./intent.zip"),
+                                 KEY.replace("uploads/intent.zip", "uploads/../intent.zip"),
+                                 KEY.replace("uploads/intent.zip", "uploads//intent.zip")])
+def test_a_key_with_a_dot_segment_is_refused(tmp_path, key) -> None:
+    store = LocalObjectStore(tmp_path / "obj")
+
+    with pytest.raises(ObjectStoreError):
+        store.put(key, b"archive")

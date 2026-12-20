@@ -27,9 +27,9 @@ from typing import IO, Protocol
 
 log = logging.getLogger("tracex.objects")
 
-_KEY = re.compile(r"^projects/[0-9a-f-]{36}/(artifacts|runs|uploads)/[A-Za-z0-9._/-]{1,200}$")
+_KEY = re.compile(r"^projects/[0-9a-f-]{36}/(artifacts|runs|uploads)/[A-Za-z0-9._/-]{1,200}\Z")
 #: A listing starts at a project or at a category inside one; a key directory is as deep as its key is.
-_PREFIX = re.compile(r"^projects/[0-9a-f-]{36}(?:/(?:artifacts|runs|uploads)(?:/[A-Za-z0-9._/-]{1,200})?)?$")
+_PREFIX = re.compile(r"^projects/[0-9a-f-]{36}(?:/(?:artifacts|runs|uploads)(?:/[A-Za-z0-9._/-]{1,200})?)?\Z")
 #: A version file's name: the digest prefix and the unique suffix ``_write`` gives it.
 _VERSION = re.compile(r"[0-9a-f]{16}-[0-9a-f]{12}")
 _COPY_CHUNK = 1 << 20
@@ -98,7 +98,10 @@ class LocalObjectStore:
         self.root.mkdir(parents=True, exist_ok=True)
 
     def _dir(self, key: str) -> Path:
-        if not _KEY.match(key) or ".." in key.split("/"):
+        # \Z rather than $: $ matches before a trailing newline, so a key ending in one passed the pattern and created
+        # a file whose name carried the newline (IMP-36). The segments are checked for "." and ".." by name, because
+        # the pattern allows both characters and only the resolve below would catch ".." by accident.
+        if not _KEY.match(key) or {"", ".", ".."} & set(key.split("/")):
             raise ObjectStoreError("invalid object key")
         path = (self.root / key).resolve()
         if self.root not in path.parents:
@@ -231,7 +234,7 @@ class LocalObjectStore:
         ``list_keys`` takes a prefix from its caller and walked the store with it unchecked; its one caller is the
         purge, and a prefix that is not a project path is a bug in that caller rather than an empty listing.
         """
-        if not _PREFIX.fullmatch(prefix) or ".." in prefix.split("/"):
+        if not _PREFIX.fullmatch(prefix) or {"", ".", ".."} & set(prefix.split("/")):
             raise ObjectStoreError("invalid object key prefix")
         path = (self.root / prefix).resolve()
         if self.root not in path.parents:
