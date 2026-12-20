@@ -639,6 +639,20 @@ def test_the_file_is_a_pdf_with_a_header_and_page_numbers() -> None:
     assert b"Page 1 of 1" in pdf
 
 
+def test_accented_letters_and_typographic_punctuation_are_drawn() -> None:
+    """The fonts declare WinAnsiEncoding, so a character that encoding has is written as its byte, not as `?`."""
+    body = _body(project={"id": "p-1", "name": "Café — “Le Jardin”…"})
+    pdf = report_pdf.render_body(json.dumps(body))
+    assert b"Caf\xe9" in pdf  # é
+    assert b"\x97" in pdf  # the em dash
+    assert b"\x93" in pdf and b"\x94" in pdf  # the curly quotes
+    assert b"\x85" in pdf  # the ellipsis
+    assert b"Caf?" not in pdf
+    # A script the base-14 fonts have no glyphs for still has no glyph: drawing it needs an embedded font, and until
+    # then the character is a marker rather than every accented letter in the document being one.
+    assert b"???" in report_pdf.render_body(json.dumps(_body(project={"id": "p-1", "name": "مشروع"})))
+
+
 def test_the_file_name_is_the_project_the_day_and_a_number_when_needed() -> None:
     body = _body()
     assert report_pdf.file_name(body, 1) == "TraceX-payments-service-2026-12-07.pdf"
@@ -651,9 +665,21 @@ def test_the_file_name_falls_back_without_borrowing_a_name() -> None:
     body.pop("project")
     assert report_pdf.file_name(body, 1) == "TraceX-acme-payments-2026-12-07.pdf"
     body.pop("asset")
+    # The scan id identifies the report when neither name can carry a file name. A project named in Arabic used to
+    # fall through both and download as the same "report" every other non-Latin project downloads as.
+    assert report_pdf.file_name(body, 1) == "TraceX-11111111-2222-3333-4444-555555555555-2026-12-07.pdf"
+    body.pop("scan_id")
+    assert report_pdf.file_name(body, 1) == "TraceX-run-1-2026-12-07.pdf"
+    body.pop("run_id")
     assert report_pdf.file_name(body, 1) == "TraceX-report-2026-12-07.pdf"
     body.pop("generated_at")
     assert report_pdf.file_name(body, 1) == "TraceX-report-undated.pdf"
+
+
+def test_a_name_the_slug_cannot_carry_falls_through_to_the_identifier() -> None:
+    """A project named in Arabic downloads as the identifier it was scanned under, not as the word "report"."""
+    body = _body(project={"id": "p-1", "name": "مشروع تريس اكس"})
+    assert report_pdf.file_name(body, 1) == "TraceX-acme-payments-2026-12-07.pdf"
 
 
 def test_the_footer_names_the_project_and_carries_no_format_id() -> None:

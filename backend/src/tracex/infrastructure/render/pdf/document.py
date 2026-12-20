@@ -334,28 +334,35 @@ def _verdict_lines(body: dict[str, Any], findings: list[dict[str, Any]],
 
 
 def _slug(text: str) -> str:
-    """A file-name slug: lowercase, every run of other characters becomes one hyphen, no leading or trailing hyphen."""
-    cleaned = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
-    return cleaned or "report"
+    """A file-name slug: lowercase, every run of other characters becomes one hyphen, no leading or trailing hyphen.
+
+    Empty when the text has nothing a file name can carry, which is what a name written in a script this slug keeps
+    none of looks like. The caller then names the file after something else: falling back to the word "report" made
+    every report about a project named in Arabic download under the same name.
+    """
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 
 
 def file_name(body: dict[str, Any], ordinal: int) -> str:
     """The name a downloaded report gets: project, day, and its number when it is not the first of that day.
 
     The project slug comes from the body, so a download names what that run recorded rather than what the registry says
-    today. A body written before names were recorded has no project name, and then the asset identifier stands in, and
-    failing that the word "report": a name is never borrowed from a lookup.
+    today. A body written before names were recorded has no project name, and then the asset identifier stands in, then
+    the scan id, and only then the word "report": a name is never borrowed from a lookup, and a name the slug cannot
+    carry (a project named in Arabic, say) falls through to the identifier that identifies it instead of collapsing to
+    one word shared by every report in the same script.
     """
     project = body.get("project") or {}
     asset = body.get("asset") or {}
     name = project.get("name") if isinstance(project, dict) else None
     identifier = asset.get("identifier") if isinstance(asset, dict) else None
-    if isinstance(name, str) and name.strip():
-        slug = _slug(name)
-    elif isinstance(identifier, str) and identifier.strip():
-        slug = _slug(identifier)
-    else:
-        slug = "report"
+    slug = ""
+    for candidate in (name, identifier, body.get("scan_id"), body.get("run_id")):
+        if isinstance(candidate, str) and candidate.strip():
+            slug = _slug(candidate)
+            if slug:
+                break
+    slug = slug or "report"
     generated = str(body.get("generated_at") or "")
     day = generated[:10] if len(generated) >= 10 and generated[4] == "-" else "undated"
     suffix = "" if ordinal <= 1 else f"-{ordinal}"

@@ -200,12 +200,37 @@ class _Layout:
         return self.pages
 
 
+def _drawable(ch: str) -> bool:
+    """Whether the report's fonts can draw this character.
+
+    The three faces are base-14 fonts declared with WinAnsiEncoding, so what they can draw is cp1252: Latin-1 plus the
+    typographic punctuation a report uses. A control code is never drawn, whatever the encoding says.
+    """
+    if ord(ch) < 32:
+        return False
+    try:
+        ch.encode("cp1252")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def _escape(text: str) -> str:
+    """The text as a PDF literal string, in the encoding the fonts declare.
+
+    Only the three characters a literal string reserves are escaped. Everything else is written as the byte its
+    character has in WinAnsi, so an accented letter, a curly quote, a dash or an ellipsis is drawn rather than replaced:
+    a report used to print every one of them as `?`, which made a project called "Café" read as "Caf?". A character
+    outside the font's encoding has no glyph to draw and still becomes `?`; drawing it needs an embedded font, which is
+    a separate change from encoding the text correctly.
+    """
     out = []
     for ch in text:
         if ch in "()\\":
             out.append("\\" + ch)
-        elif 32 <= ord(ch) < 127:
+        elif ch in "\n\t\r":
+            out.append(" ")
+        elif _drawable(ch):
             out.append(ch)
         else:
             out.append("?")
@@ -250,7 +275,7 @@ def render(document: Document) -> bytes:
     font_mono = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>")
     page_ids: list[int] = []
     for number, page in enumerate(pages, start=1):
-        stream = _content(page, (document.footer_left, f"{number} of {len(pages)}")).encode("latin-1", "replace")
+        stream = _content(page, (document.footer_left, f"{number} of {len(pages)}")).encode("cp1252", "replace")
         content_id = add(b"<< /Length " + str(len(stream)).encode() + b" >>\nstream\n" + stream + b"\nendstream")
         page_ids.append(add(
             f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {PAGE_WIDTH:.2f} {PAGE_HEIGHT:.2f}] "
