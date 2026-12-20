@@ -146,17 +146,29 @@ def run(engine: Engine, job: leases.ClaimedJob, store: ObjectStore, scope: Any, 
         unclaimed = _unclaimed(results, reg)
         unreported = _unreported(results, reg)
         advisory_notes = _advisory_snapshot_notes(plan, tool_scanned.get("osv-scanner") or [])
+        inventory_note = _inventory_note(snap)  # measured once, and stored with the unit it describes
         checkpoints.commit(engine, job, reg, results, scanned, snap, plan, now, provenance, tool_notes,
-                           advisory_notes, unclaimed, unreported, store=store)
+                           advisory_notes, unclaimed, unreported, store=store, inventory_note=inventory_note)
     else:
         # A committed unit is never re-executed: reload what the committed attempt stored, verified
         # against the checkpoint's digest. The tools do not run again on this attempt.
         (scanned, tool_notes, tool_scanned, tool_failures, tool_configs,
          advisory_notes, unclaimed, unreported) = checkpoints.resume(engine, job, checkpoint)
-    inventory_note = _inventory_note(snap)
+        inventory_note = _note_for_resume(checkpoint, snap)
     no_files = _no_applicable_files(reg, snap, scanned, plan, index)
     return StaticStage(scanned, tool_notes, tool_scanned, tool_failures, tool_configs, advisory_notes, inventory_note,
                        no_files, unclaimed, unreported)
+
+def _note_for_resume(checkpoint: Any, snap: Any) -> str | None:
+    """The inventory count a resumed attempt reports: the one its first attempt measured, when it recorded one.
+
+    The tools do not run again on a resumed attempt, and neither does the count: it is the same tree and the same
+    lockfiles, and re-reading every one of them to say the same sentence is work the committed unit already did
+    (IMP-32). A unit committed before the note was carried has no key, and is measured here as it always was.
+    """
+    known, stored = checkpoints.stored_inventory_note(checkpoint)
+    return stored if known else _inventory_note(snap)
+
 
 def _inventory_note(snap) -> str | None:  # type: ignore[no-untyped-def]
     """What the dependency task read, from our own parser: a count, no package contents in the report."""

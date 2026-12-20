@@ -164,7 +164,8 @@ def commit(engine: Engine, job: leases.ClaimedJob, reg: Registry, results: list[
            scanned: set[str], snap: Any, plan: ScanPlan, now: datetime,
            provenance: dict[str, str] | None = None, tool_notes: list[str] | None = None,
            advisory_notes: list[str] | None = None, unclaimed: list[dict[str, Any]] | None = None,
-           unreported: list[str] | None = None, store: ObjectStore | None = None) -> None:
+           unreported: list[str] | None = None, store: ObjectStore | None = None,
+           inventory_note: str | None = None) -> None:
     """Commit the static-analysis unit: tool runs, publishable observations and the unit's checkpoint.
 
     One fenced transaction, so a crash either leaves the whole unit committed (the next attempt resumes
@@ -230,6 +231,9 @@ def commit(engine: Engine, job: leases.ClaimedJob, reg: Registry, results: list[
         recovery.write(c, job, recovery.UNIT_STATIC_ANALYSIS,
                        recovery.digest_of(digest_rows(c, job)),
                        {"scanned": sorted(scanned), "tool_notes": list(tool_notes or []),
+                        # The dependency inventory the run measured, so a resumed attempt reports the count its first
+                        # attempt took instead of reading and parsing every lockfile again (IMP-32).
+                        "inventory_note": inventory_note,
                         "advisory_notes": list(advisory_notes or []),
                         # findings no registered capability owns: carried through a resume so a committed unit reports
                         # the same unclaimed list as the run that executed it
@@ -246,6 +250,16 @@ def commit(engine: Engine, job: leases.ClaimedJob, reg: Registry, results: list[
                         "tool_scanned": {res.tool_id: res.scanned_paths for res in results},
                         "tool_configs": {check_id: path for res in results for check_id, path in res.config_paths.items()},
                         "tool_failures": {res.tool_id: res.failure_reason for res in results if res.failure_reason}})
+
+
+def stored_inventory_note(checkpoint: recovery.Checkpoint) -> tuple[bool, str | None]:
+    """The inventory note a committed unit recorded, and whether it recorded one at all.
+
+    A unit committed before the note was carried has no key, and that is not the same as a run with no lockfiles: the
+    first means the count has to be measured again, the second means there was nothing to measure (IMP-32).
+    """
+    payload = checkpoint.payload or {}
+    return ("inventory_note" in payload, payload.get("inventory_note"))
 
 
 def resume(engine: Engine, job: leases.ClaimedJob, checkpoint: recovery.Checkpoint
