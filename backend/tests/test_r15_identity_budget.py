@@ -16,7 +16,7 @@ def _o(start, end, rule="r1", wk="WK-001", path="app.js", origin="rule"):
 
 
 def _frozen(clusters):
-    return [(c.weakness_id, c.path, c.start_line, c.end_line, c.fingerprint, c.ordinal, c.anchor,
+    return [(c.weakness_id, c.path, c.start_line, c.end_line, c.fingerprint, c.ordinal, c.rule,
              [copy.deepcopy(o) for o in c.observations]) for c in clusters]
 
 
@@ -44,9 +44,17 @@ def test_h4_a_candidate_never_changes_a_rule_cluster(cand):
     assert mixed[2].fingerprint not in {c.fingerprint for c in alone}
 
 
-def test_h4_a_candidate_with_the_identity_of_a_rule_cluster_gets_a_later_ordinal():
+def test_h4_a_candidate_never_takes_a_rule_cluster_s_identity():
+    """A candidate on the same lines as a rule cluster is still a second finding.
+
+    It used to need a later ordinal to stay apart, because the key was the code-unit anchor and both sat in the same
+    unit. The key now carries the rule (ERR-17) and a model candidate's rule is its agent's, so the two are separate by
+    construction; the ordinal bump stays as the backstop for a candidate that ever does share a rule with a tool row.
+    """
     mixed = cluster_candidates_apart([_o(10, 10)], [_o(10, 10, rule="agent:AGT-001", origin="agent")], None)
-    assert mixed[0].fingerprint != mixed[1].fingerprint and mixed[0].ordinal == 0 and mixed[1].ordinal >= 1
+    assert mixed[0].fingerprint != mixed[1].fingerprint
+    assert (mixed[0].rule, mixed[1].rule) == ("r1", "agent:AGT-001")
+    assert mixed[0].ordinal == 0
 
 
 def test_h3_specialist_overshoot_comes_out_of_the_reviewer_reserve():

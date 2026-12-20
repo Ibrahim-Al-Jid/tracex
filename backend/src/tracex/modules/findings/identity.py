@@ -1,8 +1,8 @@
 """Stable finding identity and candidate merging (TRX-18, TEST-006, Blueprint 05).
 
 A fingerprint answers "is this the same logical problem as in an earlier run?". It is built from the weakness,
-the file and the enclosing code unit, plus an ordinal when one unit holds several distinct problems. It does
-not contain the run id, the snapshot digest, a line number or a tool rule id, so:
+the file and the rule that reported it, plus an ordinal that ranks the finding among the findings of that rule in
+that file ordered by line. It does not contain the run id, the snapshot digest or a line number, so:
   * the same problem keeps its identity when lines shift or another tool also reports it,
   * two different problems in one file stay separate findings (never merged on weakness or file alone),
   * observations that overlap on the same weakness and file are merged into one candidate with all their evidence.
@@ -18,7 +18,7 @@ from typing import Any
 
 from tracex.modules.code_intelligence.model import CodeIndex, IndexedSymbol
 
-FP_VERSION = 2
+FP_VERSION = 3
 ANCHOR_KINDS = {"function", "method", "route", "middleware", "class", "router"}
 
 
@@ -37,16 +37,21 @@ class Cluster:
     start_line: int
     end_line: int
     observations: list[dict[str, Any]] = field(default_factory=list)
-    anchor: str = "module"
+    #: The analyzer's own id for what it reported, taken from the observation's ``rule_id``. It replaces the code-unit
+    #: anchor in the fingerprint: the anchor was built from an identity string that carried the line number for secrets
+    #: and misconfigurations, so the same problem became a new finding when a line above it moved (ERR-17).
+    rule: str = ""
+    #: The finding's rank among the findings with the same weakness, path and rule, ordered by line. A line that shifts
+    #: does not change it, and two findings only swap when they cross.
     ordinal: int = 0
 
     @property
     def fingerprint(self) -> str:
-        return fingerprint(self.weakness_id, self.path, self.anchor, self.ordinal)
+        return fingerprint(self.weakness_id, self.path, self.rule, self.ordinal)
 
 
-def fingerprint(weakness_id: str, path: str, anchor: str, ordinal: int) -> str:
-    return hashlib.sha256(f"fp{FP_VERSION}|{weakness_id}|{path}|{anchor}|{ordinal}".encode()).hexdigest()
+def fingerprint(weakness_id: str, path: str, rule: str, ordinal: int) -> str:
+    return hashlib.sha256(f"fp{FP_VERSION}|{weakness_id}|{path}|{rule}|{ordinal}".encode()).hexdigest()
 
 
 def _anchor(index: CodeIndex | None, path: str, line: int) -> str:
@@ -107,29 +112,35 @@ def cluster_observations(observations: list[dict[str, Any]], index: CodeIndex | 
             last.observations.append(o)
             last.end_line = max(last.end_line, end)
             continue
-        clusters.append(Cluster(o["weakness_id"], loc["path"], start, end, [o]))
-    seen: dict[tuple[str, str, str], int] = {}
+        clusters.append(Cluster(o["weakness_id"], loc["path"], start, end, [o], rule=str(o.get("rule_id") or "")))
     # The four rules of the merge, in the order they apply (detection catalogue, step 0.4): an alias collapses into the one name
     # the group shares, an exact tuple is one observation reported twice, two engines on the same weakness and code
     # unit are one finding holding both, and two weaknesses never merge however close their lines are - the clusters
     # above are keyed on the weakness first, so a second concept on the same line opens a second cluster.
+    #
+    # One cluster per canonical identity, which is what keeps two advisories on one package apart, and never keyed on
+    # the identity string itself: that string carried the line for a secret and for a misconfiguration, so the same
+    # problem became a new finding when a line above it moved (ERR-17). The rule and the ordinal separate them now.
+    grouped: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
     for o in sorted(keyed, key=lambda o: (o["weakness_id"], o["locator"]["path"], canonical_identity(o))):
-        loc = o["locator"]
-        ident = canonical_identity(o)
-        anchor = f"dep:{ident}"
-        if clusters and clusters[-1].anchor == anchor and clusters[-1].path == loc["path"] \
-                and clusters[-1].weakness_id == o["weakness_id"]:
-            clusters[-1].observations.append(o)
-            continue
-        clusters.append(Cluster(o["weakness_id"], loc["path"], loc.get("start_line") or 0, loc.get("end_line") or 0,
-                                [o], anchor=anchor))
+        grouped.setdefault((o["weakness_id"], o["locator"]["path"], canonical_identity(o)), []).append(o)
+    for (_weakness, _path, _ident), group in grouped.items():
+        first = group[0]
+        loc = first["locator"]
+        clusters.append(Cluster(first["weakness_id"], loc["path"], loc.get("start_line") or 0,
+                                max(o["locator"].get("end_line") or 0 for o in group), group,
+                                rule=str(first.get("rule_id") or "")))
+    # The ordinal is the finding's rank among the findings of its rule in its file, ordered by line: a line that shifts
+    # does not change it, and two findings only swap when they cross (ERR-17). Ties on a line are broken by the
+    # canonical identity, so the rank never depends on the order the observations arrived in.
+    by_key: dict[tuple[str, str, str], list[Cluster]] = {}
     for c in clusters:
-        if c.anchor != "module":
-            continue
-        c.anchor = _anchor(index, c.path, c.start_line)
-        key = (c.weakness_id, c.path, c.anchor)
-        c.ordinal = seen.get(key, 0)
-        seen[key] = c.ordinal + 1
+        by_key.setdefault((c.weakness_id, c.path, c.rule), []).append(c)
+    for group in by_key.values():
+        group.sort(key=lambda c: (c.start_line, c.end_line, canonical_identity(c.observations[0])
+                                  if c.observations[0].get("identity") else ""))
+        for rank, c in enumerate(group):
+            c.ordinal = rank
     return clusters
 
 

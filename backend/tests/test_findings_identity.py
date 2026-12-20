@@ -72,13 +72,25 @@ def test_a_finding_that_is_its_own_keeps_the_line_the_tool_read():
     assert (cluster.start_line, cluster.end_line) == (0, 0)
 
 
-def test_identity_is_independent_of_input_order_and_rule_id():
+def test_identity_is_independent_of_input_order():
     obs = [_obs("a.js", 5, 5, rule="x"), _obs("b.js", 9, 9)]
     one = [c.fingerprint for c in cluster_observations(obs, None)]
     two = [c.fingerprint for c in cluster_observations(list(reversed(obs)), None)]
     assert one == two
-    renamed = [c.fingerprint for c in cluster_observations([_obs("a.js", 5, 5, rule="renamed"), _obs("b.js", 9, 9)], None)]
-    assert one == renamed
+
+
+def test_identity_carries_the_rule_and_not_the_line():
+    """The key is weakness | path | rule | ordinal (ERR-17), so the rule is part of it and a line is not.
+
+    It used to be the code-unit anchor, which for a secret or a misconfiguration was built from an identity string
+    carrying the line number: the same problem became a new finding when a line above it moved. The rule is the
+    analyzer's stable id and does not move; the line does, so it is out of the key and the rank by line is the ordinal.
+    """
+    at_five = cluster_observations([_obs("a.js", 5, 5, rule="gitleaks.aws-access-token")], None)[0]
+    ten_lines_down = cluster_observations([_obs("a.js", 15, 15, rule="gitleaks.aws-access-token")], None)[0]
+    assert at_five.fingerprint == ten_lines_down.fingerprint
+    renamed = cluster_observations([_obs("a.js", 5, 5, rule="gitleaks.other-rule")], None)[0]
+    assert renamed.fingerprint != at_five.fingerprint
 
 
 def test_risk_policy_follows_the_blueprint_table():
