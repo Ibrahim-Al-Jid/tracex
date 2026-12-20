@@ -29,7 +29,7 @@ from uuid import UUID
 from sqlalchemy import Connection, Engine, text
 
 RequestState = Literal["in_flight", "completed", "failed"]
-RefusalReason = Literal["stopped", "call_limit", "token_limit"]
+RefusalReason = Literal["stopped", "call_limit", "token_limit", "already_reserved"]
 
 
 @dataclass(frozen=True)
@@ -361,8 +361,11 @@ class SharedReviewBudget(ReviewBudget):
                      "AND request_id=:q AND state='in_flight' FOR UPDATE"),
                 {**self._keys, "a": self._attempt, "q": request_id}).first()
             if held is not None and held.open:
-                raise RuntimeError("this request already holds a reservation: settle or abandon it before reserving "
-                                   "again")
+                # One request is worth at most one live reservation, and the lock above is what makes that true. A
+                # second caller is refused with its own reason rather than charged again, and rather than raising: the
+                # retry the gateway makes after an outage that kept its reservation arrives here, and an exception
+                # would leave that outage unanswered instead of returning its recorded fallback.
+                return "already_reserved"
             if held is not None:
                 charged = c.execute(
                     text("UPDATE review_budgets SET calls=calls+1, charged_tokens=charged_tokens+:t "

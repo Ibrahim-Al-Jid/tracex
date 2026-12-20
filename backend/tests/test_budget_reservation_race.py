@@ -76,3 +76,31 @@ def test_two_callers_reserving_one_request_spend_one_call_slot(engine: Any) -> N
         calls = c.execute(text("SELECT calls FROM review_budgets WHERE project_id=:p AND run_id=:r"), keys).scalar_one()
     assert len(granted) == 1, f"one request was granted {len(granted)} reservations: {outcomes}"
     assert calls == 1, f"one request spent {calls} call slots: {outcomes}"
+
+
+def test_a_second_reservation_for_one_request_is_refused_without_a_second_charge(engine: Any) -> None:
+    """UNC-04's guard, expressed as an answer rather than an exception: refused, and nothing charged twice.
+
+    The gateway retries after an outage that kept its reservation, so a second reserve for the same request is an
+    ordinary thing to attempt. It must be refused with its own reason, and the budget must not move.
+    """
+    world = make_world(engine)
+    keys = {"p": world["project_id"], "r": world["run_id"]}
+    budget = SharedReviewBudget(engine, world["project_id"], world["run_id"], 1, 12, 24_000)
+    request_id = uuid.uuid4()
+    assert budget.begin(request_id) is True
+
+    first = budget.try_reserve(100, request_id)
+    assert isinstance(first, Reservation)
+    with engine.connect() as c:
+        after_first = c.execute(text(
+            "SELECT calls, charged_tokens FROM review_budgets WHERE project_id=:p AND run_id=:r"), keys).one()
+
+    second = budget.try_reserve(100, request_id)
+    assert second == "already_reserved"
+    with engine.connect() as c:
+        after_second = c.execute(text(
+            "SELECT calls, charged_tokens FROM review_budgets WHERE project_id=:p AND run_id=:r"), keys).one()
+
+    assert (after_second.calls, after_second.charged_tokens) == (after_first.calls, after_first.charged_tokens)
+    assert after_second.calls == 1 and after_second.charged_tokens == 100
