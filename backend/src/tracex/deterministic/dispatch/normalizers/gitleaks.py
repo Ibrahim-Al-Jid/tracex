@@ -35,7 +35,10 @@ def _gitleaks(data: Any, tool: dict[str, Any]) -> ToolOutput:
             "kind": "secret_match", "rule_id": rule_id, "weakness_id": None,
             "locator": {"path": _strip_src(path), "start_line": entry.get("StartLine"),
                         "end_line": entry.get("EndLine")},
-            "identity": f"{_strip_src(path)}|{rule_id}|{entry.get('StartLine')}",
+            # The identity is the file the secret was found in, and nothing that moves when the file is edited: the
+            # rule id and the line number used to be part of it, so the same secret became a new finding when a line
+            # above it was added, and a second rule matching the same secret split it in two (ERR-17).
+            "identity": _strip_src(path),
             "payload": {},
         })
     observations.sort(key=lambda o: (o["locator"]["path"], str(o["locator"]["start_line"]), o["rule_id"]))
