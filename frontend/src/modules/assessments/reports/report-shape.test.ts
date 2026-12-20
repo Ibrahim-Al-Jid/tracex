@@ -44,9 +44,31 @@ import type {
   ReportComparison, ReportFallback, ReportManifest, ReportNotComparableFinding, ReportNotObservedFinding, TracexReport,
 } from "./api";
 
+/** The seven coverage states the contract names, in the contract's order. */
+const COVERAGE_STATES = [
+  "executed", "skipped", "unsupported", "not_applicable", "failed", "budget_limited", "unclaimed",
+] as const;
+type CoverageState = (typeof COVERAGE_STATES)[number];
+
+/** The fixture is JSON, so TypeScript widens its strings to `string` and `satisfies` cannot see the union. This narrows
+ *  the one field the union applies to, and it throws rather than casting: a state outside the seven is a fixture that
+ *  disagrees with the contract, which is what this file exists to catch. */
+function coverageState(value: string): CoverageState {
+  const found = COVERAGE_STATES.find((state) => state === value);
+  if (found === undefined) throw new Error(`the fixture carries a coverage state the contract does not name: ${value}`);
+  return found;
+}
+
 // `satisfies` and no cast: a field the type does not describe, or a type that describes a field the body lacks, stops
 // this file compiling. A double cast would have accepted anything.
-const body = fixture satisfies TracexReport as Record<string, unknown>;
+const typed = {
+  ...fixture,
+  coverage: {
+    ...fixture.coverage,
+    records: fixture.coverage.records.map((record) => ({ ...record, state: coverageState(record.state) })),
+  },
+} satisfies TracexReport;
+const body = typed as Record<string, unknown>;
 
 /** The keys this module claims the stored body has. A field the backend adds fails here until it is typed. */
 const REPORT_KEYS = [
@@ -99,7 +121,7 @@ describe("the report body the projection writes", () => {
   it("is what the frontend type describes", () => {
     // The proof is above, at the import: `fixture satisfies TracexReport` is a compile-time check of every field, and a
     // disagreement stops the build. What is left to assert here is that the values survived the trip.
-    const report: TracexReport = fixture;
+    const report: TracexReport = typed;
     expect(report.scan_id).toBe("s-fixture");
     expect(report.fallbacks?.[0]?.unit).toBe("agent:specialist-1");
     expect(report.comparison.not_comparable[0]?.reason).toBe("not_in_snapshot");
