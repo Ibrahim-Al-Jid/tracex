@@ -6,6 +6,8 @@ not a failure. The test drives two threads at one key, which is the shape the pu
 """
 from __future__ import annotations
 
+import hashlib
+import io
 import threading
 from pathlib import Path
 
@@ -129,3 +131,45 @@ def test_a_digest_mismatch_is_an_object_store_error_and_nothing_else(tmp_path) -
     assert issubclass(ObjectDigestMismatch, ObjectStoreError)
     assert not issubclass(ObjectDigestMismatch, ObjectUnavailable)
     assert not issubclass(ObjectDigestMismatch, ObjectNotFound)
+
+
+# --- one write path (IMP-51) ----------------------------------------------------------------------
+
+def test_put_and_put_stream_write_the_same_shape_of_version(tmp_path) -> None:
+    """The two writers share one body, so the sequence they must not drift on is written once.
+
+    A temporary name in the object's own directory, the digest taken as the bytes are written, the version named
+    from it, the file read-only at its final name, and nothing temporary left behind.
+    """
+    store = LocalObjectStore(tmp_path / "obj")
+    whole = store.put(KEY, b"archive")
+    streamed = store.put_stream(KEY, io.BytesIO(b"archive"))
+
+    assert whole.digest == streamed.digest == hashlib.sha256(b"archive").hexdigest()
+    assert whole.size == streamed.size == 7
+    assert whole.version[:17] == streamed.version[:17]  # the same digest prefix, a different unique suffix
+    assert store.get_verified(KEY, whole.version, whole.digest) == b"archive"
+    assert store.get_verified(KEY, streamed.version, streamed.digest) == b"archive"
+    leftovers = [p.name for p in (store.root / KEY).iterdir() if p.name.startswith(".tmp-")]
+    assert leftovers == []
+    for version in (whole.version, streamed.version):
+        assert not (store.root / KEY / version).stat().st_mode & 0o200  # never writable at its final name
+
+
+def test_a_failed_stream_leaves_no_temporary_file_and_no_version(tmp_path) -> None:
+    store = LocalObjectStore(tmp_path / "obj")
+
+    class Broken:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def read(self, _size: int) -> bytes:
+            self.calls += 1
+            if self.calls == 1:
+                return b"half"
+            raise OSError("the client went away")
+
+    with pytest.raises(OSError):
+        store.put_stream(KEY, Broken())
+
+    assert list((store.root / KEY).iterdir()) == []

@@ -20,6 +20,7 @@ import os
 import re
 import tempfile
 import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, Protocol
@@ -101,24 +102,15 @@ class LocalObjectStore:
             raise ObjectStoreError("key escapes store root")
         return path
 
-    def put(self, key: str, data: bytes) -> StoredObject:
-        directory = self._dir(key)
-        directory.mkdir(parents=True, exist_ok=True)
-        digest = sha256_bytes(data)
-        version = f"{digest[:16]}-{uuid.uuid4().hex[:12]}"
-        fd, tmp = tempfile.mkstemp(dir=directory, prefix=".tmp-")
-        with os.fdopen(fd, "wb") as fh:
-            fh.write(data)
-            fh.flush()
-            os.fsync(fh.fileno())
-        final = directory / version
-        os.rename(tmp, final)
-        os.chmod(final, 0o440)
-        return StoredObject(key, version, len(data), digest)
+    def _write(self, key: str, chunks: Iterable[bytes]) -> StoredObject:
+        """Store ``chunks`` as one new immutable version of ``key`` and return what was written.
 
-    def put_stream(self, key: str, source: IO[bytes]) -> StoredObject:
-        """Store the bytes read from ``source``. The copy is hashed as it is written, so an upload of any size costs
-        one copy buffer and never a copy of the whole body in memory."""
+        The two public writers differ only in where their bytes come from, and the sequence they share is the part
+        that must not drift: a temporary name in the object's own directory, hashed as it is written, fsynced before
+        the rename so a crash cannot leave a short version behind, the read-only mode set after the rename so the
+        file is never briefly writable at its final name, and the temporary file removed if anything raises. One
+        body holds that sequence, so a change to it is a change to both writers (IMP-51).
+        """
         directory = self._dir(key)
         directory.mkdir(parents=True, exist_ok=True)
         digest = hashlib.sha256()
@@ -126,7 +118,9 @@ class LocalObjectStore:
         fd, tmp = tempfile.mkstemp(dir=directory, prefix=".tmp-")
         try:
             with os.fdopen(fd, "wb") as fh:
-                for chunk in iter(lambda: source.read(_COPY_CHUNK), b""):
+                for chunk in chunks:
+                    if not chunk:
+                        continue
                     digest.update(chunk)
                     fh.write(chunk)
                     size += len(chunk)
@@ -141,6 +135,14 @@ class LocalObjectStore:
         os.rename(tmp, final)
         os.chmod(final, 0o440)
         return StoredObject(key, version, size, hexdigest)
+
+    def put(self, key: str, data: bytes) -> StoredObject:
+        return self._write(key, [data])
+
+    def put_stream(self, key: str, source: IO[bytes]) -> StoredObject:
+        """Store the bytes read from ``source``. The copy is hashed as it is written, so an upload of any size costs
+        one copy buffer and never a copy of the whole body in memory."""
+        return self._write(key, iter(lambda: source.read(_COPY_CHUNK), b""))
 
     def _file(self, key: str, version: str) -> Path:
         if not re.fullmatch(r"[0-9a-f]{16}-[0-9a-f]{12}", version):
