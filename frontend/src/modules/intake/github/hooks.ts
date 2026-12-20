@@ -115,7 +115,7 @@ const githubErrors: Record<string, string> = {
   github_install_incomplete: "GitHub did not complete the connection. Try again.",
   github_authorization_denied: "GitHub authorization was cancelled or denied.",
   github_authorization_failed: "GitHub authorization could not be verified. Try again.",
-  github_personal_installation_missing: "Install the TraceX GitHub App on your personal GitHub account, then reconnect.",
+  github_personal_installation_missing: "This account has no usable TraceX GitHub App installation. Install it on your personal account or an organization, then reconnect.",
   github_permissions_not_read_only: "The GitHub App must grant read-only access.",
   github_access_revoked: "GitHub no longer grants access to this installation.",
 };
