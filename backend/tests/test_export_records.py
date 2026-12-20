@@ -53,8 +53,11 @@ def test_a_json_export_is_recorded_with_the_digest_of_the_bytes_sent(engine) -> 
     assert row.format == "json"
     assert row.actor_id == world["account_id"]
     assert row.object_ref.startswith("inline:")
-    served = json.dumps(document.content, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
-    assert row.digest == hashlib.sha256(served).hexdigest()
+    # The digest is of the bytes the client receives, not of a second serialisation of the same document: the route
+    # serves `content` unchanged, so hashing it is hashing the download.
+    assert row.digest == hashlib.sha256(document.content).hexdigest()
+    assert document.content.startswith(b"{\n  \"") and document.content.endswith(b"}\n")
+    assert json.loads(document.content)["schema_version"] == PAYLOAD["schema_version"]
 
 
 def test_a_pdf_export_is_recorded_in_its_own_format(engine, tmp_path) -> None:  # type: ignore[no-untyped-def]

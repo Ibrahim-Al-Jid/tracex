@@ -10,6 +10,7 @@ PDF, the JSON export and a tool run's output - because those are exactly the ans
 """
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import UTC, datetime
 from pathlib import Path
@@ -187,6 +188,12 @@ def test_the_json_export_answers_with_the_download_header_the_contract_declares(
     document = answer.json()
     assert {"format", "report_digest", "report_projection_digest", "scan", "summary", "findings"} <= set(document)
     assert isinstance(document["report_digest"], str) and len(document["report_digest"]) == 64
+    # The bytes on the wire are the bytes the export row recorded, so a customer's copy can be matched against the
+    # record without re-serialising anything.
+    with eng.begin() as c:
+        recorded = c.execute(text("SELECT digest FROM exports WHERE project_id=:p AND format='json'"),
+                             {"p": project_id}).scalar_one()
+    assert hashlib.sha256(answer.content).hexdigest() == recorded
 
 
 def test_every_v1_operation_declares_the_session_cookie_and_the_csrf_header(env) -> None:  # noqa: ANN001

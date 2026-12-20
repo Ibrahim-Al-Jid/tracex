@@ -108,9 +108,14 @@ def load_report(conn: Connection, project_id: Any, run_id: Any, public_state: st
 
 @dataclass(frozen=True)
 class ExportDocument:
-    """The export as the response needs it: the document, and the name a client saves it under."""
+    """The export as the response needs it: the bytes the client receives, and the name it saves them under.
 
-    content: dict[str, Any]
+    Held as bytes rather than as a document, because one serialisation has to be both what is served and what is
+    hashed: the row exists so a download can be matched against what the report said, and a second serialisation of the
+    same document disagrees with the first about whitespace, key order and the trailing newline.
+    """
+
+    content: bytes
     filename: str
 
 
@@ -144,10 +149,9 @@ def export(conn: Connection, *, project_id: Any, run_id: Any, public_state: str,
                                actor_id=actor_id, target=str(review_id))
     audit.record(conn, event_type="scan.export", outcome="allowed", actor_id=actor_id, project_id=project_id,
                  target_id=str(review_id))
-    document = build_export(body, digest)
-    record_export(conn, project_id=project_id, run_id=run_id, fmt="json", actor_id=actor_id,
-                  document=json.dumps(document, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode())
-    return ExportDocument(content=document, filename=f"tracex-{review_id}.json")
+    content = json_bytes(build_export(body, digest))
+    record_export(conn, project_id=project_id, run_id=run_id, fmt="json", actor_id=actor_id, document=content)
+    return ExportDocument(content=content, filename=f"tracex-{review_id}.json")
 
 
 @dataclass(frozen=True)
@@ -191,6 +195,15 @@ def pdf(conn: Connection, *, project_id: Any, run_id: Any, public_state: str, re
     record_export(conn, project_id=project_id, run_id=run_id, fmt="pdf", actor_id=actor_id, document=content,
                   object_ref=f"{written.key}@{written.version}")
     return PdfDocument(content=content, filename=name)
+
+
+def json_bytes(document: dict[str, Any]) -> bytes:
+    """The export as the client receives it: indented, unescaped, one trailing newline.
+
+    One serialisation, here, because the digest recorded for the download has to be the digest of the file the client
+    received. The route sends these bytes and ``record_export`` hashes these bytes, so the two cannot drift.
+    """
+    return (json.dumps(document, indent=2, ensure_ascii=False, allow_nan=False) + "\n").encode()
 
 
 def build_export(body: str, digest: str) -> dict[str, Any]:
