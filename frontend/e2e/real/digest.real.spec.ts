@@ -1,4 +1,5 @@
 import { fileURLToPath } from "node:url";
+import type { Response } from "@playwright/test";
 import { API, ARCHIVE_PATH, createProject, expect, registerAccount, signInAs, test } from "./support";
 
 /**
@@ -77,14 +78,29 @@ test("the server accepts the digest the client declares, and refuses a wrong one
   // hosted run of this spec did. The breadcrumb renders only in the loaded branch (`:33-37`), so waiting for it is what
   // proves the screen this test is about to act on.
   await expect(page.getByRole("link", { name: "e2e-digest-wrong" })).toBeVisible();
+  // The intent is where the wrong digest can be declared: the content upload carries the archive bytes themselves,
+  // so the digest the server compares is its own hash of what it received (`modules/ingestion/service.py:192`). The
+  // app hashes the real file honestly; we lie only about what the intent expects.
   await page.route(
     (url) => url.pathname === INTENT(second),
     async (route) => {
-      // The intent is where the wrong digest can be declared: the content upload carries the archive bytes themselves,
-      // so the digest the server compares is its own hash of what it received (`modules/ingestion/service.py:192`). The
-      // app hashes the real file honestly; we lie only about what the intent expects.
       const body = route.request().postDataJSON() as Record<string, unknown>;
       await route.continue({ postData: JSON.stringify({ ...body, expected_digest: WRONG_DIGEST }) });
+    },
+  );
+  // This route is not here to test the content upload - it is here so that a run which has not proved its tamper cannot
+  // produce one. It holds an upload rather than judging it on sight, because the check below runs after the click: an
+  // upload that arrives first is released by the outcome - continued untouched when the check passed, aborted when it
+  // did not. The honest half uploaded before this route existed, so it is not affected by it.
+  let guardPassed = false;
+  let releaseTheUpload: () => void = () => {};
+  const guardSettled = new Promise<void>((resolve) => { releaseTheUpload = resolve; });
+  await page.route(
+    (url) => url.pathname.startsWith(`/v1/projects/${second}/upload-intents/`) && /\/content$/.test(url.pathname),
+    async (route) => {
+      await guardSettled;
+      if (guardPassed) await route.continue();
+      else await route.abort();
     },
   );
 
@@ -93,10 +109,55 @@ test("the server accepts the digest the client declares, and refuses a wrong one
       && /\/upload-intents\/[^/]+\/content$/.test(new URL(response.url()).pathname),
     { timeout: 0 },
   );
-  await page.setInputFiles('input[type="file"]', fileURLToPath(ARCHIVE_PATH));
-  // And the selection has to reach that panel: the archive's name on screen is the proof it did, before the click.
-  await expect(page.getByText("express-app.zip")).toBeVisible();
-  await page.getByRole("button", { name: "Upload archive" }).click();
+  // Abandoned on a failure path, where the upload never happens: this settles the wait so a page closed at teardown
+  // cannot leave a rejection nobody is listening to. The `await` below still sees it.
+  void refused.catch(() => undefined);
+  // Both waits are registered before the click, because the answer can arrive before the next line of this file runs:
+  // a wait created after the request that answers it is a race, and on a fast server it would be an intermittent
+  // timeout rather than a failure that says something.
+  const intentAnswered = page.waitForResponse(
+    (response) => response.request().method() === "POST" && new URL(response.url()).pathname === INTENT(second),
+    { timeout: 5_000 },
+  );
+  intentAnswered.catch(() => undefined);
+  // From here the gate exists, so every exit settles it. The `try` starts before the screen is touched, not after the
+  // click: a setup failure or a click that never lands would otherwise leave a held upload waiting on a route nobody
+  // resolves. `carriedTheSentinel` is assigned only on the passing path, so any other exit releases the gate as an
+  // abort. The two waits above are promises and need no settlement of their own.
+  let carriedTheSentinel = false;
+  try {
+    await page.setInputFiles('input[type="file"]', fileURLToPath(ARCHIVE_PATH));
+    // And the selection has to reach that panel: the archive's name on screen is the proof it did, before the click.
+    await expect(page.getByText("express-app.zip")).toBeVisible();
+    await page.getByRole("button", { name: "Upload archive" }).click();
+    // The evidence is the request attached to the answer the server gave - Playwright's record of what left the browser,
+    // not a string this file built. The wait is bounded, so an intent that never gets an answer - diverted, blocked or
+    // lost - fails here by name rather than waiting out the test's timeout.
+    let intentAnswer: Response | null = null;
+    try {
+      intentAnswer = await intentAnswered;
+    } catch {
+      // No answer inside the bound: named below rather than escaping as a Playwright timeout.
+    }
+    expect(intentAnswer, "the intent request got no answer, so no wrong digest was declared").not.toBeNull();
+    let sentBody: { expected_digest?: string } | null = null;
+    let bodyReadFailed = false;
+    try {
+      sentBody = (intentAnswer as Response).request().postDataJSON() as { expected_digest?: string } | null;
+    } catch {
+      // A boolean, not the parse error: a JSON error can quote the input it choked on, and that input is the body the
+      // digest travels in. Nothing taken from the body reaches a message or a log line on any path.
+      bodyReadFailed = true;
+    }
+    expect(bodyReadFailed, "the intent request's body could not be read, so no wrong digest was declared").toBe(false);
+    carriedTheSentinel = sentBody?.expected_digest === WRONG_DIGEST;
+    expect(carriedTheSentinel, "the intent request the server answered did not declare the sentinel, so this case would " +
+      "be judging an honest intent").toBe(true);
+  } finally {
+    // The outcome releases any upload this case is holding: continued when the check passed, aborted when it did not.
+    guardPassed = carriedTheSentinel;
+    releaseTheUpload();
+  }
   const answer = await refused;
   // Where the comparison really happens: `modules/ingestion/service.py:191-193` compares the body's size and digest with
   // the intent's declared ones and raises `Unprocessable` - so the refusal arrives on the content upload as a 422, not
