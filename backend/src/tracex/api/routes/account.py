@@ -57,7 +57,7 @@ def _account(conn: Connection, p: Principal, limits: Limits) -> dict[str, Any]:
 
 
 def register(app: FastAPI, d: Deps, gateway: ModelGateway) -> None:
-    principal_dep, conn_dep = d.principal_dep, d.conn_dep
+    principal_dep, verify_principal_dep, conn_dep = d.principal_dep, d.verify_principal_dep, d.conn_dep
 
     @app.get("/v1/account", response_model=AccountOut)
     def account(p: Principal = Depends(principal_dep), conn: Connection = Depends(conn_dep, scope="function")) -> Any:
@@ -71,19 +71,35 @@ def register(app: FastAPI, d: Deps, gateway: ModelGateway) -> None:
         return _account(conn, p, d.limits)
 
     @app.put("/v1/account/default-model", response_model=AccountOut)
-    async def set_default_model(body: DefaultModelIn, p: Principal = Depends(principal_dep),
-                                conn: Connection = Depends(conn_dep, scope="function")) -> Any:
+    async def set_default_model(body: DefaultModelIn, p: Principal = Depends(verify_principal_dep)) -> Any:
+        """Choose the model a review uses by default, checked against the connection's own catalogue.
+
+        No connection is held while the provider is asked, and none is created on one thread and used on another: the
+        read opens its own short transaction on the thread that runs it, the provider call runs with none open, and the
+        write opens its own. The caller is signed in on a connection that is closed before this handler runs
+        (ERR-24, UNC-01, IMP-11).
+        """
         preference = body.preference
+
+        def read(chosen: AccountModel) -> ModelConnection:
+            with d.engine.begin() as conn:
+                row = owned_connection(conn, p.account_id, chosen.connection_id)
+                connection = ModelConnection(row.provider, row.secret_ref, row.status, id=row.id, account_id=p.account_id)
+            # The catalogue read below is a provider round trip: it spends the account's provider bucket, in this thread
+            # because the limiter is a synchronous call (IMP-46).
+            d.limiter.check("provider_call", str(p.account_id))
+            return connection
+
         if preference is not None:
-            row = await asyncio.to_thread(lambda: owned_connection(conn, p.account_id, preference.connection_id))
-            connection = ModelConnection(row.provider, row.secret_ref, row.status, id=row.id, account_id=p.account_id)
+            connection = await asyncio.to_thread(read, preference)
             if preference.model_id not in await gateway.catalogue(connection):
                 raise Unprocessable("This model is no longer available for the connection.")
 
         def write() -> Any:
-            conn.execute(text("UPDATE accounts SET default_model=CAST(:pref AS jsonb) WHERE id=:a"),
-                         {"a": p.account_id,
-                          "pref": json.dumps(preference.model_dump()) if preference is not None else None})
-            return _account(conn, p, d.limits)
+            with d.engine.begin() as conn:
+                conn.execute(text("UPDATE accounts SET default_model=CAST(:pref AS jsonb) WHERE id=:a"),
+                             {"a": p.account_id,
+                              "pref": json.dumps(preference.model_dump()) if preference is not None else None})
+                return _account(conn, p, d.limits)
 
         return await asyncio.to_thread(write)

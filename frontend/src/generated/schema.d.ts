@@ -135,7 +135,15 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Set Default Model */
+        /**
+         * Set Default Model
+         * @description Choose the model a review uses by default, checked against the connection's own catalogue.
+         *
+         *     No connection is held while the provider is asked, and none is created on one thread and used on another: the
+         *     read opens its own short transaction on the thread that runs it, the provider call runs with none open, and the
+         *     write opens its own. The caller is signed in on a connection that is closed before this handler runs
+         *     (ERR-24, UNC-01, IMP-11).
+         */
         put: operations["set_default_model_v1_account_default_model_put"];
         post?: never;
         delete?: never;
@@ -1133,14 +1141,18 @@ export interface components {
             /** Items */
             items: components["schemas"]["AvailableInstallationOut"][];
         };
-        /** AvailableInstallationOut */
+        /**
+         * AvailableInstallationOut
+         * @description One installation this account may connect.
+         *
+         *     There is no field that says an installation is held by another account: an installation this account cannot use is
+         *     not listed at all, so it cannot be told apart from one that does not exist (ERR-04).
+         */
         AvailableInstallationOut: {
             /** Account Login */
             account_login: string | null;
             /** Account Type */
             account_type: string | null;
-            /** Claimed */
-            claimed: boolean;
             /** Installation Id */
             installation_id: string;
             /** Permissions */
@@ -2997,7 +3009,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Send the browser back to the intake screen, with the outcome of the installation. */
+            /** @description Send the browser back to the intake screen, with the outcome of the installation. A refusal carries a reason in the `github_error` query parameter; `github_personal_installation_missing` means the signed-in user has no installation this account can use, personal or organizational. */
             302: {
                 headers: {
                     /** @description Where the browser goes next. */
@@ -6628,9 +6640,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The stored report, exactly as it was published (ADR-050). */
+            /** @description The stored report, exactly as it was published (ADR-050), as the bytes that were stored. */
             200: {
                 headers: {
+                    /** @description The sha-256 of the bytes in this response body, as `sha-256:<hex>`. It describes what was served, which is the stored body unless `TraceX-Report-Regenerated: true` says the body was rebuilt. */
+                    "TraceX-Report-Digest"?: string;
+                    /** @description Present with the value `true` only when the body was rebuilt because a legacy code block's redaction could not be verified. Absent when the body is the stored body; never `false`. */
+                    "TraceX-Report-Regenerated"?: string;
                     /** @description The id of this request, the same one a failure body carries and the log line records. */
                     "X-Request-Id"?: string;
                     [name: string]: unknown;
