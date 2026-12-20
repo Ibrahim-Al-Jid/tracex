@@ -183,8 +183,11 @@ def commit(engine: Engine, job: leases.ClaimedJob, reg: Registry, results: list[
         for res in results:
             # The config digest is the tool plus every check this run can report on, each by its own digest (C2): a
             # check owns its rules, so a run is identified by its checks rather than by the folder they used to share.
-            # It is written for provenance and no endpoint reads it back yet; the run manifest read that will
-            # (blueprint 03, "immutable") belongs to a later stage, so the column is recorded here rather than dropped.
+            # It is the tool run's own provenance. The run's manifest is a different row, recorded when the scan is
+            # created and read back at publication: ``runs.manifest`` is called by the publish stage, and the report
+            # body carries it so a reader can check a finding against the versions and limits that produced it
+            # (blueprint 03, "immutable"; ERR-36). No endpoint reads this column, which is what it is: the digest of
+            # the tool's configuration, kept with the run that used it.
             checks_here = [cid for cid, plan_entry in plan.capabilities.items()
                            if reg.capabilities.get(cid, {}).get("tool_id") == res.tool_id]
             tool_run_id = c.execute(

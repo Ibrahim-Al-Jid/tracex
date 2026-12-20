@@ -4,8 +4,9 @@ One record per registered capability, plus one `unsupported` record for every ot
 imports (ADR-017: Express only in R1), so a Fastify or Koa project is never reported as simply "not applicable".
 Eligible files are the snapshot files a capability applies to. Reviewed
 files are the eligible files the analyser reported as scanned, never an estimate. A capability with no eligible
-file is `not_applicable` with a reason; one whose eligible files were not read is `skipped` with a reason (the database
-CHECK has no `not_executed` state). A capability may declare `applicability.when_missing`: a documented skip, e.g. no lockfile.
+file is `not_applicable` with a reason; one whose eligible files were not read is `skipped` with a reason. Every state
+this module writes is in COVERAGE_STATES, which is the set the database CHECK allows; `not_executed` is not one of
+them, and a state that is not one of them is a bug rather than a value the table would refuse at write time (ERR-20). A capability may declare `applicability.when_missing`: a documented skip, e.g. no lockfile.
 """
 
 from __future__ import annotations
@@ -18,10 +19,16 @@ from tracex.core.snapshot import SnapshotFile
 from tracex.deterministic.plan import file_matches
 
 
+#: Every state a coverage record may carry, which is every state the table's CHECK allows (migration 0001, with
+#: ``unclaimed`` added by 0032). The record and the row carry the same vocabulary; there is no state here that the
+#: database would refuse, and none the database allows that this module cannot write (ERR-20).
+COVERAGE_STATES = ("executed", "skipped", "unsupported", "not_applicable", "failed", "budget_limited", "unclaimed")
+
+
 @dataclass(frozen=True)
 class CoverageRecord:
     check_id: str
-    state: str  # executed | not_applicable | skipped
+    state: str  # one of COVERAGE_STATES: executed | skipped | unsupported | not_applicable | failed | budget_limited
     reason: str | None
     eligible: int
     reviewed: int
@@ -185,8 +192,8 @@ def coverage_rows(capabilities: dict[str, dict[str, Any]], files: list[SnapshotF
     open, with the state ``skipped`` and a reason naming it, instead of leaving an absence that reads as clean. When it
     read every target, the single row against the snapshot says the same thing with fewer rows.
 
-    Nothing here invents a state. The row carries the state the record computed, from the same six values, and only the
-    unread target narrows it.
+    Nothing here invents a state. The row carries the state the record computed, from COVERAGE_STATES - seven values,
+    the same ones the table's CHECK allows - and only the unread target narrows it.
     """
     tools = tools or {}
     scanned_by_tool = {tool: set(paths) for tool, paths in (tool_scanned or {}).items() if paths is not None}
