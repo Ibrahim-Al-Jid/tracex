@@ -113,6 +113,37 @@ def _refuse(refused: dict[str, dict[str, Any]] | None, tool_id: str, reason: str
     row["count"] += 1
 
 
+def _observation_order(observation: dict[str, Any]) -> tuple[Any, ...]:
+    """What an observation says, as a sort key: the only thing the published order may depend on.
+
+    Two observations can share an identity - a secret's and a check's identity is the file it was found in (ERR-17) -
+    and the cluster holding them takes its span, and so the report's snippet, from the first one it sees. The committed
+    rows arrive ordered by ``created_at`` and then by the row id, and the id is a fresh UUID on every run, so rows
+    written in one transaction tie and the tie is broken differently each time. This key is content only, with the row
+    id last, so the same snapshot publishes the same order however the database returned the rows.
+    """
+    locator = observation.get("locator") or {}
+    return (
+        str(locator.get("path") or ""),
+        _line(locator.get("start_line")),
+        _line(locator.get("end_line")),
+        str(observation.get("rule_id") or ""),
+        str(observation.get("kind") or ""),
+        str(observation.get("identity") or ""),
+        str(observation.get("tool_id") or ""),
+        json.dumps(observation.get("payload") or {}, sort_keys=True, default=str),
+        str(observation.get("observation_id") or ""),
+    )
+
+
+def _line(value: Any) -> int:
+    """A locator line as a number: a span the tool did not report sorts before every line it did."""
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return 0
+
+
 def publishable_observations(reg: Registry, plan: ScanPlan, files: dict[str, SnapshotFile],
                              rows: list[Any], refused: dict[str, dict[str, Any]] | None = None
                              ) -> list[dict[str, Any]]:
@@ -122,6 +153,10 @@ def publishable_observations(reg: Registry, plan: ScanPlan, files: dict[str, Sna
     rows also carry ``id``. The filter runs at commit time and again at publish time (fresh and
     resumed rows take the same path), so a registry or plan that changed between attempts can only
     narrow, never widen, what a report claims.
+
+    The result is ordered by the observations' own content, not by the order the rows arrived in: the caller builds
+    findings from it, and a finding's span decides its snippet, so an order that varies between two runs of one
+    snapshot would publish two different reports for the same code.
     """
     known: list[dict[str, Any]] = []
     for row in rows:
@@ -142,6 +177,7 @@ def publishable_observations(reg: Registry, plan: ScanPlan, files: dict[str, Sna
                       "tool_id": row.tool_id, "observation_id": getattr(row, "id", None),
                       "kind": row.kind or "rule_match",
                       **({"identity": row.identity} if row.identity else {})})
+    known.sort(key=_observation_order)
     return known
 
 
