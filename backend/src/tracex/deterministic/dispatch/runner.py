@@ -47,7 +47,9 @@ class ToolResult:
     cpu_ms: int
     output_bytes: int
     observations: list[dict[str, Any]] = field(default_factory=list)
-    scanned_paths: list[str] = field(default_factory=list)
+    #: What the tool reported reading, or ``None`` when it does not report a read set. Coverage treats the two
+    #: differently: an empty list is a tool that read nothing, and None is a tool nobody can ask (ERR-01).
+    scanned_paths: list[str] | None = None
     # Coverage limitations the tool reported without failing (see NON_FATAL_TOOL_ERRORS), one sentence each.
     notes: list[str] = field(default_factory=list)
     #: The config file the run used, repository-relative, when the tool declares one. A scan whose verdict a config
@@ -234,6 +236,10 @@ def merge_results(results: list[ToolResult]) -> ToolResult:
     """
     first = results[0]
     failed = next((res for res in results if res.failure_reason is not None), None)
+    # One invocation that does not report a read set leaves the whole tool without one: the union of "these files" and
+    # "nobody can say" is not a read set, and a partial answer would read as the complete one (ERR-01).
+    reads = [res.scanned_paths for res in results]
+    merged_reads = None if any(paths is None for paths in reads) else sorted({path for paths in reads for path in paths})
     paths = {check_id: path for res in results for check_id, path in res.config_paths.items()}
     distinct = sorted(set(paths.values()))
     return ToolResult(
@@ -241,7 +247,7 @@ def merge_results(results: list[ToolResult]) -> ToolResult:
         sum(res.elapsed_ms for res in results), sum(res.cpu_ms for res in results),
         sum(res.output_bytes for res in results),
         observations=[obs for res in results for obs in res.observations],
-        scanned_paths=sorted({path for res in results for path in res.scanned_paths}),
+        scanned_paths=merged_reads,
         notes=sorted({note for res in results for note in res.notes}),
         config_path=distinct[0] if len(distinct) == 1 else None, config_paths=paths,
         failure_reason=failed.failure_reason if failed is not None else None)
@@ -292,11 +298,11 @@ def run_registered_tool(
         # A tree scanner reads every file in the snapshot, so there are no targets to name and no list to keep short.
         # An empty snapshot is still nothing to scan, and the tool is not started for it.
         if not any(path.is_file() for path in snapshot_root.rglob("*")):
-            return ToolResult(tool_id, tool.get("version", "unknown"), "no_targets", 0, 0, 0)
+            return ToolResult(tool_id, tool.get("version", "unknown"), "no_targets", 0, 0, 0, scanned_paths=[])
         targets = None
     if mode in ("explicit_files", "lockfiles") and not targets:
         # nothing eligible: say so without starting the tool, never scan the whole tree instead
-        return ToolResult(tool_id, tool.get("version", "unknown"), "no_targets", 0, 0, 0)
+        return ToolResult(tool_id, tool.get("version", "unknown"), "no_targets", 0, 0, 0, scanned_paths=[])
     config_check, config_path = "", ""
     if tool.get("config_file"):
         config_check, config_path = resolve_config(reg, tool, checks)
@@ -380,11 +386,6 @@ def run_registered_tool(
             notes = _tool_error_notes(tool_id, data.get("errors")) if isinstance(data, dict) else []
         except (ValueError, OSError, AttributeError, KeyError, TypeError):
             raise ToolFailure("invalid_output", tool=tool_id) from None
-        if mode == "source_tree":
-            # A tree scanner is handed the whole snapshot, so the tree it was handed is what it read: coverage says
-            # executed with every eligible file reviewed, never skipped, for a tool that actually ran.
-            scanned = sorted(path.relative_to(snapshot_root).as_posix()
-                             for path in snapshot_root.rglob("*") if path.is_file())
     relative = f"catalog/checks/{config_check}/rules/{tool['config_file']}" if config_path else None
     return ToolResult(tool_id, outcome["tool_version"], "ok", outcome["elapsed_ms"], outcome["cpu_ms"],
                       outcome["output_bytes"], observations, scanned, notes,

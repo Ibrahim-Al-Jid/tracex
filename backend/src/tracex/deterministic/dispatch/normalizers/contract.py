@@ -38,7 +38,10 @@ class ToolOutput:
     """One tool's output, adapted: what it found, what was left out, and the count that has to add up."""
 
     observations: list[dict[str, Any]]
-    scanned: list[str]
+    #: The files the tool itself reported reading, or ``None`` when it does not report a read set at all. The two are
+    #: not the same claim: an empty list says the tool read nothing, and ``None`` says nobody can say what it read from
+    #: its output. Coverage records the second as "does not report", never as a count (ERR-01).
+    scanned: list[str] | None
     reported: int
     exclusions: list[Exclusion] = field(default_factory=list)
     # The check ids the tool reported on at all, passed or failed. Empty when a tool does not report per check, which

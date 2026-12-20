@@ -48,7 +48,9 @@ class StaticStage:
 
     scanned: set[str]
     tool_notes: list[str]
-    tool_scanned: dict[str, list[str]] | None
+    #: What each tool reported reading. A ``None`` value is a tool that does not report a read set, which is not the
+    #: same as a tool that read nothing (ERR-01).
+    tool_scanned: dict[str, list[str] | None] | None
     tool_failures: dict[str, str] | None
     tool_configs: dict[str, str] | None
     advisory_notes: list[str]
@@ -78,7 +80,7 @@ def run(engine: Engine, job: leases.ClaimedJob, store: ObjectStore, scope: Any, 
     """
     # A resumed unit may have recorded no per-tool mapping at all, and coverage answers that case differently from an
     # empty one: the absence is carried, not flattened.
-    tool_scanned: dict[str, list[str]] | None
+    tool_scanned: dict[str, list[str] | None] | None
     if checkpoint is None:
         provenance: dict[str, str] = {}  # tool id -> "hit" or "miss", only when the cache is on
 
@@ -132,7 +134,9 @@ def run(engine: Engine, job: leases.ClaimedJob, store: ObjectStore, scope: Any, 
             results = run_tools(tools_to_run(reg, snap.files), run_one, cancelled, parallelism)
         except ToolCancelled:
             raise RunCancelled() from None
-        scanned = {pth for res in results for pth in res.scanned_paths}
+        # The run's own read set: only the files a tool said it read. A tool that reports none contributes nothing here
+        # rather than the whole tree it was handed (ERR-01).
+        scanned = {pth for res in results for pth in (res.scanned_paths or [])}
         tool_scanned = {res.tool_id: res.scanned_paths for res in results}
         tool_failures = {res.tool_id: res.failure_reason for res in results if res.failure_reason is not None}
         # Which config file each check ran under, so the coverage record can say what shaped a verdict. The file is the
@@ -141,7 +145,7 @@ def run(engine: Engine, job: leases.ClaimedJob, store: ObjectStore, scope: Any, 
         tool_notes = sorted({n for res in results for n in res.notes})
         unclaimed = _unclaimed(results, reg)
         unreported = _unreported(results, reg)
-        advisory_notes = _advisory_snapshot_notes(plan, tool_scanned.get("osv-scanner", []))
+        advisory_notes = _advisory_snapshot_notes(plan, tool_scanned.get("osv-scanner") or [])
         checkpoints.commit(engine, job, reg, results, scanned, snap, plan, now, provenance, tool_notes,
                            advisory_notes, unclaimed, unreported, store=store)
     else:

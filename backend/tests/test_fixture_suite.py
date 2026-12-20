@@ -93,6 +93,18 @@ def completed_fixture_evidence(db_url: str, cap: dict, payload: dict) -> tuple[l
     return coverage, findings
 
 
+def reviewed_evidence(coverage: list[dict]) -> bool:
+    """Whether a coverage record shows that this check ran on this tree.
+
+    A tool that reports the files it read shows a positive reviewed count. gitleaks and trivy report what they found
+    and not what they read, so their record says exactly that and counts no files (ERR-01); for those, the executed
+    state and the record's own words are the evidence, and a positive count is not something to assert.
+    """
+    return any(row["state"] == "executed"
+               and (row["reviewed_count"] > 0 or "does not report which files it read" in (row["reason"] or ""))
+               for row in coverage)
+
+
 def run_fixture(db_url: str, workdir: Path, fixture_rel: str) -> tuple[str, dict]:
     command.upgrade(alembic_config(db_url), "head")
     eng = create_engine(db_url)
@@ -197,7 +209,7 @@ def test_fixture_result_matches_its_kind(pg_admin_url, tmp_path, cap_id, kind, f
         state, payload = run_fixture(url, tmp_path, fixture)
         if cap_id in PHASE5_PROMOTED:
             coverage, exact = completed_fixture_evidence(url, cap, payload)
-            assert any(row["state"] == "executed" and row["reviewed_count"] > 0 for row in coverage), cap_id
+            assert reviewed_evidence(coverage), cap_id
             if kind == "positive":
                 assert any(row["validation_state"] == "validated" and row["validation"]["evidence_level"] == "E3"
                            for row in exact), cap_id
@@ -272,6 +284,6 @@ def test_a_quiet_tree_is_actually_reviewed(pg_admin_url, tmp_path, cap_id, kind)
         state, payload = run_fixture(url, tmp_path, cap["fixtures"][kind])
         coverage, exact = completed_fixture_evidence(url, cap, payload)
     assert state == "completed", payload["limitations"]
-    assert any(row["state"] == "executed" and row["reviewed_count"] > 0 for row in coverage), cap_id
+    assert reviewed_evidence(coverage), cap_id
     assert not exact, cap_id
     assert not [row for row in payload["findings"] if row["weakness_id"] == cap["weakness_id"]], cap_id

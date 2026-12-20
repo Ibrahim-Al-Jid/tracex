@@ -12,7 +12,8 @@ No database and no model: the rows are captured where they are written, which is
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 from tracex.agents.lead import BudgetShares, LeadPlan
 from tracex.agents.models.budget import ReviewBudget
@@ -23,11 +24,10 @@ from tracex.deterministic.catalog import load_registry
 from tracex.engine.stages import specialist as specialist_stage
 from tracex.engine.stages import validation as stage
 from tracex.modules.findings.identity import Cluster
-from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
-NOW = datetime(2026, 12, 19, 15, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 19, 15, 0, tzinfo=UTC)
 LATER = NOW + timedelta(minutes=7, seconds=30)
 
 

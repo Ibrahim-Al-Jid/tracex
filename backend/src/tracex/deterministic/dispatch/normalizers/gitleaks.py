@@ -42,7 +42,8 @@ def _gitleaks(data: Any, tool: dict[str, Any]) -> ToolOutput:
             "payload": {},
         })
     observations.sort(key=lambda o: (o["locator"]["path"], str(o["locator"]["start_line"]), o["rule_id"]))
-    # Gitleaks reports what it found, not what it read, so the scanned list is empty rather than guessed.
-    return ToolOutput(observations=observations, scanned=[], reported=len(data))
+    # Gitleaks reports what it found, not what it read. None says exactly that, so coverage records the check as
+    # executed without a file count instead of claiming the whole tree was read (ERR-01).
+    return ToolOutput(observations=observations, scanned=None, reported=len(data))
 
 

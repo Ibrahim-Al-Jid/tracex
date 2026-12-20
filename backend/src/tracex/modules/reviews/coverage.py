@@ -75,7 +75,7 @@ def framework_records(capabilities: dict[str, dict[str, Any]], modules: set[str]
 
 def compute_coverage(capabilities: dict[str, dict[str, Any]], files: list[SnapshotFile], scanned: set[str],
                      plan: Any = None, modules: set[str] | None = None, *,
-                     tool_scanned: dict[str, list[str]] | None = None,
+                     tool_scanned: dict[str, list[str] | None] | None = None,
                      tool_failures: dict[str, str] | None = None,
                      tool_configs: dict[str, str] | None = None) -> list[CoverageRecord]:
     """One record per capability, plus one `unsupported` record per other framework found in `modules` (ADR-017).
@@ -87,7 +87,9 @@ def compute_coverage(capabilities: dict[str, dict[str, Any]], files: list[Snapsh
     invokes the tool once per distinct copy, so the file named for a check is the one that check ran under.
     """
     records = []
-    reviewed_by_tool = {tool: set(paths) for tool, paths in (tool_scanned or {}).items()}
+    # A ``None`` value is a tool that does not report which files it read, and it is carried as that rather than
+    # flattened into an empty set: an empty set would say the tool read nothing (ERR-01).
+    reviewed_by_tool = {tool: (None if paths is None else set(paths)) for tool, paths in (tool_scanned or {}).items()}
     for cap_id in sorted(capabilities):
         cap = capabilities[cap_id]
         app = cap.get("applicability", {})
@@ -119,6 +121,13 @@ def compute_coverage(capabilities: dict[str, dict[str, Any]], files: list[Snapsh
             records.append(CoverageRecord(cap["id"], "failed", tool_failures[tool_id], len(eligible), 0))
             continue
         tool_reads = reviewed_by_tool.get(tool_id, set()) if tool_id is not None else set()
+        if tool_reads is None:
+            # The tool ran and its output does not say which files it read. The check executed, and the record says
+            # what nobody can count instead of counting the tree the tool was handed (ERR-01).
+            records.append(CoverageRecord(
+                cap["id"], "executed",
+                f"{tool_id} does not report which files it read, so this record counts no files", len(eligible), 0))
+            continue
         paths = scanned if tool_scanned is None else tool_reads
         reviewed = [f for f in eligible if f.path in paths]
         if not reviewed:
@@ -163,7 +172,7 @@ def mark_unreported(records: list[CoverageRecord], rule_ids: set[str],
 
 #: The four states a coverage row may hold, and the only ones the table accepts.
 def coverage_rows(capabilities: dict[str, dict[str, Any]], files: list[SnapshotFile],
-                  records: list[CoverageRecord], tool_scanned: dict[str, list[str]] | None = None,
+                  records: list[CoverageRecord], tool_scanned: dict[str, list[str] | None] | None = None,
                   tools: dict[str, dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     """The ``coverage_records`` rows a run writes: one per check, and one per target when a target went unread.
 
@@ -180,7 +189,7 @@ def coverage_rows(capabilities: dict[str, dict[str, Any]], files: list[SnapshotF
     unread target narrows it.
     """
     tools = tools or {}
-    scanned_by_tool = {tool: set(paths) for tool, paths in (tool_scanned or {}).items()}
+    scanned_by_tool = {tool: set(paths) for tool, paths in (tool_scanned or {}).items() if paths is not None}
     rows: list[dict[str, Any]] = []
     for record in records:
         cap = capabilities.get(record.check_id)
@@ -188,7 +197,9 @@ def coverage_rows(capabilities: dict[str, dict[str, Any]], files: list[SnapshotF
         tool_id = (cap or {}).get("tool_id")
         targets = coverage_targets(cap, files, record, tool, scanned_by_tool)
         unread = [path for path, read in targets if not read]
-        if record.state != "executed" or not unread:
+        unreported_reads = (tool_scanned is not None and tool_id is not None
+                            and tool_scanned.get(tool_id, "absent") is None)
+        if record.state != "executed" or not unread or unreported_reads:
             # one row: the record's verdict, and the record's counts, which are the check's numbers
             rows.append({"check_id": record.check_id, "target": ".", "state": record.state, "reason": record.reason,
                          "eligible_count": record.eligible, "reviewed_count": record.reviewed,

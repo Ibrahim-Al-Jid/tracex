@@ -62,8 +62,9 @@ def _trivy(data: Any, tool: dict[str, Any]) -> ToolOutput:
                 "payload": {"check": check, "title": found.get("Title"), "severity": found.get("Severity")},
             })
     observations.sort(key=lambda o: (o["locator"]["path"], str(o["locator"].get("start_line")), o["rule_id"]))
-    # Trivy lists the files it found something in, not the files it read, so the scanned list stays empty.
-    return ToolOutput(observations=observations, scanned=[],
+    # Trivy lists the files it found something in, not the files it read. None says exactly that, so coverage
+    # records the check as executed without a file count instead of claiming the whole tree was read (ERR-01).
+    return ToolOutput(observations=observations, scanned=None,
                       reported=len(observations) + passing,
                       exclusions=[Exclusion("check_passed", passing,
                                             "checks the tool evaluated and passed")] if passing else [],
