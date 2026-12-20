@@ -1,9 +1,10 @@
 """Both shapes of an upload intent's stored reference are read (IMP-52).
 
 ``upload_intents.object_version`` exists as a column before anything writes it, and nothing backfills the rows that
-already carry the version packed into ``object_key`` as ``key@version``. So two shapes are live at once and every
-reader has to accept both: the ingestion path that stores and finalizes, and the maintenance sweep that reclaims bytes.
-The new shape wins where the column is set, because that is what the writer produces now.
+carry the version packed into ``object_key`` as ``key@version``. A later writer will put the version in the column
+instead, so two shapes have to be readable at once and every reader accepts both: the ingestion path that stores and
+finalizes, and the maintenance sweep that reclaims bytes. This code still writes the packed shape; the split shape is
+what a row will look like once that writer lands.
 """
 
 from __future__ import annotations
@@ -71,13 +72,14 @@ def start(env, name: str = "shapes") -> tuple[str, str, str, bytes]:
     return pid, aid, intent["id"], data
 
 
-def pack_old_shape(eng, intent_id: str) -> None:
-    """Turn a row back into the shape one written before the column has: version packed into the key."""
+def split_row(eng, intent_id: str) -> str:
+    """Rewrite a packed row into the split shape a later writer produces, and return the version it moved."""
     with eng.begin() as c:
-        row = c.execute(text("SELECT object_key, object_version FROM upload_intents WHERE id=:i"),
-                        {"i": intent_id}).one()
-        c.execute(text("UPDATE upload_intents SET object_key=:k, object_version=NULL WHERE id=:i"),
-                  {"k": f"{row.object_key}@{row.object_version}", "i": intent_id})
+        row = c.execute(text("SELECT object_key FROM upload_intents WHERE id=:i"), {"i": intent_id}).one()
+        key, _, version = str(row.object_key).partition("@")
+        c.execute(text("UPDATE upload_intents SET object_key=:k, object_version=:v WHERE id=:i"),
+                  {"k": key, "v": version, "i": intent_id})
+    return version
 
 
 def test_the_helper_reads_both_shapes() -> None:
@@ -86,7 +88,8 @@ def test_the_helper_reads_both_shapes() -> None:
     assert stored_ref("projects/p/uploads/i.zip", "v").key == "projects/p/uploads/i.zip"
 
 
-def test_a_new_upload_writes_the_column_and_not_a_packed_key(env) -> None:
+def test_a_new_upload_still_writes_the_packed_key(env) -> None:
+    """The writer is unchanged: the version goes into the key and the column stays null."""
     eng, store, client, headers = env
     pid, _aid, intent_id, data = start(env)
     assert client.put(f"/v1/projects/{pid}/upload-intents/{intent_id}/content", headers=headers,
@@ -95,19 +98,20 @@ def test_a_new_upload_writes_the_column_and_not_a_packed_key(env) -> None:
     with eng.connect() as c:
         row = c.execute(text("SELECT object_key, object_version FROM upload_intents WHERE id=:i"),
                         {"i": intent_id}).one()
-    assert "@" not in row.object_key
-    assert row.object_version and row.object_version.count("-") == 1
+    assert "@" in row.object_key
+    assert row.object_version is None
 
     assert client.post(f"/v1/projects/{pid}/artifacts/finalize", headers=headers,
                        json={"intent_id": intent_id}).status_code == 201
 
 
-def test_a_row_in_the_old_shape_still_finalizes(env) -> None:
+def test_a_row_in_the_split_shape_still_finalizes(env) -> None:
+    """The shape a later writer produces: a plain key with the version in the column."""
     eng, store, client, headers = env
-    pid, _aid, intent_id, data = start(env, "old-shape")
+    pid, _aid, intent_id, data = start(env, "split-shape")
     assert client.put(f"/v1/projects/{pid}/upload-intents/{intent_id}/content", headers=headers,
                       content=data).status_code == 204
-    pack_old_shape(eng, intent_id)
+    assert split_row(eng, intent_id)
 
     assert client.post(f"/v1/projects/{pid}/artifacts/finalize", headers=headers,
                        json={"intent_id": intent_id}).status_code == 201
@@ -116,12 +120,13 @@ def test_a_row_in_the_old_shape_still_finalizes(env) -> None:
 def test_the_sweep_reclaims_bytes_from_either_shape(env) -> None:
     eng, store, client, headers = env
     limits = load_limits()
-    old_pid, _a1, old_id, old_data = start(env, "old")
-    new_pid, _a2, new_id, new_data = start(env, "new")
+    old_pid, _a1, old_id, old_data = start(env, "packed")
+    new_pid, _a2, new_id, new_data = start(env, "split")
     for pid, intent_id, data in ((old_pid, old_id, old_data), (new_pid, new_id, new_data)):
         assert client.put(f"/v1/projects/{pid}/upload-intents/{intent_id}/content", headers=headers,
                           content=data).status_code == 204
-    pack_old_shape(eng, old_id)
+    split_version = split_row(eng, new_id)
+    assert split_version
     with eng.begin() as c:
         c.execute(text("UPDATE upload_intents SET expires_at=:e WHERE id = ANY(:ids)"),
                   {"e": NOW - timedelta(seconds=1), "ids": [old_id, new_id]})
@@ -132,7 +137,10 @@ def test_the_sweep_reclaims_bytes_from_either_shape(env) -> None:
     assert report.intent_objects == 2
     assert store.list_keys(f"projects/{old_pid}") == [] and store.list_keys(f"projects/{new_pid}") == []
     with eng.connect() as c:
-        for intent_id in (old_id, new_id):
-            row = c.execute(text("SELECT object_key, object_version, state FROM upload_intents WHERE id=:i"),
-                            {"i": intent_id}).one()
-            assert (row.state, row.object_version, "@" in row.object_key) == ("expired", None, False)
+        packed = c.execute(text("SELECT object_key, object_version, state FROM upload_intents WHERE id=:i"),
+                           {"i": old_id}).one()
+        split = c.execute(text("SELECT object_key, object_version, state FROM upload_intents WHERE id=:i"),
+                          {"i": new_id}).one()
+    # The packed row loses the version with the bytes; the split row keeps its column, which this code does not write.
+    assert (packed.state, packed.object_version, "@" in packed.object_key) == ("expired", None, False)
+    assert (split.state, split.object_version, "@" in split.object_key) == ("expired", split_version, False)

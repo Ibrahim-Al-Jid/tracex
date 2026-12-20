@@ -150,11 +150,10 @@ class StoredRef:
 def stored_ref(object_key: str, object_version: str | None) -> StoredRef:
     """The stored object an intent row names, read from either shape the table can be in (IMP-52).
 
-    Two shapes are live at once, on purpose. A row written before ``upload_intents.object_version`` existed carries the
-    version packed into the key as ``key@version`` and a null column; a row written after it carries a plain key and
-    the version in the column. Nothing backfills the old rows until the migration that adds the pair constraint, so
-    every reader has to accept both, and the new shape wins when the column is set because that is the one the writer
-    now produces.
+    Two shapes are live at once, on purpose. The rows this code writes carry the version packed into the key as
+    ``key@version`` with a null column; a row written by a later writer would carry a plain key and the version in the
+    column. Nothing backfills the packed rows until the migration that adds the pair constraint, so every reader has to
+    accept both, and the column wins when it is set because only a writer that split the two sets it.
     """
     if object_version is not None:
         return StoredRef(object_key, object_version)
@@ -238,10 +237,11 @@ def store_content(conn: Connection, *, intent: UploadIntent, body: SpooledBody, 
         raise Unavailable("The object store could not be reached. Try the upload again.") from exc
     except ObjectStoreError as exc:
         raise Unprocessable("Object could not be stored.") from exc
-    # The version goes in its own column, so a row written from here on is already in the shape the backfill produces
-    # and the readers below accept (IMP-52).
-    conn.execute(text("UPDATE upload_intents SET object_key=:k, object_version=:v, updated_at=:n WHERE id=:i"),
-                 {"k": key, "v": stored_object.version, "n": now, "i": intent.intent_id})
+    # The version stays packed into the key, which is what this path wrote before this branch. Writing the column
+    # instead is held until the compatible readers are merged and confirmed running in the deployment, so nothing here
+    # changes the shape of a stored row (IMP-52).
+    conn.execute(text("UPDATE upload_intents SET object_key=:k, updated_at=:n WHERE id=:i"),
+                 {"k": f"{key}@{stored_object.version}", "n": now, "i": intent.intent_id})
     return True
 
 

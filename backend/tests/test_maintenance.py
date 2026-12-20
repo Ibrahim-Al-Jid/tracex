@@ -306,7 +306,9 @@ def test_bytes_another_intent_reuses_are_kept_when_a_rejected_one_is_swept(env) 
         c.execute(text("INSERT INTO upload_intents(project_id,asset_id,created_by,artifact_kind,object_key,"
                        "reuse_object_key,reuse_object_version,expected_digest,expected_size,expires_at) "
                        "SELECT project_id,asset_id,created_by,artifact_kind,"
-                       "regexp_replace(object_key, '\\.zip$', '.reuse.zip'),:k,:v,expected_digest,"
+                       # The key may carry the version packed after ".zip" or not, depending on the writer, so the
+                       # suffix is replaced in either shape and the rest of the key is kept.
+                       "regexp_replace(object_key, '\\.zip(@|$)', '.reuse.zip\\1'),:k,:v,expected_digest,"
                        "expected_size,:e FROM upload_intents WHERE id=:i"),
                   {"k": ref.key, "v": ref.version, "e": NOW + timedelta(days=1), "i": rejected_id})
     assert client.post(f"/v1/projects/{pid}/artifacts/finalize", headers=headers,
