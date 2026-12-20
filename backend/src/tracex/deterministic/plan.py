@@ -88,20 +88,28 @@ def file_matches(capability: dict[str, Any], file: Any) -> bool:
             and (not path_globs or any(fnmatch(file.path, glob) or fnmatch(file.path, "*/" + glob) for glob in path_globs)))
 
 
-def _declared_packages(root: Path, paths: list[str]) -> set[str]:
+def _declared_packages(root: Path, paths: list[str]) -> tuple[set[str], list[str]]:
+    """The packages the project declares, and the manifests this planner could not read.
+
+    The two are answered separately on purpose. A manifest that cannot be read declares nothing we can see, which is not
+    the same as a project that declares nothing: the first means the planner's evidence is incomplete, and a check whose
+    dependency it cannot find must say that rather than report the dependency absent (UNC-06).
+    """
     found: set[str] = set()
+    unreadable: list[str] = []
     for p in paths:
         if PurePosixPath(p).name != "package.json":
             continue
         try:
             doc = json.loads((root / p).read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            continue  # unreadable or malformed package.json declares nothing
+            unreadable.append(p)
+            continue
         if isinstance(doc, dict):
             for key in ecosystems().dependency_keys:
                 if isinstance(doc.get(key), dict):
                     found.update(str(k) for k in doc[key])
-    return found
+    return found, sorted(unreadable)
 
 
 def _imported(root: Path, path: str, modules: set[str]) -> set[str]:
@@ -135,7 +143,7 @@ def plan_scan(reg: Registry, files: list[Any], root: Path, modules: set[str] | N
     # the package it needs (TX-041): the loop below rebound this one to the capability's languages, so `d in declared`
     # compared a package against a list of languages and every dependency check reported not_applicable with a reason
     # that named the package it had just failed to see.
-    project_packages = _declared_packages(root, [f.path for f in files if exclusion_reason(f.path) is None])
+    project_packages, unreadable_manifests = _declared_packages(root, [f.path for f in files if exclusion_reason(f.path) is None])
     wanted = {d for c in reg.capabilities.values() for d in c.get("applicability", {}).get("requires_any_dependency", [])}
     imported = {specifier.split(".", 1)[0] for specifier in modules or ()}
     for f in analysable:
@@ -168,8 +176,16 @@ def plan_scan(reg: Registry, files: list[Any], root: Path, modules: set[str] | N
                 plan.capabilities[cap_id] = CapabilityPlan(
                     cap_id, "not_applicable", app.get("not_applicable_reason", NA_NO_LANGUAGE), ())
         elif deps and not any(d in project_packages or d in imported for d in deps):
-            plan.capabilities[cap_id] = CapabilityPlan(
-                cap_id, "not_applicable", f"{' or '.join(deps)} is neither declared in a package.json nor imported by a source file", ())
+            if unreadable_manifests:
+                # The planner could not read a manifest, so it cannot say the dependency is absent. The check is skipped
+                # with the evidence gap named rather than recorded not_applicable on an answer nobody could give.
+                plan.capabilities[cap_id] = CapabilityPlan(
+                    cap_id, "skipped",
+                    f"{', '.join(unreadable_manifests)} could not be read, so whether "
+                    f"{' or '.join(deps)} is declared could not be established", ())
+            else:
+                plan.capabilities[cap_id] = CapabilityPlan(
+                    cap_id, "not_applicable", f"{' or '.join(deps)} is neither declared in a package.json nor imported by a source file", ())
         else:
             plan.capabilities[cap_id] = CapabilityPlan(cap_id, "applicable", None, eligible)
             if cap.get("tool_id") == "semgrep":
