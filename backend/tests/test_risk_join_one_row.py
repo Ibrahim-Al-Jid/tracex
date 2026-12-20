@@ -8,7 +8,9 @@ today, so nothing was wrong yet.
 
 from __future__ import annotations
 
+import pytest
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 
 from helpers import make_world
 from tracex.modules.findings import service
@@ -37,5 +39,22 @@ def test_two_assessments_of_one_occurrence_are_one_row_and_the_newest_wins(engin
     finding = _finding_with_two_assessments(engine, world)
     with engine.connect() as c:
         rows = service._occurrences(c, project_id=world["project_id"], run_id=world["run_id"])
+        # Both assessments were written in one transaction, so they carry the same created_at and the timestamp cannot
+        # decide between them: the order has to come from the sequence the rows were written in (IMP-53, UNC-07). With
+        # the id as the tie-break this was a coin flip and the test failed three runs in six.
+        assert c.execute(text("SELECT count(DISTINCT created_at) FROM risk_assessments")).scalar() == 1
     assert [row.finding_id for row in rows] == [finding]
     assert rows[0].severity == "critical" and rows[0].priority == "P0"
+
+
+def test_the_sequence_is_monotonic_and_never_written_by_a_caller(engine) -> None:  # type: ignore[no-untyped-def]
+    world = make_world(engine)
+    _finding_with_two_assessments(engine, world)
+    with engine.connect() as c:
+        seqs = [row[0] for row in c.execute(text("SELECT seq FROM risk_assessments ORDER BY seq")).all()]
+        assert seqs == sorted(seqs) and len(set(seqs)) == len(seqs)
+        # The column is the row's own record of when it was written, so a writer cannot set it to whatever it likes.
+        with pytest.raises(DBAPIError):
+            c.execute(text("INSERT INTO risk_assessments(project_id,occurrence_id,policy_version,severity,confidence,"
+                           "priority,rationale,seq) SELECT project_id,occurrence_id,'risk-policy-9',severity,confidence,"
+                           "priority,rationale,99 FROM risk_assessments LIMIT 1"))

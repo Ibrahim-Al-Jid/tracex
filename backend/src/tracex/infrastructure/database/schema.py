@@ -579,6 +579,10 @@ risk_assessments = table(
     # The asset declaration the assessment used, kept with it so a later change to the asset does not rewrite history
     # (ADR-036). Null on the assessments policy 2 wrote, which read neither.
     c("exposure", sa.Text, nullable=True), c("asset_criticality", sa.Text, nullable=True),
+    # What "the newest assessment" means. created_at is the transaction timestamp, so two assessments written in one
+    # transaction tie to the microsecond and the id tie-break was a random UUID, which made the newest a coin flip
+    # (IMP-53, UNC-07). `seq` is monotonic, the same answer ERR-12 gave artifact_versions and finding_dispositions uses.
+    sa.Column("seq", sa.BigInteger, sa.Identity(always=True), nullable=False),
 )
 project_fk(risk_assessments, "occurrence_id", "finding_occurrences")
 check(risk_assessments, "score_range", "score IS NULL OR (score >= 0 AND score <= 10)")

@@ -260,7 +260,7 @@ def _occurrences(conn: Connection, *, project_id: Any, run_id: Any, after: list[
              # (IMP-53, UNC-07). Nothing writes a second assessment today; this makes the read hold when one does.
              "LEFT JOIN LATERAL (SELECT x.severity, x.priority, x.confidence, x.score FROM risk_assessments x "
              "WHERE x.project_id=o.project_id AND x.occurrence_id=o.id "
-             "ORDER BY x.created_at DESC, x.id DESC LIMIT 1) r ON true "
+             "ORDER BY x.created_at DESC, x.seq DESC LIMIT 1) r ON true "
              "WHERE o.project_id=:p AND o.run_id=:r "
              "AND (CAST(:w AS text) IS NULL OR (f.weakness_id, f.id, o.id) > (CAST(:w AS text), CAST(:f AS uuid), CAST(:o AS uuid))) "
              "AND (CAST(:fid AS uuid) IS NULL OR o.finding_id = CAST(:fid AS uuid)) "
