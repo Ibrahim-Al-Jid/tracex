@@ -66,6 +66,28 @@ class Snippet:
                           for line in self.lines]}
 
 
+def _lines(text: str) -> list[str]:
+    """The text split the way the tools count lines: only ``\\n`` ends a line.
+
+    ``str.splitlines`` also breaks on form feed, the four information separators, NEL and the Unicode line and
+    paragraph separators, while every tool that reports a locator counts ``\\n``. A file containing one of those
+    characters was therefore numbered differently here than by the tool that named the line: with one, the two counts
+    agreed and every line after it was compared against the wrong text, so the block showed a shifted line and counted a
+    redaction that never happened; with two, the counts differed and the block was refused as
+    ``redaction_unverified``, which says the redaction could not be verified when what happened is a disagreement about
+    where a line ends (ERR-23).
+
+    ``agents/models/scope.py`` carries this rule as ``split_lines`` for the same reason, and this module cannot import
+    it: a feature module may not reach into the model layer, which ``tests/test_backend_boundaries.py`` enforces with no
+    exception. So the rule is written here and a test holds the two to the same answer, which is what stops them
+    drifting without an import between them.
+    """
+    lines = text.split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    return [line[:-1] if line.endswith("\r") else line for line in lines]
+
+
 def _window(line_count: int, start_line: int, end_line: int) -> tuple[int, int] | None:
     """The line range a block shows, or None when the locator names a line the file does not have.
 
@@ -114,12 +136,12 @@ def read_snippet(snap_root: Path, path: str, start_line: int, end_line: int,
         text = raw.decode("utf-8")
     except UnicodeDecodeError:
         return None, "not_text"
-    file_lines = text.splitlines()
+    file_lines = _lines(text)
     if not file_lines:
         return None, "file_missing"
     # Mask before cutting the window, including when the window begins inside a multiline value.
     safe_text, _ = redact_shapes("\n".join(file_lines))
-    safe_lines = safe_text.split("\n")
+    safe_lines = _lines(safe_text)
     if len(safe_lines) != len(file_lines):
         return None, "redaction_unverified"
     window = _window(len(file_lines), start_line, end_line)
