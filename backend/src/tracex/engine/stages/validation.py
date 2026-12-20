@@ -14,7 +14,6 @@ read the analysis.
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -44,7 +43,9 @@ from tracex.engine.stages.specialist import (
     SpecialistStage,
     _watched_run,
     clamped_share,
+    one_loop,
     per_call,
+    run_in,
 )
 from tracex.engine.state import commit_outcome, load_committed, record_agent_run, record_skip
 from tracex.infrastructure.jobs import leases
@@ -193,46 +194,47 @@ def _review(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam, budget
     reasons: list[str] = []
     reviewed = 0
     cancelled = False
-    for cl in todo:
-        unit = f"{REVIEW_UNIT}:{cl.fingerprint}"
-        loaded = load_committed(engine, job, unit)
-        if loaded is not None:
-            outcome = loaded[0]
-        else:
-            if cancelled or (stop is not None and stop.stopped):
-                cancelled = True
-                reasons.append(R_CANCELLED)
-                continue  # counted as not reviewed
-            left_calls, left_tokens = clamped_share(budget, pool_calls - used_calls, pool_tokens - used_tokens)
-            if left_calls <= 0 or left_tokens <= 0:
-                reasons.append(R_BUDGET)
-                continue
-            items = tuple(evidence_item(o) for o in cl.observations)
-            task = AgentTask(f"{job.run_id}:{REVIEWER_ID}:{cl.fingerprint}", REVIEWER_ID, items, (), left_calls, left_tokens)
-            ctx = build_context(prof, task, root=root, files=files, index=index, weaknesses=reg.weaknesses,
-                                max_file_bytes=limits.model_eligible_file_bytes, share_code=seam.sharing_now())
-            summary = "POLICY RESULT (computed by the application): " + "; ".join(
-                f"{p.name}={p.state}" for p in first[cl.fingerprint].predicates)
-            outcome = asyncio.run(_watched_run(prof, task, ctx, summary, seam.model, seam.generate_for(rid, budget),
-                                               stop))
-            if outcome.state == "cancelled":
-                cancelled = True
-                reasons.append(R_CANCELLED)
-                used_calls += outcome.model_calls
-                used_tokens += outcome.charged_tokens
+    with one_loop() as loop:
+        for cl in todo:
+            unit = f"{REVIEW_UNIT}:{cl.fingerprint}"
+            loaded = load_committed(engine, job, unit)
+            if loaded is not None:
+                outcome = loaded[0]
+            else:
+                if cancelled or (stop is not None and stop.stopped):
+                    cancelled = True
+                    reasons.append(R_CANCELLED)
+                    continue  # counted as not reviewed
+                left_calls, left_tokens = clamped_share(budget, pool_calls - used_calls, pool_tokens - used_tokens)
+                if left_calls <= 0 or left_tokens <= 0:
+                    reasons.append(R_BUDGET)
+                    continue
+                items = tuple(evidence_item(o) for o in cl.observations)
+                task = AgentTask(f"{job.run_id}:{REVIEWER_ID}:{cl.fingerprint}", REVIEWER_ID, items, (), left_calls, left_tokens)
+                ctx = build_context(prof, task, root=root, files=files, index=index, weaknesses=reg.weaknesses,
+                                    max_file_bytes=limits.model_eligible_file_bytes, share_code=seam.sharing_now())
+                summary = "POLICY RESULT (computed by the application): " + "; ".join(
+                    f"{p.name}={p.state}" for p in first[cl.fingerprint].predicates)
+                outcome = run_in(loop, _watched_run(prof, task, ctx, summary, seam.model, seam.generate_for(rid, budget),
+                                                   stop))
+                if outcome.state == "cancelled":
+                    cancelled = True
+                    reasons.append(R_CANCELLED)
+                    used_calls += outcome.model_calls
+                    used_tokens += outcome.charged_tokens
+                    fresh_calls += outcome.model_calls
+                    fresh_tokens += outcome.charged_tokens
+                    continue
+                commit_outcome(engine, job, unit, outcome, budget, now, None)
                 fresh_calls += outcome.model_calls
                 fresh_tokens += outcome.charged_tokens
+            used_calls += outcome.model_calls
+            used_tokens += outcome.charged_tokens
+            if outcome.state != "completed" or outcome.reviewer is None:
+                reasons.append(outcome.reason or "internal_error")
                 continue
-            commit_outcome(engine, job, unit, outcome, budget, now, None)
-            fresh_calls += outcome.model_calls
-            fresh_tokens += outcome.charged_tokens
-        used_calls += outcome.model_calls
-        used_tokens += outcome.charged_tokens
-        if outcome.state != "completed" or outcome.reviewer is None:
-            reasons.append(outcome.reason or "internal_error")
-            continue
-        reviewed += 1
-        final[cl.fingerprint] = validation.apply_review(first[cl.fingerprint], subjects[cl.fingerprint], outcome.reviewer)
+            reviewed += 1
+            final[cl.fingerprint] = validation.apply_review(first[cl.fingerprint], subjects[cl.fingerprint], outcome.reviewer)
     unreviewed = len(todo) - reviewed
     cov_state, cov_reason = _reviewer_coverage(len(todo), reviewed, reasons)
     if cancelled:
