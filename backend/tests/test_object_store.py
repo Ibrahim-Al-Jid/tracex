@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import os
 import threading
 from pathlib import Path
 
@@ -212,3 +213,42 @@ def test_a_verified_read_goes_through_the_chunked_read(tmp_path) -> None:
     assert store.get_verified(KEY, stored.version, stored.digest) == b"archive"
     with pytest.raises(ObjectDigestMismatch):
         store.get_verified(KEY, stored.version, hashlib.sha256(b"other").hexdigest())
+
+
+# --- a directory that goes away during a listing (ERR-26) -----------------------------------------
+
+def test_a_key_directory_that_goes_away_is_skipped_not_raised(tmp_path, monkeypatch) -> None:
+    """Two purge workers can name the same project (ADR-027), so one can remove what the other is listing.
+
+    The listing used to call ``iterdir()`` unguarded: the FileNotFoundError left ``list_keys``, left the purge, and
+    aborted the whole maintenance pass before every other project was swept.
+    """
+    store = LocalObjectStore(tmp_path / "obj")
+    store.put(KEY, b"archive")
+    other = KEY.replace("intent.zip", "other.zip")
+    store.put(other, b"another")
+    real_scandir = os.scandir
+
+    def gone(directory):  # noqa: ANN001
+        if str(directory).endswith("intent.zip"):
+            raise FileNotFoundError(2, "No such file or directory", str(directory))
+        return real_scandir(directory)
+
+    monkeypatch.setattr(os, "scandir", gone)
+
+    assert store.list_keys("projects/00000000-0000-0000-0000-000000000001") == [other]
+
+
+def test_a_directory_the_walk_cannot_enter_does_not_abort_the_listing(tmp_path, monkeypatch) -> None:
+    store = LocalObjectStore(tmp_path / "obj")
+    other = KEY.replace("intent.zip", "kept.zip")
+    store.put(other, b"another")
+
+    def deny(directory, **_kwargs):  # noqa: ANN001
+        if str(directory).endswith("uploads"):
+            raise PermissionError(13, "Permission denied", str(directory))
+        return []
+
+    monkeypatch.setattr(os, "walk", deny)
+
+    assert store.list_keys("projects/00000000-0000-0000-0000-000000000001") == []

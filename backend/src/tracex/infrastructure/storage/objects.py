@@ -221,10 +221,39 @@ class LocalObjectStore:
             log.warning("object directory %s still holds versions; a later pass removes them", directory)
         return count
 
+    def _holds_a_version(self, directory: Path) -> bool:
+        """True when this directory holds at least one version file, and False when it is no longer there.
+
+        A directory that goes away between the walk reaching it and this listing is not an error: two purge workers can
+        name the same project (ADR-027), and one of them removing what the other is walking is the ordinary race.
+        """
+        try:
+            with os.scandir(directory) as entries:
+                return any(entry.is_file(follow_symlinks=False) for entry in entries)
+        except (FileNotFoundError, NotADirectoryError):
+            return False
+        except OSError:
+            log.warning("object directory %s could not be listed; a later pass removes what is left", directory)
+            return False
+
     def list_keys(self, prefix: str) -> list[str]:
+        """Every key under ``prefix`` that still holds a version.
+
+        A directory that disappears mid-walk is skipped rather than raised: the exception used to leave the whole
+        maintenance pass, so one vanished project directory stopped the retention window for every other project
+        (ERR-26). What is left of it is removed by the next pass.
+        """
         base = self.root / prefix
         if not base.exists():
             return []
-        return sorted(
-            str(p.relative_to(self.root)) for p in base.rglob("*") if p.is_dir() and any(c.is_file() for c in p.iterdir())
-        )
+        keys = []
+        for directory, _subdirectories, _files in os.walk(base, onerror=self._walk_error):
+            path = Path(directory)
+            if path != base and self._holds_a_version(path):
+                keys.append(str(path.relative_to(self.root)))
+        return sorted(keys)
+
+    @staticmethod
+    def _walk_error(error: OSError) -> None:
+        """Report a directory the walk could not enter, and keep walking: one that goes away is not a failed pass."""
+        log.warning("object directory could not be walked: %s", getattr(error, "filename", ""))
