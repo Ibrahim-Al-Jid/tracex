@@ -120,3 +120,51 @@ def test_the_route_serves_the_bytes_the_row_records_a_digest_for(flow_env) -> No
     # And the bytes are one serialisation, so a client holding the file can recompute the digest from what it has
     # instead of having to know which encoder wrote it.
     assert answer.content == report.json_bytes(answer.json())
+
+
+def _stored_pdf(engine, world, store, monkeypatch):  # type: ignore[no-untyped-def]
+    """One PDF drawn and cached, with the renderer counted so a second call can say whether it drew again."""
+    from tracex.infrastructure.render import pdf as report_pdf
+
+    drawn: list[int] = []
+    real = report_pdf.render_body
+    monkeypatch.setattr(report_pdf, "render_body", lambda body: drawn.append(1) or real(body))
+    first = _export(engine, world, pdf=True, store=store)
+    return first, drawn
+
+
+def test_the_cached_pdf_is_served_only_when_it_is_the_bytes_the_row_recorded(engine, tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """ERR-18, interim: a verified cache read, until the shared verified storage read exists."""
+    world = _world(engine)
+    store = LocalObjectStore(tmp_path / "obj")
+    first, drawn = _stored_pdf(engine, world, store, monkeypatch)
+    second = _export(engine, world, pdf=True, store=store)
+    assert second.content == first.content
+    assert len(drawn) == 1  # served from the store, not drawn again
+
+
+def test_a_cached_pdf_that_no_longer_matches_its_digest_is_drawn_again(engine, tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    world = _world(engine)
+    store = LocalObjectStore(tmp_path / "obj")
+    first, drawn = _stored_pdf(engine, world, store, monkeypatch)
+    with engine.begin() as c:
+        ref = c.execute(text("SELECT object_ref FROM exports WHERE project_id=:p AND format='pdf'"),
+                        {"p": world["project_id"]}).scalar_one()
+        key, _, version = ref.partition("@")
+        path = store.root / key / version
+        path.chmod(0o600)
+        path.write_bytes(first.content + b"tampered")  # the bytes on disk are no longer the recorded ones
+    second = _export(engine, world, pdf=True, store=store)
+    assert second.content == first.content
+    assert len(drawn) == 2  # it was drawn again rather than served as verified
+
+
+def test_a_cached_pdf_with_no_recorded_digest_is_drawn_again(engine, tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    world = _world(engine)
+    store = LocalObjectStore(tmp_path / "obj")
+    first, drawn = _stored_pdf(engine, world, store, monkeypatch)
+    with engine.begin() as c:
+        c.execute(text("UPDATE exports SET digest='' WHERE project_id=:p AND format='pdf'"), {"p": world["project_id"]})
+    second = _export(engine, world, pdf=True, store=store)
+    assert second.content == first.content
+    assert len(drawn) == 2

@@ -24,7 +24,8 @@ from sqlalchemy import Connection, text
 
 from tracex.core.errors import Conflict, DomainError
 from tracex.infrastructure.render import pdf as report_pdf
-from tracex.infrastructure.storage.objects import ObjectStore, ObjectStoreError
+from tracex.infrastructure.storage.checksums import sha256_bytes
+from tracex.infrastructure.storage.objects import ObjectStore, ObjectStoreError, ObjectUnavailable
 from tracex.modules.reviews.snippets import SNIPPET_REDACTION_VERSION
 from tracex.security import audit
 
@@ -136,6 +137,15 @@ class ExportDocument:
     filename: str
 
 
+def _is_the_recorded_pdf(content: bytes, digest: str | None) -> bool:
+    """Whether these bytes are the ones the export row recorded, by the store's own digest helper.
+
+    A missing digest is not a match: a row that recorded none cannot prove anything, and treating it as verified would
+    make the check meaningless for exactly the rows it cannot cover.
+    """
+    return isinstance(digest, str) and bool(digest) and sha256_bytes(content) == digest
+
+
 def record_export(conn: Connection, *, project_id: Any, run_id: Any, fmt: str, actor_id: uuid.UUID | None,
                   document: bytes, object_ref: str | None = None) -> None:
     """Record one delivered export: which report, which format, which bytes.
@@ -210,14 +220,25 @@ def pdf(conn: Connection, *, project_id: Any, run_id: Any, public_state: str, re
     parsed = json.loads(body)
     name, name_utf8 = report_pdf.file_name(parsed, ordinal), report_pdf.utf8_name(parsed, ordinal)
     key = f"projects/{project_id}/runs/report-{digest}.pdf"
-    stored = conn.execute(
-        text("SELECT e.object_ref FROM exports e JOIN reports rp ON rp.id=e.report_id AND rp.project_id=e.project_id "
-             "WHERE e.project_id=:p AND rp.run_id=:r AND e.format='pdf'"), {"p": project_id, "r": run_id}).scalar()
-    if isinstance(stored, str) and stored.startswith(key + "@"):
+    cached = conn.execute(
+        text("SELECT e.object_ref, e.digest FROM exports e JOIN reports rp ON rp.id=e.report_id "
+             "AND rp.project_id=e.project_id WHERE e.project_id=:p AND rp.run_id=:r AND e.format='pdf'"),
+        {"p": project_id, "r": run_id}).first()
+    if cached is not None and isinstance(cached.object_ref, str) and cached.object_ref.startswith(key + "@"):
+        # INTERIM, until the shared verified storage read exists (ERR-18, Role 2's port): the bytes read back are
+        # checked against the digest this row recorded for them, and anything else is treated as unverified rather than
+        # as valid - so a truncated or replaced object is drawn again instead of being handed to a customer. The check
+        # moves to the port call, in this same place, when that lands.
         try:
-            return PdfDocument(content=store.get(key, stored.rsplit("@", 1)[1]), filename=name, filename_utf8=name_utf8)
+            content = store.get(key, cached.object_ref.rsplit("@", 1)[1])
+        except ObjectUnavailable:
+            # The store could not be reached. That is retryable and says nothing about the report, so it stays its own
+            # answer rather than becoming "draw it again": the report is fine and a retry may well succeed.
+            raise
         except ObjectStoreError:
-            pass  # the object is gone: draw it again rather than fail a download the report can still answer
+            content = None  # the object is not there: draw it again rather than fail a download the report can answer
+        if content is not None and _is_the_recorded_pdf(content, cached.digest):
+            return PdfDocument(content=content, filename=name, filename_utf8=name_utf8)
     content = report_pdf.render_body(body)
     written = store.put(key, content)
     record_export(conn, project_id=project_id, run_id=run_id, fmt="pdf", actor_id=actor_id, document=content,
