@@ -24,7 +24,7 @@ from pathlib import Path
 import pytest
 from alembic import command
 from sqlalchemy import create_engine, text
-from tests.conftest import _swap_db, alembic_config, run_attempt
+from tests.conftest import TOOL_ROOT, _swap_db, alembic_config, run_attempt
 from tests.helpers import make_world
 from tests.tool_requirements import tool_reason
 
@@ -35,7 +35,6 @@ from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import LocalObjectStore
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
-TOOL_ROOT = Path("/tmp/sg")
 HAVE_TOOLS = (TOOL_ROOT / "bin" / "semgrep").exists() and shutil.which("bwrap") is not None
 # GitHub Actions sets CI=true, and the backend job installs both tools, so there a missing tool is a failure.
 if (os.environ.get("TRACEX_REQUIRE_SEMGREP") == "1" or os.environ.get("CI") == "true") and not HAVE_TOOLS:
