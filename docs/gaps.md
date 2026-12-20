@@ -3,7 +3,7 @@
 Stated plainly so nothing is assumed to work.
 
 - Rootless OCI isolation backend: built as rootless Podman (ADR-040, off by default, `TRACEX_ANALYZER_BACKEND=podman`). Verified only in CI on a GitHub-hosted Linux runner: the whole isolation suite and a real Semgrep scan in the worker image (positive fixture yields WK-001). Not verified: any other host, cgroup memory and pid limits outside that runner (Podman can ignore them where the host does not delegate the controllers), and the bubblewrap-versus-Podman choice on the machine that runs the stack. gVisor and Firecracker are not built. 
-- Offline OSV-Scanner: integrated and tested with the real binary. The advisory snapshot holds every reviewed npm advisory in the OSV export (7,855 GHSA records covering 3,779 packages, export of 7 December 2026 01:33 GMT) and every reviewed PyPI advisory (14,419 records covering 1,727 packages, export of 7 December 2026 00:18 GMT). It is one moment of that export: advisories published after it, malware reports (MAL-), unreviewed advisories and withdrawn ones are not matched, and a clean result means no match in the snapshot. The refresh is weekly (`.github/workflows/advisory-refresh.yml`, Mondays 03:35 UTC, plus a manual run), and each refresh is recorded with its counts and its export dates: the 7 December one is [records/live-runs/2026-12-07-advisory-refresh.md](records/live-runs/2026-12-07-advisory-refresh.md), and on the two fixtures that exercise WK-002 it added and removed nothing. See docs/foundation/dependency-scan.md.
+- Offline OSV-Scanner: integrated and tested with the real binary. The advisory snapshot holds five OSV exports: npm (7,855 records covering 3,779 packages, export of 7 December 2026 01:33 GMT), PyPI (14,419 records covering 1,727 packages, 7 December 2026 00:18 GMT), Go (9,938 records covering 1,668 packages, 10 December 2026 17:19 GMT), Maven (7,194 records covering 3,316 packages, 9 December 2026 23:33 GMT) and crates.io (3,149 records covering 1,739 packages, 10 December 2026 09:19 GMT). Between them they answer for every lockfile ecosystem the reader knows, since yarn and pnpm resolve to npm package names. Each export is one moment of that data: advisories published after it, malware reports (MAL-), unreviewed advisories and withdrawn ones are not matched, and a clean result means no match in the snapshot. The refresh is weekly (`.github/workflows/advisory-refresh.yml`, Mondays 03:35 UTC, plus a manual run), and each refresh is recorded with its counts and its export dates: the 7 December one is [records/live-runs/2026-12-07-advisory-refresh.md](records/live-runs/2026-12-07-advisory-refresh.md), and on the two fixtures that exercise WK-002 it added and removed nothing. See docs/foundation/dependency-scan.md.
 - Exposure escalation reads a declaration, not an observation: an asset's exposure (`unknown`, `internal`, `internet`) and business criticality are set by the project owner through `PATCH /v1/projects/{project_id}/assets/{asset_id}`, and nothing verifies them. An asset nobody declared behaves as it did under `risk-policy-2` and nothing escalates; no code derives exposure from a port, a framework or a configuration. ADR-036.
 - EPSS licence: FIRST publishes EPSS free of charge with no registration and asks for attribution, but no formal licence text exists as of 2 Dec 2026 (checked on first.org/epss, the EPSS FAQ and data pages, api.first.org and the empiricalsec/epss_scores repository, which has no LICENSE file). Use rests on the publisher's stated free-use policy with attribution, which the report's limitations carry; re-review if FIRST publishes terms or changes them. CISA KEV is CC0 1.0 and settled. The build reads FIRST's daily bulk file (`https://epss.empiricalsecurity.com/epss_scores-current.csv.gz`, linked from `https://www.first.org/epss/data_stats`) and records the score date and model version in `SIGNALS.json`; the position above was re-checked on 4 Dec 2026 and is unchanged.
 - HTTP API (Blueprint paths: /v1, /auth; ADR-014) implemented and tested: health, session, register, login (email and password), password reset request and confirm, logout, projects (create, list, get, rename, delete), assets (create, list), upload intents, artifacts (finalize, list), scans (create with Idempotency-Key, list, get, status, cancel, report), findings and evidence (locators and digests only), finding priority overrides, JSON export, model connection management. GitHub installation and repository-intake routes exist (see github-intake.md; both the App-authenticated client path and the API intake route have run against real GitHub on 6 Dec 2026, the route reading `Ibrahim-Al-Jid/tracex` at a real commit through `POST /v1/projects/{id}/github-intakes`, see live-runs/2026-12-06-github-intake-route.md; an unauthenticated fetch and the normaliser have also run, see github-intake.md); `GET` and `PUT /v1/account/code-sharing` read and change the account's code-sharing choice. The [model gateway](foundation/model-gateway.md) has real provider adapters with synthetic test coverage, and D4 gives an outage a marked static fallback (`fallback` on the response, `backend/tests/test_d4_outage.py`) that the review pipeline records in its report and status. Live credential verification was reported by the team on 4 Dec 2026 (see the model-connection entry below); specialist dispatch runs through the worker for a scan that opts in to a model connection (ADR-037); the 4 Dec 2026 real-model journey ran such a scan end to end with real provider calls, but code sharing was off, so no source reached the model.
@@ -68,7 +68,7 @@ counts and the caveat are in [ci-failures/2026-12-05-semgrep-exit-2.md](records/
   its subset is in the tree, so no detection rate is claimed here now; this bullet is the record of why the number that
   used to be quoted was zero, and it was restored to a sentence of its own because two bullets had been merged and this
   one had lost its opening.
-- Status, report and export (ADR-029): states, stages, reason codes and messages are tested end to end; the export is the stored report and is checked against its digest. Status takes its coverage from that same digest-checked body, so a report stored out of line or failing its digest shows no coverage there and `report_available` is false, while the run's state and stages still answer. Not covered: the web status, report and export screens landed after this contract (#94, #95) and are not re-checked here; stage rows are not cancelled by a project purge; reports published before A6 are `report-0` and lack coverage and evidence entries; only three coarse stages exist, with no per-file progress.
+- Status, report and export (ADR-029): states, stages, reason codes and messages are tested end to end; the export is the stored report and is checked against its digest. Status takes its coverage from the run's coverage rows and falls back to the stored body only when a run has none, so a report stored out of line or failing its digest shows no coverage there, while the run's state and stages still answer. `report_available` is true whenever a report row exists, including one stored out of line or failing its digest, because `/report` answers `report_integrity` for that same run and the two must not disagree. Not covered: the web status, report and export screens landed after this contract (#94, #95) and are not re-checked here; stage rows are not cancelled by a project purge; reports published before A6 are `report-0` and lack coverage and evidence entries; only three coarse stages exist, with no per-file progress.
 
 - Engine layout (7 Dec 2026, landing now): the detection knowledge is moving into `catalog/`, one folder per check holding its record, its rules and its fixtures. `check.json` does not carry `rule_pack`: that field named the folder group a rule used to sit in, and the check's own folder is that group now, so the record lists its rule files by digest instead. Check ids and rule ids are unchanged by the move, because the dated records under `live-runs/` and `ci-failures/` name them and a record is not corrected. Every check has moved, and the compatibility loader and the rule-pack folder are deleted, so the registry reads `catalog/` and nothing else: a tree that still carried a capability record or a rule pack would not be read through a fallback, and a check the engine does not hold is not a check.
 
@@ -132,7 +132,7 @@ Fixed 2026-12-05: the report now carries the run's manifest (`manifest`: its id,
 - The report prints the body's own strings verbatim, so machine tokens reach a page a person reads: `no_supported_input` in a limitation line, and `E3 by deterministic_rule` with `validation-policy-1` in a finding's validation detail. One check can arrive as two of them, from different stages, and one reason can arrive twice under two check names. In the 6 December live run (`docs/records/live-runs/2026-12-06-live-run-specialist-completed.json`) the same AGT-002 check holds stored limitation 3, `AGT-002 skipped: no supported lockfile found, so the dependency task was skipped`, written by the dependency task, and stored limitation 5, `check agent:AGT-002 was not reviewed: no_supported_input`, written when its coverage record was made: two statements about one check, from two stages. Stored limitations 3 and 4 carry the same sentence, `no supported lockfile found, so the dependency task was skipped`, once under the name AGT-002 and once under the name CAP-WK-002-npm-lockfile: one reason printed twice, under two check names. The PDF prints all of them, in the same numbered group, in the body's order, saying different things, which is the defect made visible rather than tidied away. The rule that covers both cases, stated once: one reason per check, written once in the pipeline, not the same sentence repeated under two check names and not two stages each writing their own version of one fact. The renderer is faithful to the body on purpose (limitations stay verbatim) and collapses neither case; the fix belongs in what the pipeline writes, not in the renderer. The reason text and the validation detail need the plain-words treatment `not_applicable` got in the PDF, and both land in the backend batch that already touches report content, not as a someday item.
 - The report has no severity justification. A finding carries `severity`, `confidence` and `priority` as values, and the policy that produced them is explained once in the limitations; nothing records why this finding got this severity. The PDF report prints the values and the policy sentence, and cannot do better without a report field. Adding one is a backend change to the risk assessment and the report body, and it is not hers.
 - A dependency check that resolves no versions makes the run `partial`, not `completed`. osv-scanner exits 128 when a selected dependency file pins nothing, and that is reported as a failed check carrying its reason ("OSV found no package versions in the selected dependency files") rather than as a skip, so a report never says completed about a dependency scan that did not happen. A third run state, "declared limitation", would describe this more accurately than `partial`; adding it is a change to the run state vocabulary and belongs to the backend owner, and until it exists `partial` plus the stated reason is the answer. The wk-023 positive fixture pins both the state and the reason.
-- `_known_observations` in `engine/stages/static.py` is not called by anything: tool observations are committed once by the static unit (D6), and the pipeline calls `run_specialists` and `validate` on the committed rows. An earlier version of this line said it was kept for D5 test parity; no test references it, so that reason does not hold. `analyse` in `engine/stages/validation.py` has no caller either. Both are candidates in the shared deletion register, not deleted and not justified.
+- Two functions the register carried are gone. `_known_observations` in the static stage and `analyse` in the validation stage were listed in `backend/tests/evidence/deletion-register.md`; both are deleted, and `backend/tests/test_unclaimed_findings.py` asserts the first stays absent, so a reintroduction fails a test instead of sitting unnoticed.
 
 ## Requirements with no proof yet (7 December 2026)
 
@@ -195,11 +195,10 @@ recorded here side by side, and a difference is written down rather than papered
 - CWE-321 is read into the taxonomy for WK-037. MITRE allows the entry to map a real-world vulnerability and its page
   does not state a status in the form `catalog/taxonomies/cwe.json` records, so the entry carries a note and no status.
 
-## Decision needed: the pinned OSV snapshot carries two ecosystems, not seven (10 December 2026)
+## The pinned OSV snapshot carries five exports, and every lockfile ecosystem resolves to one (10 December 2026)
 
-Step 1.5 asks for seven ecosystems under the dependency concept. The snapshot in the tree cannot answer for five of the
-lockfile formats, and this is recorded as a decision rather than worked around, because the fix is data acquisition and a
-licence-policy question, not a reader.
+Step 1.5 asks for seven ecosystems under the dependency concept. The snapshot in the tree answers for all seven: five OSV
+exports carry the package data, and the two npm-compatible formats resolve to npm package names.
 
 What the snapshot holds, with paths and counts so the reading can be checked without re-deriving it:
 
@@ -207,30 +206,31 @@ What the snapshot holds, with paths and counts so the reading can be checked wit
   modified 7 December 2026, 212787 bytes.
 - `catalog/advisories/osv-snapshot/SNAPSHOT-PyPI.json`: ecosystem `PyPI`, `package_count` 1727, `record_count` 14419,
   export last modified 7 December 2026, 353919 bytes.
-- `catalog/advisories/osv-snapshot/osv-scalibr/npm/all.zip` (12069169 bytes) and
-  `catalog/advisories/osv-snapshot/osv-scalibr/PyPI/all.zip` (24468542 bytes). There is no third directory.
-- A grep for the ecosystem field across that directory returns `npm` and `PyPI` and nothing else: no `Go`, no
-  `crates.io`, no `Maven`.
+- `catalog/advisories/osv-snapshot/SNAPSHOT-Go.json`: ecosystem `Go`, `package_count` 1668, `record_count` 9938, export
+  last modified 10 December 2026, 234989 bytes.
+- `catalog/advisories/osv-snapshot/SNAPSHOT-Maven.json`: ecosystem `Maven`, `package_count` 3316, `record_count` 7194,
+  export last modified 9 December 2026, 194948 bytes.
+- `catalog/advisories/osv-snapshot/SNAPSHOT-crates.io.json`: ecosystem `crates.io`, `package_count` 1739, `record_count`
+  3149, export last modified 10 December 2026, 82590 bytes.
+- `catalog/advisories/osv-snapshot/osv-scalibr/{npm,PyPI,Go,Maven,crates.io}/all.zip`, one directory per export, so the
+  tool binds the same five ecosystems the snapshot files carry.
 
-So a `go.sum`, a `Cargo.lock` or a `pom.xml` fixture cannot produce an advisory offline from the pinned snapshot, whatever
-the reader does, and the plan's own failing condition for 1.5 is an ecosystem claimed with no fixture lockfile that
-produces an advisory offline. Yarn and pnpm resolve to npm package names, so those two are proved by the npm data; pypi
-by the PyPI data. Go, cargo and maven ship as `implemented` with a limitation saying the pinned snapshot carries no
-advisory data for them and that they can produce nothing today.
+`catalog/ecosystems.json` names seven: npm, yarn, pnpm, pypi, go, cargo and maven. Yarn and pnpm resolve to npm package
+names and are proved by the npm export; PyPI, Go, Maven and crates.io each have their own.
 
-What extending the snapshot would take, if that is the decision: fetch and pin OSV exports for `Go`, `crates.io` and
-`Maven` with the same export metadata the two present files carry, add them to the snapshot directory and to whatever
-tool binds the snapshot into the sandbox, re-run the offline match for a fixture in each ecosystem, and check the licence
-policy covers the three exports the way it covers npm and PyPI. Until then no capability in those three claims a state it
-cannot demonstrate.
+The three capabilities that read the newer ecosystems are in the catalogue and `implemented`, not `supported`:
+`CAP-WK-002-go-mod`, `CAP-WK-002-cargo-lockfile` and `CAP-WK-002-maven-pom`. Each carries a positive, a clean and a
+`no_lockfile` fixture, and each limitation names the export it matches against offline. What they do not carry is the
+`fixed` and `near_miss` trees and the recorded scan that `docs/blueprint/04-detection.md` asks for before a check is
+promoted, so none of them can back a validated finding yet. The npm capability sits at the same `implemented` state with
+the same three fixture kinds, so this is the ladder rather than a gap peculiar to the three. What remains of 1.5 is that
+fixture and scan-record work, not data acquisition.
 
-- Go, cargo and maven are not in the capability catalogue, and none of them is counted as proved. The readers exist in
-  `backend/src/tracex/modules/dependencies/lockfiles.py` and each one parses the layout the sheet names: `go.sum` lines
-  with a version and a hash, `Cargo.lock`'s `[[package]]` blocks, and `pom.xml`'s `dependency` blocks including
-  `dependencyManagement`, with a pom dependency that states no version resolving to no pin. What they cannot do is produce
-  an advisory: advisory coverage for those three awaits the snapshot extension described above, and until it lands a
-  capability record would be an ecosystem claimed with no fixture that produces an advisory offline, which is the plan's
-  own failing condition. A parser without data is not proven coverage.
+The readers are in `backend/src/tracex/modules/dependencies/lockfiles.py`. Go takes `go.mod` as the package source and the
+versions from the `go.sum` beside it; cargo reads the `[[package]]` blocks `Cargo.lock` resolves, so a requirement in
+`Cargo.toml` is not the question; maven reads `pom.xml`'s `dependency` blocks including `dependencyManagement`, and a pom
+dependency that states no version resolves to no pin. A parser with the data behind it is still not proven coverage until
+the fixtures and the scan record are there.
 
 ## Coverage eligibility decided by language when no scan plan is passed (13 December 2026)
 
