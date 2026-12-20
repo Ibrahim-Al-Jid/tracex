@@ -152,13 +152,13 @@ def test_no_line_the_page_draws_passes_the_right_margin() -> None:
     """
     from tracex.infrastructure.render.pdf import page as page_module
 
-    document = _edges_document()
-    layout = page_module._Layout(document)
+    report = _edges_document()
+    layout = page_module._Layout(report)
     layout._header()
-    for section in document.sections:
+    for section in report.sections:
         layout.section(section)
-    for page in layout.finish():
-        for x, _y, text, size, bold, mono in page.ops:
+    for sheet in layout.finish():
+        for x, _y, text, size, bold, mono in sheet.ops:
             assert x >= page_module.MARGIN - 0.01
             assert x + page_module._text_width(text, size, bold, mono) <= page_module.PAGE_WIDTH - page_module.MARGIN + 0.01
 
@@ -177,8 +177,8 @@ def test_a_three_digit_page_count_is_drawn_inside_the_margin_on_the_page_it_numb
     from tracex.infrastructure.render.pdf.document import Document
 
     lines = tuple(Line(f"Filler {index}: the quick brown fox jumps over the lazy dog, repeatedly.") for index in range(6400))
-    document = Document(title="t", header=(), footer_left="TraceX scan report", sections=(Section("Findings", lines),))
-    data = render(document)
+    report = Document(title="t", header=(), footer_left="TraceX scan report", sections=(Section("Findings", lines),))
+    data = render(report)
     pages = pdf_text.pages(data)
     assert len(pages) >= 100, len(pages)
     last = f"Page {len(pages)} of {len(pages)}"
@@ -229,3 +229,20 @@ def test_the_faces_the_renderer_draws_with_are_in_the_package() -> None:
     readme = (typeface.FONTS / "README.md").read_text(encoding="utf-8")
     for name in ("DejaVuSans.ttf", "DejaVuSans-Bold.ttf", "DejaVuSansMono.ttf"):
         assert name in readme, f"fonts/README.md does not record where {name} came from"
+
+
+def test_the_page_texts_helper_reports_what_the_page_draws() -> None:
+    """The helper the tests read a document through is the same layout the file is written from, including its note."""
+    from tracex.infrastructure.render.pdf import Line
+    from tracex.infrastructure.render.pdf import page as page_module
+    from tracex.infrastructure.render.pdf.document import Document, Section
+
+    edges = _edges_document()
+    pages = page_module.page_texts(edges)
+    assert pages and pages[0][0] == edges.title
+    assert any("Wide:" in line for line in pages[0])
+    # A document with an undrawable character carries the limitations note, and the helper sees it because it notes
+    # the document the same way render() does.
+    noted = Document(title="t", header=(), footer_left="f",
+                     sections=(Section("Findings", lines=(Line("Acme \u0378"),)),))
+    assert any("printed as '?'" in line for line in page_module.page_texts(noted)[0])
