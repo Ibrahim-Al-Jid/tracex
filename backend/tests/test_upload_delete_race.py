@@ -15,6 +15,7 @@ from sqlalchemy import text
 from tests.helpers import KeyedClient
 from tests.test_api_flow import ORIGIN, env, zip_bytes  # noqa: F401
 
+from tracex.modules.ingestion.service import stored_ref
 from tracex.security.session_policy import COOKIE_NAME
 
 N = 8
@@ -61,8 +62,11 @@ def test_concurrent_content_put_stores_one_version(env):  # noqa: F811
     assert sorted(x.status_code for x in rs) == [204] * N, [x.status_code for x in rs]
     # The intent points at one version, and that version is the only one in the key's directory: the second PUT
     # found the key already stored and wrote nothing.
-    stored = scalar(eng, "SELECT object_key FROM upload_intents WHERE id=CAST(:i AS uuid)", i=intent["id"])
-    key, _, version = stored.partition("@")
+    with eng.connect() as c:
+        stored = c.execute(text("SELECT object_key, object_version FROM upload_intents WHERE id=CAST(:i AS uuid)"),
+                           {"i": intent["id"]}).one()
+    ref = stored_ref(stored.object_key, stored.object_version)
+    key, version = ref.key, ref.version
     assert key.startswith(f"projects/{pid}/uploads/") and version, stored
     versions = sorted(p.name for p in (store.root / key).iterdir() if not p.name.startswith(".tmp-"))
     assert versions == [version], versions
