@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from collections.abc import Awaitable, Callable, Iterable
 from contextlib import ExitStack
 from dataclasses import dataclass
@@ -60,9 +61,17 @@ class _Dispatch:
 
 
 class ModelGateway(ConnectionVerification):
+    #: How long one connection's provider model list is reused. Short on purpose (IMP-34): the list only decides which
+    #: models a caller may name, so a minute-old answer can only refuse a model the provider has just added, and an
+    #: unreachable provider already falls back to the profile this deployment pins for it.
+    CATALOGUE_TTL_SECONDS: float = 120.0
+
     def __init__(self, selector: ModelSelector, secrets: SecretStore, limits: Limits, providers: Iterable[Provider], *,
                  verification_timeout: float = 10, is_current_ready: Callable[[ModelConnection], bool] | None = None,
-                 usage_sink: Callable[[ModelUsageRecord], None] | None = None) -> None:
+                 usage_sink: Callable[[ModelUsageRecord], None] | None = None,
+                 catalogue_ttl_seconds: float | None = None) -> None:
+        self.catalogue_ttl_seconds = self.CATALOGUE_TTL_SECONDS if catalogue_ttl_seconds is None else catalogue_ttl_seconds
+        self._catalogues: dict[tuple[str, str], tuple[float, dict[str, ModelProfile]]] = {}
         self.selector = selector
         self.secrets = secrets
         self.limits = limits
@@ -80,6 +89,10 @@ class ModelGateway(ConnectionVerification):
         profile = self.profile(connection.provider)
         if profile is None:
             return {}
+        cache_key = (connection.provider, connection.secret_ref)
+        cached = self._catalogues.get(cache_key)
+        if cached is not None and cached[0] > time.monotonic():
+            return cached[1]
         adapter = self.providers[connection.provider]
         try:
             async with asyncio.timeout(self.verification_timeout):
@@ -90,10 +103,13 @@ class ModelGateway(ConnectionVerification):
             log.warning("Model catalogue lookup failed for %s: %s", connection.provider, type(exc).__name__)
             raise Unavailable("The provider model list could not be read. Check the connection and try again.") from None
         if models is None:
+            self._catalogues[cache_key] = (time.monotonic() + self.catalogue_ttl_seconds, profile.models)
             return profile.models
         ordered = dict.fromkeys([*profile.models, *models])
-        return {model: profile.models.get(model, models[model]) if not models[model].free else models[model]
-                for model in ordered if model in models}
+        catalogue = {model: profile.models.get(model, models[model]) if not models[model].free else models[model]
+                     for model in ordered if model in models}
+        self._catalogues[cache_key] = (time.monotonic() + self.catalogue_ttl_seconds, catalogue)
+        return catalogue
 
     def new_budget(self) -> ReviewBudget:
         return ReviewBudget(self.limits.model_calls_per_review, self.limits.total_tokens_per_review)
