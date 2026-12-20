@@ -1,6 +1,6 @@
-"""An upload intent has a column for its object's version, which step 1 only added (IMP-52).
+"""An upload intent has a column for its object's version, and nothing writes it yet (IMP-52, step 1).
 
-The version was packed into `object_key` with an "@" and every reader read it that way, so this step only added the
+The version is packed into `object_key` with an "@" today and every reader reads it that way, so this step only adds the
 column. The split, its duplicate-pair preflight and the `UNIQUE NULLS NOT DISTINCT (object_key, object_version)`
 constraint follow once the ingestion and maintenance readers handle both shapes; the step is here so that a migration
 that is correct on its own is not made wrong by the window between the two.
