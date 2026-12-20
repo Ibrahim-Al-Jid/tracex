@@ -23,7 +23,7 @@ from tracex.modules.findings import dispositions
 from tracex.modules.findings import service as findings
 from tracex.modules.findings.projection import finding_view
 from tracex.modules.reviews.service import find_scan
-from tracex.modules.risk.overrides import OverrideError, set_override
+from tracex.modules.risk.overrides import OverrideError, OverrideNotFound, set_override
 from tracex.security.authorization import Principal
 
 
@@ -128,9 +128,9 @@ def register(app: FastAPI, d: Deps) -> None:
             return done.replay(stored)
         try:
             set_override(conn, proj.id, fid, body.priority, reason, p.account_id)
+        except OverrideNotFound as exc:
+            raise NotFound() from exc
         except OverrideError as exc:
-            if "not found" in str(exc):
-                raise NotFound() from exc
             raise Unprocessable(str(exc)) from exc
         view = {"finding_id": str(fid), "priority": body.priority, "reason": reason, "applies_from": "next_scan"}
         done.record(status_code=200, body=view)
@@ -161,9 +161,9 @@ def register(app: FastAPI, d: Deps) -> None:
         try:
             decision = dispositions.set_disposition(conn, proj.id, fid, state=body.state, reason=reason,
                                                     actor_id=p.account_id, now=now, expires_at=expires_at)
+        except dispositions.DispositionNotFound as exc:
+            raise NotFound() from exc
         except dispositions.DispositionError as exc:
-            if "not found" in str(exc):
-                raise NotFound() from exc
             raise Unprocessable(str(exc)) from exc
         view = {"state": decision.state, "reason": decision.reason,
                 "expires_at": decision.expires_at.isoformat() if decision.expires_at else None,
