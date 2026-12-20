@@ -278,8 +278,11 @@ project_fk(artifacts, "asset_id", "assets")
 check(artifacts, "kind", _in("kind", ("zip", "github")))
 
 artifact_versions = table(
+    # `seq` is what "the newest version" means: two versions written in one transaction share `created_at`, and the scan
+    # that pins one used to break the tie on a random id, which made "newest" a coin flip between them (ERR-12).
     "artifact_versions", c("artifact_id", UUID), c("object_key", sa.Text), c("object_version", sa.Text),
     c("digest", sa.Text), c("size_bytes", sa.BigInteger), c("provenance", JSONB, default="'{}'::jsonb"),
+    sa.Column("seq", sa.BigInteger, sa.Identity(always=True), nullable=False),
 )
 project_fk(artifact_versions, "artifact_id", "artifacts")
 # Unique per artifact, not per project: two artifacts whose bytes are identical reference one stored object
@@ -296,18 +299,17 @@ upload_intents = table(
     # The version the put produced, once there is one. The key and the version are two values; they were packed into one
     # string with an "@" between them, which made "has the put happened" a substring search on a path and left the two
     # readers splitting it differently (IMP-52). NULL means no version yet, which is how every intent is created.
+    # This column lands first and the readers follow: until they do, nothing writes it and the packed key still decides.
     c("object_version", sa.Text, nullable=True),
     c("expected_digest", sa.Text), c("expected_size", sa.BigInteger), c("expires_at", TS),
     c("state", sa.Text, default="'pending'"), c("reuse_object_key", sa.Text, nullable=True),
     c("reuse_object_version", sa.Text, nullable=True), mutable=True,
 )
 project_fk(upload_intents, "asset_id", "assets")
-# The pair, and NULLS NOT DISTINCT because an intent that has not been written to yet still has to collide with another
-# intent for the same key: under PostgreSQL's default a unique pair treats every NULL as distinct, so any number of
-# unpacked intents could share a key and the one-intent-per-key guarantee this table exists for would hold only for rows
-# somebody had already written to. With the qualifier, one key and no version is one row, one key and one version is one
-# row, and one key may hold several versions - which is what the packed string allowed.
-upload_intents.append_constraint(sa.UniqueConstraint("object_key", "object_version", postgresql_nulls_not_distinct=True))
+# Still one intent per object key while the readers still pack the version into it. The pair replaces this in the step
+# that moves the version out of the key, together with the split and its preflight (IMP-52, deferred by the coordinator
+# until the ingestion readers handle both shapes).
+upload_intents.append_constraint(sa.UniqueConstraint("object_key"))
 check(upload_intents, "reuse_pair", "(reuse_object_key IS NULL) = (reuse_object_version IS NULL)")
 check(upload_intents, "state", _in("state", UPLOAD_STATES))
 check(upload_intents, "digest_sha256", "expected_digest ~ '^[0-9a-f]{64}$'")
