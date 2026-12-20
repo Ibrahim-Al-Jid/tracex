@@ -1,6 +1,13 @@
 import { coverageSentence, findingsSentence, noFindingsOutcome } from "./coverage-summary";
+import type { CoverageRecord } from "../reports/api";
 
-const rec = (state: string) => ({ check_id: `C-${state}`, state, reason: null, eligible_count: 1, reviewed_count: 1 });
+/** The fixtures are typed against the generated record, so this file follows the contract's union instead of widening
+ *  past it: a state the union adds or drops is a type error here rather than a test that quietly stopped describing the
+ *  record. The cast covers the one case below that passes a state outside the union on purpose, to prove the sentence
+ *  still reports an unrecognised state by its own name. */
+const rec = (state: string): CoverageRecord => ({
+  check_id: `C-${state}`, state: state as CoverageRecord["state"], reason: null, eligible_count: 1, reviewed_count: 1,
+});
 
 describe("coverage sentence", () => {
   it("says what ran and what did not, in the record's own terms", () => {
