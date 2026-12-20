@@ -168,3 +168,36 @@ def test_a_block_says_it_was_digest_verified(tmp_path: Path) -> None:
     body = snippet.as_body()
     assert body["verification"] == "digest_verified"
     assert body["digest"] == digest
+
+
+def test_a_line_past_the_end_of_the_file_is_refused_rather_than_shown_empty(tmp_path: Path) -> None:
+    """ERR-06: the range came out inverted, the loop yielded nothing, and the block was stored as shown and verified."""
+    digest = _write(tmp_path, "app.js", SOURCE)
+    snippet, status = read_snippet(tmp_path, "app.js", 50, 50, digest)
+    assert snippet is None
+    assert status == "line_out_of_range"
+
+
+def test_a_line_of_zero_is_refused_rather_than_showing_the_first_two_lines(tmp_path: Path) -> None:
+    """UNC-08: a locator with no line produced lines 1 and 2, neither of them the finding, under a verified block."""
+    digest = _write(tmp_path, "app.js", SOURCE)
+    snippet, status = read_snippet(tmp_path, "app.js", 0, 0, digest)
+    assert snippet is None
+    assert status == "line_out_of_range"
+
+
+def test_the_last_line_of_a_file_is_still_a_line_that_shows(tmp_path: Path) -> None:
+    """The boundary is the file's own length, not one short of it."""
+    digest = _write(tmp_path, "app.js", SOURCE)
+    snippet, status = read_snippet(tmp_path, "app.js", 9, 9, digest)
+    assert status == "shown" and snippet is not None
+    assert (snippet.start_line, snippet.end_line) == (7, 9)
+
+
+def test_a_refused_block_is_counted_so_the_limitations_name_it(tmp_path: Path) -> None:
+    digest = _write(tmp_path, "app.js", SOURCE)
+    finding = {"finding_id": "f1", "severity": "high", "evidence_digest": digest,
+               "locator": {"path": "app.js", "start_line": 50, "end_line": 50}}
+    counts = attach_snippets(tmp_path, [finding])
+    assert counts == {"line_out_of_range": 1}
+    assert finding["snippet"] is None and finding["snippet_status"] == "line_out_of_range"

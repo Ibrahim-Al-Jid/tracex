@@ -66,12 +66,21 @@ class Snippet:
                           for line in self.lines]}
 
 
-def _window(line_count: int, start_line: int, end_line: int) -> tuple[int, int]:
-    """The line range a block shows: the offending range widened by the context, clamped to the file.
+def _window(line_count: int, start_line: int, end_line: int) -> tuple[int, int] | None:
+    """The line range a block shows, or None when the locator names a line the file does not have.
 
     A block is never shorter than the context allows and never starts below line 1: a one-line finding at the top of a
     file shows three lines, not a negative line number.
+
+    Both ends of that sentence used to be false in one direction each, and both produced a block that claimed more than
+    it showed. A start line past the end of the file clamped the *last* line to the file's length and left the first
+    where it was, so the range came out inverted and empty while the caller still reported ``shown`` and the body still
+    stored ``digest_verified`` with no lines (ERR-06). A start line of 0 clamped to line 1 and produced lines 1 and 2 -
+    a block with no offending line in it, presented as the finding's own (UNC-08). A locator outside the file is now a
+    refusal with a name, in both directions.
     """
+    if start_line < 1 or start_line > line_count:
+        return None
     first = max(1, start_line - SNIPPET_CONTEXT_LINES)
     last = min(line_count, max(end_line, start_line) + SNIPPET_CONTEXT_LINES)
     return first, last
@@ -79,7 +88,8 @@ def _window(line_count: int, start_line: int, end_line: int) -> tuple[int, int]:
 
 def read_snippet(snap_root: Path, path: str, start_line: int, end_line: int,
                  expected_digest: str) -> tuple[Snippet | None, str]:
-    """Read one block, or say why there is none: ``shown``, ``file_missing``, ``digest_mismatch``, ``not_text``.
+    """Read one block, or say why there is none: ``shown``, ``file_missing``, ``digest_mismatch``, ``not_text``,
+    ``line_out_of_range``.
 
     ``expected_digest`` is the digest the scan recorded for that file when it read it. The block is returned only when
     the bytes on disk now hash to that same value, which is what proves the block is the code that was scanned and not
@@ -112,7 +122,12 @@ def read_snippet(snap_root: Path, path: str, start_line: int, end_line: int,
     safe_lines = safe_text.split("\n")
     if len(safe_lines) != len(file_lines):
         return None, "redaction_unverified"
-    first, last = _window(len(file_lines), start_line, end_line)
+    window = _window(len(file_lines), start_line, end_line)
+    if window is None:
+        # A tool that reports a line past the end of the file - a stale rule, a generated map, an off-by-one in a
+        # normaliser - gets a status that says so, rather than an empty block marked shown and verified (ERR-06).
+        return None, "line_out_of_range"
+    first, last = window
     lines: list[SnippetLine] = []
     masked = 0
     for number in range(first, last + 1):
