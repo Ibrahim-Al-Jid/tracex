@@ -255,7 +255,9 @@ def _unreported(results: list[Any], reg: Registry) -> list[str]:
     out: set[str] = set()
     for res in results:
         seen: frozenset[str] = res.checks_seen
-        if not seen and not res.reports_checks:
+        # A result built by a caller that predates the field reports nothing per check, which is the conservative
+        # reading: an empty set infers nothing rather than marking every check unreported.
+        if not seen and not getattr(res, "reports_checks", False):
             continue  # a tool that does not report per check says nothing by naming nothing
         tool = reg.tools.get(res.tool_id) or {}
         for check, rule_id in (tool.get("check_ids") or {}).items():
