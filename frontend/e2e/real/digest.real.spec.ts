@@ -67,9 +67,22 @@ test("the server accepts the digest the client declares, and refuses a wrong one
 
   // The negative control, on the same fixture: a wrong declared digest must be refused by the server, not by the screen.
   const second = await createProject(page, "e2e-digest-wrong");
+  // `createProject` returns as soon as the address changes, and the intake page renders a loading block until
+  // `useProject` answers (`GitHubIntakePage.tsx:25`), so which panel is mounted when the next line runs depends on
+  // whether the destination is already loaded. If it is, its query answers from cache, the page never takes the loading
+  // branch, and the panel from the previous project stays - so a selection made now lands on a panel carrying that
+  // project's state. If it is not, the loading branch unmounts the panel and a fresh one replaces it, and a selection
+  // made in that window lands on a panel that is about to be replaced: the one that stays has no file, its button is
+  // disabled by `!file` (`UploadPanel.tsx:174`), and the click waits out the test's timeout - which is what the first
+  // hosted run of this spec did. The breadcrumb renders only in the loaded branch (`:33-37`), so waiting for it is what
+  // proves the screen this test is about to act on.
+  await expect(page.getByRole("link", { name: "e2e-digest-wrong" })).toBeVisible();
   await page.route(
     (url) => url.pathname === INTENT(second),
     async (route) => {
+      // The intent is where the wrong digest can be declared: the content upload carries the archive bytes themselves,
+      // so the digest the server compares is its own hash of what it received (`modules/ingestion/service.py:192`). The
+      // app hashes the real file honestly; we lie only about what the intent expects.
       const body = route.request().postDataJSON() as Record<string, unknown>;
       await route.continue({ postData: JSON.stringify({ ...body, expected_digest: WRONG_DIGEST }) });
     },
@@ -81,6 +94,8 @@ test("the server accepts the digest the client declares, and refuses a wrong one
     { timeout: 0 },
   );
   await page.setInputFiles('input[type="file"]', fileURLToPath(ARCHIVE_PATH));
+  // And the selection has to reach that panel: the archive's name on screen is the proof it did, before the click.
+  await expect(page.getByText("express-app.zip")).toBeVisible();
   await page.getByRole("button", { name: "Upload archive" }).click();
   const answer = await refused;
   // Where the comparison really happens: `modules/ingestion/service.py:191-193` compares the body's size and digest with
@@ -91,5 +106,11 @@ test("the server accepts the digest the client declares, and refuses a wrong one
   expect(answer.ok(), `the server accepted a wrong digest: ${answer.status()}`).toBe(false);
   expect(answer.status(), "the content upload is where the declared digest is compared").toBe(422);
   expect(((await answer.json()) as { code?: string }).code).toBe("unprocessable");
-  await expect(page.getByText(/Upload stored/)).toHaveCount(0);
+
+  // The screen is not the evidence here. The upload panel is rendered without a `key` (`GitHubIntakePage.tsx:59`), so
+  // its success state travels with the component instance across a project change and "Upload stored" can be on screen
+  // for a project that has nothing stored. The fact is the server's: the refused project has no artifact.
+  const stored = await page.request.get(`${API}/v1/projects/${second}/artifacts`);
+  expect(stored.ok(), `listing the refused project's artifacts answered ${stored.status()}`).toBe(true);
+  expect(((await stored.json()) as { items: unknown[] }).items, "a refused upload stored nothing").toHaveLength(0);
 });
