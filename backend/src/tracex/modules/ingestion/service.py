@@ -51,6 +51,7 @@ class UploadIntent:
     asset_id: Any
     state: str
     object_key: str
+    object_version: str | None
     reuse_object_key: str | None
     reuse_object_version: str | None
     expected_digest: str
@@ -132,19 +133,44 @@ def page_artifacts(conn: Connection, *, project_id: Any, size: int, cursor: str 
 
 def as_intent(row: Any) -> UploadIntent:
     return UploadIntent(intent_id=row.id, project_id=row.project_id, asset_id=row.asset_id, state=row.state,
-                        object_key=row.object_key, reuse_object_key=row.reuse_object_key,
+                        object_key=row.object_key, object_version=getattr(row, "object_version", None),
+                        reuse_object_key=row.reuse_object_key,
                         reuse_object_version=row.reuse_object_version, expected_digest=row.expected_digest,
                         expected_size=row.expected_size, expires_at=row.expires_at)
+
+
+@dataclass(frozen=True)
+class StoredRef:
+    """The key and version an intent names, whichever shape the row is in."""
+
+    key: str
+    version: str | None
+
+
+def stored_ref(object_key: str, object_version: str | None) -> StoredRef:
+    """The stored object an intent row names, read from either shape the table can be in (IMP-52).
+
+    Two shapes are live at once, on purpose. A row written before ``upload_intents.object_version`` existed carries the
+    version packed into the key as ``key@version`` and a null column; a row written after it carries a plain key and
+    the version in the column. Nothing backfills the old rows until the migration that adds the pair constraint, so
+    every reader has to accept both, and the new shape wins when the column is set because that is the one the writer
+    now produces.
+    """
+    if object_version is not None:
+        return StoredRef(object_key, object_version)
+    key, separator, version = object_key.partition("@")
+    return StoredRef(key, version) if separator else StoredRef(object_key, None)
 
 
 def has_stored_bytes(intent: UploadIntent) -> bool:
     """True when this intent already names bytes in the store, whether it wrote them or reuses another artifact's.
 
-    ``object_key`` carries ``@`` and the version once a put has happened (ADR-028's reuse path sets
-    ``reuse_object_key`` instead). Both mean the bytes are there: an upload that already landed writes nothing on a
-    retry, and the route answers that retry without reading the body again (IMP-44).
+    An intent that wrote its own bytes names a version, in whichever of the two shapes the row is in (ADR-028's reuse
+    path sets ``reuse_object_key`` instead). Both mean the bytes are there: an upload that already landed writes
+    nothing on a retry, and the route answers that retry without reading the body again (IMP-44).
     """
-    return intent.reuse_object_key is not None or "@" in intent.object_key
+    own = stored_ref(intent.object_key, intent.object_version)
+    return intent.reuse_object_key is not None or own.version is not None
 
 
 def find_intent(conn: Connection, *, project_id: Any, intent_id: str) -> UploadIntent:
@@ -174,7 +200,8 @@ def create(conn: Connection, *, project_id: Any, asset_id: Any, created_by: Any,
         {"i": iid, "p": project_id, "a": asset_id, "c": created_by, "k": object_key, "d": expected_digest,
          "s": expected_size, "e": expires_at})
     return UploadIntent(intent_id=iid, project_id=project_id, asset_id=asset_id, state="pending",
-                        object_key=object_key, reuse_object_key=None, reuse_object_version=None,
+                        object_key=object_key, object_version=None,
+                        reuse_object_key=None, reuse_object_version=None,
                         expected_digest=expected_digest, expected_size=expected_size, expires_at=expires_at)
 
 
@@ -202,7 +229,7 @@ def store_content(conn: Connection, *, intent: UploadIntent, body: SpooledBody, 
             text("UPDATE upload_intents SET reuse_object_key=:k, reuse_object_version=:v, updated_at=:n WHERE id=:i"),
             {"k": existing.object_key, "v": existing.object_version, "n": now, "i": intent.intent_id})
         return False
-    key = intent.object_key.split("@")[0]
+    key = stored_ref(intent.object_key, intent.object_version).key
     try:
         stored_object = store.put_stream(key, body.file)
     except ObjectUnavailable as exc:
@@ -211,8 +238,10 @@ def store_content(conn: Connection, *, intent: UploadIntent, body: SpooledBody, 
         raise Unavailable("The object store could not be reached. Try the upload again.") from exc
     except ObjectStoreError as exc:
         raise Unprocessable("Object could not be stored.") from exc
-    conn.execute(text("UPDATE upload_intents SET object_key=:k, updated_at=:n WHERE id=:i"),
-                 {"k": f"{key}@{stored_object.version}", "n": now, "i": intent.intent_id})
+    # The version goes in its own column, so a row written from here on is already in the shape the backfill produces
+    # and the readers below accept (IMP-52).
+    conn.execute(text("UPDATE upload_intents SET object_key=:k, object_version=:v, updated_at=:n WHERE id=:i"),
+                 {"k": key, "v": stored_object.version, "n": now, "i": intent.intent_id})
     return True
 
 
@@ -251,11 +280,10 @@ def finalize(conn: Connection, *, intent: UploadIntent, store: ObjectStore, limi
         reused = True
         key = intent.reuse_object_key
         version = intent.reuse_object_version
-    elif "@" in intent.object_key:
-        reused = False
-        key, version = intent.object_key.split("@", 1)
     else:
-        raise Conflict("No content was uploaded for this intent.")
+        reused = False
+        ref = stored_ref(intent.object_key, intent.object_version)
+        key, version = ref.key, ref.version
     if version is None:
         raise Conflict("No content was uploaded for this intent.")
     try:

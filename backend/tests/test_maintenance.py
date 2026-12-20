@@ -24,6 +24,7 @@ from tracex.core.limits import load_limits
 from tracex.core.settings import Settings
 from tracex.infrastructure.storage.objects import LocalObjectStore, ObjectUnavailable
 from tracex.modules.identity import sessions
+from tracex.modules.ingestion.service import stored_ref
 from tracex.modules.maintenance import service as maintenance_service
 from tracex.modules.maintenance.service import expire_idempotency_records, expire_upload_intents, run_pass
 from tracex.security.session_policy import COOKIE_NAME, csrf_for, hash_token
@@ -147,9 +148,10 @@ def test_bytes_an_artifact_still_names_are_kept(env) -> None:
     data = zip_bytes({"a.js": b"x=1"})
     intent_id = upload(client, headers, pid, aid, data)
     with eng.begin() as c:
-        object_key = str(c.execute(text("SELECT object_key FROM upload_intents WHERE id=:i"),
-                                   {"i": intent_id}).scalar_one())
-        key, version = object_key.split("@", 1)
+        row = c.execute(text("SELECT object_key, object_version FROM upload_intents WHERE id=:i"),
+                        {"i": intent_id}).one()
+        ref = stored_ref(str(row.object_key), row.object_version)
+        key, version = ref.key, ref.version
         artifact = c.execute(
             text("INSERT INTO artifacts(project_id,asset_id,kind,label) VALUES (:p,:a,'zip','earlier') RETURNING id"),
             {"p": pid, "a": aid}).scalar_one()
@@ -296,17 +298,17 @@ def test_bytes_another_intent_reuses_are_kept_when_a_rejected_one_is_swept(env) 
     data = zip_bytes({"../escape.js": b"x=1"})
     rejected_id = upload(client, headers, pid, aid, data)
     with eng.begin() as c:
-        object_key = str(c.execute(text("SELECT object_key FROM upload_intents WHERE id=:i"),
-                                   {"i": rejected_id}).scalar_one())
-        key, version = object_key.split("@", 1)
+        row = c.execute(text("SELECT object_key, object_version FROM upload_intents WHERE id=:i"),
+                        {"i": rejected_id}).one()
+        ref = stored_ref(str(row.object_key), row.object_version)
         # A second intent that reuses those bytes instead of writing its own (ADR-028). Its own key is distinct,
         # which the unique constraint on object_key requires, and it owns no bytes of its own.
         c.execute(text("INSERT INTO upload_intents(project_id,asset_id,created_by,artifact_kind,object_key,"
                        "reuse_object_key,reuse_object_version,expected_digest,expected_size,expires_at) "
                        "SELECT project_id,asset_id,created_by,artifact_kind,"
-                       "regexp_replace(object_key, '@.*$', '.reuse.zip'),:k,:v,expected_digest,"
+                       "regexp_replace(object_key, '\\.zip$', '.reuse.zip'),:k,:v,expected_digest,"
                        "expected_size,:e FROM upload_intents WHERE id=:i"),
-                  {"k": key, "v": version, "e": NOW + timedelta(days=1), "i": rejected_id})
+                  {"k": ref.key, "v": ref.version, "e": NOW + timedelta(days=1), "i": rejected_id})
     assert client.post(f"/v1/projects/{pid}/artifacts/finalize", headers=headers,
                        json={"intent_id": rejected_id}).status_code == 422
 
@@ -386,16 +388,20 @@ def test_a_pass_that_could_not_delete_is_retried_by_the_next_one(env) -> None:
 
     assert expire_upload_intents(eng, Unavailable(), NOW)[0] == 1  # type: ignore[arg-type]
     with eng.connect() as c:
-        pointer = c.execute(text("SELECT object_key FROM upload_intents WHERE id=:i"), {"i": intent_id}).scalar_one()
-    assert "@" in pointer, "the pointer stays, so the next pass can find the bytes it still owes"
+        pointer = c.execute(text("SELECT object_key, object_version FROM upload_intents WHERE id=:i"),
+                            {"i": intent_id}).one()
+    assert stored_ref(str(pointer.object_key), pointer.object_version).version is not None, \
+        "the pointer stays, so the next pass can find the bytes it still owes"
     assert store.list_keys(f"projects/{pid}")
 
     assert expire_upload_intents(eng, store, NOW)[1] == 1
 
     assert store.list_keys(f"projects/{pid}") == []
     with eng.connect() as c:
-        cleared = c.execute(text("SELECT object_key FROM upload_intents WHERE id=:i"), {"i": intent_id}).scalar_one()
-    assert "@" not in cleared, "a finished row is not looked at again"
+        cleared = c.execute(text("SELECT object_key, object_version FROM upload_intents WHERE id=:i"),
+                            {"i": intent_id}).one()
+    assert stored_ref(str(cleared.object_key), cleared.object_version).version is None, \
+        "a finished row is not looked at again"
 
 
 def test_a_finished_intent_is_not_deleted_a_second_time(env) -> None:
