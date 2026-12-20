@@ -131,7 +131,7 @@ def _review(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam, budget
             profs: Mapping[str, AgentProfile], reg: Registry, root: Path, files: Mapping[str, SnapshotFile],
             index: CodeIndex | None, limits: Limits, now: datetime, stop: StopSignal | None, clusters: list[Cluster],
             subjects: Mapping[str, validation.Subject], first: Mapping[str, validation.Decision], shares: BudgetShares,
-            specialists_unavailable: bool, clock: Callable[[], datetime],
+            specialists_unavailable: bool, clock: Callable[[], datetime] | None = None,
             ) -> tuple[dict[str, validation.Decision], list[AgentRecord], list[str], bool, bool]:
     """The conditional reviewer: only unresolved candidates, AI-origin first, inside what the specialists left unspent.
 
@@ -140,6 +140,7 @@ def _review(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam, budget
     what the specialists left; whatever they overshot their own pool by is taken from it (H3).
     """
     prof = profs[REVIEWER_ID]
+    clock = clock or (lambda: now)  # a caller that does not carry the attempt clock keeps the old behaviour
     pool_calls, pool_tokens = shares.reviewer_pool()
     final: dict[str, validation.Decision] = dict(first)
     todo = sorted((cl for cl in clusters if validation.needs_reviewer(first[cl.fingerprint], subjects[cl.fingerprint])),
