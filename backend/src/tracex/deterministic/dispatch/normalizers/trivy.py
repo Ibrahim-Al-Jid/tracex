@@ -62,11 +62,24 @@ def _trivy(data: Any, tool: dict[str, Any]) -> ToolOutput:
                 "payload": {"check": check, "title": found.get("Title"), "severity": found.get("Severity")},
             })
     observations.sort(key=lambda o: (o["locator"]["path"], str(o["locator"].get("start_line")), o["rule_id"]))
-    # Trivy lists the files it found something in, not the files it read, so the scanned list stays empty.
-    return ToolOutput(observations=observations, scanned=[],
+    # Trivy lists the files it found something in, not the files it read. None says exactly that, so coverage
+    # records the check as executed without a file count instead of claiming the whole tree was read (ERR-01).
+    return ToolOutput(observations=observations, scanned=None,
                       reported=len(observations) + passing,
                       exclusions=[Exclusion("check_passed", passing,
                                             "checks the tool evaluated and passed")] if passing else [],
-                      checks_seen=frozenset(seen))
+                      checks_seen=frozenset(seen),
+                      # Trivy lists the checks its findings could have come from, and the passes it evaluated on the
+                      # resource types it found. It does not name every check it evaluated: a security-group check on a
+                      # bucket-only tree is absent because there is nothing for it to read, not because it did not run.
+                      # So absence from this report is not evidence either way, and this tool does not claim
+                      # exhaustiveness (ERR-14). Anything reading `checks_seen` must treat a missing check as unknown -
+                      # never as "did not run", and never as "ran".
+                      reports_checks=False,
+                      # It does name per-check verdicts: every check it evaluated on a resource type it found is
+                      # in the report, passing or failing. What it does not claim is exhaustiveness over the
+                      # whole catalogue, which is the field above. So a run that names no check at all has said
+                      # nothing about every registered check, and coverage reads that as unknown.
+                      names_verdicts=True)
 
 

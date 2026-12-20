@@ -21,7 +21,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from collections.abc import Mapping, Sequence
+from collections.abc import Coroutine, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -156,6 +156,27 @@ async def _watched_run(profile: Any, task: Any, ctx: Any, user_suffix: str, mode
             with contextlib.suppress(asyncio.CancelledError):
                 await watcher
 
+@contextlib.contextmanager
+def one_loop() -> Iterator[asyncio.AbstractEventLoop]:
+    """One event loop for a whole stage's model work, closed when the stage is done.
+
+    Every model task used to call ``asyncio.run``, which builds a loop, runs one coroutine and tears the loop down again
+    for each task in the review. The tasks are sequential by design, so one loop per stage runs them in the same order
+    with the same cancellation and the same exceptions, and pays the setup once (IMP-33). A loop is not shared across
+    stages: a stage that ends leaves nothing running behind it.
+    """
+    loop = asyncio.new_event_loop()
+    try:
+        yield loop
+    finally:
+        loop.close()
+
+
+def run_in(loop: asyncio.AbstractEventLoop, coro: Coroutine[Any, Any, Any]) -> Any:  # the coroutine type is asyncio's own
+    """Run one coroutine on the stage's loop and return its result, raising whatever it raised."""
+    return loop.run_until_complete(coro)
+
+
 def run_specialists(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam | None, budget: ReviewBudget | None,
                     limits: Limits, *, reg: Registry, plan: ScanPlan, snap_root: Path, files: Mapping[str, SnapshotFile],
                     index: CodeIndex | None, known_obs: Sequence[dict[str, Any]], now: datetime,
@@ -181,47 +202,50 @@ def run_specialists(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam
         record_skip(engine, job, skip.agent_id, profs[skip.agent_id].profile_version, skip.reason, now)
         agents.append(AgentRecord(skip.agent_id, "skipped", skip.reason, "skipped"))
         limitations.append(f"{skip.agent_id} skipped: {skip.detail}")
-    for task in lead.tasks:
-        prof = profs[task.agent_id]
-        unit = f"d5:{task.agent_id}"
-        loaded = load_committed(engine, job, unit)  # a committed task is reloaded, never dispatched again
-        if loaded is not None:
-            outcome = loaded[0]
-        else:
-            if cancelled or (stop is not None and stop.stopped):
-                cancelled = True
-                break
-            calls, toks = clamped_share(budget, *shares.next_share())
-            task = AgentTask(task.task_id, task.agent_id, task.items, task.allowed_capabilities, calls, toks)
-            rid = record_agent_run(engine, job, SPECIALIST_ANALYSIS, task.agent_id, task.task_id, prof.profile_version,
-                              {"max_calls": calls, "max_tokens": toks, "restore_tokens": per_call(budget)}, "running", now, unit_id=unit)
-            ctx = build_context(prof, task, root=snap_root, files=files, index=index, weaknesses=reg.weaknesses,
-                                max_file_bytes=limits.model_eligible_file_bytes, share_code=seam.sharing_now())
-            if calls <= 0 or toks <= 0:  # the one budget has nothing left for this task: no call is made
-                outcome = TaskOutcome("failed", R_BUDGET, "budget_limited", eligible=len(task.items), shown=len(ctx.included_refs))
+    with one_loop() as loop:
+        for task in lead.tasks:
+            prof = profs[task.agent_id]
+            unit = f"d5:{task.agent_id}"
+            loaded = load_committed(engine, job, unit)  # a committed task is reloaded, never dispatched again
+            if loaded is not None:
+                outcome = loaded[0]
             else:
-                outcome = asyncio.run(_watched_run(prof, task, ctx, "", seam.model, seam.generate_for(rid, budget),
-                                                   stop))
-            if outcome.state == "cancelled":
-                record_agent_run(engine, job, "", "", "", "", {}, "cancelled", now, rid, None, usage_for(outcome, budget), ended=True)
-                cancelled = True
-                break
-            commit_outcome(engine, job, unit, outcome, budget, now, rid)
-        shares.record(outcome.model_calls, outcome.charged_tokens)
-        agents.append(_agent_record(task.agent_id, outcome))
-        if outcome.state == "failed":
-            partial = True
-            limitations.append(f"{task.agent_id} did not finish ({outcome.reason}); deterministic findings are unchanged")
-            if outcome.coverage == "budget_limited":
-                stage_reason = None
-        elif outcome.eligible and outcome.shown < outcome.eligible:
-            partial = True
-            limitations.append(f"{task.agent_id} was shown the source for {outcome.shown} of {outcome.eligible} observations")
-        agent_obs += _agent_obs(outcome, task.agent_id)
-        for it in outcome.interpretations:
-            notes_by_ref.setdefault(it.evidence_ref, []).append(it.text)
-        for code in outcome.rejected:
-            limitations.append(f"{task.agent_id}: an item was dropped by the evidence check ({code})")
+                if cancelled or (stop is not None and stop.stopped):
+                    cancelled = True
+                    break
+                calls, toks = clamped_share(budget, *shares.next_share())
+                task = AgentTask(task.task_id, task.agent_id, task.items, task.allowed_capabilities, calls, toks)
+                rid = record_agent_run(engine, job, SPECIALIST_ANALYSIS, task.agent_id, task.task_id,
+                                       prof.profile_version,
+                                       {"max_calls": calls, "max_tokens": toks, "restore_tokens": per_call(budget)},
+                                       "running", now, unit_id=unit)
+                ctx = build_context(prof, task, root=snap_root, files=files, index=index, weaknesses=reg.weaknesses,
+                                    max_file_bytes=limits.model_eligible_file_bytes, share_code=seam.sharing_now())
+                if calls <= 0 or toks <= 0:  # the one budget has nothing left for this task: no call is made
+                    outcome = TaskOutcome("failed", R_BUDGET, "budget_limited", eligible=len(task.items), shown=len(ctx.included_refs))
+                else:
+                    outcome = run_in(loop, _watched_run(prof, task, ctx, "", seam.model, seam.generate_for(rid, budget),
+                                                       stop))
+                if outcome.state == "cancelled":
+                    record_agent_run(engine, job, "", "", "", "", {}, "cancelled", now, rid, None, usage_for(outcome, budget), ended=True)
+                    cancelled = True
+                    break
+                commit_outcome(engine, job, unit, outcome, budget, now, rid)
+            shares.record(outcome.model_calls, outcome.charged_tokens)
+            agents.append(_agent_record(task.agent_id, outcome))
+            if outcome.state == "failed":
+                partial = True
+                limitations.append(f"{task.agent_id} did not finish ({outcome.reason}); deterministic findings are unchanged")
+                if outcome.coverage == "budget_limited":
+                    stage_reason = None
+            elif outcome.eligible and outcome.shown < outcome.eligible:
+                partial = True
+                limitations.append(f"{task.agent_id} was shown the source for {outcome.shown} of {outcome.eligible} observations")
+            agent_obs += _agent_obs(outcome, task.agent_id)
+            for it in outcome.interpretations:
+                notes_by_ref.setdefault(it.evidence_ref, []).append(it.text)
+            for code in outcome.rejected:
+                limitations.append(f"{task.agent_id}: an item was dropped by the evidence check ({code})")
     ran = [a for a in agents if a.state != "skipped"]
     unavailable = bool(lead.tasks) and bool(ran) and all(a.state == "failed" and a.reason == "model_unavailable" for a in ran)
     if lead.tasks and agents and all(a.state == "failed" for a in ran) and any(a.state == "failed" for a in agents):
