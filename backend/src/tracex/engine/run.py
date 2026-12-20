@@ -291,7 +291,7 @@ def process_job(attempt: Attempt) -> str:
             stage = stage_rows.VALIDATION  # the policy and the reviewer run here: their failures belong to it
             analysis = validation_stage.validate(engine, job, specialists, budget, limits, spec, reg=reg,
                                                  snap_root=snap.root, files=files, index=index, known_obs=known_obs,
-                                                 now=now, stop=stop_signal, eligible_paths=eligible)
+                                                 now=now, stop=stop_signal, eligible_paths=eligible, clock=clock)
             if analysis.cancelled:
                 raise RunCancelled()
             # Publication reads the snapshot: a finding's code block is proved against the bytes the scan ran on, so
