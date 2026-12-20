@@ -24,6 +24,7 @@ from tracex.engine import state
 from tracex.engine.stages.validation import Analysis
 from tracex.infrastructure.database.session import PUBLISH_STATEMENT_TIMEOUT_MS, widen_statement_timeout
 from tracex.infrastructure.jobs import leases
+from tracex.infrastructure.render.pdf.document import names_a_run_check
 from tracex.modules.assets import service as assets
 from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.code_intelligence.persist import persist_files
@@ -52,8 +53,11 @@ def _unnamed_coverage(coverage_records: list[dict[str, Any]], limitations: list[
     limitations would say the same thing twice. Everything else that did not execute is something the reader was not
     told about, so it gets a line here even if a later state is added without one.
     """
+    # A substring is not a name: "CAP-WK-001" inside "CAP-WK-0010" is another check, and matching it would leave a
+    # check with no line because a different one happened to share its prefix. The renderer answers this same question
+    # for the limitations section, so both ask it the same way (IMP-47).
     named = {rec["check_id"] for rec in coverage_records
-             if any(rec["check_id"] in line for line in limitations)}
+             if any(names_a_run_check(line, (rec["check_id"],)) for line in limitations)}
     return [f"check {rec['check_id']} was not reviewed: {rec['reason'] or rec['state']}"
             for rec in sorted(coverage_records, key=lambda x: x["check_id"])
             if rec["state"] not in ("executed", "not_applicable") and rec["check_id"] not in named]

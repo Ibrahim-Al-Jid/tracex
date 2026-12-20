@@ -449,9 +449,9 @@ def _require_reasons(body: dict[str, Any], limitations: list[str]) -> None:
     mode = _reason_guarantee(body)
     if mode == SKIP:
         return
-    named = "\n".join(limitations)
     missing = [str(rec.get("check_id")) for rec in (body.get("coverage") or {}).get("records") or []
-               if rec.get("state") not in ("executed", "not_applicable") and str(rec.get("check_id")) not in named]
+               if rec.get("state") not in ("executed", "not_applicable")
+               and not any(names_a_run_check(line, (str(rec.get("check_id")),)) for line in limitations)]
     if mode == DEGRADE:
         # Held to the guarantee, but the failure is visible instead of fatal: a body that cannot say which schema it is
         # cannot claim to predate the guarantee, and it cannot be allowed to print a count with no reason either.
@@ -547,7 +547,7 @@ def _run_check_tokens(body: dict[str, Any]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(tokens))
 
 
-def _names_a_run_check(text: str, tokens: tuple[str, ...]) -> bool:
+def names_a_run_check(text: str, tokens: tuple[str, ...]) -> bool:
     """Whether this limitation names one of this run's checks, as a whole token.
 
     A substring is not a name: ``CAP-WK-001`` inside ``CAP-WK-0010`` is a different check, and matching it would put a
@@ -557,6 +557,10 @@ def _names_a_run_check(text: str, tokens: tuple[str, ...]) -> bool:
     """
     return any(re.search(r"(?<![A-Za-z0-9_\-:])" + re.escape(token) + r"(?![A-Za-z0-9_\-:])", text, re.IGNORECASE)
                for token in tokens)
+
+
+#: The name this rule had before the publish stage needed it too; kept so the call sites that spell it stay readable.
+_names_a_run_check = names_a_run_check
 
 
 def _limitations_section(body: dict[str, Any], limitations: list[str]) -> Section:

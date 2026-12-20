@@ -483,7 +483,9 @@ def test_all_this_scan_limitations_print_a_numbered_list_with_no_sub_heading() -
 def test_a_shorter_check_id_inside_a_longer_one_is_not_a_match() -> None:
     """The match is the whole token: CAP-WK-001 is not named by a line about CAP-WK-0010."""
     body = _body(limitations=["check CAP-WK-0010-express-session did not run"])
-    body["coverage"]["records"] = [{"check_id": "CAP-WK-001", "state": "failed"}]
+    # `not_applicable` because this test is about which group a line falls in, not about the reason guarantee: a failed
+    # check with no line naming it is now refused, which is the other half of IMP-47 and the right answer there.
+    body["coverage"]["records"] = [{"check_id": "CAP-WK-001", "state": "not_applicable"}]
     lines = [line.text for line in next(s for s in report_pdf.build_document(body).sections
                                        if s.title == "Limitations").lines]
     assert lines == ["Standing limitations", "check CAP-WK-0010-express-session did not run"]
