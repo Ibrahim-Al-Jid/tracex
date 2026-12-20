@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { json } from "./support";
+import { artifactsList, json } from "./support";
 
 const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-12-01T09:14:00Z" };
 
@@ -23,7 +23,7 @@ async function signedIn(page: Page, overrides: { sessionStatus?: number } = {}) 
     r.request().method() === "POST" ? r.fulfill(json(201, project)) : r.fulfill(json(200, { items: [project], next_cursor: null })),
   );
   await page.route("**/v1/projects/p1", (r) => r.fulfill(json(200, project)));
-  await page.route("**/v1/projects/p1/artifacts", (r) =>
+  await page.route(artifactsList, (r) =>
     r.fulfill(json(200, {
       items: [{ artifact_id: "art1", artifact_version_id: "ver1", asset_id: "a1", kind: "source", digest: "0123456789abcdef0123456789abcdef", size_bytes: 2048, created_at: "2026-12-01T09:00:00Z" }],
       next_cursor: null,

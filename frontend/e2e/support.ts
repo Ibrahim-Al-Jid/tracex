@@ -10,3 +10,12 @@ export const json = (status: number, body: unknown) => ({
   contentType: "application/json",
   body: status === 204 ? "" : JSON.stringify(body),
 });
+
+/**
+ * The project's artifact list, whatever query it carries.
+ *
+ * The intake screen asks for `?limit=1&order=newest`, and a glob that ends at `/artifacts` does not match a URL with a
+ * query string, so a spec using one would answer the request with nothing and the screen would sit loading. Testing the
+ * path answers the list in any query shape and still tells it apart from `/artifacts/:id/inventory`.
+ */
+export const artifactsList = (url: URL) => url.pathname.endsWith("/artifacts");
