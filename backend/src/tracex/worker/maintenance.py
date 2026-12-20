@@ -4,13 +4,20 @@ Run it from a scheduler (cron, a systemd timer, the ``maintenance`` service in `
 daemon: one pass per invocation keeps the schedule visible in the platform instead of hidden in a sleep loop. A
 pass purges the projects whose restore window has closed, expires the upload intents nobody finalized, and deletes
 Idempotency-Key records past their retention (ADR-034).
+
+A finished pass stamps a heartbeat file, and the container's healthcheck reads its age. The service restarts a dead
+container (``restart: unless-stopped``), and the heartbeat is what separates "the container is up" from "passes are
+running": without it a crash loop looks like a healthy container to ``docker compose ps``, and the alert watcher reads
+the jobs table only, so it never sees a maintenance service that stopped enforcing the retention windows (ERR-44).
 """
 
 from __future__ import annotations
 
 import argparse
 import logging
+import os
 from datetime import UTC, datetime
+from pathlib import Path
 
 from sqlalchemy import Engine
 
@@ -20,6 +27,21 @@ from tracex.core.settings import Settings, get_settings
 from tracex.infrastructure.database.session import make_engine
 from tracex.infrastructure.observability.logging import configure_logging, install_safe_excepthooks
 from tracex.modules.maintenance.service import MaintenanceReport, run_pass
+
+#: Where a finished pass stamps its heartbeat, and how old a stamp may be before the container reads as unhealthy.
+#: The compose service passes both; the defaults are what a pass run by hand writes.
+HEARTBEAT_PATH_ENV = "TRACEX_MAINTENANCE_HEARTBEAT"
+DEFAULT_HEARTBEAT_PATH = Path("/data/maintenance-heartbeat")
+
+
+def heartbeat_path() -> Path:
+    return Path(os.environ.get(HEARTBEAT_PATH_ENV, str(DEFAULT_HEARTBEAT_PATH)))
+
+
+def write_heartbeat(path: Path, now: datetime) -> None:
+    """Stamp that a pass finished. The healthcheck in ``compose.yaml`` reads this file's age (ERR-44)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(now.isoformat(), encoding="utf-8")
 
 
 def build_engine(settings: Settings) -> Engine:
@@ -49,11 +71,12 @@ def main() -> None:
     engine = build_engine(settings)
     store = build_store(settings)
     limits: Limits = load_limits()
+    started = datetime.now(UTC)
     report: MaintenanceReport = run_pass(
         engine,
         store,
         limits,
-        datetime.now(UTC),
+        started,
         project_limit=args.limit,
         intent_limit=args.intent_limit,
         key_limit=args.key_limit,
@@ -69,6 +92,7 @@ def main() -> None:
         report.idempotency_records,
         report.cache_entries,
     )
+    write_heartbeat(heartbeat_path(), datetime.now(UTC))
 
 
 if __name__ == "__main__":

@@ -53,6 +53,9 @@ services:
       TRACEX_GITHUB_TIMEOUT_SECONDS: "${TRACEX_GITHUB_TIMEOUT_SECONDS:-10}"
     volumes: [data:/data]
     networks: [default, edge]   # default reaches postgres; edge is the only path from the web proxy
+    # Docker's default policy is `no`: a crashed API stays down while the web container keeps proxying to a dead
+    # upstream. The healthcheck below is what makes a restart loop visible in `docker compose ps` (ERR-44).
+    restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/v1/health', timeout=3).status == 200 else 1)"]
       interval: 10s
@@ -73,7 +76,22 @@ services:
     environment:
       <<: *backend-env
       TRACEX_MAINTENANCE_INTERVAL_SECONDS: "${TRACEX_MAINTENANCE_INTERVAL_SECONDS:-900}"
+      # A finished pass stamps this file; the healthcheck reads its age. The bound is three intervals, so a pass that
+      # is running but not finishing, or a container that is up but doing nothing, reads as unhealthy (ERR-44).
+      TRACEX_MAINTENANCE_HEARTBEAT: /data/maintenance-heartbeat
+      TRACEX_MAINTENANCE_HEARTBEAT_STALE_SECONDS: "${TRACEX_MAINTENANCE_HEARTBEAT_STALE_SECONDS:-2700}"
     volumes: [data:/data]
+    # The command is a shell loop, so a failing pass is retried by the shell; what a missing policy cost is a container
+    # that dies (an OOM kill, a daemon restart, a host reboot) and is never brought back, with the retention windows
+    # no longer enforced and the stack still looking up. The alert watcher reads the jobs table only, so the healthcheck
+    # here is the signal that a crash loop is happening rather than a quiet outage.
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,sys,time; p=os.environ.get('TRACEX_MAINTENANCE_HEARTBEAT','/data/maintenance-heartbeat'); s=float(os.environ.get('TRACEX_MAINTENANCE_HEARTBEAT_STALE_SECONDS','2700')); sys.exit(0 if os.path.exists(p) and time.time()-os.path.getmtime(p) <= s else 1)"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
     # Not before the API is healthy: both mount the `data` volume, and on its first creation two containers copying the
     # image's /data into it at the same moment collide ("mkdir ... secrets: file exists"). The image now ships an empty
     # /data and the stores create their own directories, and this ordering keeps the first mount to one container.
