@@ -23,7 +23,7 @@ function setup(overrides: Record<string, Handler | Response> = {}) {
     "GET /v1/projects": () => json(200, { items: deleted ? [] : [stored], next_cursor: null }),
     "GET /v1/projects/p1": () => (deleted ? json(404, { code: "not_found", message: "No such project." }) : json(200, stored)),
     "GET /v1/projects/p1/assets": json(200, { items: [], next_cursor: null }),
-  "GET /v1/projects/p1/artifacts": json(200, { items: [], next_cursor: null }),
+  "GET /v1/projects/p1/artifacts?limit=1&order=newest": json(200, { items: [], next_cursor: null }),
     "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }),
     "GET /v1/model-connections": json(200, { items: [] }),
     "DELETE /v1/projects/p1": () => {

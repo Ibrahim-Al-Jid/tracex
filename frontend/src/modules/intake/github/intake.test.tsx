@@ -39,7 +39,7 @@ const commit = "9f1c2b7d4e5a6b8c0d1e2f3a4b5c6d7e8f901234";
 function handlers(overrides: Record<string, Response | ((init: RequestInit) => Response)> = {}) {
   return {
     "GET /v1/projects/p1": json(200, project),
-    "GET /v1/projects/p1/artifacts": json(200, { items: [], next_cursor: null }),
+    "GET /v1/projects/p1/artifacts?limit=1&order=newest": json(200, { items: [], next_cursor: null }),
     "GET /v1/github/installations": json(200, { items: [installation], next_cursor: null }),
     "GET /v1/github/available-installations": json(200, { items: [account] }),
     "GET /v1/github/installations/g1/repositories": json(200, { items: [repository] }),
@@ -131,7 +131,7 @@ describe("github intake (B7)", () => {
   it("says the App is not configured instead of waiting on a list that will never come", async () => {
     setup({
       "GET /v1/projects/p1": json(200, project),
-      "GET /v1/projects/p1/artifacts": json(200, { items: [], next_cursor: null }),
+      "GET /v1/projects/p1/artifacts?limit=1&order=newest": json(200, { items: [], next_cursor: null }),
       "GET /v1/github/installations": json(200, { items: [], next_cursor: null }),
       "GET /v1/github/available-installations": json(503, {
         code: "github_not_configured", message: "GitHub intake is not set up on this server.", request_id: "req-7",
@@ -149,7 +149,7 @@ describe("github intake (B7)", () => {
   it("asks for a connected account before a repository can be chosen", async () => {
     setup({
       "GET /v1/projects/p1": json(200, project),
-      "GET /v1/projects/p1/artifacts": json(200, { items: [], next_cursor: null }),
+      "GET /v1/projects/p1/artifacts?limit=1&order=newest": json(200, { items: [], next_cursor: null }),
       "GET /v1/github/installations": json(200, { items: [], next_cursor: null }),
       "GET /v1/github/available-installations": json(200, { items: [] }),
     });

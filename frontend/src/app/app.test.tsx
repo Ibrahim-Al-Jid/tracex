@@ -53,7 +53,7 @@ describe("routing and session guard", () => {
       "GET /v1/session": () => (signedIn ? SESSION.clone() : unauth.clone()),
       "POST /auth/login": () => { signedIn = true; return json(200, {}); },
       "GET /v1/projects/p1": json(200, project),
-      "GET /v1/projects/p1/artifacts": json(200, { items: [], next_cursor: null }),
+      "GET /v1/projects/p1/artifacts?limit=1&order=newest": json(200, { items: [], next_cursor: null }),
       "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }),
       "GET /v1/model-connections": json(200, { items: [] }),
       "GET /v1/model-connections/providers": json(200, { items: ["openrouter", "openai"] }),
@@ -69,7 +69,7 @@ describe("routing and session guard", () => {
   it("reloads a private deep link and renders it when signed in", async () => {
     setup("/projects/p1/overview", {
       "GET /v1/projects/p1": json(200, project),
-      "GET /v1/projects/p1/artifacts": json(200, { items: [], next_cursor: null }),
+      "GET /v1/projects/p1/artifacts?limit=1&order=newest": json(200, { items: [], next_cursor: null }),
       "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }),
       "GET /v1/model-connections": json(200, { items: [] }),
       "GET /v1/model-connections/providers": json(200, { items: ["openrouter", "openai"] }),
