@@ -7,6 +7,7 @@ predicate: the first writer to create a second attempt row would have had one mo
 
 from __future__ import annotations
 
+import uuid
 from datetime import UTC, datetime
 
 from sqlalchemy import text
@@ -43,3 +44,18 @@ def test_a_second_attempt_row_is_not_moved_by_the_first_attempt_s_writer(engine)
     with engine.begin() as c:
         stage_rows.move(c, world["project_id"], world["run_id"], stage_rows.STATIC_ANALYSIS, "running", NOW)
     assert _states(engine, world, stage_rows.STATIC_ANALYSIS) == {1: "running", 2: "queued"}
+
+
+def test_moving_a_stage_for_a_run_that_is_not_there_writes_nothing(engine) -> None:  # type: ignore[no-untyped-def]
+    """The run row is what says which attempt is current, so with no run row there is nothing to move.
+
+    A move that cannot say which attempt it is moving used to move every row for the stage; now it moves none, which is
+    the same answer as a run with no stage row rather than a write against whatever happens to be in the table.
+    """
+    world = make_world(engine)
+    with engine.begin() as c:
+        stage_rows.queue(c, world["project_id"], world["run_id"])
+    before = _states(engine, world, stage_rows.STATIC_ANALYSIS)
+    with engine.begin() as c:
+        stage_rows.move(c, world["project_id"], uuid.uuid4(), stage_rows.STATIC_ANALYSIS, "running", NOW)
+    assert _states(engine, world, stage_rows.STATIC_ANALYSIS) == before == {1: "queued"}

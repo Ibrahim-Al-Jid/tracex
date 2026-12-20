@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 
+import pytest
 from sqlalchemy import text
 
 from helpers import make_world, seed_report
@@ -19,7 +20,7 @@ from test_api_flow import env as flow_env  # noqa: F401  (the fixture is used by
 from test_api_flow import zip_bytes
 from test_report_contract import _body as report_body
 from test_status_contract import _scan
-from tracex.infrastructure.storage.objects import LocalObjectStore
+from tracex.infrastructure.storage.objects import LocalObjectStore, ObjectStoreError, ObjectUnavailable
 from tracex.modules.reviews import report
 
 PAYLOAD = {"schema_version": "report-3", "run_id": "r", "scan_id": "s", "status": "completed",
@@ -168,3 +169,42 @@ def test_a_cached_pdf_with_no_recorded_digest_is_drawn_again(engine, tmp_path, m
     second = _export(engine, world, pdf=True, store=store)
     assert second.content == first.content
     assert len(drawn) == 2
+
+
+class _ReadsFail:
+    """The same store, with reads failing the way one of the two failures the interim check separates does."""
+
+    def __init__(self, inner, failure: Exception) -> None:  # type: ignore[no-untyped-def]
+        self._inner, self._failure = inner, failure
+
+    def get(self, key: str, version: str) -> bytes:
+        raise self._failure
+
+    def put(self, key: str, data: bytes):  # type: ignore[no-untyped-def]
+        return self._inner.put(key, data)
+
+
+def test_a_store_that_cannot_be_reached_is_an_answer_of_its_own(engine, tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """ERR-18, interim: an unreachable store is retryable and says nothing about the report.
+
+    It must not become "draw it again": the report is fine, a retry may well serve the stored bytes, and drawing a
+    second copy would answer a question nobody asked.
+    """
+    world = _world(engine)
+    store = LocalObjectStore(tmp_path / "obj")
+    _, drawn = _stored_pdf(engine, world, store, monkeypatch)
+    unreachable = _ReadsFail(store, ObjectUnavailable("the store could not be reached"))
+    with pytest.raises(ObjectUnavailable):
+        _export(engine, world, pdf=True, store=unreachable)
+    assert len(drawn) == 1  # nothing was drawn again
+
+
+def test_a_cached_pdf_whose_object_is_gone_is_drawn_again(engine, tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """The other failure: the object is not there, so the report is drawn and stored again rather than failing."""
+    world = _world(engine)
+    store = LocalObjectStore(tmp_path / "obj")
+    first, drawn = _stored_pdf(engine, world, store, monkeypatch)
+    missing = _ReadsFail(store, ObjectStoreError("no such object"))
+    second = _export(engine, world, pdf=True, store=missing)
+    assert second.content == first.content
+    assert len(drawn) == 2  # drawn again, because there was nothing to serve

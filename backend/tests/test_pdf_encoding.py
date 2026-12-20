@@ -114,3 +114,51 @@ def test_the_download_header_carries_the_ascii_name_and_the_project_s_own() -> N
     # A Latin name needs one half: there is nothing the first spelling drops.
     plain = PdfDocument(content=b"%PDF", filename="TraceX-acme-app-2026-12-19.pdf")
     assert _disposition(plain) == 'attachment; filename="TraceX-acme-app-2026-12-19.pdf"'
+
+
+def test_a_name_with_nothing_saveable_left_has_no_second_spelling() -> None:
+    """A name that is not ASCII but whose only surviving characters are whitespace (IMP-03).
+
+    The separators come out of a download name and the non-ASCII whitespace is not a character a client should be handed
+    as a file name, so nothing is left to spell: the header carries the ASCII name alone rather than a second name that
+    is one space.
+    """
+    from tracex.infrastructure.render.pdf import document as document_module
+
+    parsed = json.loads(_body(project={"name": "/\u00a0/"}))
+    assert parsed["project"]["name"].strip().isascii() is False  # it is not the ASCII case
+    assert document_module.utf8_name(parsed, 1) is None
+
+
+def test_the_undrawable_note_joins_a_limitations_section_the_report_already_has() -> None:
+    """The note goes where the reader already looks for what the report could not do, not into a second such section.
+
+    A report that lists limitations of its own must not end up with two sections of the same name, one of them holding
+    nothing but the note (IMP-02).
+    """
+    from tracex.infrastructure.render.pdf import document as document_module
+
+    document = document_module.Document(
+        title="t", header=(), footer_left="l",
+        sections=(document_module.Section("Findings"),
+                  document_module.Section("Limitations", lines=(document_module.Line("code blocks: 1 finding(s) show no block"),))),
+    )
+    noted = page._noted(document, 3)
+    assert [section.title for section in noted.sections] == ["Findings", "Limitations"]
+    assert noted.sections[0].lines == ()  # the section before it is untouched
+    last = noted.sections[-1]
+    assert len(last.lines) == 2  # the report's own line, then the note
+    assert last.lines[0].text == "code blocks: 1 finding(s) show no block"
+    assert "3 characters" in last.lines[1].text
+
+
+def test_the_undrawable_note_gets_a_section_of_its_own_when_the_report_has_no_limitations() -> None:
+    """The other half of the same choice, so the two branches are both pinned rather than one being assumed."""
+    from tracex.infrastructure.render.pdf import document as document_module
+
+    document = document_module.Document(
+        title="t", header=(), footer_left="l", sections=(document_module.Section("Findings"),),
+    )
+    noted = page._noted(document, 1)
+    assert [section.title for section in noted.sections] == ["Findings", "Limitations"]
+    assert "1 character" in noted.sections[-1].lines[0].text
