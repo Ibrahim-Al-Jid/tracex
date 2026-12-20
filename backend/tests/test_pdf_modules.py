@@ -11,6 +11,10 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
+
+import pdf_text
+
 PACKAGE = Path(__file__).resolve().parents[1] / "src" / "tracex" / "infrastructure" / "render" / "pdf"
 
 
@@ -43,9 +47,10 @@ def test_a_word_longer_than_the_column_is_split_rather_than_run_off_the_page() -
     from tracex.infrastructure.render.pdf import page
 
     pieces = page._wrap("abc " + "x" * 400, 100, 9)
-    limit = int(100 / (9 * page.CHAR_WIDTH))
     assert pieces[0] == "abc"
-    assert all(len(piece) <= limit for piece in pieces)
+    # The limit is a width, measured in the face the line is set in, and not a character count (UNC-11).
+    assert all(page._text_width(piece, 9) <= 100 + 1e-9 for piece in pieces)
+    assert page._text_width(pieces[1] + "x", 9) > 100  # and it breaks at the last character that fits
     # The long token is cut at the column and rejoined without the spaces it never had.
     assert "".join(pieces[1:]) == "x" * 400
 
@@ -64,7 +69,7 @@ def test_an_empty_line_and_a_character_the_font_cannot_print_still_render() -> N
         header=(Line("header"),),
         sections=(
             Section(title="Findings", lines=(Line(""), Line("caf\u00e9 - \u2014 42"),
-                                              Line("\u2192 \u0645\u0634\u0631\u0648\u0639"))),
+                                              Line("\u0378 \u0645\u0634\u0631\u0648\u0639"))),
             # A code block with a blank line inside it: the block is measured before it is drawn, so the blank line is
             # measured too - which is the one path in _height that no body without a blank code line reaches.
             Section(title="Evidence", lines=(Line("", block=1), Line("x = 1", block=1, mono=True))),
@@ -74,9 +79,12 @@ def test_an_empty_line_and_a_character_the_font_cannot_print_still_render() -> N
     )
     data = render(report)
     assert data.startswith(b"%PDF")
-    # What the encoding prints is written as its own byte, so the page and the JSON agree about the text (ERR-02).
-    assert b"caf\xe9" in data and b" \x97 42" in data
-    assert b"?" in data  # and a script it cannot print is replaced, not dropped or written raw
+    drawn = pdf_text.text(data)
+    # What a face carries is drawn, and reads back out of the file as itself, so the page and the JSON agree (ERR-02).
+    assert "caf\u00e9 - \u2014 42" in drawn
+    # U+0378 is in no embedded face and the Arabic beside it is in one, so only the unassigned character is marked.
+    assert "\u0378" not in drawn and "?" in drawn
+    assert "\u0639\u0648\u0631\u0634\u0645" in drawn  # the Arabic, drawn right to left
 
 
 def test_a_blank_line_inside_a_measured_block_takes_its_height() -> None:
@@ -111,10 +119,113 @@ def test_the_page_number_is_right_aligned_from_the_face_s_widths() -> None:
     from tracex.infrastructure.render.pdf import page as page_module
 
     left = "TraceX scan report, Café Ünïcode"
-    right = "Page 10 of 120"
-    guessed = page_module.PAGE_WIDTH - page_module.MARGIN - len(right) * 4.0
-    measured = page_module.PAGE_WIDTH - page_module.MARGIN - page_module._text_width(right, 8.0)
-    # The four-points-per-character guess was wider than the string sets, so it pushed the number left - towards the
-    # text it has to stay clear of. Placed by its measured width it starts further right, and the gap is asserted.
-    assert measured > guessed
-    assert measured > page_module.MARGIN + page_module._text_width(left, 8.0) + 12.0
+    right = "Page 100 of 120"
+    starts_at = page_module.PAGE_WIDTH - page_module.MARGIN - page_module._text_width(right, 8.0)
+    # The number ends exactly at the right margin, whatever its width: that is what "right-aligned" has to mean, and it
+    # is the property a per-character guess could not give.
+    assert starts_at + page_module._text_width(right, 8.0) == pytest.approx(page_module.PAGE_WIDTH - page_module.MARGIN, abs=0.01)
+    # And a three-digit count still starts clear of the left footer text, which is the collision IMP-43 was about.
+    assert starts_at > page_module.MARGIN + page_module._text_width(left, 8.0) + 12.0
+
+
+# --- UNC-11: the layout at the edges, measured from the faces instead of estimated
+
+
+def _edges_document():
+    from tracex.infrastructure.render.pdf import Line, Section
+    from tracex.infrastructure.render.pdf.document import Document
+
+    path = "src/" + "/".join(f"very_long_directory_name_{index:02d}" for index in range(6)) + "/a_file.py"
+    return Document(
+        title="TraceX scan report", header=(Line("Asset: acme/app"),), footer_left="TraceX scan report",
+        sections=(Section("Findings", lines=(Line("Path: " + path, mono=True), Line("Wide: " + "W" * 120),
+                                             Line("Words: " + " ".join(["wide"] * 80)),
+                                             Line("Word: " + "W" * 200))),),
+    )
+
+
+def test_no_line_the_page_draws_passes_the_right_margin() -> None:
+    """The defect: a line measured at half an em per character ran past the margin on wide letters.
+
+    Asserted over the layout rather than over a picture: every string drawn starts at or after the left margin and ends
+    at or before the right one, which is the property the estimate could not hold.
+    """
+    from tracex.infrastructure.render.pdf import page as page_module
+
+    document = _edges_document()
+    layout = page_module._Layout(document)
+    layout._header()
+    for section in document.sections:
+        layout.section(section)
+    for page in layout.finish():
+        for x, _y, text, size, bold, mono in page.ops:
+            assert x >= page_module.MARGIN - 0.01
+            assert x + page_module._text_width(text, size, bold, mono) <= page_module.PAGE_WIDTH - page_module.MARGIN + 0.01
+
+
+def test_a_line_of_wide_letters_wraps_because_the_face_says_it_is_wide() -> None:
+    """The same claim from the other side: ninety W's do not fit the column, though ninety i's do."""
+    from tracex.infrastructure.render.pdf import page as page_module
+
+    assert len(page_module._wrap("W" * 90, page_module.CONTENT_WIDTH, 9)) > 1
+    assert page_module._wrap("i" * 90, page_module.CONTENT_WIDTH, 9) == ["i" * 90]
+
+
+def test_a_three_digit_page_count_is_drawn_inside_the_margin_on_the_page_it_numbers() -> None:
+    """A hundred pages is the only way to see the case: the footer of page 100 has to fit where page 9's did."""
+    from tracex.infrastructure.render.pdf import Line, Section, render
+    from tracex.infrastructure.render.pdf.document import Document
+
+    lines = tuple(Line(f"Filler {index}: the quick brown fox jumps over the lazy dog, repeatedly.") for index in range(6400))
+    document = Document(title="t", header=(), footer_left="TraceX scan report", sections=(Section("Findings", lines),))
+    data = render(document)
+    pages = pdf_text.pages(data)
+    assert len(pages) >= 100, len(pages)
+    last = f"Page {len(pages)} of {len(pages)}"
+    assert last in pages[-1]
+    right = [(x, text) for name, _size, x, y, text in pdf_text.drawn(data) if text == last]
+    assert right, "the page number was not drawn"
+    x, _text = right[-1]
+    from tracex.infrastructure.render.pdf import page as page_module
+
+    # The stream writes positions to two decimals, so the claim is exact to a hundredth of a point.
+    assert x + page_module._text_width(last, 8.0) == pytest.approx(page_module.PAGE_WIDTH - page_module.MARGIN, abs=0.01)
+
+
+def test_an_ideograph_takes_whole_monospace_cells() -> None:
+    """The rule that makes a mixed-script code block line up, stated as arithmetic rather than as an impression.
+
+    A code stack rounds every advance up to a whole number of cells. DejaVu Sans Mono's cell is its own advance for a
+    digit, and the proportional face is used here as the stand-in for a fallback face: its W is nearly a whole em, which
+    is 1.64 cells and therefore two.
+    """
+    from tracex.infrastructure.render.pdf.typeface import Stack, load
+
+    mono = load("DejaVuSansMono.ttf")
+    cell = mono.advance_em(mono.glyph("0"))
+    proportional = load("DejaVuSans.ttf")
+    # A code stack whose face is the proportional one: every advance in it is a fraction of a cell, which is exactly the
+    # situation a CJK fallback face creates inside a monospace line.
+    mixed = Stack((proportional,), cell=cell)
+    size = 8.0
+    assert mixed.advance("i", size) == pytest.approx(cell * size)  # 0.28 em: one cell
+    assert mixed.advance("a", size) == pytest.approx(cell * size)  # 0.61 em, within the tolerance: still one cell
+    assert mixed.advance("W", size) == pytest.approx(2 * cell * size)  # 0.99 em: two
+    wide = "\u2014"  # the em dash: one em exactly in this face, the shape a CJK fallback glyph has
+    assert proportional.advance_em(proportional.glyph(wide)) == pytest.approx(1.0, abs=0.01)
+    assert mixed.advance(wide, size) == pytest.approx(2 * cell * size)
+    # A line of them is a whole number of cells, which is the property column alignment rests on.
+    line = "ia" + wide + "Wi"
+    assert mixed.width(line, size) / (cell * size) == pytest.approx(1 + 1 + 2 + 2 + 1)
+
+
+def test_the_faces_the_renderer_draws_with_are_in_the_package() -> None:
+    """A font that is not packaged is a report that fails to render in production, so the files are pinned here."""
+    from tracex.infrastructure.render.pdf import typeface
+
+    for name in ("DejaVuSans.ttf", "DejaVuSans-Bold.ttf", "DejaVuSansMono.ttf"):
+        face = typeface.load(name)
+        assert face.units_per_em == 2048 and face.num_glyphs > 1000
+    readme = (typeface.FONTS / "README.md").read_text(encoding="utf-8")
+    for name in ("DejaVuSans.ttf", "DejaVuSans-Bold.ttf", "DejaVuSansMono.ttf"):
+        assert name in readme, f"fonts/README.md does not record where {name} came from"

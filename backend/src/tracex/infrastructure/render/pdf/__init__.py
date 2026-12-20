@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from tracex.infrastructure.render.pdf.document import (
     BOTTOM,
-    CHAR_WIDTH,
     CLOSING_LINE,
     CODE_SIZE,
     CONTENT_WIDTH,
@@ -18,7 +17,6 @@ from tracex.infrastructure.render.pdf.document import (
     ENFORCE,
     GUTTER_MARK,
     MARGIN,
-    MONO_CHAR_WIDTH,
     NOT_RECORDED,
     PAGE_HEIGHT,
     PAGE_WIDTH,
@@ -40,8 +38,8 @@ from tracex.infrastructure.render.pdf.document import _schema_version as _schema
 from tracex.infrastructure.render.pdf.page import render, render_body
 
 __all__ = [
-    "BOTTOM", "CHAR_WIDTH", "CLOSING_LINE", "CODE_SIZE", "CONTENT_WIDTH", "DEGRADE", "ENFORCE", "GUTTER_MARK",
-    "MARGIN", "MONO_CHAR_WIDTH", "NOT_RECORDED", "PAGE_HEIGHT", "PAGE_WIDTH", "REPORT_SCHEMA_WITH_REASONS", "SKIP",
+    "BOTTOM", "CLOSING_LINE", "CODE_SIZE", "CONTENT_WIDTH", "DEGRADE", "ENFORCE", "GUTTER_MARK",
+    "MARGIN", "NOT_RECORDED", "PAGE_HEIGHT", "PAGE_WIDTH", "REPORT_SCHEMA_WITH_REASONS", "SKIP",
     "VERIFIED_BLOCK", "VERIFIED_WORDS", "Document", "Line", "Section", "Table", "build_document", "file_name",
     "render", "render_body", "utf8_name",
 ]

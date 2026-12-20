@@ -11,6 +11,7 @@ import json
 from datetime import UTC, datetime
 from typing import Any
 
+import pdf_text
 from tracex.engine.stages.publish import fallback_limitations
 from tracex.infrastructure.render import pdf as report_pdf
 from tracex.modules.reviews import projection
@@ -96,16 +97,5 @@ def test_the_rendered_pdf_carries_the_limitation() -> None:
 
 
 def _pdf_text(pdf: bytes) -> str:
-    """Every string the PDF draws, in order, joined with spaces.
-
-    This renderer writes uncompressed content streams, so a real extraction is a pattern over the `Tj` operands rather
-    than a substring guess on the file: a line that wrapped is still one string here.
-    """
-    import re
-
-    pattern = re.compile(rb"\(((?:[^()\\]|\\.)*)\) Tj")
-    pieces = []
-    for match in pattern.finditer(pdf):
-        raw = re.sub(rb"\\([()\\])", rb"\1", match.group(1))
-        pieces.append(raw.decode("latin-1"))
-    return " ".join(pieces)
+    """Every string the PDF draws, in order, joined with spaces."""
+    return pdf_text.text(pdf)

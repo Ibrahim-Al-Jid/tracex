@@ -19,19 +19,18 @@ import re
 from dataclasses import dataclass
 from typing import Any, Final
 
+from tracex.infrastructure.render.pdf.typeface import stack
+
 PAGE_WIDTH: Final = 595.0
 PAGE_HEIGHT: Final = 842.0
 MARGIN: Final = 48.0
 CONTENT_WIDTH: Final = PAGE_WIDTH - 2 * MARGIN
 BOTTOM: Final = 56.0
 
-#: Helvetica's average advance is close enough to half the point size for wrapping prose; nothing is justified, so a
-#: slightly wide estimate only costs a line break.
-CHAR_WIDTH: Final = 0.5
-
-#: Courier's advance is exactly 0.6 em, which is the only reason a code line and the gutter beside it line up: the
-#: character that starts the code starts at the same x on every line of a block, wrapped ones included.
-MONO_CHAR_WIDTH: Final = 0.6
+# The two constants that used to sit here were the defect UNC-11 named: half an em per character for prose and a flat
+# six tenths for code, used to decide where a line had to break. Both are gone. A width now comes from the font file the
+# text is set in (``typeface``), including the width of one cell of the gutter below, so a line breaks where the faces
+# say it has to rather than where an average said it would.
 
 #: Code is set a little smaller than prose so a full line of it fits the column without a wrap nobody needs.
 CODE_SIZE: Final = 8.0
@@ -632,7 +631,7 @@ def _code_lines(finding: dict[str, Any], block: int) -> tuple[Line, ...]:
     # The gutter is the mark column, a space, and the number right-aligned to the widest number in the block; one more
     # space separates it from the code. Every code line starts at that same x, which is what lets a wrapped line
     # continue under its own text rather than under the gutter.
-    gutter_width = (digits + 3) * CODE_SIZE * MONO_CHAR_WIDTH
+    gutter_width = (digits + 3) * CODE_SIZE * stack(mono=True).cell
     lines: list[Line] = [Line(f"Code: {snippet.get('path') or '?'} {_range_words(snippet)} {VERIFIED_WORDS}",
                               block=block)]
     for stored_line in stored:
