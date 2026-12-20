@@ -36,7 +36,7 @@ from __future__ import annotations
 from sqlalchemy import text
 from tests.test_api_flow import env  # noqa: F401  (shared PostgreSQL-backed API fixture)
 
-KEY = "TXCANARY-abcdef123456"
+KEY = "fixture-api-key-not-a-real-credential"
 EMAIL = "retry@t.test"
 PASSWORD = "correct-horse-battery-staple"
 

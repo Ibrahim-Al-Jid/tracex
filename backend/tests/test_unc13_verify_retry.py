@@ -14,7 +14,7 @@ from __future__ import annotations
 from sqlalchemy import text
 from tests.test_api_flow import env  # noqa: F401  (shared PostgreSQL-backed API fixture)
 
-KEY = "TXCANARY-abcdef123456"
+KEY = "fixture-api-key-not-a-real-credential"
 
 
 def test_a_retried_verify_is_a_second_attempt_not_a_second_connection(env):  # noqa: F811
