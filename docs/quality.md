@@ -33,7 +33,7 @@ changed).
 | `coverage-matrix`, `change-size`, `docs-paths`, `env-example`, `tree-facts`, `migration-rollback`, `traceability` | the coverage page agrees with the registry; the change is not larger than the limit; every document names paths that exist; `.env.example` names every setting the code reads and no name it does not; the figures [tree-facts.md](tree-facts.md) quotes are the tree's, and every advisory export has a capability that reads it; a migration upgrades, downgrades and upgrades again and a dump restores; every requirement row names something that exists |
 | `security-catalog` | the generated web catalogue (`frontend/src/generated/security-catalog.ts`) matches the registry; it has no condition, so a skip means the check did not happen rather than that it was not needed |
 | `corpus-owasp-python`, `corpus-near-miss`, `coverage-patch`, `dependency-audit` | the two corpora score what they scored before; a patch's coverage is measured; the dependency audit reports what it finds |
-| `skip-report` | nothing: it prints every skip with its class, says how many of the four shard lists it read, and exits zero |
+| `skip-report` | nothing: it prints every skip with its class, says how many shard and tool lists it read, and exits zero |
 
 The shard split is by test id, not by file. `backend/tests/conftest.py` sorts the collected ids and keeps every n-th one,
 and each shard writes the ids it ran to a file that the aggregate compares with its own full collection. A file can
@@ -62,13 +62,12 @@ the analyzer binaries that some modules want, is in the [README](../README.md).
   Closed on 9 December for the failure recorded in
   [the CI record](records/ci-failures/2026-12-07-tool-tests-that-never-ran.md), where a skip for a tool the patterns did
   not name was counted as "other" and passed.
-- **`skip-report` is a report, not a gate.** It downloads the four shards' skip lists and runs
-  `scripts/report_skips.py`, which prints every skip with its file, line and reason and classifies each as credential,
-  platform, version, tool or unexplained. A reason nothing matches is printed as unexplained with its raw text rather
-  than folded into a neighbouring class. It is told to expect four lists, so a shard that died before uploading is named
-  as missing instead of leaving a short report that reads as the whole set. It is not in `ci-required`'s needs and it
-  exits zero, so it cannot block a merge. Its coverage is the four shards: the two `tool-e2e` parts upload no skip list,
-  so their credential skips are visible only in that job's own summary.
+- **`skip-report` is a report, not a gate.** It downloads the four shards' skip lists and the three `tool-e2e` parts'
+  and runs `scripts/report_skips.py`, which prints every skip with its file, line and reason and classifies each as
+  credential, platform, version, tool or unexplained. A reason nothing matches is printed as unexplained with its raw
+  text rather than folded into a neighbouring class. It is told to expect four shard lists and three tool lists, so a
+  shard or a part that died before uploading is named as missing instead of leaving a short report that reads as the
+  whole set. It is not in `ci-required`'s needs and it exits zero, so it cannot block a merge.
 - **A green run on a laptop is not a green run of the product.** On a host without the analyzer tool root, 243 of the
   266 skips in a full run are that one cause: every static-analysis test skips, so semgrep, osv-scanner, gitleaks and
   trivy behaviour is not exercised at all, and the tests that pass say nothing about it. The other 23 ask for a

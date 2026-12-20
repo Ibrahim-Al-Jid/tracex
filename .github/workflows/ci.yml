@@ -305,7 +305,7 @@ jobs:
   # set that reads as the whole set. The four shards' lists are the input. The two tool jobs' credential skips are not
   # included: they upload no skip list, and adding one would change a job that gates.
   skip-report:
-    needs: [changes, backend-tests]
+    needs: [changes, backend-tests, tool-e2e]
     if: always() && needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -320,9 +320,17 @@ jobs:
         with:
           path: /tmp/ids
           pattern: "shard-ids-*"
-      # The 4 is the shard matrix above, as the aggregate job's own check says it too.
+      # The tool parts upload their own lists too, so a credential skip in a job that installs every binary is in this
+      # report rather than only in that job's summary. A part that died before running has no list, and the report names
+      # it as missing for the same reason a dead shard is named.
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          path: /tmp/tool-skips
+          pattern: "tool-skips-*"
+      # The 4 is the shard matrix above and the 3 the tool matrix, as the aggregate job's own checks say they are too.
       - name: Every skip, with its class
-        run: python scripts/report_skips.py --expect 4 /tmp/ids
+        run: python scripts/report_skips.py --expect 4 --expect-tool 3 /tmp/ids /tmp/tool-skips
   # A test that skips because a tool is missing is a test that did not run. The shards install Semgrep and
   # OSV-Scanner and gate on a tool skip (scripts/check_skips.py), but that gate named only those two, so gitleaks and
   # trivy arrived outside it: their end-to-end tests skipped for a missing binary in every job, and three defects read
@@ -466,6 +474,16 @@ jobs:
             exit 1
           fi
           grep -qE '[0-9]+ passed' /tmp/tool-tests.txt
+      # The part's skips, for the one report a maintainer reads (scripts/report_skips.py). Uploaded after the step
+      # above writes the file, and only if it exists: a part that died before running anything has no list, and the
+      # report job names that part as missing instead of reading a short set as the whole one.
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: "tool-skips-${{ matrix.part }}"
+          path: /tmp/skipped.txt
+          retention-days: 3
+          if-no-files-found: warn
   # The tool tests are split in two so neither part carries the whole install and suite. A split can drop a file, and a
   # file that runs nowhere is exactly the failure this job exists to prevent, so the parts upload their lists and this
   # compares them with the selection: every file in one part, none in both, none missing.
