@@ -277,9 +277,11 @@ artifacts = table("artifacts", c("asset_id", UUID), c("kind", sa.Text), c("label
 project_fk(artifacts, "asset_id", "assets")
 check(artifacts, "kind", _in("kind", ("zip", "github")))
 
+# `seq` is what "the newest version" means: two versions written in one transaction share `created_at`, and the scan
+# that pins one used to break the tie on a random id, which made "newest" a coin flip between them (ERR-12). The comment
+# stays above the declaration rather than inside it: the schema readers in the tests parse the table name straight after
+# ``table(``, and a comment in between hides the table from them.
 artifact_versions = table(
-    # `seq` is what "the newest version" means: two versions written in one transaction share `created_at`, and the scan
-    # that pins one used to break the tie on a random id, which made "newest" a coin flip between them (ERR-12).
     "artifact_versions", c("artifact_id", UUID), c("object_key", sa.Text), c("object_version", sa.Text),
     c("digest", sa.Text), c("size_bytes", sa.BigInteger), c("provenance", JSONB, default="'{}'::jsonb"),
     sa.Column("seq", sa.BigInteger, sa.Identity(always=True), nullable=False),
