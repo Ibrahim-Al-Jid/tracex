@@ -62,6 +62,10 @@ DENIED = frozenset({
     "DecryptionFailure",
 })
 
+# The codes the write path answers as a denial: the set above, less DecryptionFailure, which a save keeps answering as
+# an outage because that is what a caller got before this series. See _write_fault for why the two paths differ.
+WRITE_DENIED = frozenset(DENIED - {"DecryptionFailure"})
+
 # What the service answers when it is not answering now. The client is built with two total attempts in standard mode,
 # so what arrives here is what is left after the SDK's own single retry: it is still transient, and the caller's retry is
 # the one that can succeed later.
@@ -138,12 +142,17 @@ class AwsSecretStore:
     def _write_fault(exc: ClientError) -> Exception:
         """What a ClientError means on the write path, which keeps the answer a caller already got.
 
-        A create, its reconcile, or a cleanup delete that fails with a code neither set above names is answered as an
-        outage, the way it was before this series typed the store's failures: the save answers unavailable and the caller
-        may try again, instead of the fault reaching the envelope as an internal error. Only a read answers an
+        A create, its reconcile, or a cleanup delete that fails with a code the write path does not name is answered as
+        an outage, the way it was before this series typed the store's failures: the save answers unavailable and the
+        caller may try again, instead of the fault reaching the envelope as an internal error. Only a read answers an
         unclassified code as our own fault, because a read is where a caller can be told which task it stopped.
+
+        DecryptionFailure is the one code the two paths answer differently, and deliberately. A read calls it a denial,
+        because the KMS key's policy or state is an operator's to fix. A save keeps the outage answer it gave before this
+        series: that is the save contract staying as it was, not a claim that the KMS condition is transient, and the two
+        answers are not asserting the same thing about the cause.
         """
-        if exc.response.get("Error", {}).get("Code") in DENIED:
+        if exc.response.get("Error", {}).get("Code") in WRITE_DENIED:
             return SecretStoreDenied()
         return SecretStoreUnavailable()
 

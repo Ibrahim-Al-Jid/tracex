@@ -247,20 +247,22 @@ def test_a_save_whose_create_may_have_landed_and_whose_describe_is_unclassified_
     assert client.delete_secret.call_args.kwargs["ForceDeleteWithoutRecovery"] is True
 
 
-def test_a_save_that_cannot_decrypt_is_a_permission_to_fix_rather_than_a_retry() -> None:
-    """DecryptionFailure is the KMS key's policy or state, so it takes the denial answer on both paths.
+def test_a_save_that_cannot_decrypt_keeps_the_answer_a_caller_already_got() -> None:
+    """The one code the two paths answer differently, and why: the save contract, not the cause.
 
-    GetSecretValue's reference documents it as a 400 and the remedy is an operator's: grant kms:Decrypt, re-enable the
-    key, or re-encrypt the secret. A save that meets it is told to fix the store's access, not to try again.
+    A read calls DecryptionFailure a denial, because the KMS key's policy or state is an operator's to fix. A save keeps
+    the outage answer it gave before this series typed the failures, so a client that already got 503 unavailable for
+    this case keeps getting it. That is not a claim that the KMS condition is transient; the two answers are not saying
+    the same thing about the cause, and only the save's is about not changing what a caller sees.
     """
     from tracex.api.errors import status_for
-    from tracex.core.errors import SecretStoreRefused
+    from tracex.core.errors import Unavailable
 
     store, _client = _writer(create_secret=_refusal("DecryptionFailure"))
-    with pytest.raises(SecretStoreRefused) as raised:
+    with pytest.raises(Unavailable) as raised:
         _save(store)
-    assert raised.value.code == "secret_store_denied"
-    assert status_for(raised.value) == 500
+    assert raised.value.code == "unavailable"
+    assert status_for(raised.value) == 503
 
 
 def test_a_cleanup_delete_that_fails_with_a_code_nothing_names_is_an_outage_not_our_bug() -> None:
