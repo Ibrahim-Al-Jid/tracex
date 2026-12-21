@@ -328,4 +328,4 @@ UNC-03. Closed for the declared CI target and both backends, and for nothing els
 
 ## The advisory refresh is scheduled, and no recipient is verified (21 December 2026)
 
-UNC-12. `.github/workflows/advisory-refresh.yml` is a scheduled workflow, and the two runs on record are `47838299188` and `49378876188`, both scheduled and both concluded failure. The outcome markers this lane adds are proven locally only, in a synthetic repository. No recipient was verified, nothing was dispatched, and no assertion is made here about any other run of the workflow.
+UNC-12. `.github/workflows/advisory-refresh.yml` is a scheduled workflow; its two scheduled runs are at https://github.com/Ibrahim-Al-Jid/tracex/actions/runs/47838299188 and https://github.com/Ibrahim-Al-Jid/tracex/actions/runs/49378876188, and both concluded failure. The outcome markers this lane adds are proven locally only, in a synthetic repository. No recipient was verified, nothing was dispatched, and no assertion is made here about any other run of the workflow.
