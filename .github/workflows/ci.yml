@@ -329,8 +329,12 @@ jobs:
           path: /tmp/tool-skips
           pattern: "tool-skips-*"
       # The 4 is the shard matrix above and the 3 the tool matrix, as the aggregate job's own checks say they are too.
+      # --require-summary is why this step can fail: a step summary over the platform's 1 MiB cap is dropped while the
+      # job stays green, so an over-long report would vanish from a green run. The script keeps the summary inside the
+      # cap, writes it, and exits non-zero when it cannot be written within the cap. It cannot see the platform's upload,
+      # which happens after this step ends, so it does not claim delivery.
       - name: Every skip, with its class
-        run: python scripts/report_skips.py --expect 4 --expect-tool 3 /tmp/ids /tmp/tool-skips
+        run: python scripts/report_skips.py --require-summary --expect 4 --expect-tool 3 /tmp/ids /tmp/tool-skips
   # A test that skips because a tool is missing is a test that did not run. The shards install Semgrep and
   # OSV-Scanner and gate on a tool skip (scripts/check_skips.py), but that gate named only those two, so gitleaks and
   # trivy arrived outside it: their end-to-end tests skipped for a missing binary in every job, and three defects read
