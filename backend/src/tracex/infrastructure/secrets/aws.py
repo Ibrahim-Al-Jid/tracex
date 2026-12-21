@@ -230,5 +230,5 @@ class AwsSecretStore:
             # as deleted as it will get, so a retried or repeated delete is done, not an outage.
             if exc.response["Error"]["Code"] not in GONE:
                 raise self._write_fault(exc) from None
-        except Exception:
+        except Exception:  # not a ClientError, so it carries no code the write path can classify: answered as an outage
             raise SecretStoreUnavailable from None
