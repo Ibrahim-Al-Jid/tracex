@@ -150,7 +150,7 @@ def test_a_comment_added_to_a_line_that_had_none_is_not_added_code() -> None:
                       "    except Exception as exc:  # a timeout answers 503, anything else 500")
     diff = one_hunk(4, 4, "    except Exception as exc:",
                     "    except Exception as exc:  # a timeout answers 503, anything else 500")
-    assert patch.line_facts(OLD)[4] == (None, True)
+    assert patch.line_facts(OLD)[4] == patch.Line(None, True, False)
     assert patch.added_lines(diff, reader(OLD, new)) == {}
 
 
@@ -182,7 +182,7 @@ def test_a_hash_inside_a_string_literal_is_not_a_comment() -> None:
     old = OLD.replace("        return work()", '        marker = "a # b"')
     new = OLD.replace("        return work()", '        marker = "a # c"')
     diff = one_hunk(3, 3, '        marker = "a # b"', '        marker = "a # c"')
-    assert patch.line_facts(old)[3] == (None, True)
+    assert patch.line_facts(old)[3] == patch.Line(None, True, False)
     assert patch.added_lines(diff, reader(old, new)) == {DEMO: {3}}
 
 
@@ -191,7 +191,7 @@ def test_a_hash_at_the_start_of_a_line_inside_a_multi_line_string_is_not_a_comme
     old = 'def handler():\n    """Doc.\n\n    # not a comment\n    """\n    return 1\n'
     new = 'def handler():\n    """Doc.\n\n    # not a comment, edited\n    """\n    return 1\n'
     diff = one_hunk(4, 4, "    # not a comment", "    # not a comment, edited")
-    assert patch.line_facts(old).get(4, (None, False)) == (None, False)
+    assert patch.line_facts(old)[4] == patch.Line(None, False, True)
     assert patch.added_lines(diff, reader(old, new)) == {DEMO: {4}}
 
 
@@ -319,8 +319,8 @@ def test_a_string_content_line_is_not_accepted_as_code() -> None:
     """The old side has no token of its own, so nothing establishes it as code even though the text matches."""
     old = 'def handler():\n    """Doc.\n    note = 1\n    """\n    return 1\n'
     new = 'def handler():\n    """Doc."""\n    note = 1  # now code\n    return 1\n'
-    assert patch.line_facts(old).get(3, (None, False)) == (None, False)
-    assert patch.line_facts(new)[3] == (14, True)
+    assert patch.line_facts(old)[3] == patch.Line(None, False, True)
+    assert patch.line_facts(new)[3] == patch.Line(14, True, False)
     removed = ("-", 3, 0, "    note = 1")
     added = ("+", 0, 3, "    note = 1  # now code")
     assert patch._only_the_comment(DEMO, removed, added, reader(old, new), {}) is False
@@ -331,5 +331,34 @@ def test_a_pure_comment_line_replaced_by_another_is_counted() -> None:
     old = OLD.replace("        return work()", "        # a note")
     new = OLD.replace("        return work()", "        # a longer note")
     diff = one_hunk(3, 3, "        # a note", "        # a longer note")
-    assert patch.line_facts(old)[3] == (8, False)
+    assert patch.line_facts(old)[3] == patch.Line(8, False, False)
     assert patch.added_lines(diff, reader(old, new)) == {DEMO: {3}}
+
+
+def test_a_line_inside_a_multi_line_fstring_is_never_exempt() -> None:
+    """Spanned rows are refused, and the shape is the same under both tokenizers: STRING here, FSTRING_MIDDLE on 3.12."""
+    old = 'def handler():\n    text = f"""Doc.\n    note = 1\n    """\n    return 1\n'
+    new = 'def handler():\n    text = f"""Doc."""\n    note = 1  # now code\n    return 1\n'
+    assert patch.line_facts(old)[3].spanned is True
+    removed = ("-", 3, 0, "    note = 1")
+    added = ("+", 0, 3, "    note = 1  # now code")
+    assert patch._only_the_comment(DEMO, removed, added, reader(old, new), {}) is False
+
+
+def test_a_line_that_ends_a_multi_line_string_is_not_exempt() -> None:
+    """The closing row is covered by the string token, so a comment added after it does not make the pair comment-only."""
+    old = 'def handler():\n    """Doc.\n    more\n    """\n    return 1\n'
+    new = 'def handler():\n    """Doc.\n    more\n    """  # closed\n    return 1\n'
+    diff = one_hunk(4, 4, '    """', '    """  # closed')
+    assert patch.line_facts(old)[4].spanned is True
+    assert patch.added_lines(diff, reader(old, new)) == {DEMO: {4}}
+
+
+def test_a_line_that_starts_a_multi_line_string_after_code_is_not_exempt() -> None:
+    """The opening row carries code tokens and is covered by the string token, so the row is not a statement."""
+    old = 'def handler():\n    text = """Doc.\n    more\n    """\n    return 1\n'
+    new = 'def handler():\n    text = """Doc.  # open\n    more\n    """\n    return 1\n'
+    diff = one_hunk(2, 2, '    text = """Doc.', '    text = """Doc.  # open')
+    facts = patch.line_facts(old)[2]
+    assert facts.code is True and facts.spanned is True
+    assert patch.added_lines(diff, reader(old, new)) == {DEMO: {2}}

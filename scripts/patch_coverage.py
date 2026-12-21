@@ -27,7 +27,7 @@ import tokenize
 import tomllib
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 #: The share of the added executable lines a change has to cover. High on purpose: a change is where a test is cheapest
 #: to write, and the number only has to hold for the lines that change touches.
@@ -56,28 +56,47 @@ _NOT_CODE = frozenset({
 })
 
 
-def line_facts(text: str) -> dict[int, tuple[int | None, bool]] | None:
-    """Per line: where a comment token begins on it, and whether a code token begins and ends on it.
+class Line(NamedTuple):
+    """What a line's own tokens say about it."""
+
+    comment: int | None
+    code: bool
+    spanned: bool
+
+
+#: A line no token begins or ends on.
+NO_TOKENS = Line(None, False, False)
+
+
+def line_facts(text: str) -> dict[int, Line] | None:
+    """Per line: where a comment token begins on it, whether a code token begins and ends on it, and whether a token
+    spanning more than one line covers it.
 
     The whole file is tokenized rather than one line at a time, because a line has no lexical context of its own: a line
     inside a multi-line string can read exactly like code followed by a comment, and a per-line tokenizer would report a
-    comment the file does not have. A token that spans lines is recorded on neither: a line whose meaning depends on a
-    line we are not looking at cannot be established as code from this one. A file this cannot read returns None, and
-    every line of it is treated as code.
+    comment the file does not have.
+
+    A token that spans lines is not evidence about any of them, so every row it covers is marked spanned and is refused
+    later. That marking is the same under both tokenizers this project meets: a multi-line string is one STRING token
+    covering those rows on 3.10, and its content is FSTRING_MIDDLE or STRING covering the same rows on 3.12, so the set of
+    covered rows does not depend on which interpreter tokenized the file. A file this cannot read returns None, and every
+    line of it is treated as code.
     """
-    facts: dict[int, tuple[int | None, bool]] = {}
+    facts: dict[int, Line] = {}
     try:
         for token in tokenize.generate_tokens(io.StringIO(text).readline):
             start_row, start_column = token.start
             end_row, _ = token.end
             if start_row != end_row:
+                for row in range(start_row, end_row + 1):
+                    facts[row] = facts.get(row, NO_TOKENS)._replace(spanned=True)
                 continue
-            comment, code = facts.get(start_row, (None, False))
+            comment, code, spanned = facts.get(start_row, NO_TOKENS)
             if token.type == tokenize.COMMENT:
                 comment = start_column
             elif token.type not in _NOT_CODE:
                 code = True
-            facts[start_row] = (comment, code)
+            facts[start_row] = Line(comment, code, spanned)
     except Exception:  # noqa: BLE001 - fail closed: an unreadable file has no comment tokens we can trust
         return None
     return facts
@@ -88,7 +107,7 @@ def _only_the_comment(
     removed: _Entry,
     added: _Entry,
     read: Callable[[str], tuple[str | None, str | None]] | None,
-    cache: dict[str, tuple[dict[int, tuple[int | None, bool]] | None, dict[int, tuple[int | None, bool]] | None]],
+    cache: dict[str, tuple[dict[int, Line] | None, dict[int, Line] | None]],
 ) -> bool:
     """Whether a one-for-one replacement changes nothing but a trailing comment.
 
@@ -98,7 +117,9 @@ def _only_the_comment(
     The new side must carry a comment token that begins on its own line of its own file: without one there is no comment
     to change and nothing is exempt. Both sides must carry a code token that begins and ends on their own line, because
     otherwise there is no evidence the line is code: a line inside a multi-line string has no token of its own, and its
-    text would be accepted as an executable prefix when it is string content.
+    text would be accepted as an executable prefix when it is string content. And neither line may be covered by a token
+    that spans more than one line, because a row of a multi-line string or f-string is not a statement: on 3.12 an
+    f-string's replacement field puts same-line tokens on such a row, which is exactly the row this must not exempt.
 
     The old side is the whole line when it carries no comment there, and its prefix when it does. The two are compared
     after stripping trailing whitespace, so the whitespace between the last code character and the comment token is not
@@ -121,8 +142,10 @@ def _only_the_comment(
         return False
     _, old_no, _, old_line = removed
     _, _, new_no, new_line = added
-    old_comment, old_code = old_facts.get(old_no, (None, False))
-    new_comment, new_code = new_facts.get(new_no, (None, False))
+    old_comment, old_code, old_spanned = old_facts.get(old_no, NO_TOKENS)
+    new_comment, new_code, new_spanned = new_facts.get(new_no, NO_TOKENS)
+    if old_spanned or new_spanned:
+        return False
     if not (old_code and new_code) or new_comment is None:
         return False
     old_code_text = old_line if old_comment is None else old_line[:old_comment]
@@ -141,7 +164,7 @@ def added_lines(
     another so it counts, and so does every added line of a file that will not tokenize or that the reader cannot supply.
     """
     files: dict[str, set[int]] = {}
-    cache: dict[str, tuple[dict[int, tuple[int | None, bool]] | None, dict[int, tuple[int | None, bool]] | None]] = {}
+    cache: dict[str, tuple[dict[int, Line] | None, dict[int, Line] | None]] = {}
     current: str | None = None
     old_line = new_line = 0
     header = False
