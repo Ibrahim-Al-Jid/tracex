@@ -81,7 +81,7 @@ def _declared_inputs(c: Connection, project_id: Any, asset_id: Any, scope_id: An
     """
     items: list[projection.DeclaredItem] = []
     for row in c.execute(text(
-        "SELECT a.kind, coalesce(a.label, a.identifier) AS label, av.id AS av_id, av.digest, av.created_at "
+        "SELECT a.kind, coalesce(a.label, a.kind) AS label, av.id AS av_id, av.digest, av.created_at "
         "FROM scope_artifacts sa "
         "JOIN artifact_versions av ON av.id = sa.artifact_version_id "
         "JOIN artifacts a ON a.id = av.artifact_id "

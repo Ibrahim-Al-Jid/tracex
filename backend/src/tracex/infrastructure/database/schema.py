@@ -565,8 +565,9 @@ check(imported_observations, "source_len", "length(btrim(source)) BETWEEN 1 AND 
 check(imported_observations, "environment_len", "length(btrim(environment)) BETWEEN 1 AND 100")
 # The ceiling the configured limits have to stay under. The endpoint limits decided on 21 December 2026 are 10 MiB and
 # 10000 records for an imported observation, and 5 MiB for an OpenAPI contract or a policy, measured on the encoded bytes
-# that are stored - the same bytes the digest covers. The configured values live in ``configs/limits.json`` (handoff H-3). The database bound is the backstop, not the setting: the service refuses first
-# and says the value it refused, and a row that reaches here past a broken service still cannot be larger than this.
+# that are stored - the same bytes the digest covers. The configured values live in ``configs/limits.json``
+# (handoff H-3). The database bound is the backstop, not the setting: the service refuses first and says the value
+# it refused, and a row that reaches here past a broken service still cannot be larger than this.
 # The obligation that follows is on the limits file, which is not this module's: an import ceiling above 16 MiB or above
 # 10000 records would be refused by the database, so the configured value has to be at or below these two.
 check(imported_observations, "content_bytes_range", "content_bytes BETWEEN 1 AND 16777216")

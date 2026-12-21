@@ -37,8 +37,8 @@ thing.
 ## Consequences
 
 - The deviation from the blueprint text is recorded here rather than absorbed into code. The product owner ordered the
-  rewording on 21 December 2026, leaving the choice of the correct form to the person writing it; this ADR is that form,
-  and it is his to accept or replace.
+  rewording on 21 December 2026 and accepted this form of it the same day, so the criterion below is the one that stands
+  and the chapter's sentence is the one that is superseded.
 - `artifact_links` needs a `reason` that is required exactly when the state is not `verified`, which the check constraint
   enforces rather than a service remembering to.
 - P6.2's acceptance test is: a link naming a missing side answers 422 with the reason and writes no coverage row; a link
