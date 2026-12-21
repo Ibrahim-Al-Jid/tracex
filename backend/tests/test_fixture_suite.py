@@ -214,6 +214,31 @@ def run_fixture(db_url: str, workdir: Path, fixture_rel: str) -> tuple[str, dict
 PER_RUN_ID = "<generated per run>"
 
 
+def scope_labels(payload: dict) -> dict[str, str]:
+    """Each scope's generated id, named by the position the body lists that scope in.
+
+    A scope id is the same kind of value as ``asset.id``: each run inserts its own scope row, so two runs of one
+    snapshot name different rows. The sections that repeat the id - ``scope_rollup``, ``scope_comparison`` and
+    ``observed`` - therefore differed between the two runs for no reason but the row's name. Replacing the value with
+    its position keeps what the test is for: two scopes still have to be listed as two, in the same order, with the
+    same count each, so a body that dropped one or moved a count still fails.
+    """
+    ids = [str(s["scope_id"]) for s in payload.get("scopes") or []
+           if isinstance(s, dict) and s.get("scope_id") is not None]
+    return {scope_id: f"<scope {n}>" for n, scope_id in enumerate(ids, start=1)}
+
+
+def relabel(value: object, labels: dict[str, str]) -> object:
+    """The same document with every scope id replaced by its position, at any depth."""
+    if isinstance(value, dict):
+        return {k: relabel(v, labels) for k, v in value.items()}
+    if isinstance(value, list):
+        return [relabel(v, labels) for v in value]
+    if isinstance(value, str):
+        return labels.get(value, value)
+    return value
+
+
 def parity_projection(payload: dict) -> dict:
     """The report without the ids that are generated per run.
 
@@ -222,7 +247,9 @@ def parity_projection(payload: dict) -> dict:
     database with a freshly inserted project row and asset row, so the two bodies name different rows by construction.
     Those two ids are replaced with a placeholder rather than dropped, so the block still has to be there and a body
     that is missing it still fails: what is normalised is the value, not the structure. What has to match is the review
-    of the files.
+    of the files. The scope ids are the third kind, and they are replaced by position rather than by one placeholder,
+    because the rollup reports a count against each of them and the counts have to stay attached to the scope they
+    belong to.
     """
     out = dict(payload)
     for k in ("run_id", "scan_id", "scopes", "generated_at", "artifact_version_id"):
@@ -234,7 +261,7 @@ def parity_projection(payload: dict) -> dict:
     for f in out["findings"]:
         f.pop("occurrence_id", None)
         f["evidence"] = [{k: v for k, v in e.items() if k != "id"} for e in f["evidence"]]
-    return out
+    return relabel(out, scope_labels(payload))  # type: ignore[return-value]
 
 
 TRIVY_NOTE = ("trivy: the tool reported no verdict for 12 registered checks and does not claim exhaustive reporting, "
