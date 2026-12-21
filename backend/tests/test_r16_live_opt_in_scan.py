@@ -44,6 +44,7 @@ from pathlib import Path
 
 import pytest
 from pydantic import SecretStr
+from tests.conftest import TOOL_ROOT
 from tests.test_api_flow import ORIGIN, SECRET, env, fixture_zip, setup_project  # noqa: F401  (env is a fixture)
 from tests.tool_requirements import live_reason
 
@@ -54,7 +55,6 @@ from tracex.infrastructure.storage.objects import LocalObjectStore
 from tracex.worker import main as worker_main
 
 PROVIDERS = ("openai", "anthropic", "gemini", "openrouter")
-TOOL_ROOT = Path(os.environ.get("TRACEX_ANALYZER_TOOL_ROOT", "/tmp/sg"))
 
 
 def _live_provider() -> tuple[str, str] | None:

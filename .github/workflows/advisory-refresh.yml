@@ -40,13 +40,36 @@ jobs:
           python scripts/advisory_snapshot.py verify
           python scripts/exploit_signals.py verify
       - name: Publish the changed data
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
           BASE_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
+          # Every exit below records what happened as two step outputs, and nothing else. The pull-request and issue
+          # numbers come from the answer the call above already returned, so this adds no request, no dispatch and no
+          # notification. A number is carried only when it is all digits: it is read back into a summary line, and a
+          # value that is not a number is not something to put there.
+          #
+          # The writes are non-fatal on purpose. This step runs under `bash -e`, so a redirect that fails would abort
+          # it - and a marker is a note about what happened, not part of it, so a publish that already succeeded must
+          # not become a failed run because the note could not be written. Losing a marker costs the summary line,
+          # which then says no outcome was recorded, and that is true.
+          record() {
+            outcome="$1"
+            number="${2:-}"
+            case "$number" in
+              '' | *[!0-9]*) number="" ;;
+            esac
+            # The group form, not `echo ... >> "$GITHUB_OUTPUT" 2>/dev/null`: redirections are processed left to
+            # right, so the shell reports a failed open before the 2>/dev/null takes effect and the path still
+            # reaches the log. Silencing around the group is what makes the failure silent as well as non-fatal.
+            { echo "outcome=$outcome" >> "$GITHUB_OUTPUT"; } 2>/dev/null || true
+            { echo "number=$number" >> "$GITHUB_OUTPUT"; } 2>/dev/null || true
+          }
           git add catalog/advisories/osv-snapshot catalog/advisories/exploit-signals/SIGNALS.json
           if git diff --cached --quiet; then
             echo "Neither snapshot changed." >> "$GITHUB_STEP_SUMMARY"
+            record unchanged
             exit 0
           fi
           branch="advisory-refresh/pending"
@@ -57,11 +80,18 @@ jobs:
           git push --force origin "$branch"
           title="Refresh pinned npm and PyPI advisory snapshots"
           body="Both offline advisory databases and the npm exploit-signal manifest passed integrity verification. Merge and rebuild the worker image to use these versions for new reviews."
-          if [ -n "$(gh pr list --head "$branch" --state open --json number --jq '.[].number')" ]; then
+          # The `|| open_pr=""` is not decoration: this workflow runs under GitHub's default `bash -e {0}`, and a
+          # failing command substitution in a bare assignment aborts the shell. The original form read the same value
+          # inside an `if` test, where a failure is not fatal, so a failed `gh pr list` fell through to `gh pr create`.
+          # Empty here keeps that: the next test is false and the create is attempted exactly as before.
+          open_pr="$(gh pr list --head "$branch" --state open --json number --jq '.[].number')" || open_pr=""
+          if [ -n "$open_pr" ]; then
             echo "Updated the open pull request on $branch." >> "$GITHUB_STEP_SUMMARY"
+            record updated-pull-request "$open_pr"
             exit 0
           fi
-          if gh pr create --base "$BASE_BRANCH" --head "$branch" --title "$title" --body "$body"; then
+          if pr_url="$(gh pr create --base "$BASE_BRANCH" --head "$branch" --title "$title" --body "$body")"; then
+            record created-pull-request "${pr_url##*/}"
             exit 0
           fi
           # The workflow token can push a branch but cannot open a pull request while this repository has
@@ -72,7 +102,64 @@ jobs:
           echo "$note" >> "$GITHUB_STEP_SUMMARY"
           existing="$(gh issue list --state open --search 'in:title "Advisory snapshots refreshed"' --json number --jq '.[0].number // empty')"
           if [ -n "$existing" ]; then
-            gh issue comment "$existing" --body "$note"
+            gh issue comment "$existing" --body "$note" || { status=$?; record failed; exit "$status"; }
+            record commented-on-issue "$existing"
           else
-            gh issue create --title "Advisory snapshots refreshed and waiting for a pull request" --body "$note"
+            issue_url="$(gh issue create --title "Advisory snapshots refreshed and waiting for a pull request" --body "$note")" || { status=$?; record failed; exit "$status"; }
+            record created-issue "${issue_url##*/}"
+          fi
+      # The one line a reader and a report can both read. It makes no request and names no recipient: `outcome` and
+      # `number` were written by the step above from the answer it already had. When that step never ran, because the
+      # refresh or the verification failed before it, this says so rather than describing an outcome it did not see.
+      # The values arrive as environment rather than pasted into the script, so nothing written above can become code.
+      - name: Record what the refresh did
+        if: always()
+        env:
+          OUTCOME: ${{ steps.publish.outputs.outcome }}
+          NUMBER: ${{ steps.publish.outputs.number }}
+          CONCLUSION: ${{ steps.publish.outcome }}
+          EXPECTED: ${{ github.repository }}
+          SERVER: ${{ github.server_url }}
+        run: |
+          # This step is observability laid on top of a publish that may already have succeeded, so none of its writes
+          # may fail the job. `say` is the group form because redirections are processed left to right: a failed open
+          # of the summary file is reported before a trailing 2>/dev/null would take effect, and the path would reach
+          # the log. Silencing around the group makes it silent as well as non-fatal.
+          say() { { echo "$1" >> "$GITHUB_STEP_SUMMARY"; } 2>/dev/null || true; }
+
+          # What this checks is the checkout's origin and nothing more. It does not observe where `gh` routed: nothing
+          # in this step sees that. So a number is printed only when the origin is the one the pinned checkout is
+          # configured to write, and the claim a reader gets is "the checkout's origin is this repository".
+          #
+          # The comparison is two literal strings, not a normalisation. Stripping a scheme, stripping up to an `@`
+          # wherever it falls, or rewriting the first colon are each a guess about what the string is, and three
+          # guesses in a row will eventually turn something unknown into a match. The expected string comes from the
+          # action itself: actions/checkout's url-helper builds the fetch URL as
+          # `${serviceUrl.origin}/${owner}/${repo}` - scheme and host from the server URL, then the owner and the
+          # repository, with no `.git`, no trailing slash and no credentials in it. This workflow's checkout sets no
+          # `ssh-key`, so the action's other branch, `git@HOST:OWNER/REPO.git`, is not a form this job produces.
+          #
+          # Everything else is unverified and prints no number: the `.git` spelling, a trailing slash, a token-bearing
+          # URL, the scp form, another host, another scheme, a port. The origin is never echoed, because in some
+          # configurations it carries a credential and a check that prints its input is worse than the bug it fixes.
+          origin="$(git config --get remote.origin.url 2>/dev/null || true)"
+          verified=no
+          if [ -n "$SERVER" ] && [ -n "$EXPECTED" ] && [ "$origin" = "$SERVER/$EXPECTED" ]; then
+            verified=yes
+          fi
+
+          if [ -z "$OUTCOME" ]; then
+            say "### Advisory refresh: no outcome recorded"
+            say ""
+            say "The publish step concluded \`${CONCLUSION:-unknown}\` and recorded no outcome, so this run does not say what it published."
+            exit 0
+          fi
+          if [ "$verified" != yes ]; then
+            say "### Advisory refresh: $OUTCOME, repository unverified, no number shown"
+            exit 0
+          fi
+          if [ -n "$NUMBER" ]; then
+            say "### Advisory refresh: $OUTCOME #$NUMBER"
+          else
+            say "### Advisory refresh: $OUTCOME"
           fi

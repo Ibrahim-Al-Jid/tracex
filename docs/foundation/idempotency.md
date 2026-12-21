@@ -21,7 +21,7 @@ reasoning are in `docs/adr/026-idempotency-keys.md`; the shared implementation i
 | `upload_intent.create` | `POST /v1/projects/{id}/upload-intents` | `asset_id`, `expected_size`, `expected_digest` |
 | `upload_content.put` | `PUT /v1/projects/{id}/upload-intents/{iid}/content` | `intent_id`, `size`, `sha256` of the body |
 | `artifact.finalize` | `POST /v1/projects/{id}/artifacts/finalize` | `intent_id` |
-| `scan.create` | `POST /v1/projects/{id}/scans` | `asset_id` |
+| `scan.create` | `POST /v1/projects/{id}/scans` | `asset_id`, `model_connection_id`, and `model_id` when one is named |
 | `scan.cancel` | `POST /v1/projects/{id}/scans/{sid}/cancel` | `scan_id` |
 | `model_connection.create` | `POST /v1/model-connections` | `provider`, `api_key` |
 | `model_connection.rotate` | `POST /v1/model-connections/{id}/rotate` | `connection_id`, `api_key` |

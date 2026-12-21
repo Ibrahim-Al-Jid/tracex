@@ -1,4 +1,5 @@
-"""Report every skipped test and why, with a class for each. A report, not a gate: it always exits 0.
+"""Report every skipped test and why, with a class for each. A report, not a gate: it exits non-zero only in
+required mode, when the local preparation, write or size step fails.
 
     python scripts/report_skips.py [--expect N] [PATH ...]
 
@@ -36,8 +37,22 @@ The classes, tested in this order:
 
 A line that is not a `SKIPPED` line is counted as unparsed and printed too, for the same reason.
 
-The output goes to stdout, and to the job summary as Markdown when `GITHUB_STEP_SUMMARY` is set. Exit 0 always, including
-when a path is missing, when a flag is unreadable and when nothing was skipped: this job reports and blocks nothing.
+The output goes to stdout, and to the job summary as Markdown when `GITHUB_STEP_SUMMARY` is set. The stdout copy is the
+complete report and is never truncated. The job summary is bounded to the platform's per-step limit, because a step that
+writes more than that has its summary upload aborted while the step and the job still succeed, so a report nobody
+received reads as a green run. Over the limit, the summary keeps its counts and is cut, with the number of entries left
+out and a pointer to the log.
+
+What this does not do: the upload of the summary to the run is the platform's, and it happens after this step has ended.
+This prepares, writes and size-bounds the file, and fails when one of those local steps fails. It cannot promise that the
+upload is accepted.
+
+Exit 0 for everything this report is for, including a missing path, an unreadable flag and nothing skipped: it reports
+and blocks nothing. `--require-summary` is the one exception, and it is for the workflow rather than for the report:
+with it, a local failure is fatal - no `GITHUB_STEP_SUMMARY`, a write that raises, or content still over the limit after
+the cut - and the step exits 2. This prepares, writes and bounds the file, and that is all it can answer for. Whether
+the run page accepts the summary afterwards is GitHub's decision, not this script's, and a report can still go missing
+behind a green run for a reason nothing here can see.
 """
 
 from __future__ import annotations
@@ -67,6 +82,21 @@ CLASSES: tuple[tuple[str, re.Pattern[str]], ...] = (
 )
 ORDER = ("credential", "platform", "version", "tool", "unexplained")
 
+#: The platform's per-step cap on a job summary. A step that writes more has its summary upload aborted and an error
+#: annotation created, while the step and the job still succeed, so a report nobody received reads as a green run. The
+#: annotation from the run this bound was written for read "$GITHUB_STEP_SUMMARY upload aborted, supports content up to a
+#: size of 1024k, got 2499k".
+#: https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands
+SUMMARY_LIMIT_BYTES = 1024 * 1024
+
+#: What the content is actually held to. The gap under the cap is headroom: the notice below is formatted after the cut
+#: is decided, the file is opened in append mode, and a step that wrote twice would otherwise land exactly on the limit.
+SUMMARY_BUDGET_BYTES = SUMMARY_LIMIT_BYTES - 64 * 1024
+
+#: Appended when the summary had to be cut, so a short summary is never mistaken for a short report.
+TRUNCATED = ("\n_{omitted} of these entries are not repeated here: the platform caps a step summary at {limit} bytes "
+             "and a longer one is dropped without failing the job. The whole report is in the job log above._\n")
+
 
 def classify(reason: str) -> str:
     for name, pattern in CLASSES:
@@ -75,16 +105,20 @@ def classify(reason: str) -> str:
     return "unexplained"
 
 
-def parse(argv: list[str]) -> tuple[list[str], int | None, int | None, list[str]]:
-    """The paths, the expected numbers of shard and tool lists, and a note for anything unreadable as a flag."""
+def parse(argv: list[str]) -> tuple[list[str], int | None, int | None, list[str], bool]:
+    """The paths, the expected shard and tool counts, a note for anything unreadable as a flag, and whether the
+    summary is required."""
     paths: list[str] = []
     expected: int | None = None
     tool_expected: int | None = None
     notes: list[str] = []
+    require_summary = False
     index = 0
     while index < len(argv):
         arg = argv[index]
-        if arg == "--expect" or arg.startswith("--expect="):
+        if arg == "--require-summary":
+            require_summary = True
+        elif arg == "--expect" or arg.startswith("--expect="):
             if "=" in arg:
                 value = arg.split("=", 1)[1]
             elif index + 1 < len(argv):
@@ -111,7 +145,7 @@ def parse(argv: list[str]) -> tuple[list[str], int | None, int | None, list[str]
         else:
             paths.append(arg)
         index += 1
-    return paths, expected, tool_expected, notes
+    return paths, expected, tool_expected, notes, require_summary
 
 
 def files(paths: list[str]) -> tuple[list[Path], list[str]]:
@@ -195,8 +229,56 @@ def read(path: Path) -> tuple[list[tuple[int, str, str]], list[str]]:
     return skips, unparsed
 
 
+def summary_text(lists: str, found: list[Path], total: int, unparsed: list[str], counts: Counter[str],
+                 by_class: dict[str, list[tuple[str, str]]], notes: list[str],
+                 budget: int = SUMMARY_BUDGET_BYTES) -> str:
+    """The job summary as Markdown, bounded to the platform's per-step limit.
+
+    The counts always survive, because they are the part a person reads first. What gets cut is the per-entry detail, and
+    the cut is stated with how many entries were left out and where the whole report is. A summary that simply stops is
+    the defect this bound exists to prevent, so the cut is never silent.
+    """
+    kept = ["### Skipped tests, by class", "",
+            (f"{lists}, {len(found)} skip file(s), {total} skipped test(s), "
+             f"{len(unparsed)} line(s) that were not SKIPPED lines."), "",
+            "| Class | Skipped |", "|---|---|", f"| Skip lists | {lists} |"]
+    kept.extend(f"| {name} | {counts.get(name, 0)} |" for name in ORDER)
+    kept.append(f"| **total** | **{total}** |")
+    kept.extend(f"\n- {note}\n" for note in notes)
+
+    blocks: list[tuple[str, list[str]]] = []
+    if by_class["unexplained"]:
+        blocks.append(("#### Unexplained", [f"- `{where}`: {reason}"
+                                            for where, reason in sorted(by_class["unexplained"])]))
+    if unparsed:
+        blocks.append(("#### Lines that were not SKIPPED lines", [f"- `{line}`" for line in unparsed]))
+
+    used = len("\n".join(kept).encode("utf-8"))
+    reserve = len(TRUNCATED.format(omitted=10 ** 6, limit=SUMMARY_LIMIT_BYTES).encode("utf-8")) + 2
+    omitted = 0
+    for title, lines in blocks:
+        heading = f"\n{title}\n"
+        if used + len(heading.encode("utf-8")) >= budget - reserve:
+            omitted += len(lines)
+            continue
+        kept.append(heading)
+        used += len(heading.encode("utf-8"))
+        written = 0
+        for line in lines:
+            cost = len((line + "\n").encode("utf-8"))
+            if used + cost >= budget - reserve:
+                break
+            kept.append(line)
+            used += cost
+            written += 1
+        omitted += len(lines) - written
+    if omitted:
+        kept.append(TRUNCATED.format(omitted=omitted, limit=SUMMARY_LIMIT_BYTES))
+    return "\n".join(kept) + "\n"
+
+
 def main(argv: list[str]) -> int:
-    paths, expected, tool_expected, notes = parse(argv)
+    paths, expected, tool_expected, notes, require_summary = parse(argv)
     found, file_notes = files(paths or ["/tmp/ids"])
     notes = notes + file_notes
     skips: list[tuple[str, str]] = []
@@ -244,26 +326,25 @@ def main(argv: list[str]) -> int:
             print(f"  {line}")
 
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if require_summary and not summary:
+        print("error: --require-summary was given and GITHUB_STEP_SUMMARY is not set, so the report has nowhere to go",
+              file=sys.stderr)
+        return 2
     if summary:
-        with open(summary, "a", encoding="utf-8") as handle:
-            handle.write("### Skipped tests, by class\n\n")
-            handle.write(f"{lists}, {len(found)} skip file(s), {total} skipped test(s), "
-                         f"{len(unparsed)} line(s) that were not SKIPPED lines.\n\n")
-            handle.write("| Class | Skipped |\n|---|---|\n")
-            handle.write(f"| Skip lists | {lists} |\n")
-            for name in ORDER:
-                handle.write(f"| {name} | {counts.get(name, 0)} |\n")
-            handle.write(f"| **total** | **{total}** |\n")
-            for note in notes:
-                handle.write(f"\n- {note}\n")
-            if by_class["unexplained"]:
-                handle.write("\n#### Unexplained\n\n")
-                for location, reason in sorted(by_class["unexplained"]):
-                    handle.write(f"- `{location}`: {reason}\n")
-            if unparsed:
-                handle.write("\n#### Lines that were not SKIPPED lines\n\n")
-                for line in unparsed:
-                    handle.write(f"- `{line}`\n")
+        try:
+            with open(summary, "a", encoding="utf-8") as handle:
+                handle.write(summary_text(lists, found, total, unparsed, counts, by_class, notes))
+        except OSError as exc:
+            print(f"error: the job summary could not be written to {summary}: {exc}", file=sys.stderr)
+            return 2
+        # The bound above should make this unreachable; it is checked anyway, because the failure it guards against is
+        # one the platform reports without failing the job, and a future edit to the bound should not be able to bring
+        # it back silently.
+        size = Path(summary).stat().st_size
+        if size > SUMMARY_LIMIT_BYTES:
+            print(f"error: the job summary is {size} bytes and the platform's limit is {SUMMARY_LIMIT_BYTES}, so it "
+                  f"would be dropped without failing this job", file=sys.stderr)
+            return 2
     return 0
 
 

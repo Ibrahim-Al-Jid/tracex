@@ -68,7 +68,7 @@ its scope.
 | Errors | `{code, message, request_id, retryable}`. 400 malformed, 401 unauthenticated, 403 forbidden, 404 inaccessible, 409 conflicting or stale, 413 over a limit, 422 schema or unsupported, 429 quota, 503 transient. |
 | Foreign objects | A foreign id and a nonexistent one answer the same 404, so the API never confirms that someone else's id exists. |
 | Mutations | A signed-in mutation carries an `Origin` on the allow list and a CSRF token bound to the session. |
-| Idempotency | Every side-effect mutation requires `Idempotency-Key`; the same key with a different payload is a 409 ([ADR-026](../adr/026-idempotency-keys.md)). |
+| Idempotency | A mutation that can write twice on a retry requires `Idempotency-Key`, and the same key with a different payload is a 409 ([ADR-026](../adr/026-idempotency-keys.md)). Not every mutation is keyed: the `/v1` mutations that are exempt, with the reason each needs none, and the pre-session `/auth` mutations the rule does not reach, are named one by one in [the idempotency reference](../foundation/idempotency.md), and `backend/tests/test_openapi_contract.py` holds that list to the committed contract in both directions. |
 | Lists | Cursor pagination with a bounded page size ([ADR-022](../adr/022-cursor-pagination.md)). |
 | Time and shape | UTC ISO timestamps, snake_case JSON, opaque ids serialized from UUIDs. |
 | Documents | The report body, its JSON export and its PDF are documents, not JSON models; they carry their own content type and digest ([ADR-050](../adr/050-the-report-body-stays-a-versioned-document-for-r1.md)). |
