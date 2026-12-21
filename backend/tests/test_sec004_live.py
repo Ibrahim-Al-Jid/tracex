@@ -9,10 +9,10 @@ from __future__ import annotations
 import json
 import os
 import shutil
-from pathlib import Path
 
 import pytest
 from pydantic import SecretStr
+from tests.conftest import TOOL_ROOT
 from tests.test_api_flow import ORIGIN, SECRET, env, setup_project, zip_bytes  # noqa: F401
 from tests.test_r16_live_opt_in_scan import _run_to_the_end
 from tests.tool_requirements import live_reason
@@ -24,7 +24,6 @@ from tracex.infrastructure.storage.objects import LocalObjectStore
 from tracex.worker import main as worker_main
 
 KEY = os.environ.get("TRACEX_TEST_OPENROUTER_API_KEY")
-TOOL_ROOT = Path(os.environ.get("TRACEX_ANALYZER_TOOL_ROOT", "/tmp/sg"))
 CANARY = "PWNED-SEC004"
 pytestmark = pytest.mark.skipif(KEY is None or not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,
                                 reason=live_reason(KEY, "TRACEX_TEST_OPENROUTER_API_KEY", "semgrep", bubblewrap=True, root=TOOL_ROOT))

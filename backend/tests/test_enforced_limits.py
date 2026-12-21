@@ -10,13 +10,13 @@ from __future__ import annotations
 import asyncio
 import logging
 from datetime import timedelta
-from pathlib import Path
 from typing import Any
 from uuid import UUID
 
 import pytest
 from pydantic import SecretStr
 from sqlalchemy import Engine, text
+from tests.conftest import TOOL_ROOT
 from tests.test_api_flow import NOW, env, setup_project, zip_bytes  # noqa: F401  (the shared PostgreSQL-backed API fixture)
 
 from tracex.agents.models.providers import error_for
@@ -46,7 +46,7 @@ SECRET = "s" * 40
 
 def _settings() -> Settings:
     # The analyzer root is only required by the worker's guard; a run stopped by its wall clock never reaches a tool.
-    return Settings(session_secret=SecretStr(SECRET), analyzer_tool_root=Path("/tmp/sg"))
+    return Settings(session_secret=SecretStr(SECRET), analyzer_tool_root=TOOL_ROOT)
 
 
 def _queued_scan(engine: Engine, login: Any, *, started_seconds_ago: int | None, queued_seconds_ago: int = 0,
@@ -283,7 +283,7 @@ def test_a_run_asking_for_more_parallelism_runs_at_the_limit(env, monkeypatch) -
                              store=store,
                              reg=load_registry(),
                              limits=limits,
-                             tool_root=Path("/tmp/sg"),
+                             tool_root=TOOL_ROOT,
                              now=NOW,
                              parallelism=limits.analyzer_tasks_per_review + 7,
                          ))

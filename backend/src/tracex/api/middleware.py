@@ -120,7 +120,7 @@ async def _answer(request: Request, call_next: Callable[[Request], Awaitable[Any
     except PoolTimeout:  # no connection came free within pool_timeout: a service condition, not a bug
         log.error("database pool exhausted", exc_info=True)
         return _err(status_for(Unavailable()), Unavailable.code, "The service is busy; retry shortly.", retryable=True)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001 - a statement timeout answers 503 retryable; anything else is logged and answers 500
         if is_statement_timeout(exc):  # a query hit its bound: the same service condition, told the same way
             log.error("statement timeout", exc_info=True)
             return _err(status_for(Unavailable()), Unavailable.code, "The service is busy; retry shortly.", retryable=True)
@@ -156,7 +156,7 @@ def install(app: FastAPI, *, engine: Engine, limits: Limits) -> None:
             # Written now, after the request's own connection is back in the pool, and before the answer leaves.
             try:
                 denials.write(engine)
-            except Exception:  # noqa: BLE001
+            except Exception:  # noqa: BLE001 - any failure to record a denial is answered as service-busy, never as an ordinary refusal
                 # A denial that cannot be recorded is not served as an ordinary refusal: the caller is told the service
                 # could not answer, the same answer a request that could not get a connection gets.
                 log.error("denied access could not be recorded", exc_info=True)

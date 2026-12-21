@@ -11,14 +11,14 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
-import os
 import subprocess
 import sys
 import tomllib
 from pathlib import Path
 
 import pytest
-from tests.tool_requirements import DEFAULT_TOOL_ROOT, tool_reason
+from tests.conftest import TOOL_ROOT
+from tests.tool_requirements import tool_reason
 
 from tracex.core.limits import repo_root
 from tracex.deterministic.catalog import load_registry
@@ -33,7 +33,6 @@ from tracex.deterministic.gitleaks_config import (
 )
 
 ROOT = repo_root()
-TOOL_ROOT = Path(os.environ.get("TRACEX_ANALYZER_TOOL_ROOT", str(DEFAULT_TOOL_ROOT)))
 VERSION = "8.30.1"
 REGISTER = register_path(VERSION, ROOT)
 CONFIG = config_path(VERSION, ROOT)

@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import text
+from tests.conftest import TOOL_ROOT
 from tests.test_api_flow import env, fixture_zip  # noqa: F401
 from tests.test_foundation_units import NOW
 from tests.test_status_contract import SEMGREP, _scan
@@ -193,7 +194,7 @@ def _run(env, script, key, seam_kw=None):  # noqa: F811
                             store=store,
                             reg=load_registry(),
                             limits=load_limits(),
-                            tool_root=Path("/tmp/sg"),
+                            tool_root=TOOL_ROOT,
                             now=NOW,
                             specialists=seam,
                         ))
@@ -265,7 +266,7 @@ def test_without_a_seam_the_specialist_stage_is_skipped_and_nothing_is_called(en
                            store=store,
                            reg=load_registry(),
                            limits=load_limits(),
-                           tool_root=Path("/tmp/sg"),
+                           tool_root=TOOL_ROOT,
                            now=NOW,
                        )) == "completed"
     st = a.get(f"/v1/projects/{pid}/scans/{sid}/status").json()
@@ -416,7 +417,7 @@ def test_a_review_whose_wall_clock_runs_out_mid_review_stops_before_the_next_cal
     seam = SpecialistSeam(_a_call_that_outlives_the_review(_a_candidate_the_reviewer_is_asked_about, seen, spent),
                           RunModel("fake", "m"), share_code=True, wall_clock=WallClock())
     state = process_job(Attempt(
-        engine=eng, job=job, store=store, reg=load_registry(), limits=limits, tool_root=Path("/tmp/sg"),
+        engine=eng, job=job, store=store, reg=load_registry(), limits=limits, tool_root=TOOL_ROOT,
         now=NOW, specialists=seam, clock=clock,
     ))
     assert state == "failed:review_wall_seconds_exceeded", state

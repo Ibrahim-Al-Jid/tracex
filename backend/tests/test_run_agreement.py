@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import io
 import json
-import os
 import re
 import shutil
 import uuid
@@ -28,7 +27,7 @@ from pathlib import Path
 import pytest
 from alembic import command
 from sqlalchemy import Engine, create_engine, text
-from tests.conftest import _swap_db, alembic_config, run_attempt
+from tests.conftest import TOOL_ROOT, _swap_db, alembic_config, run_attempt
 from tests.helpers import make_world, pin_scope
 from tests.tool_requirements import tool_reason
 
@@ -42,7 +41,6 @@ from tracex.seam import SpecialistSeam
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 #: The same variable the other tool-backed tests read, so a root that moved fails this test instead of tripping the
 #: skip gate below: a wrong path and a missing install must not look the same.
-TOOL_ROOT = Path(os.environ.get("TRACEX_ANALYZER_TOOL_ROOT", "/tmp/sg"))
 pytestmark = pytest.mark.skipif(
     not (TOOL_ROOT / "bin" / "semgrep").exists() or shutil.which("bwrap") is None,
     reason=tool_reason("semgrep", bubblewrap=True),

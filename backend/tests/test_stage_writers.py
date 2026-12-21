@@ -14,6 +14,7 @@ from pathlib import Path
 
 from pydantic import SecretStr
 from sqlalchemy import text
+from tests.conftest import TOOL_ROOT
 from tests.test_worker_attempts import T0, _queued, env  # noqa: F401  the API world and a queued job
 
 from tracex.core.limits import load_limits
@@ -63,7 +64,7 @@ def test_a_job_at_its_attempt_cap_closes_its_stages_through_the_module(env) -> N
             {"n": T0, "p": job.project_id, "r": job.run_id})
 
     later = T0 + timedelta(seconds=5)
-    settings = Settings(session_secret=SecretStr("y" * 40), analyzer_tool_root=Path("/tmp/sg"))
+    settings = Settings(session_secret=SecretStr("y" * 40), analyzer_tool_root=TOOL_ROOT)
     assert run_once(eng, settings, load_limits(), store, "w2", lambda: later) is None
 
     with eng.connect() as c:

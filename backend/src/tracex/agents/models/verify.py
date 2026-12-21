@@ -112,7 +112,7 @@ class ConnectionVerification:
         for attempt in range(3):
             try:
                 await _run(lambda: adapter.verify(key, model, deadline - monotonic()), deadline, None)
-            except Exception as exc:
+            except Exception as exc:  # normalized to a status and code, retried only while that status is rate_limited or unavailable
                 error = normalize_error(exc)
                 status, code = VERIFICATION_FAILURES.get(error.code, ("error", "verification_failed"))
                 if status not in {"rate_limited", "unavailable"} or attempt == 2:

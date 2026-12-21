@@ -309,3 +309,23 @@ is six tests against a stubbed client in `backend/tests/test_github_organisation
 the flow with a live organisation installation, so the path is reasoned from source and tested against a stub, not
 observed end to end. Closing it needs one real App with an installation on an organisation and a browser pass over the
 install leg.
+
+## UNC-11: the PDF at its edges, answered on a synthetic render (21 December 2026)
+
+UNC-11 was raised when the renderer measured wrapping by character count and placed the footer page number from a per-character estimate, so a long unbroken path could pass the right margin and a three-digit page count could drift into the left footer. The renderer now measures glyph metrics (`backend/src/tracex/infrastructure/render/pdf/page.py`), and the question left open was whether the page actually holds at its edges. Sameh answered it by observation at `ff45c4bcefebdb7203181b9536b02f8425be9bda`, on two artifacts, and changed no code.
+
+A 272-page synthetic report carries a 200-character path wrapped in a paragraph, code in Japanese, Chinese and Korean rendered visibly, three-digit footers clear and right-aligned on the pages inspected, and an all-page span and ink check with no overflow. Its findings table was drawn with a 339pt `Location` column chosen by that document, so it says nothing about production table width.
+
+A separate one-page render puts the same 200-character path in a findings row at production widths (`_findings_table` in `backend/src/tracex/infrastructure/render/pdf/document.py`: the `Location` column is 117pt and the columns sum to `CONTENT_WIDTH` 499.0, ending on the 547.0pt right margin). The path broke to nine lines inside that column, the widest right edge measured 539.89pt with no piece crossing into the neighbouring cell or the margin, and the text spans read back out of the PDF agreed with the layout.
+
+What this does not establish: a report rendered from a live review rather than a synthetic body; a row taller than the page; a table that breaks across pages; a cell whose content is CJK; and any page geometry beyond the column set measured here.
+
+## Coverage accounting and the isolation host, from Role 3's evidence (21 December 2026)
+
+UNC-02. No change is made by this batch. Gitleaks 8.30.1, the pinned version, was run with this repository's own configuration over synthetic inputs. The tool reports no inventory of files read or skipped, and the quantity it reports is bytes rather than a file count. Establishes: the pinned version gives no file-read or skip accounting, so file coverage is unknown and no count of files read or skipped is established. Does not establish: any count of files read or skipped.
+
+UNC-03. Closed for the declared CI target and both backends, and for nothing else. No supported-host list is declared anywhere in the tree; the one host statement is docs/gaps.md line 5, that the sandbox is verified only in CI on a GitHub-hosted Linux runner and not verified on any other host. That target was observed at ff45c4bc in the isolation job at https://github.com/Ibrahim-Al-Jid/tracex/actions/runs/50772461355/job/156678374519 on an ubuntu-24.04 runner, conclusion success: the sandbox suite reported 290 passed and 1 skipped on the bubblewrap backend, and 289 passed and 2 skipped on the Podman backend. The log carries those counts and no skip reasons, so no skip reason is stated. A separate local run on Ubuntu 22.04.5 with bubblewrap 0.6.1, 18 passed and 2 skipped on the isolation module alone with the writable output bind still working after the root read-only remount, is supporting evidence on a non-CI host and is not a platform claim. Does not establish: any host outside the CI runner, or why any skip occurred.
+
+## The advisory refresh is scheduled, and no recipient is verified (21 December 2026)
+
+UNC-12. `.github/workflows/advisory-refresh.yml` is a scheduled workflow; its two scheduled runs are at https://github.com/Ibrahim-Al-Jid/tracex/actions/runs/47838299188 and https://github.com/Ibrahim-Al-Jid/tracex/actions/runs/49378876188, and both concluded failure. The outcome markers this lane adds are proven locally only, in a synthetic repository. No recipient was verified, nothing was dispatched, and no assertion is made here about any other run of the workflow.

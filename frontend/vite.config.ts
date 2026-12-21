@@ -17,7 +17,7 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom", globals: true, setupFiles: ["./src/testing/setup.ts"],
-    exclude: ["e2e/**", "node_modules/**", "dist/**"],
+    exclude: ["e2e/**", "e2e-docker/**", "node_modules/**", "dist/**"],
     // Measured, not chosen: these are the numbers the `web` job printed on its first run with the V8 provider, rounded
     // down to the whole percent - 87.87 statements, 81.28 branches, 87.75 functions and 90.25 lines over `src`. A change
     // that lowers any of them fails here, which is the gate. Raise a floor when a change raises the number; never lower
