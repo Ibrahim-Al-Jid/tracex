@@ -1953,6 +1953,31 @@ export interface components {
              */
             name?: string | null;
         };
+        /**
+         * ReportScopeComparisonOut
+         * @description Whether the report compares its scopes to each other. It never does: a comparison is between two rounds of one
+         *     asset, and two scopes are listed side by side instead.
+         */
+        ReportScopeComparisonOut: {
+            /** Compared */
+            compared: boolean;
+            /** Note */
+            note: string;
+            /** Reason */
+            reason: string;
+            /** Scope Ids */
+            scope_ids: string[];
+        };
+        /**
+         * ReportScopeCountOut
+         * @description One scope and how many findings it holds.
+         */
+        ReportScopeCountOut: {
+            /** Finding Count */
+            finding_count: number;
+            /** Scope Id */
+            scope_id: string;
+        };
         /** ReportScopeOut */
         ReportScopeOut: {
             /** Asset Id */
@@ -1961,6 +1986,17 @@ export interface components {
             perspective: string;
             /** Scope Id */
             scope_id: string;
+        };
+        /**
+         * ReportScopeRollupOut
+         * @description The per-scope counts. `unassigned` is a finding whose scope is not one of the report's, counted once and not
+         *     folded into a scope it does not belong to.
+         */
+        ReportScopeRollupOut: {
+            /** Counts */
+            counts: components["schemas"]["ReportScopeCountOut"][];
+            /** Unassigned */
+            unassigned: number;
         };
         /** ReportSnippetLineOut */
         ReportSnippetLineOut: {
@@ -2233,6 +2269,10 @@ export interface components {
              * @description The report schema, e.g. `report-4` (ADR-050).
              */
             schema_version: string;
+            /** @description Absent from reports published before the field existed (report-4). */
+            scope_comparison?: components["schemas"]["ReportScopeComparisonOut"] | null;
+            /** @description Absent from reports published before the field existed (report-4). */
+            scope_rollup?: components["schemas"]["ReportScopeRollupOut"] | null;
             /** Scopes */
             scopes: components["schemas"]["ReportScopeOut"][];
             /** Snapshot Digest */
