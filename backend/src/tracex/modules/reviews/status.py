@@ -230,9 +230,14 @@ def agent_view(row: Any, cancelled_at: Any = None) -> dict[str, Any]:
     state = row.state if row.state in STAGE_STATES else "failed"
     state, ended = settled(state, row.ended_at, cancelled_at)
     code = reason_code(row.reason) if state in ("skipped", "failed") or row.reason else None
+    # A failed task whose reason is internal_error says what happened to the task, not what happens to a review that
+    # stopped: the review-level sentence would be untrue here for exactly the reason the task row exists. The sentence
+    # has one home, the constant above, and nothing else in this function or this module moves.
+    message = (TASK_INTERNAL_MESSAGE if state == "failed" and code == "internal_error"
+               else reason_message(code) if code else STAGE_STATE_MESSAGES.get(state))
     return {
         "agent_id": row.agent_id, "name": AGENT_NAMES.get(row.agent_id, "Review agent"), "state": state,
-        "reason_code": code, "message": reason_message(code) if code else STAGE_STATE_MESSAGES.get(state),
+        "reason_code": code, "message": message,
         "started_at": row.started_at.isoformat() if row.started_at else None,
         "ended_at": ended.isoformat() if ended else None,
         "model_calls": int((row.usage or {}).get("model_calls", 0)), "tokens": int((row.usage or {}).get("charged_tokens", 0)),
