@@ -60,8 +60,11 @@ jobs:
             case "$number" in
               '' | *[!0-9]*) number="" ;;
             esac
-            echo "outcome=$outcome" >> "$GITHUB_OUTPUT" 2>/dev/null || true
-            echo "number=$number" >> "$GITHUB_OUTPUT" 2>/dev/null || true
+            # The group form, not `echo ... >> "$GITHUB_OUTPUT" 2>/dev/null`: redirections are processed left to
+            # right, so the shell reports a failed open before the 2>/dev/null takes effect and the path still
+            # reaches the log. Silencing around the group is what makes the failure silent as well as non-fatal.
+            { echo "outcome=$outcome" >> "$GITHUB_OUTPUT"; } 2>/dev/null || true
+            { echo "number=$number" >> "$GITHUB_OUTPUT"; } 2>/dev/null || true
           }
           git add catalog/advisories/osv-snapshot catalog/advisories/exploit-signals/SIGNALS.json
           if git diff --cached --quiet; then
@@ -115,24 +118,40 @@ jobs:
           OUTCOME: ${{ steps.publish.outputs.outcome }}
           NUMBER: ${{ steps.publish.outputs.number }}
           CONCLUSION: ${{ steps.publish.outcome }}
-          # The repository the run is in, and the one `gh` addressed: this workflow sets neither `GH_REPO` nor a
-          # `--repo` flag anywhere, so the CLI resolves its target from the checkout's origin, which is this repository.
-          # Printing it means a number is never bare - it always arrives with the repository it belongs to.
-          REPO: ${{ github.repository }}
+          EXPECTED: ${{ github.repository }}
         run: |
+          # This step is observability laid on top of a publish that may already have succeeded, so none of its writes
+          # may fail the job. `say` is the group form because redirections are processed left to right: a failed open
+          # of the summary file is reported before a trailing 2>/dev/null would take effect, and the path would reach
+          # the log. Silencing around the group makes it silent as well as non-fatal.
+          say() { { echo "$1" >> "$GITHUB_STEP_SUMMARY"; } 2>/dev/null || true; }
+
+          # `gh` addresses whatever the checkout's origin points at - this workflow sets neither GH_REPO nor a --repo
+          # flag anywhere - so origin is the thing to compare. Comparing github.repository with itself would be the
+          # same value restated and would prove nothing. A number is printed only when the two agree; on a mismatch the
+          # outcome is still reported but no number is, because a number with the wrong repository behind it is worse
+          # than no number.
+          origin="$(git config --get remote.origin.url 2>/dev/null || true)"
+          trimmed="${origin%.git}"
+          verified=no
+          if [ -n "$EXPECTED" ]; then
+            case "$trimmed" in
+              *"/$EXPECTED" | *":$EXPECTED") verified=yes ;;
+            esac
+          fi
+
           if [ -z "$OUTCOME" ]; then
-            # No recorded outcome is not the same as nothing having happened: a failure can land after a pull request
-            # or an issue was already created. So this reports what the step itself concluded and says nothing about
-            # what was or was not published.
-            {
-              echo "### Advisory refresh: no outcome recorded"
-              echo ""
-              echo "The publish step concluded \`${CONCLUSION:-unknown}\` in ${REPO:-an unnamed repository} and recorded no outcome, so this run does not say what it published."
-            } >> "$GITHUB_STEP_SUMMARY"
+            say "### Advisory refresh: no outcome recorded"
+            say ""
+            say "The publish step concluded \`${CONCLUSION:-unknown}\` and recorded no outcome, so this run does not say what it published."
+            exit 0
+          fi
+          if [ "$verified" != yes ]; then
+            say "### Advisory refresh: $OUTCOME, repository unverified, no number shown"
             exit 0
           fi
           if [ -n "$NUMBER" ]; then
-            echo "### Advisory refresh: $OUTCOME #$NUMBER in ${REPO:-an unnamed repository}" >> "$GITHUB_STEP_SUMMARY"
+            say "### Advisory refresh: $OUTCOME #$NUMBER"
           else
-            echo "### Advisory refresh: $OUTCOME in ${REPO:-an unnamed repository}" >> "$GITHUB_STEP_SUMMARY"
+            say "### Advisory refresh: $OUTCOME"
           fi
