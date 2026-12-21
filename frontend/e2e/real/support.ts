@@ -89,12 +89,33 @@ export async function openProjectForm(page: Page): Promise<void> {
   await name.fill("");
 }
 
+/** The project id in an intake-source address, or null when the address is something else. */
+export function intakeProjectId(address: string): string | null {
+  const match = /\/projects\/([0-9a-f-]+)\/intake\/source$/.exec(address);
+  return match?.[1] ?? null;
+}
+
+/** Whether the address is the intake page of a project other than the one the create started from. */
+export function arrivedAtAnotherProject(address: string, startedOn: string | null): boolean {
+  const id = intakeProjectId(address);
+  return id !== null && id !== startedOn;
+}
+
 /** Creates a project through the screen and returns its id from the workspace URL. */
 export async function createProject(page: Page, name: string): Promise<string> {
+  const startedOn = intakeProjectId(page.url());
   await openProjectForm(page);
   await page.getByLabel("Project name").fill(name);
   await page.getByRole("button", { name: "Create project" }).click();
-  await expect(page).toHaveURL(/\/projects\/[0-9a-f-]+\/intake\/source$/);
+  if (startedOn === null) {
+    await expect(page).toHaveURL(/\/projects\/[0-9a-f-]+\/intake\/source$/);
+  } else {
+    // Started from a project's own intake page, whose address already satisfies that pattern, and the create submits
+    // asynchronously: the navigation can still be pending when this check evaluates, so the pattern alone can be
+    // satisfied by the project the test was already on and its id can be returned as the new one. Wait for the
+    // address to name a different project instead.
+    await expect(page).toHaveURL((address) => arrivedAtAnotherProject(address.toString(), startedOn));
+  }
   const match = /\/projects\/([0-9a-f-]+)\/intake\/source$/.exec(page.url());
   if (match === null || match[1] === undefined) throw new Error("no project id in the workspace URL");
   return match[1];
