@@ -6,8 +6,9 @@ every digest and breaks the served-report integrity check. So the projection is 
 that are already decided - no database handle, no clock, no filesystem - and it is tested on its own
 (:mod:`tests.test_report_projection`) as well as through the pipeline.
 
-``schema_version`` is ``report-4`` (ADR-050, ADR-057): the body carries the two sections phase 3 adds, ``declared`` and
-``observed``, and a body published before them is served as it was stored. Nothing here decides what a report says; the
+``schema_version`` is ``report-4`` (ADR-050, and E1.4 of the delivery chapter is the decision that changes it): the
+body carries the two sections phase 3 adds, ``declared`` and ``observed``, and a body published before them is served as
+it was stored. Nothing here decides what a report says; the
 pipeline decides that and hands the decisions in.
 """
 

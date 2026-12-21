@@ -59,10 +59,11 @@ def test_the_body_is_the_canonical_serialisation_of_the_payload() -> None:
     assert projection.body_digest(body) == hashlib.sha256(body.encode()).hexdigest()
 
 
-def test_the_schema_version_stays_report_3() -> None:
-    """ADR-050 defers the report shapes for R1: a different body needs a versioned decision, not an edit here."""
-    assert projection.REPORT_SCHEMA == "report-3"
-    assert projection.build_payload(_inputs())["schema_version"] == "report-3"
+def test_the_schema_version_is_report_4() -> None:
+    """ADR-050: a different body needs a versioned decision, not an edit here. report-4 is that decision (E1.4): the
+    body carries the declared and observed sections, and a body published before them keeps saying report-3."""
+    assert projection.REPORT_SCHEMA == "report-4"
+    assert projection.build_payload(_inputs())["schema_version"] == "report-4"
 
 
 def test_findings_and_coverage_are_ordered_by_the_builder_not_by_the_caller() -> None:
