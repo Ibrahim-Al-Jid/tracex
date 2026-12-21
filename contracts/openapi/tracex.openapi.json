@@ -1994,7 +1994,7 @@
         "type": "object"
       },
       "ReportDeclaredItemOut": {
-        "description": "One thing the owner declared: a contract, an imported observation, or an internal policy.\n\n``captured_at`` is the time the exporting system captured it and is what ``stale`` is measured from. A contract and a\npolicy are files the owner uploaded and carry no capture time, so they are never stale: the flag is false and the\nnote is null rather than a guess.",
+        "description": "One thing the owner declared: a contract, an imported observation, or an internal policy.\n\n``captured_at`` is when the declared thing entered the system, and it is what ``stale`` is measured from. For an\nimported observation that is the time the exporting system captured it; for a contract or a policy it is the time\nits artifact version was created, which is the same fact about a file the owner uploaded. A declaration that entered\nbefore the source version this review read may describe code that has since changed, so it is stale and\n``stale_note`` says so. An item with no time at all is not stale: nothing says it is old, and the flag is false and\nthe note is null rather than a guess.",
         "properties": {
           "artifact_version_id": {
             "anyOf": [

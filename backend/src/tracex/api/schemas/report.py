@@ -192,9 +192,12 @@ class ReportModelOut(BaseModel):
 class ReportDeclaredItemOut(BaseModel):
     """One thing the owner declared: a contract, an imported observation, or an internal policy.
 
-    ``captured_at`` is the time the exporting system captured it and is what ``stale`` is measured from. A contract and a
-    policy are files the owner uploaded and carry no capture time, so they are never stale: the flag is false and the
-    note is null rather than a guess.
+    ``captured_at`` is when the declared thing entered the system, and it is what ``stale`` is measured from. For an
+    imported observation that is the time the exporting system captured it; for a contract or a policy it is the time
+    its artifact version was created, which is the same fact about a file the owner uploaded. A declaration that entered
+    before the source version this review read may describe code that has since changed, so it is stale and
+    ``stale_note`` says so. An item with no time at all is not stale: nothing says it is old, and the flag is false and
+    the note is null rather than a guess.
     """
 
     kind: Literal["openapi", "observation", "policy"]
