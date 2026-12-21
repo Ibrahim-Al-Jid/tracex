@@ -125,9 +125,9 @@ test("the server accepts the digest the client declares, and refuses a wrong one
       (response) => response.request().method() === "POST" && new URL(response.url()).pathname === INTENT(second),
       { timeout: 5_000 },
     );
-    // Diagnostic only: the rejection is timestamped where the waiter already swallows it, so it is observed as a
-    // microtask the instant the bound expires rather than after the click has settled. It is a runner-side observation
-    // of when this process handled the rejection - not a server timestamp, and not the exact instant the bound expired.
+    // Diagnostic only: the rejection is timestamped where the waiter already swallows it. The handler records when the
+    // runner handled the rejection, because it runs as a microtask when the rejection is raised rather than after the
+    // click has settled - not server time, and not the exact instant the bound expired.
     let observedRejectionAt: number | null = null;
     intentAnswered.catch(() => { observedRejectionAt = performance.now(); });
     // Diagnostic only, and only for the null case below: what reached the browser for this project's intents, and
