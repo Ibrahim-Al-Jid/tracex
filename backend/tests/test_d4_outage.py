@@ -516,7 +516,7 @@ def test_a_readiness_bug_is_logged_by_type_and_never_with_the_record(caplog):
 def test_an_unreadable_secret_is_logged_by_type_and_never_with_the_secret(caplog):
     model_gateway, _ = gateway()
     model_gateway.secrets.get.side_effect = RuntimeError(f"store exploded {CANARY}")
-    with caplog.at_level(logging.DEBUG):
+    with caplog.at_level(logging.DEBUG), pytest.raises(UnclassifiedStoreFault):
         asyncio.run(model_gateway.generate(CONNECTION, request(), model_gateway.new_budget(), uuid4()))
     assert "RuntimeError" in caplog.text
     assert CANARY not in caplog.text
