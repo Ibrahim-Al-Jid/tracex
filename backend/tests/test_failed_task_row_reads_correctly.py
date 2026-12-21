@@ -1,10 +1,15 @@
 """One failed task's row, read back through the status view a caller actually gets.
 
-The claim the change exists for is not that the runtime can produce a failed outcome, and not that a projection renders one
-from a row built in the test: it is that a review with more than one task in it keeps the other task's result, and that the
-failed task's row, written by the real persistence and read back through the real status view, says exactly what was
-approved. So nothing here is fabricated: the rows are written by ``engine/state.py``, and the answer comes from
-``reviews/service.py``'s status view, which is what the status route serves.
+What this test claims, and all it claims: one real specialist stage, two tasks in one run, the real persistence writing
+both agent rows under a real claimed lease, one task failing with the internal reason and the other completing, and the
+two rows read back through ``reviews/service.py``'s status view, which is what the status route serves. The failed row's
+message is the approved task sentence, exactly.
+
+What it does not claim: that any result of the other task survived the run. Findings and their occurrences are written
+only at publication, by ``findings/service.py``'s upsert called from ``engine/stages/publish.py``, and this stage writes
+none; the status view carries no findings at all. Proving a result survives needs the published path, which needs a tool
+observation for a model claim to cite, so it belongs in a test that runs the whole pipeline rather than here.
+
 """
 from __future__ import annotations
 
@@ -84,6 +89,7 @@ def _run(engine: Engine, monkeypatch):
 
 
 def test_a_failed_task_s_row_reads_correctly_and_the_other_task_s_row_is_there(engine: Engine, monkeypatch) -> None:
+    """Two persisted agent rows, and the failed one carries the approved sentence. Nothing more is asserted."""
     view = _run(engine, monkeypatch)
     agents = {row["agent_id"]: row for row in view.agents}
 
