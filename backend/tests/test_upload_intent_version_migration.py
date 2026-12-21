@@ -130,7 +130,7 @@ def test_downgrade_refuses_when_packing_back_would_collide(fresh_db_url: str) ->
     with pytest.raises(RuntimeError, match="would collide"):
         command.downgrade(alembic_config(fresh_db_url), "0044")
 
-    assert _revision(engine) == "0045"
+    assert _revision(engine) == "0046"
     assert _rows(engine) == [(KEY, "v1"), (f"{KEY}@v1", None)]
 
 
