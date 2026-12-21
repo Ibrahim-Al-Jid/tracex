@@ -127,28 +127,24 @@ jobs:
           # the log. Silencing around the group makes it silent as well as non-fatal.
           say() { { echo "$1" >> "$GITHUB_STEP_SUMMARY"; } 2>/dev/null || true; }
 
-          # `gh` addresses whatever the checkout's origin points at - this workflow sets neither GH_REPO nor a --repo
-          # flag anywhere - so origin is the thing to compare. Comparing github.repository with itself would be the
-          # same value restated and would prove nothing.
+          # What this checks is the checkout's origin and nothing more. It does not observe where `gh` routed: nothing
+          # in this step sees that. So a number is printed only when the origin is the one the pinned checkout is
+          # configured to write, and the claim a reader gets is "the checkout's origin is this repository".
           #
-          # The origin is normalised to `host/path` and then compared for EQUALITY, not by suffix. A suffix match
-          # accepts `https://gitlab.com/owner/repo` and `https://github.com/evil/owner/repo`, and a number attributed
-          # to the wrong repository is worse than no number - which is the whole reason this check exists.
+          # The comparison is two literal strings, not a normalisation. Stripping a scheme, stripping up to an `@`
+          # wherever it falls, or rewriting the first colon are each a guess about what the string is, and three
+          # guesses in a row will eventually turn something unknown into a match. The expected string comes from the
+          # action itself: actions/checkout's url-helper builds the fetch URL as
+          # `${serviceUrl.origin}/${owner}/${repo}` - scheme and host from the server URL, then the owner and the
+          # repository, with no `.git`, no trailing slash and no credentials in it. This workflow's checkout sets no
+          # `ssh-key`, so the action's other branch, `git@HOST:OWNER/REPO.git`, is not a form this job produces.
           #
-          # The forms supported are these and only these: `https://HOST/OWNER/REPO`, the same with a trailing `.git`,
-          # the same with a trailing slash, the token-in-URL form, and `git@HOST:OWNER/REPO` with or without `.git`.
-          # Anything else - an unrecognised host, an extra path segment, a port, a form not listed - normalises to
-          # something that is not equal, so it is unverified rather than falling through to a match.
+          # Everything else is unverified and prints no number: the `.git` spelling, a trailing slash, a token-bearing
+          # URL, the scp form, another host, another scheme, a port. The origin is never echoed, because in some
+          # configurations it carries a credential and a check that prints its input is worse than the bug it fixes.
           origin="$(git config --get remote.origin.url 2>/dev/null || true)"
-          host="${SERVER#*://}"
-          host="${host%/}"
-          normalised="${origin#*://}"
-          normalised="${normalised#*@}"
-          normalised="${normalised/:/\/}"
-          normalised="${normalised%/}"
-          normalised="${normalised%.git}"
           verified=no
-          if [ -n "$host" ] && [ -n "$EXPECTED" ] && [ "$normalised" = "$host/$EXPECTED" ]; then
+          if [ -n "$SERVER" ] && [ -n "$EXPECTED" ] && [ "$origin" = "$SERVER/$EXPECTED" ]; then
             verified=yes
           fi
 
