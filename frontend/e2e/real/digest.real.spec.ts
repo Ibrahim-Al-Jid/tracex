@@ -108,12 +108,11 @@ test("the server accepts the digest the client declares, and refuses a wrong one
   // Abandoned on a failure path, where the upload never happens: this settles the wait so a page closed at teardown
   // cannot leave a rejection nobody is listening to. The `await` below still sees it.
   void refused.catch(() => undefined);
-  // The answer's body is read as soon as the answer exists, because a response body is only readable while the page it
-  // belongs to is still the one the response arrived on: reading it later, after anything has navigated, can fail with
-  // the body already evicted. The outcome is settled here rather than left floating - a rejection that nothing was
-  // awaiting would surface as an unhandled rejection at a place this test does not control. The error is carried, not
-  // swallowed: it is rethrown at the assertion below, so a body that cannot be read still fails this test, at that
-  // line, for the reason it could not be read.
+  // The answer's body is read as soon as the answer exists: Playwright reported the body as evicted once the page had
+  // navigated away from it, and reading here does not rely on the body still being in its cache later. The outcome is
+  // settled rather than left floating - a rejection that nothing was awaiting would surface as an unhandled rejection
+  // at a place this test does not control. The error is carried, not swallowed: it is rethrown at the assertion below,
+  // so a body that cannot be read still fails this test, at that line, for the reason it could not be read.
   const refusedJson: Promise<{ body: { code?: string } | null; error: unknown }> = refused
     .then((response) => response.json() as Promise<{ code?: string }>)
     .then(
@@ -177,7 +176,15 @@ test("the server accepts the digest the client declares, and refuses a wrong one
   expect(answer.status(), "the content upload is where the declared digest is compared").toBe(422);
   const refusal = await refusedJson;
   if (refusal.error !== null) throw refusal.error;
-  expect((refusal.body as { code?: string }).code).toBe("unprocessable");
+  // What the matcher can judge is an object carrying a code: JSON null, a body that is not an object, and an object
+  // without that property all read as undefined here, so a malformed body fails at the matcher rather than throwing a
+  // TypeError from reaching into it. The message names the expected code and carries nothing from the response.
+  const refusedBody: unknown = refusal.body;
+  const refusedCode = typeof refusedBody === "object" && refusedBody !== null
+    ? (refusedBody as { code?: unknown }).code
+    : undefined;
+  expect(refusedCode, "the refusal's body named the code the API refuses a wrong digest with, unprocessable")
+    .toBe("unprocessable");
 
   // The screen is not the evidence here. The upload panel is rendered without a `key` (`GitHubIntakePage.tsx:59`), so
   // its success state travels with the component instance across a project change and "Upload stored" can be on screen
