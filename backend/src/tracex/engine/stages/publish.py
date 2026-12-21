@@ -70,6 +70,37 @@ def _unnamed_coverage(coverage_records: list[dict[str, Any]], limitations: list[
             if rec["state"] not in ("executed", "not_applicable") and rec["check_id"] not in named]
 
 
+def _declared_inputs(c: Connection, project_id: Any, asset_id: Any, scope_id: Any,
+                     source_artifact_version_id: Any) -> tuple[list[projection.DeclaredItem], Any]:
+    """What the owner declared for this scope, and when the source version it was compared with was created.
+
+    Two reads and no decision: the contracts and policies attached to the scope, and the imported observations recorded
+    for the asset. Today nothing writes either, so both come back empty and the report carries the two sections with
+    nothing in them, which is a different statement from a report that predates the sections. The source version's
+    creation time is what ``stale`` is measured against.
+    """
+    items: list[projection.DeclaredItem] = []
+    for row in c.execute(text(
+        "SELECT a.kind, coalesce(a.label, a.identifier) AS label, av.id AS av_id, av.digest, av.created_at "
+        "FROM scope_artifacts sa "
+        "JOIN artifact_versions av ON av.id = sa.artifact_version_id "
+        "JOIN artifacts a ON a.id = av.artifact_id "
+        "WHERE sa.scope_id = :s AND a.kind IN ('openapi', 'policy') ORDER BY a.kind, label"
+    ), {"s": scope_id}):
+        items.append(projection.DeclaredItem(kind=row.kind, label=row.label, artifact_version_id=str(row.av_id),
+                                             digest=row.digest, captured_at=row.created_at))
+    for row in c.execute(text(
+        "SELECT id, source, captured_at, environment, content_digest FROM imported_observations "
+        "WHERE project_id = :p AND asset_id = :a ORDER BY captured_at DESC, id"
+    ), {"p": project_id, "a": asset_id}):
+        items.append(projection.DeclaredItem(kind="observation", label=row.source, source=row.source,
+                                             digest=row.content_digest, captured_at=row.captured_at,
+                                             environment=row.environment))
+    created = c.execute(text("SELECT created_at FROM artifact_versions WHERE id = :v"),
+                        {"v": source_artifact_version_id}).scalar_one_or_none()
+    return items, created
+
+
 def _model_summary(c: Connection, project_id: Any, run_id: Any) -> dict[str, Any]:
     """What the model layer did on this run, from the run's own rows: no prompt, no key, no provider text.
 
@@ -449,6 +480,7 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
         # degraded, with the fixed safe message and the model accounting of the failed request. The specialists and
         # the reviewer carry theirs here, and a reader of the report must be told that a model was unreachable and
         # that the deterministic findings are what stand.
+        declared, source_created_at = _declared_inputs(c, p, ctx.asset_id, scope, ctx.av_id)
         body = projection.build_body(projection.ReportInputs(
             run_id=str(r), scan_id=str(scan_id), project_id=str(p), project_name=project_name,
             asset_id=str(ctx.asset_id), asset_name=asset_name, artifact_version_id=str(ctx.av_id),
@@ -457,6 +489,7 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
             inapplicable=inapplicable, exclusions=plan.exclusions + list(snap.exclusions),
             comparison=comparison, limitations=limitations, code_index=index.summary(),
             manifest=manifest_ref, fallbacks=fallbacks, model=_model_summary(c, p, r),
+            declared=declared, source_created_at=source_created_at,
         ))
         digest = projection.body_digest(body)
         # The name a downloaded report gets is fixed here, not at download time: the day the body says it was

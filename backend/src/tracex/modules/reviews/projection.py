@@ -6,21 +6,33 @@ every digest and breaks the served-report integrity check. So the projection is 
 that are already decided - no database handle, no clock, no filesystem - and it is tested on its own
 (:mod:`tests.test_report_projection`) as well as through the pipeline.
 
-``schema_version`` stays ``report-3`` (ADR-050). Nothing here decides what a report says; the pipeline
-decides that and hands the decisions in.
+``schema_version`` is ``report-4`` (ADR-050, ADR-057): the body carries the two sections phase 3 adds, ``declared`` and
+``observed``, and a body published before them is served as it was stored. Nothing here decides what a report says; the
+pipeline decides that and hands the decisions in.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-# The report schema this builder writes. Fixed at report-3: the body is a versioned document for R1 and a
-# new shape needs a versioned decision and historical compatibility (ADR-050), not a silent change here.
-REPORT_SCHEMA = "report-3"
+# The report schema this builder writes. Fixed at report-4: the body is a versioned document and a new shape needs a
+# versioned decision and historical compatibility (ADR-050), not a silent change here. report-4 adds the ``declared`` and
+# ``observed`` sections; a report-3 body is still served exactly as it was stored, and the served copy says so.
+REPORT_SCHEMA = "report-4"
+
+#: What a stale declaration says, once, wherever it is shown. Fixed text rather than a sentence assembled per item, so
+#: the report, the export and a screen cannot say three different things about the same flag.
+DECLARED_STALE_NOTE = "Captured before the source version this review read, so it may describe an earlier state."
+
+#: Where the observed findings are, said once in the ``observed`` section. The entries stay in ``findings``: moving them
+#: would break the export, the PDF and every reader in the same release that introduces the section, and duplicating them
+#: would double the body and its digest. A move is a decision for report-5, not a side effect of this one.
+OBSERVED_NOTE = "Every finding in this report was observed in the reviewed tree; the entries are in `findings`."
 
 
 def schema_number(schema: str | None = None) -> int:
@@ -35,6 +47,25 @@ def schema_number(schema: str | None = None) -> int:
         return int(schema.rsplit("-", 1)[1])
     except (IndexError, ValueError) as exc:
         raise ValueError(f"report schema {schema!r} carries no version number") from exc
+
+
+@dataclass(frozen=True)
+class DeclaredItem:
+    """One thing the owner declared, as the report shows it.
+
+    ``captured_at`` is the time the exporting system captured it, and it is what staleness is measured from. The two
+    kinds that have no capture time of their own - a contract and a policy, both of which are files the owner uploaded -
+    are never stale: there is no earlier moment to compare, so the flag is false and the note is null rather than a
+    guess (decided 21 December 2026).
+    """
+
+    kind: str
+    label: str
+    artifact_version_id: str | None = None
+    digest: str | None = None
+    source: str | None = None
+    captured_at: datetime | None = None
+    environment: str | None = None
 
 
 @dataclass(frozen=True)
@@ -68,6 +99,10 @@ class ReportInputs:
     manifest: dict[str, Any] | None
     fallbacks: list[dict[str, Any]]
     model: dict[str, Any]
+    #: What the owner declared, and when the source version this review read was created: the two values staleness is
+    #: computed from. Both are optional so a caller that has nothing to declare still builds a report-4 body.
+    declared: list[DeclaredItem] = ()
+    source_created_at: datetime | None = None
 
 
 def build_payload(inputs: ReportInputs) -> dict[str, Any]:
@@ -100,7 +135,37 @@ def build_payload(inputs: ReportInputs) -> dict[str, Any]:
         # marked degraded, with the fixed safe message and the model accounting of the failed request.
         "fallbacks": sorted(inputs.fallbacks, key=lambda f: f["unit"]),
         "model": inputs.model,
+        # The two sections phase 3 adds (E1.4): what the owner declared, and where the observed findings are. Both are
+        # present on every report-4 body, even when nothing was declared, so a reader never has to tell "none" from
+        # "published before the section existed".
+        "declared": declared_section(inputs.declared, inputs.source_created_at),
+        "observed": {"scope_ids": [inputs.scope_id], "finding_count": len(inputs.occurrences),
+                     "note": OBSERVED_NOTE},
     }
+
+
+def declared_section(items: Sequence[DeclaredItem], source_created_at: datetime | None) -> dict[str, Any]:
+    """The ``declared`` section: one row per declared thing, and the stale flag computed once per row.
+
+    An item is stale when it was captured before the source version this review read. That is a comparison between two
+    timestamps the body already carries, so a reader can recompute it from the document, and it needs no configured
+    window. An item with no capture time is not stale: nothing says it is old, and calling it stale would be a guess.
+    """
+    rows: list[dict[str, Any]] = []
+    for item in sorted(items, key=lambda i: (i.kind, i.label)):
+        stale = (item.captured_at is not None and source_created_at is not None
+                 and item.captured_at < source_created_at)
+        rows.append({
+            "kind": item.kind, "label": item.label,
+            "artifact_version_id": item.artifact_version_id, "digest": item.digest,
+            "source": item.source,
+            "captured_at": item.captured_at.isoformat() if item.captured_at is not None else None,
+            "environment": item.environment,
+            "stale": stale,
+            "stale_note": DECLARED_STALE_NOTE if stale else None,
+        })
+    any_stale = any(row["stale"] for row in rows)
+    return {"items": rows, "stale": any_stale, "stale_note": DECLARED_STALE_NOTE if any_stale else None}
 
 
 def build_body(inputs: ReportInputs) -> str:
