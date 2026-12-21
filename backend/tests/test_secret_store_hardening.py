@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from tracex.infrastructure.secrets.store import LocalSecretStore
+from tracex.infrastructure.secrets.store import InvalidSecretReference, LocalSecretStore, SecretStoreMissing
 
 KEY = b"k" * 40
 
@@ -43,7 +43,7 @@ def test_round_trip_and_delete(tmp_path: Path) -> None:
     ref = store.put("value-1")
     assert store.get(ref) == "value-1"
     store.delete(ref)
-    with pytest.raises(KeyError):
+    with pytest.raises(SecretStoreMissing):
         store.get(ref)
     store.delete(ref)  # deleting twice is not an error
 
@@ -68,14 +68,14 @@ def test_a_failed_write_leaves_neither_a_secret_nor_a_temporary_file(tmp_path: P
 
 def test_a_different_server_key_cannot_read_the_secret(tmp_path: Path) -> None:
     ref = LocalSecretStore(tmp_path / "s", KEY).put("value")
-    with pytest.raises(KeyError):
+    with pytest.raises(SecretStoreMissing):
         LocalSecretStore(tmp_path / "s", b"z" * 40).get(ref)
 
 
 @pytest.mark.parametrize("ref", ["secret://../etc/passwd", "secret://a/b", "file:///x", "secret://", "x"])
 def test_malformed_references_are_refused(tmp_path: Path, ref: str) -> None:
     store = LocalSecretStore(tmp_path / "s", KEY)
-    with pytest.raises(KeyError):
+    with pytest.raises(InvalidSecretReference):
         store.get(ref)
 
 
@@ -95,5 +95,5 @@ def test_rotating_the_session_secret_orphans_every_stored_key(tmp_path: Path) ->
     which is "secret not available" to the caller and has to be re-entered."""
     root = tmp_path / "s"
     ref = LocalSecretStore(root, KEY).put("sk-test-secret-value")
-    with pytest.raises(KeyError, match="not available"):
+    with pytest.raises(SecretStoreMissing, match="not available"):
         LocalSecretStore(root, b"different-key-material").get(ref)

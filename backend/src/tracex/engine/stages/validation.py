@@ -14,7 +14,6 @@ read the analysis.
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -44,7 +43,9 @@ from tracex.engine.stages.specialist import (
     SpecialistStage,
     _watched_run,
     clamped_share,
+    one_loop,
     per_call,
+    run_in,
 )
 from tracex.engine.state import commit_outcome, load_committed, record_agent_run, record_skip
 from tracex.infrastructure.jobs import leases
@@ -67,10 +68,23 @@ class Analysis:
     partial: bool
     cancelled: bool = False
 
-def _line_counts(root: Path, paths: set[str]) -> dict[str, int]:
-    """Lines per file, counted by ``\\n`` the way the context builder and the tools count them, without loading the file."""
+def _line_counts(root: Path, paths: set[str], index: CodeIndex | None = None) -> tuple[dict[str, int], frozenset[str]]:
+    """Lines per file, and which of the named files could not be read at all.
+
+    The two answers are kept apart on purpose. A file that is not in the snapshot and a file the snapshot holds but this
+    process could not open are different facts: the first says the tool pointed outside the tree it was given, the second
+    says nobody checked, and a locator is only rejected for the first (ERR-13, IMP-10).
+    """
     out: dict[str, int] = {}
+    unreadable: set[str] = set()
+    # The index measured the files it read, so the count comes from there instead of opening the file again. A path the
+    # index did not read - a Python file, an unsupported format, one too large - is counted here as it always was
+    # (IMP-31).
+    measured = {f.path: f.line_count for f in (index.files if index is not None else []) if f.line_count is not None}
     for rel in paths:
+        if rel in measured:
+            out[rel] = measured[rel]
+            continue
         try:
             with (root / rel).open("rb") as handle:
                 total, last = 0, b""
@@ -79,8 +93,8 @@ def _line_counts(root: Path, paths: set[str]) -> dict[str, int]:
                     last = chunk[-1:]
                 out[rel] = total + (1 if last and last != b"\n" else 0)
         except OSError:
-            continue
-    return out
+            unreadable.add(rel)
+    return out, frozenset(unreadable)
 
 def validate(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam | None, budget: ReviewBudget | None,
              limits: Limits, spec: SpecialistStage, *, reg: Registry, snap_root: Path, files: Mapping[str, SnapshotFile],
@@ -98,11 +112,14 @@ def validate(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam | None
     partial = spec.partial
     # Tool observations are clustered first and fixed; a model candidate becomes a separate cluster (H4).
     clusters = cluster_candidates_apart(list(known_obs), list(spec.agent_obs), index)
-    counts = _line_counts(snap_root, {str(o["locator"]["path"]) for cl in clusters for o in cl.observations})
+    counts, unreadable = _line_counts(snap_root, {str(o["locator"]["path"]) for cl in clusters for o in cl.observations},
+                                      index)
+    # A path the snapshot does not hold at all is not unreadable; it is absent, and that is the locator's own problem.
+    unreadable = frozenset(path for path in unreadable if path in files)
     ref_by_obs = {id(o): evidence_item(o).ref for cl in clusters for o in cl.observations}
     subjects = {cl.fingerprint: validation.Subject(
         cl.weakness_id, tuple(cl.observations), counts, eligible_paths,
-        frozenset((reg.weaknesses.get(cl.weakness_id) or {}).get("rule_refs", []))) for cl in clusters}
+        frozenset((reg.weaknesses.get(cl.weakness_id) or {}).get("rule_refs", [])), unreadable) for cl in clusters}
     first = {fp: validation.evaluate(s) for fp, s in subjects.items()}
     final = dict(first)
     cancelled = False
@@ -178,46 +195,47 @@ def _review(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam, budget
     reasons: list[str] = []
     reviewed = 0
     cancelled = False
-    for cl in todo:
-        unit = f"{REVIEW_UNIT}:{cl.fingerprint}"
-        loaded = load_committed(engine, job, unit)
-        if loaded is not None:
-            outcome = loaded[0]
-        else:
-            if cancelled or (stop is not None and stop.stopped):
-                cancelled = True
-                reasons.append(R_CANCELLED)
-                continue  # counted as not reviewed
-            left_calls, left_tokens = clamped_share(budget, pool_calls - used_calls, pool_tokens - used_tokens)
-            if left_calls <= 0 or left_tokens <= 0:
-                reasons.append(R_BUDGET)
-                continue
-            items = tuple(evidence_item(o) for o in cl.observations)
-            task = AgentTask(f"{job.run_id}:{REVIEWER_ID}:{cl.fingerprint}", REVIEWER_ID, items, (), left_calls, left_tokens)
-            ctx = build_context(prof, task, root=root, files=files, index=index, weaknesses=reg.weaknesses,
-                                max_file_bytes=limits.model_eligible_file_bytes, share_code=seam.sharing_now())
-            summary = "POLICY RESULT (computed by the application): " + "; ".join(
-                f"{p.name}={p.state}" for p in first[cl.fingerprint].predicates)
-            outcome = asyncio.run(_watched_run(prof, task, ctx, summary, seam.model, seam.generate_for(rid, budget),
-                                               stop))
-            if outcome.state == "cancelled":
-                cancelled = True
-                reasons.append(R_CANCELLED)
-                used_calls += outcome.model_calls
-                used_tokens += outcome.charged_tokens
+    with one_loop() as loop:
+        for cl in todo:
+            unit = f"{REVIEW_UNIT}:{cl.fingerprint}"
+            loaded = load_committed(engine, job, unit)
+            if loaded is not None:
+                outcome = loaded[0]
+            else:
+                if cancelled or (stop is not None and stop.stopped):
+                    cancelled = True
+                    reasons.append(R_CANCELLED)
+                    continue  # counted as not reviewed
+                left_calls, left_tokens = clamped_share(budget, pool_calls - used_calls, pool_tokens - used_tokens)
+                if left_calls <= 0 or left_tokens <= 0:
+                    reasons.append(R_BUDGET)
+                    continue
+                items = tuple(evidence_item(o) for o in cl.observations)
+                task = AgentTask(f"{job.run_id}:{REVIEWER_ID}:{cl.fingerprint}", REVIEWER_ID, items, (), left_calls, left_tokens)
+                ctx = build_context(prof, task, root=root, files=files, index=index, weaknesses=reg.weaknesses,
+                                    max_file_bytes=limits.model_eligible_file_bytes, share_code=seam.sharing_now())
+                summary = "POLICY RESULT (computed by the application): " + "; ".join(
+                    f"{p.name}={p.state}" for p in first[cl.fingerprint].predicates)
+                outcome = run_in(loop, _watched_run(prof, task, ctx, summary, seam.model, seam.generate_for(rid, budget),
+                                                   stop))
+                if outcome.state == "cancelled":
+                    cancelled = True
+                    reasons.append(R_CANCELLED)
+                    used_calls += outcome.model_calls
+                    used_tokens += outcome.charged_tokens
+                    fresh_calls += outcome.model_calls
+                    fresh_tokens += outcome.charged_tokens
+                    continue
+                commit_outcome(engine, job, unit, outcome, budget, now, None)
                 fresh_calls += outcome.model_calls
                 fresh_tokens += outcome.charged_tokens
+            used_calls += outcome.model_calls
+            used_tokens += outcome.charged_tokens
+            if outcome.state != "completed" or outcome.reviewer is None:
+                reasons.append(outcome.reason or "internal_error")
                 continue
-            commit_outcome(engine, job, unit, outcome, budget, now, None)
-            fresh_calls += outcome.model_calls
-            fresh_tokens += outcome.charged_tokens
-        used_calls += outcome.model_calls
-        used_tokens += outcome.charged_tokens
-        if outcome.state != "completed" or outcome.reviewer is None:
-            reasons.append(outcome.reason or "internal_error")
-            continue
-        reviewed += 1
-        final[cl.fingerprint] = validation.apply_review(first[cl.fingerprint], subjects[cl.fingerprint], outcome.reviewer)
+            reviewed += 1
+            final[cl.fingerprint] = validation.apply_review(first[cl.fingerprint], subjects[cl.fingerprint], outcome.reviewer)
     unreviewed = len(todo) - reviewed
     cov_state, cov_reason = _reviewer_coverage(len(todo), reviewed, reasons)
     if cancelled:

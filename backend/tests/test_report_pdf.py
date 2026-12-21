@@ -10,14 +10,15 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
 
+import pdf_text
 from tracex.infrastructure.render import pdf as report_pdf
+from tracex.infrastructure.render.pdf import typeface
 from tracex.modules.reviews.report import ReportStorageUnsupported, build_export, load_report
 from tracex.modules.reviews.snippets import attach_snippets
 
@@ -92,17 +93,11 @@ def _body(**overrides: Any) -> dict[str, Any]:
 def _pdf_text(pdf: bytes) -> str:
     """Every string the PDF draws, in order, joined with spaces.
 
-    The content streams are uncompressed on purpose, so this is a real extraction and not a substring guess: a
-    limitation that wrapped across two lines still reads as one string here. The pattern matches one Tj operand,
-    including the backslash escapes the writer puts on parentheses and backslashes.
+    The page writes glyph ids, not bytes, so this resolves each one through the font's own ToUnicode table - the same
+    table a reader uses to select the text. A limitation that wrapped across two lines still reads as one string here,
+    and a page whose table was missing or wrong would read as replacement characters instead of passing silently.
     """
-    pattern = re.compile(rb"\(((?:[^()\\]|\\.)*)\) Tj")
-    pieces = []
-    for match in pattern.finditer(pdf):
-        raw = match.group(1)
-        raw = re.sub(rb"\\([()\\])", rb"\1", raw)
-        pieces.append(raw.decode("latin-1"))
-    return " ".join(pieces)
+    return pdf_text.text(pdf)
 
 
 @pytest.mark.parametrize("legacy", [True, False])
@@ -139,21 +134,13 @@ def test_public_report_and_both_exports_withhold_sensitive_code(tmp_path: Path, 
 
 
 def _pdf_pages(pdf: bytes) -> list[str]:
-    """Each page's drawn text, in order, so a test can say which page something landed on.
-
-    The writer emits one content stream per page, uncompressed, so the streams are the pages.
-    """
-    return [_pdf_text(chunk) for chunk in re.findall(rb"stream\n(.*?)\nendstream", pdf, re.DOTALL)]
+    """Each page's drawn text, in order, so a test can say which page something landed on."""
+    return pdf_text.pages(pdf)
 
 
 def _mono_ops(pdf: bytes) -> list[tuple[float, float, str]]:
-    """Every string drawn in the monospace face: its x, its y and its text, in drawing order."""
-    pattern = re.compile(rb"/F3 ([0-9.]+) Tf 1 0 0 1 ([0-9.]+) ([0-9.]+) Tm \(((?:[^()\\]|\\.)*)\) Tj")
-    ops: list[tuple[float, float, str]] = []
-    for _size, x, y, raw in pattern.findall(pdf):
-        text = re.sub(rb"\\([()\\])", rb"\1", raw).decode("latin-1")
-        ops.append((float(x), float(y), text))
-    return ops
+    """Every string drawn in a monospace face: its x, its y and its text, in drawing order."""
+    return pdf_text.mono_ops(pdf)
 
 
 def _text(document: report_pdf.Document) -> str:
@@ -635,10 +622,10 @@ def test_the_pdf_and_the_json_come_from_one_body() -> None:
 
 def test_the_file_is_a_pdf_with_a_header_and_page_numbers() -> None:
     pdf = report_pdf.render_body(json.dumps(_body()))
-    assert pdf.startswith(b"%PDF-1.4")
+    assert pdf.startswith(b"%PDF-1.7")
     assert b"%%EOF" in pdf
-    assert b"Project: Payments service" in pdf
-    assert b"Page 1 of 1" in pdf
+    assert "Project: Payments service" in _pdf_text(pdf)
+    assert "Page 1 of 1" in _pdf_text(pdf)
 
 
 def test_the_file_name_is_the_project_the_day_and_a_number_when_needed() -> None:
@@ -881,8 +868,8 @@ def test_a_report_2_body_with_no_snippet_key_renders_with_no_code_section() -> N
 
 
 def test_a_long_code_line_wraps_under_its_own_text_and_keeps_its_number_once() -> None:
-    """Mono wrapping is measured in Courier's 0.6 em, and the continuation starts where the code starts, not at the
-    margin: a wrapped line has to read as one line of the file, not as two."""
+    """Mono wrapping is measured in the cell of the face the code is set in, and the continuation starts where the code
+    starts, not at the margin: a wrapped line has to read as one line of the file, not as two."""
     long_line = "const configuration = {" + "x" * 300 + "}"
     body = _with_block(start_line=7, end_line=7,
                        lines=[{"number": 7, "text": long_line, "offending": True}])
@@ -892,12 +879,15 @@ def test_a_long_code_line_wraps_under_its_own_text_and_keeps_its_number_once() -
     pieces = [text for x, _y, text in drawn if x != report_pdf.MARGIN]
     assert len(pieces) > 1
     assert "".join(pieces) == long_line
-    # The limit is the content width less the gutter, divided by 0.6 em, and every piece is inside it.
-    gutter_width = 4 * report_pdf.CODE_SIZE * report_pdf.MONO_CHAR_WIDTH
-    limit = int((report_pdf.CONTENT_WIDTH - gutter_width) / (report_pdf.CODE_SIZE * report_pdf.MONO_CHAR_WIDTH))
-    assert all(len(piece) <= limit for piece in pieces)
+    # The limit is the content width less the gutter, measured in the cell the code is set in (UNC-11: this used to be
+    # a flat 0.6 em per character, which is the estimate the face replaces).
+    cell = typeface.stack(mono=True).cell
+    gutter_width = 4 * report_pdf.CODE_SIZE * cell
+    assert all(report_pdf.render.__globals__["_text_width"](piece, report_pdf.CODE_SIZE, False, True)
+               <= report_pdf.CONTENT_WIDTH - gutter_width + 1e-9 for piece in pieces)
     # Every piece, the first one included, starts at the same x: the gutter holds the number, the code holds the column.
-    assert {x for x, _y, _text in drawn} == {report_pdf.MARGIN, report_pdf.MARGIN + gutter_width}
+    assert sorted({x for x, _y, _text in drawn}) == pytest.approx([report_pdf.MARGIN, report_pdf.MARGIN + gutter_width],
+                                                                  abs=0.01)
 
 
 def test_a_tab_in_a_code_line_is_drawn_as_spaces_and_not_a_question_mark() -> None:

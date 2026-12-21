@@ -22,7 +22,7 @@ from tracex.agents.models.outage import fallback as build_fallback
 from tracex.agents.models.outage import fallback_for, is_outage
 from tracex.agents.models.providers import ProviderOutput, error_for
 from tracex.core.model_contracts import GATEWAY_ERROR_MESSAGES, GatewayError, GenerationResponse, StaticFallback, Usage
-from tracex.infrastructure.secrets.store import SecretStoreUnavailable
+from tracex.infrastructure.secrets.store import SecretStoreMissing, SecretStoreUnavailable, UnclassifiedStoreFault
 
 ANSWER = ProviderOutput("answer", Usage(input_tokens=10, output_tokens=5, total_tokens=15))
 
@@ -221,7 +221,7 @@ def test_a_cancel_during_a_call_abandons_it_without_retrying():
 def test_a_missing_secret_is_definitive_and_never_falls_back():
     """A deleted or undecryptable secret is permanent: replace the key, and no provider call was made."""
     model_gateway, adapter = gateway()
-    model_gateway.secrets.get.side_effect = KeyError("secret not available")
+    model_gateway.secrets.get.side_effect = SecretStoreMissing("secret not available")
     budget = ReviewBudget(12, 24_000)
     result = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, uuid4()))
     assert (result.status, result.error.code) == ("error", "credential_unavailable")
@@ -233,7 +233,7 @@ def test_a_missing_secret_is_definitive_and_never_falls_back():
 
 def test_a_store_outage_is_retryable_and_never_falls_back():
     """The store is ours, not the provider's: the request can be retried, and it never gets the fallback."""
-    for failure in (SecretStoreUnavailable("store down"), OSError("connection reset")):
+    for failure in (SecretStoreUnavailable("store down"), SecretStoreUnavailable("connection reset")):
         model_gateway, adapter = gateway()
         model_gateway.secrets.get.side_effect = failure
         budget = ReviewBudget(12, 24_000)
@@ -250,6 +250,20 @@ def test_a_store_outage_is_retryable_and_never_falls_back():
         recovered = asyncio.run(model_gateway.generate(CONNECTION, request(), budget, request_id))
         assert recovered.status == "completed"
         adapter.generate.assert_awaited_once()
+
+
+def test_a_raw_store_error_nothing_classified_escapes_as_our_own_fault():
+    """A store failure outside the port's answers is ours, so it is raised rather than answered as a retryable outage.
+
+    The gateway converts each answer the port declares, and the connection errors it treats as transient. What is left is
+    a failure from neither, and it is raised as UnclassifiedStoreFault for the task-level branch to answer: not a
+    retryable store outage a caller would try again, and not a static fallback.
+    """
+    model_gateway, adapter = gateway()
+    model_gateway.secrets.get.side_effect = RuntimeError("the store failed in a way nothing classified")
+    with pytest.raises(UnclassifiedStoreFault):
+        asyncio.run(model_gateway.generate(CONNECTION, request(), ReviewBudget(12, 24_000), uuid4()))
+    adapter.generate.assert_not_awaited()
 
 
 def test_a_failing_readiness_policy_is_definitive_and_never_falls_back():
@@ -502,7 +516,7 @@ def test_a_readiness_bug_is_logged_by_type_and_never_with_the_record(caplog):
 def test_an_unreadable_secret_is_logged_by_type_and_never_with_the_secret(caplog):
     model_gateway, _ = gateway()
     model_gateway.secrets.get.side_effect = RuntimeError(f"store exploded {CANARY}")
-    with caplog.at_level(logging.DEBUG):
+    with caplog.at_level(logging.DEBUG), pytest.raises(UnclassifiedStoreFault):
         asyncio.run(model_gateway.generate(CONNECTION, request(), model_gateway.new_budget(), uuid4()))
     assert "RuntimeError" in caplog.text
     assert CANARY not in caplog.text

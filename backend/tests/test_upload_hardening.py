@@ -21,6 +21,7 @@ from tracex.core.limits import Limits, load_limits, repo_root
 from tracex.core.settings import Settings
 from tracex.infrastructure.storage.objects import LocalObjectStore, ObjectUnavailable
 from tracex.modules.identity import sessions
+from tracex.modules.ingestion.service import stored_ref
 from tracex.modules.ingestion.validators.archive import ArchiveRejected, validate_zip
 from tracex.security.session_policy import COOKIE_NAME, csrf_for, hash_token
 
@@ -291,8 +292,10 @@ def test_substituted_stored_bytes_are_rejected(env) -> None:
     data = zip_bytes({"a.js": b"x=1"})
     intent_id = start_upload(client, headers, pid, aid, data)
     with eng.connect() as c:
-        key, version = c.execute(text("SELECT split_part(object_key,'@',1), split_part(object_key,'@',2) "
-                                      "FROM upload_intents WHERE id=:i"), {"i": intent_id}).one()
+        row = c.execute(text("SELECT object_key, object_version FROM upload_intents WHERE id=:i"),
+                        {"i": intent_id}).one()
+        ref = stored_ref(str(row.object_key), row.object_version)
+        key, version = ref.key, ref.version
     stored = store.root / key / version
     stored.chmod(0o640)
     stored.write_bytes(zip_bytes({"a.js": b"tampered"}))
@@ -307,8 +310,10 @@ def test_missing_stored_object_is_rejected(env) -> None:
     data = zip_bytes({"a.js": b"x=1"})
     intent_id = start_upload(client, headers, pid, aid, data)
     with eng.connect() as c:
-        key, version = c.execute(text("SELECT split_part(object_key,'@',1), split_part(object_key,'@',2) "
-                                      "FROM upload_intents WHERE id=:i"), {"i": intent_id}).one()
+        row = c.execute(text("SELECT object_key, object_version FROM upload_intents WHERE id=:i"),
+                        {"i": intent_id}).one()
+        ref = stored_ref(str(row.object_key), row.object_version)
+        key, version = ref.key, ref.version
     (store.root / key / version).unlink()
     final = client.post(f"/v1/projects/{pid}/artifacts/finalize", headers=headers, json={"intent_id": intent_id})
     assert final.status_code == 422 and final.json()["message"] == "Archive rejected: object_missing"

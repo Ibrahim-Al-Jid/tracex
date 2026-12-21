@@ -17,6 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from tests.test_api_flow import env, fixture_zip, setup_project, zip_bytes  # noqa: F401
 from tests.test_foundation_units import NOW
 
+import pdf_text
 from tracex.agents.models.providers import OpenAIProvider, OpenRouterProvider
 from tracex.core.limits import load_limits
 from tracex.deterministic.catalog import load_registry
@@ -71,12 +72,12 @@ def test_secret_roundtrip_and_deletion(env):  # noqa: F811
     cl.post("/v1/model-connections", json={"provider": "fake", "api_key": KEY}, headers=h)
     with eng.connect() as c:
         ref = c.execute(text("SELECT secret_ref FROM model_connections")).scalar_one()
-    from tracex.infrastructure.secrets.store import LocalSecretStore
+    from tracex.infrastructure.secrets.store import LocalSecretStore, SecretStoreMissing
     store = LocalSecretStore(objstore.root.parent / "sec", b"y" * 40)
     assert store.get(ref) == KEY
     cid = cl.get("/v1/model-connections").json()["items"][0]["id"]
     cl.delete(f"/v1/model-connections/{cid}", headers=h)
-    with pytest.raises(KeyError):
+    with pytest.raises(SecretStoreMissing):
         store.get(ref)
 
 
@@ -205,13 +206,14 @@ def test_findings_evidence_export_after_real_scan(env):  # noqa: F811
     assert exp.json()["format"] == "tracex-export-4"
     pdf = a.get(f"/v1/projects/{pid}/scans/{sid}/report.pdf")
     assert pdf.status_code == 200 and pdf.headers["content-type"] == "application/pdf"
-    assert "attachment" in pdf.headers["content-disposition"] and pdf.content.startswith(b"%PDF-1.4")
+    assert "attachment" in pdf.headers["content-disposition"] and pdf.content.startswith(b"%PDF-1.7")
     # The name is the project, the day and, when it is not the first of that day, its number. No format id in it.
     disposition = pdf.headers["content-disposition"]
     assert 'filename="TraceX-' in disposition and disposition.rstrip('"').endswith(".pdf")
     assert "tracex-export" not in disposition and "report-" not in disposition
     # The paper and the JSON come from one stored body, so the finding on the page is the finding in the export.
-    assert f['finding_id'][:8].encode() in pdf.content and b"Page 1 of" in pdf.content
+    drawn = pdf_text.text(pdf.content)
+    assert f['finding_id'][:8] in drawn and "Page 1 of" in drawn
     rep = a.get(f"/v1/projects/{pid}/scans/{sid}/report").json()
     assert exp.json()["report"] == rep and exp.json()["report"]["coverage"]["records"]
     assert [x["finding_id"] for x in rep["findings"]] == [x["finding_id"] for x in items]

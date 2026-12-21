@@ -93,9 +93,17 @@ def rotate(conn: Connection, *, secrets: SecretStore, account_id: uuid.UUID, con
 
 
 def revoke(conn: Connection, *, account_id: uuid.UUID, connection_id: str) -> Any:
-    """Revoke the connection and drop its key. The row stays, so a verification history still names it."""
+    """Revoke the connection, drop its key, and stop naming it as the account's default.
+
+    The row stays, so a verification history still names it. The default goes in the same transaction, because a
+    default that names a revoked connection is what made the review screen offer a model the scan could no longer
+    resolve: the route answered a bare 404, which reads as "your project is gone" rather than "that connection was
+    revoked" (ERR-27). A default naming some other connection is left alone.
+    """
     row = owned_connection(conn, account_id, connection_id, lock=True)
     conn.info.setdefault(PENDING_CONNECTION_CHANGES, []).append((None, row.secret_ref))
     conn.execute(_REVOKE, {"i": row.id})
+    conn.execute(text("UPDATE accounts SET default_model=NULL, updated_at=now() "
+                      "WHERE id=:a AND default_model->>'connection_id' = :c"), {"a": account_id, "c": str(row.id)})
     audit.record(conn, event_type="model_connection.revoke", outcome="allowed", actor_id=account_id, target_id=str(row.id))
     return row

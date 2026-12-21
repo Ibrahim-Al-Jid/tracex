@@ -27,6 +27,7 @@ from sqlalchemy import Engine, text
 from tracex.core.limits import Limits
 from tracex.deterministic.dispatch.cache import sweep_expired
 from tracex.infrastructure.storage.objects import ObjectStore, ObjectStoreError
+from tracex.modules.ingestion.service import stored_ref
 from tracex.modules.projects.purge import purge_due_projects
 
 log = logging.getLogger("tracex.maintenance")
@@ -130,18 +131,24 @@ def expire_upload_intents(
             )
             expired = len(due)
 
-    # What still owes a deletion: every expired or rejected intent whose key still carries a version.
+    # What still owes a deletion: every expired or rejected intent that still names a version, in either shape the
+    # table can be in. The rows this code writes carry the version packed into the key; a row written by a later writer
+    # would carry it in the column. Nothing here writes that column, so both shapes are only read (IMP-52).
     with engine.begin() as conn:
         owing = conn.execute(
             text(
-                "SELECT id, project_id, object_key, reuse_object_key FROM upload_intents "
-                "WHERE state IN ('expired', 'rejected') AND object_key LIKE '%@%' "
+                "SELECT id, project_id, object_key, object_version, reuse_object_key FROM upload_intents "
+                "WHERE state IN ('expired', 'rejected') "
+                "AND (object_version IS NOT NULL OR object_key LIKE '%@%') "
                 "ORDER BY updated_at LIMIT :limit FOR UPDATE SKIP LOCKED"
             ),
             {"limit": limit},
         ).all()
-        owed = [(row.id, str(row.object_key).split("@", 1)[0]) for row in owing
-                if row.reuse_object_key is None and not _referenced(conn, row.project_id, str(row.object_key).split("@", 1)[0])]
+        owed = []
+        for row in owing:
+            ref = stored_ref(str(row.object_key), row.object_version)
+            if row.reuse_object_key is None and not _referenced(conn, row.project_id, ref.key):
+                owed.append((row.id, ref.key))
 
     objects = 0
     finished: list[Any] = []
@@ -157,6 +164,8 @@ def expire_upload_intents(
     if finished:
         with engine.begin() as conn:
             conn.execute(
+                # The key is unpacked and the version dropped from it, which is what this path did before this branch.
+                # object_version is left alone: clearing it is part of the writer change that is held (IMP-52).
                 text("UPDATE upload_intents SET object_key = split_part(object_key, '@', 1), updated_at = :now "
                      "WHERE id = ANY(:ids)"),
                 {"now": now, "ids": finished},

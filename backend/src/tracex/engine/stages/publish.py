@@ -34,7 +34,14 @@ from tracex.modules.model_connections import selection as connection_selection
 from tracex.modules.projects import service as projects
 from tracex.modules.reviews import projection, report, runs
 from tracex.modules.reviews import stages as stage_rows
-from tracex.modules.reviews.coverage import compute_coverage, coverage_rows, mark_unreported
+from tracex.modules.reviews.coverage import (
+    IncompleteReporting,
+    compute_coverage,
+    coverage_rows,
+    mark_unreported,
+    measured_gaps,
+    penalise_unreported,
+)
 from tracex.modules.reviews.snippets import attach_snippets
 from tracex.modules.risk import overrides as risk_overrides
 from tracex.modules.risk import signals as risk_signals
@@ -100,15 +107,19 @@ class Publication:
     scanned: set[str]
     model_enabled: bool
     tool_notes: list[str] | None
-    tool_scanned: dict[str, list[str]] | None
+    tool_scanned: dict[str, list[str] | None] | None
     tool_failures: dict[str, str] | None
     advisory_notes: list[str] | None
     tool_configs: dict[str, str] | None
     # Findings no registered capability owns, grouped by check id: check, severity, count, one example path. Recorded
     # and listed in coverage as unclaimed, counted in the run summary, and never a reason to call a run partial.
     unclaimed: list[dict[str, Any]] | None = None
-    # Registered checks the tool never reported at all: coverage turns each into a skipped record with a reason.
+    # Registered checks a non-exhaustive tool gave no verdict for: coverage omits them, and the notes below say so.
     unreported: list[str] | None = None
+    # Registered checks an exhaustive-reporting tool failed to mention: coverage records them as skipped.
+    penalised: list[str] | None = None
+    #: One note per tool that left a check unknown, rendered into the limitations.
+    incomplete_reporting: list[IncompleteReporting] | None = None
 
 
 def fallback_limitations(fallbacks: list[dict[str, Any]]) -> list[str]:
@@ -269,8 +280,10 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
                                    {str(m["specifier"]) for m in index.external_modules},
                                    tool_scanned=tool_scanned, tool_failures=tool_failures,
                                    tool_configs=tool_configs)
-        # A registered check the tool never mentioned was not evaluated, whatever the file-level coverage says.
+        # A check the tool never mentioned is one it gave no verdict for. That is not evidence it ran and not
+        # evidence it did not, so it is omitted below rather than recorded either way (ERR-14).
         records = mark_unreported(records, unreported, reg.capabilities)
+        records = penalise_unreported(records, set(pub.penalised or ()), reg.capabilities)
         coverage_records: list[dict[str, Any]] = [
             {"check_id": rec.check_id, "state": rec.state, "reason": rec.reason,
              "eligible_count": rec.eligible, "reviewed_count": rec.reviewed,
@@ -335,7 +348,10 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
         # records of this run.
         skipped = [(cid, why) for cid, why in coverage_states if why is not None]
         partial = bool(skipped) or analysis.partial or bool(tool_notes)
-        coverage_gaps = [rec for rec in records if rec.state == "executed" and rec.reviewed < rec.eligible]
+        # A gap is a count, and a count needs a read set, so the decision belongs to coverage.py beside the records it
+        # reads: a tool that does not report which files it read leaves ``reviewed`` at zero without saying it read
+        # nothing, and the difference would be an inference from silence (ERR-01, ERR-14).
+        coverage_gaps = measured_gaps(records, reg.capabilities, tool_scanned)
         partial = partial or bool(coverage_gaps)
         base = [] if model_enabled else ["no model analysis: deterministic rules only"]
         limitations = base + [
@@ -361,6 +377,7 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
                 f"{findings_total} finding(s) across {len(unclaimed)} check id(s) fall outside the registered "
                 f"capabilities ({split}); they are recorded as unclaimed in coverage, are not reviewed, and are "
                 f"not counted as a gap in this review")
+        limitations += [note.limitation() for note in (pub.incomplete_reporting or [])]
         limitations += list(tool_notes)
         limitations += [f"check {cid} did not run: {why}" for cid, why in skipped]
         limitations += [f"check {rec.check_id} read {rec.reviewed} of {rec.eligible} eligible files" for rec in coverage_gaps]

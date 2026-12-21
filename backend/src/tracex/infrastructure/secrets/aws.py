@@ -9,9 +9,25 @@ from uuid import uuid4
 
 import boto3
 from botocore.config import Config
-from botocore.exceptions import ClientError
+from botocore.exceptions import (
+    ClientError,
+    CredentialRetrievalError,
+    HTTPClientError,
+    NoCredentialsError,
+    PartialCredentialsError,
+    TokenRetrievalError,
+)
+from botocore.exceptions import (
+    ConnectionError as BotoConnectionError,
+)
 
-from tracex.infrastructure.secrets.store import SecretStoreDenied, SecretStoreUnavailable
+from tracex.infrastructure.secrets.store import (
+    InvalidSecretReference,
+    SecretStoreDenied,
+    SecretStoreMissing,
+    SecretStoreUnavailable,
+    UnclassifiedStoreFault,
+)
 
 for sdk_logger in ("boto3", "botocore", "urllib3"):
     logging.getLogger(sdk_logger).setLevel(logging.CRITICAL + 1)
@@ -27,9 +43,41 @@ GONE = frozenset({"ResourceNotFoundException", "InvalidRequestException"})
 # name, which is the shape a lost response takes here.
 EXISTS = "ResourceExistsException"
 
-# What the service answers when the deployment's IAM policy does not allow the call. Retrying cannot grant a
-# permission and nothing about the key is wrong, so it is a fault to fix rather than an outage to wait out.
-DENIED = frozenset({"AccessDeniedException"})
+# What the service answers when the deployment's IAM policy does not allow the call, or when the deployment's own
+# credentials are expired or not recognised. Retrying cannot grant a permission and nothing about the stored key is
+# wrong, so each is a fault for an operator to fix rather than an outage to wait out. The names are the service's own
+# codes as botocore 1.44.17 passes them through; the SDK has no ExpiredToken exception class of its own in this version,
+# which is why the expired cases appear here as codes rather than as classes.
+DENIED = frozenset({
+    "AccessDeniedException",
+    "ExpiredTokenException",
+    "ExpiredToken",
+    "UnrecognizedClientException",
+    "InvalidClientTokenId",
+    "SignatureDoesNotMatch",
+    # What Secrets Manager answers when it cannot decrypt the stored text with the KMS key: botocore 1.44.17 passes the
+    # code through, and GetSecretValue's reference documents it as a 400. The cause is the key's policy, its state, or a
+    # key this deployment may not use, and the remedy is an operator's - grant kms:Decrypt, re-enable the key, or
+    # re-encrypt the secret. Asking again returns the same answer, so it is here and not in OUTAGE.
+    "DecryptionFailure",
+})
+
+# The codes the write path answers as a denial: the set above, less DecryptionFailure, which a save keeps answering as
+# an outage because that is what a caller got before this series. See _write_fault for why the two paths differ.
+WRITE_DENIED = frozenset(DENIED - {"DecryptionFailure"})
+
+# What the service answers when it is not answering now. The client is built with two total attempts in standard mode,
+# so what arrives here is what is left after the SDK's own single retry: it is still transient, and the caller's retry is
+# the one that can succeed later.
+OUTAGE = frozenset({
+    "ThrottlingException",
+    "Throttling",
+    "InternalServiceError",
+    "InternalFailure",
+    "ServiceUnavailable",
+    "RequestTimeout",
+    "RequestTimeoutException",
+})
 
 
 class AwsSecretStore:
@@ -61,7 +109,7 @@ class AwsSecretStore:
             result = self.client.create_secret(Name=name, SecretString=value)
         except ClientError as exc:
             if self._refused(exc):
-                raise self._fault(exc) from None
+                raise self._write_fault(exc) from None
             return self._reconcile(name)
         except Exception:
             return self._reconcile(name)
@@ -82,8 +130,29 @@ class AwsSecretStore:
 
     @staticmethod
     def _fault(exc: ClientError) -> Exception:
-        """What a ClientError means for this store: a permission the deployment must fix, or an outage."""
-        if exc.response.get("Error", {}).get("Code") in DENIED:
+        """What a ClientError means for this store: the deployment's access, an outage, or a fault of ours."""
+        code = exc.response.get("Error", {}).get("Code")
+        if code in DENIED:
+            return SecretStoreDenied()
+        if code in OUTAGE:
+            return SecretStoreUnavailable()
+        return UnclassifiedStoreFault("the store answered with a code nothing classified")
+
+    @staticmethod
+    def _write_fault(exc: ClientError) -> Exception:
+        """What a ClientError means on the write path, which keeps the answer a caller already got.
+
+        A create, its reconcile, or a cleanup delete that fails with a code the write path does not name is answered as
+        an outage, the way it was before this series typed the store's failures: the save answers unavailable and the
+        caller may try again, instead of the fault reaching the envelope as an internal error. Only a read answers an
+        unclassified code as our own fault, because a read is where a caller can be told which task it stopped.
+
+        DecryptionFailure is the one code the two paths answer differently, and deliberately. A read calls it a denial,
+        because the KMS key's policy or state is an operator's to fix. A save keeps the outage answer it gave before this
+        series: that is the save contract staying as it was, not a claim that the KMS condition is transient, and the two
+        answers are not asserting the same thing about the cause.
+        """
+        if exc.response.get("Error", {}).get("Code") in WRITE_DENIED:
             return SecretStoreDenied()
         return SecretStoreUnavailable()
 
@@ -95,7 +164,7 @@ class AwsSecretStore:
             if exc.response.get("Error", {}).get("Code") in GONE:
                 raise SecretStoreUnavailable from None  # the create did not land: nothing was made to clean up
             self._discard(name)
-            raise self._fault(exc) from None
+            raise self._write_fault(exc) from None
         except Exception:
             self._discard(name)
             raise SecretStoreUnavailable from None
@@ -116,7 +185,7 @@ class AwsSecretStore:
 
     def get(self, ref: str) -> str:
         if not ref.startswith("arn:"):
-            raise KeyError("secret not available")
+            raise InvalidSecretReference("not a secret ARN")
         try:
             value = self.client.get_secret_value(SecretId=ref)["SecretString"]
             if not isinstance(value, str) or not value:
@@ -127,10 +196,28 @@ class AwsSecretStore:
                 # ResourceNotFoundException means the secret is gone. InvalidRequestException is what AWS
                 # answers for a secret scheduled for deletion (and for a malformed reference): neither is
                 # fixed by trying again, so both take the permanent path instead of reading as an outage.
-                raise KeyError("secret not available") from None
+                raise SecretStoreMissing("secret not available") from None
             raise self._fault(exc) from None
-        except Exception:
+        except (KeyError, ValueError):
+            # The stored value is not a secret string: a binary-only or empty secret. Unchanged from before this series,
+            # and deliberately not reclassified here, because what a caller should be told about it is not this batch's
+            # decision. It is a stored-shape fault, so it is the outage answer rather than our own bug.
             raise SecretStoreUnavailable from None
+        except (NoCredentialsError, PartialCredentialsError):
+            # Terminal: the deployment has no credentials to reach the service with, or only part of a set. Permanent
+            # until an operator fixes the deployment, and nothing about the stored key is wrong.
+            raise SecretStoreDenied() from None
+        except (CredentialRetrievalError, TokenRetrievalError):
+            # Refreshable: a credential provider could not hand over a credential this time. Transient by nature, so it
+            # is the outage answer and the caller may retry it.
+            raise SecretStoreUnavailable from None
+        except (BotoConnectionError, HTTPClientError):
+            # Transport: the request never reached the service, or its answer never arrived. The client already retried
+            # once; the caller's retry is the one that can succeed later.
+            raise SecretStoreUnavailable from None
+        except Exception:
+            # Nothing above and nothing the port declares: our own bug, never an outage to wait out.
+            raise UnclassifiedStoreFault("the credential read failed in a way nothing classified") from None
         return value
 
     def delete(self, ref: str) -> None:
@@ -142,6 +229,6 @@ class AwsSecretStore:
             # Gone, or already scheduled for deletion (AWS answers InvalidRequestException for that): the secret is
             # as deleted as it will get, so a retried or repeated delete is done, not an outage.
             if exc.response["Error"]["Code"] not in GONE:
-                raise self._fault(exc) from None
+                raise self._write_fault(exc) from None
         except Exception:
             raise SecretStoreUnavailable from None

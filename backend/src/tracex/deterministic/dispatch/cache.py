@@ -149,6 +149,9 @@ def lookup(engine: Engine, store: ObjectStore, project_id: Any, doc: dict[str, A
         if sha256_bytes(data) != row.versions["object_sha256"]:
             return None
         body = json.loads(data)
+        # The set of checks the tool reported is stored as a sorted list, because JSON has no set; an entry written
+        # before the field existed has none, which is the same "the tool reports nothing per check" it meant then.
+        body["checks_seen"] = frozenset(body.get("checks_seen") or [])
         return ToolResult(**body)
     except (ObjectStoreError, KeyError, TypeError, ValueError):
         log.warning("cache entry unreadable, treated as a miss")
@@ -161,7 +164,13 @@ def store_result(engine: Engine, store: ObjectStore, project_id: Any, doc: dict[
     if result.status != "ok":
         return False
     digest = key_digest(doc)
-    data = _canon(asdict(result))
+    body = asdict(result)
+    body["checks_seen"] = sorted(body["checks_seen"])  # a set is not JSON; the sorted list is the same information
+    # The digest of the output before it was scrubbed is written on the tool run's own row and nowhere else (IMP-21), so
+    # a cached entry keeps no copy of it: this payload is a second place a value could surface, and a cache hit records
+    # no digest rather than one read back out of here.
+    body.pop("untruncated_output_digest", None)
+    data = _canon(body)
     key = _object_key(project_id, digest)
     stored = store.put(key, data)
     versions = {**doc, "object_version": stored.version, "object_sha256": sha256_bytes(data)}

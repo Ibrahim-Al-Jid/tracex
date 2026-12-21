@@ -1,15 +1,20 @@
-"""A report's text reaches the page as itself, or the page says it could not be drawn (ERR-02, IMP-02).
+"""A report's text reaches the page as itself, or the page says it could not be drawn (ERR-02, IMP-02, UNC-11).
 
-The PDF is written with the three base-14 faces, which declare WinAnsi: every reader already has them, and none of them
-carries a non-Latin script. So a character the encoding prints must be written as its byte - an accented name, a curly
-quote, an em dash - and a character outside it must be marked visibly and counted, so the page never silently turns a
-project's own name into question marks with nothing to say about it.
+The PDF used to be set in the three base-14 faces, which declare WinAnsi: a character CP1252 has a byte for was written
+as that byte, and every other character - Arabic, CJK, anything outside the encoding - became a question mark with a
+note under it. The faces are embedded now, so the question is a font's coverage rather than an encoding's table: what a
+face carries is drawn, what nothing carries is marked and counted, and what is drawn can be read back out of the file
+through the ToUnicode table the writer puts beside every face.
+
+The download-name tests at the end are about the name a report is saved under, which is the one place the stored text
+has to survive as itself whatever the page can draw.
 """
 
 from __future__ import annotations
 
 import json
 
+import pdf_text
 from tracex.infrastructure.render import pdf as report_pdf
 from tracex.infrastructure.render.pdf import page
 from tracex.modules.reviews.report import build_export
@@ -27,48 +32,49 @@ def _body(**overrides: object) -> str:
     return json.dumps(body, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
-def test_a_character_the_encoding_prints_is_written_as_its_own_byte() -> None:
-    assert page._escape("café") == "caf\xe9"
-    # The typographic characters that are not Latin-1: CP1252 gives each one a byte in 0x80-0x9F.
-    assert page._escape("it’s — fine …") == "it\x92s \x97 fine \x85"
-    assert page._escape("Grüße, Æsir") == "Gr\xfc\xdfe, \xc6sir"
-
-
-def test_the_two_parentheses_and_the_backslash_are_still_escaped() -> None:
-    """The string is a PDF literal, so these three would end it or change it."""
-    assert page._escape("a(b)c\\d") == "a\\(b\\)c\\\\d"
-
-
-def test_a_script_outside_the_encoding_is_marked_and_counted() -> None:
-    assert page._escape("مشروع") == "?????"
-    assert page.undrawable("مشروع تريس اكس") == 12  # the two spaces print; twelve letters do not
-    assert page.undrawable("café — fine") == 0
-
-
-def test_an_accented_project_name_is_on_the_page_as_it_was_stored() -> None:
-    """The defect: it printed ``caf?``, while the JSON export kept ``café``."""
-    body = _body(project={"name": "Café Ünïcode"})
-    paper = report_pdf.render_body(body)
-    assert b"Caf\xe9 \xdcn\xefcode" in paper
+def test_a_character_the_face_carries_reaches_the_page_as_itself() -> None:
+    """The defect ERR-02 named: the page printed ``caf?`` while the JSON export kept ``café``."""
+    body = _body(project={"name": "Café Ünïcode — fine"})
+    drawn = pdf_text.text(report_pdf.render_body(body))
+    assert "Café Ünïcode — fine" in drawn
     # The export keeps the characters themselves, so the two renderings of one report agree about the name.
-    assert build_export(body, "a" * 64)["scan"]["project"]["name"] == "Café Ünïcode"
+    assert build_export(body, "a" * 64)["scan"]["project"]["name"] == "Café Ünïcode — fine"
 
 
-def test_a_script_the_fonts_cannot_draw_is_named_on_the_page_with_its_count() -> None:
-    """A file that marks a name as question marks has to say so, or the reader has no way to know (IMP-02)."""
-    body = _body(project={"name": "مشروع تريس اكس"})
-    paper = report_pdf.render_body(body)
-    assert b"????? ???? ???" in paper
-    # Twelve letters, printed three times: in the project line, in the running header and in the title of the next page.
-    # The sentence wraps at the column, so the first line of it is what the page carries whole.
-    assert (b"36 characters in this report are printed as '?' because the PDF's built-in fonts carry no glyph for their"
-            in paper)
+def test_the_characters_that_end_a_pdf_string_are_not_special_any_more() -> None:
+    """The text is written as glyph ids, so a parenthesis or a backslash is a character like any other - and the
+    ToUnicode table has to give it back unchanged, which is what a reader selecting the name would see."""
+    body = _body(project={"name": "acme (staging) \\ build"})
+    assert "acme (staging) \\ build" in pdf_text.text(report_pdf.render_body(body))
+
+
+def test_a_script_the_face_carries_is_drawn_rather_than_marked() -> None:
+    """UNC-11: an Arabic name used to be twelve question marks. The letters are drawn now, and read back as the letters
+    they are - the presentation forms the page draws with map back through the ToUnicode table to the stored text."""
+    assert page.undrawable("مشروع تريس اكس") == 0
+    drawn = pdf_text.text(report_pdf.render_body(_body(project={"name": "مشروع تريس اكس"})))
+    assert "?" not in drawn
+    # Right to left: the run is drawn in visual order, so the first word of the name is the last one drawn.
+    assert "عورشم" in drawn
+
+
+def test_a_character_no_face_carries_is_marked_and_counted() -> None:
+    """A file that marks a name as question marks has to say so, or the reader has no way to know (IMP-02).
+
+    U+0378 is unassigned in Unicode and in every face the page embeds, so this holds whatever the faces are: the test is
+    about the marking and the note, not about which script is missing today.
+    """
+    assert page.undrawable("\u0378") == 1
+    body = _body(project={"name": "Acme \u0378"})
+    drawn = pdf_text.text(report_pdf.render_body(body))
+    assert "Acme ?" in drawn
+    # Once in the project line, once in the running header, once in the title of the page it runs onto.
+    assert "3 characters in this report are printed as '?'" in drawn
 
 
 def test_a_report_every_character_of_which_can_be_drawn_carries_no_such_note() -> None:
     body = _body(project={"name": "Café Ünïcode"})
-    paper = report_pdf.render_body(body)
-    assert b"carry no glyph for their script" not in paper
+    assert "carry no glyph for their script" not in pdf_text.text(report_pdf.render_body(body))
 
 
 def test_a_project_named_in_another_script_downloads_under_a_name_that_names_it() -> None:

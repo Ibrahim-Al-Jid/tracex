@@ -35,7 +35,7 @@ from tracex.core.model_connections import ModelConnection, ModelUsageRecord
 from tracex.core.model_contracts import GenerationRequest, Message, ModelProfile, Usage
 from tracex.core.settings import Settings
 from tracex.infrastructure.secrets.aws import AwsSecretStore
-from tracex.infrastructure.secrets.store import SecretStoreDenied, SecretStoreUnavailable
+from tracex.infrastructure.secrets.store import SecretStoreDenied, SecretStoreMissing, SecretStoreUnavailable
 
 CANARY = "synthetic-private-value-654321"
 #: One model per provider, taken from the deployment's own catalogue: every request in this file names the model it is
@@ -627,7 +627,7 @@ def test_verification_distinguishes_bad_response_and_missing_secret_from_authent
     model_gateway, adapter = gateway(verify=AsyncMock(side_effect=ValueError(CANARY)))
     malformed = asyncio.run(model_gateway.verify(CONNECTION))
     assert malformed.status == "malformed_response" and CANARY not in malformed.model_dump_json()
-    model_gateway.secrets.get.side_effect = KeyError(CANARY)
+    model_gateway.secrets.get.side_effect = SecretStoreMissing(CANARY)
     unavailable = asyncio.run(model_gateway.verify(CONNECTION))
     assert unavailable.status == "unavailable" and unavailable.error_code == "credential_unavailable"
     adapter.verify.assert_awaited_once()
@@ -636,7 +636,7 @@ def test_verification_distinguishes_bad_response_and_missing_secret_from_authent
 def test_verification_tells_a_missing_secret_from_a_store_that_did_not_answer():
     """A gone secret has to be replaced; a store that did not answer is nothing to do with the key (D2)."""
     model_gateway, adapter = gateway()
-    model_gateway.secrets.get.side_effect = KeyError(CANARY)
+    model_gateway.secrets.get.side_effect = SecretStoreMissing(CANARY)
     missing = asyncio.run(model_gateway.verify(CONNECTION))
     assert (missing.status, missing.error_code) == ("unavailable", "credential_unavailable")
     assert "Replace the key" in missing.message and "later" not in missing.message
@@ -955,7 +955,7 @@ def test_aws_treats_a_secret_awaiting_deletion_as_missing_and_an_outage_as_retry
     secrets_client.get_secret_value.side_effect = ClientError(
         {"Error": {"Code": "InvalidRequestException", "Message": "scheduled for deletion"}}, "GetSecretValue",
     )
-    with pytest.raises(KeyError):
+    with pytest.raises(SecretStoreMissing):
         store.get(arn)
     secrets_client.get_secret_value.side_effect = ClientError(
         {"Error": {"Code": "ThrottlingException", "Message": "slow down"}}, "GetSecretValue",

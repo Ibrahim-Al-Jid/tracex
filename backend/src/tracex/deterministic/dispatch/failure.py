@@ -10,6 +10,8 @@ import re
 from collections.abc import Callable
 from typing import Any
 
+from tracex.deterministic.dispatch.status import ToolStatus
+
 #: The numbers of a failed tool run that are safe to log: they are counts and codes the runner measured, never text from
 #: the tool or from the scanned source. Anything else the runner reports (its stderr tail above all) stays out.
 FAILURE_FACT_KEYS = ("exit_code", "signal", "elapsed_ms", "peak_rss_kb", "uid_tasks", "core_exit")
@@ -158,11 +160,16 @@ def classify_failure(outcome: dict[str, Any], tool_id: str,
     run into ``failed:tool_failed``, and the same stop ended one run cancelled and the next one failed depending on
     which of the two got there first.
     """
-    if outcome.get("status") == "ok":
+    if outcome.get("status") == ToolStatus.OK:
         return None
     if should_stop is not None and should_stop():
         return ToolCancelled()
     status = str(outcome.get("status"))
+    if status == ToolStatus.REJECTED:
+        # The runner refused the request before any tool started: a bad request, a missing profile, a host that cannot
+        # sandbox. That is the tool being unavailable, not a tool that failed and not our internal error, and the public
+        # reason table already has a word for it. The reply keeps its own word "rejected" on the wire (ERR-10).
+        status = ToolStatus.SANDBOX_FAILED
     if tool_id == "osv-scanner" and status == "failed":
         if outcome.get("exit_code") == 128:
             status = "no_dependency_versions"

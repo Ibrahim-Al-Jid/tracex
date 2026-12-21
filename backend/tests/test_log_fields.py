@@ -4,10 +4,11 @@
 message and drops the value the message is about. These tests hold the formatter's contract and walk the logging calls
 in this lane's files, so a call site that passes its payload any other way is caught where it is written.
 
-The walk is scoped by ``SCOPE`` below: the files role 4 owns. The same sweep over the whole tree finds one more call
-site, ``modules/maintenance/service.py:225``, which belongs to role 2 and is recorded in the pull request rather than
-fixed or exempted here. Widening the walk to the whole tree is a one-line change to ``SCOPE`` once that site is
-corrected.
+The walk covers the whole tree. It used to be scoped to role 4's files because one call site outside them,
+``modules/maintenance/service.py:225``, passed its payload as ``extra={"key": key}``; that site was corrected by the
+retention lane in 563baf9c382537cb67b32f75e12e971bb9e7afba (ERR-43: the warning about one object names that object),
+which is on this branch's base. Nothing is excluded now, so a call site that passes its payload any other way anywhere
+in the tree is caught where it is written.
 """
 
 from __future__ import annotations
@@ -22,13 +23,10 @@ from tracex.infrastructure.observability.logging import JsonFormatter
 SOURCE = Path(__file__).resolve().parents[1] / "src" / "tracex"
 LEVELS = frozenset({"debug", "info", "warning", "warn", "error", "exception", "critical"})
 
-#: The files this walk reads: role 4's, from the audit's ownership table. ``(".",)`` is the whole tree.
-SCOPE = (
-    "api/app.py", "api/deps.py", "api/middleware.py",
-    "api/routes/account.py", "api/routes/auth.py", "api/routes/github.py", "api/routes/scans.py",
-    "security", "modules/identity", "modules/model_connections", "modules/github_intake",
-    "agents", "bootstrap", "infrastructure/secrets", "infrastructure/observability", "core/errors.py",
-)
+#: The files this walk reads: the whole tree, since the last call site outside role 4's files was corrected. A file
+#: added to any lane is covered without this list being touched, which is the point of widening it rather than naming
+#: the new owner's directories one by one.
+SCOPE = (".",)
 
 
 def modules() -> list[Path]:
@@ -78,5 +76,7 @@ def test_the_walk_reads_the_files_it_says_it_does() -> None:
     """The scope is the check: a walk that read nothing, or the wrong tree, would pass for the wrong reason."""
     read = {path.relative_to(SOURCE).as_posix() for path in modules()}
     assert {"api/routes/scans.py", "infrastructure/observability/logging.py"} <= read
-    assert "modules/maintenance/service.py" not in read
-    assert len(read) > 50
+    # The one file the walk used to skip, now that its call site is corrected: reading it is what proves the scope
+    # covers every lane rather than role 4's directories.
+    assert "modules/maintenance/service.py" in read
+    assert len(read) > 150

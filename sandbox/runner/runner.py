@@ -16,6 +16,14 @@ Isolation applied (each is verified by sandbox/tests/test_isolation.py):
   * environment cleared; no credentials, no host sockets, no /var/run, no home directories
   * RLIMIT CPU / address space / processes / open files / file size; core dumps off
   * wall-clock timeout kills the whole process group; output size is capped
+
+The mounts are the isolation, and this file is where they are written: the source and the rules are bound read-only,
+one scratch directory is bound writable, the writable tmpfs mounts carry the profile's size cap where the backend can
+set one, and the environment is cleared (UNC-03). The evidence that a host actually behaves this way is
+``sandbox/tests/test_isolation.py``, which attempts each forbidden action from inside a sandbox and asserts on what
+happened rather than on the command line; the Podman backend's argument list is pinned by
+``sandbox/tests/test_podman_command.py``. Those tests need bubblewrap or rootless Podman on the host and skip where it
+is absent, so on such a host this file is the design and the suite is the proof, not a run.
 """
 from __future__ import annotations
 
@@ -48,6 +56,10 @@ SYSTEM_BINDS = ["/usr", "/etc/alternatives", "/etc/ld.so.cache", "/etc/ld.so.con
 
 
 BACKENDS = ("bwrap", "podman")
+#: The request contract this runner speaks. A request names it; one that names another is refused rather than read as
+#: though the shape were the same. A request without the field is version 1, which is what every earlier caller sent
+#: (IMP-20).
+REQUEST_VERSION = 1
 # Seconds Podman's own --timeout sits past the client's wall-clock deadline; see podman_command.
 PODMAN_TIMEOUT_BACKSTOP = 5
 # Podman runs the tool from an image that already holds it; {tool_root} is the tool's path inside that image.
@@ -92,6 +104,28 @@ def load_profile(profile_id: str, profiles_dir: Path | None = None) -> dict:
     if profile.get("network") != "none":
         raise RunnerError("only network=none profiles can run in this runner")
     return profile
+
+
+def checked_limits(requested: object, allowed: dict) -> dict:
+    """The limits a request may tighten, refused when a value is not a limit the runner can enforce.
+
+    The request comes from the worker. The runner used to filter it with ``v <= limits[k]`` and no type check, so a
+    string raised a TypeError out of the runner as a traceback instead of a refusal, a negative number was accepted as a
+    bound, and a bool was accepted as 1. A value above the profile's own is clamped, which is the existing rule: a
+    request can only tighten what the profile allows (IMP-04).
+    """
+    if requested is None:
+        return {}
+    if not isinstance(requested, dict):
+        raise RunnerError("limits must be an object")
+    out = {}
+    for key, value in requested.items():
+        if key not in allowed:
+            raise RunnerError(f"{key} is not a limit this profile carries")
+        if type(value) is not int or value < 1:
+            raise RunnerError(f"{key} must be a positive whole number")
+        out[key] = min(value, allowed[key])
+    return out
 
 
 def load_tool(tool_id: str, tool_dir: Path | None = None) -> dict:
@@ -394,11 +428,23 @@ def derived_binds(root: Path, entry: str) -> list[list[str]]:
     return [[rel, "/work/checks/" + Path(rel).name] for rel in sorted(seen)]
 
 
+def checked_request_version(request: dict) -> int:
+    """The request's contract version, refused when it is one this runner does not speak.
+
+    Absent means 1: the field was added after the first callers existed, and their requests are the version 1 shape.
+    """
+    version = request.get("request_version", 1)
+    if type(version) is not int or version != REQUEST_VERSION:
+        raise RunnerError(f"unsupported request version {version!r}; this runner speaks {REQUEST_VERSION}")
+    return version
+
+
 def run(request: dict) -> dict:
+    checked_request_version(request)
     profile = load_profile(request.get("profile", ""), Path(request["profiles_dir"]) if request.get("profiles_dir") else None)
     tool = load_tool(request.get("tool_id", ""), Path(request["tool_dir"]) if request.get("tool_dir") else None)
     limits = dict(profile["limits"])
-    limits.update({k: v for k, v in request.get("limits", {}).items() if k in limits and v <= limits[k]})  # only tighten
+    limits.update(checked_limits(request.get("limits"), limits))  # only tighten, and only with values that are limits
     src = Path(request["source_dir"]).resolve()
     out = Path(request["output_dir"]).resolve()
     rules = Path(request["rules_dir"]).resolve() if request.get("rules_dir") else None

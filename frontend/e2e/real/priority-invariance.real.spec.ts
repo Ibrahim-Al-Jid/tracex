@@ -1,4 +1,7 @@
-import { inflateSync } from "node:zlib";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ARCHIVE_PATH, BASE, createProject, expect, registerAccount, signInAs, test } from "./support";
 
@@ -89,27 +92,32 @@ test("an override leaves the review's own priority, its stored finding and its P
 });
 
 /**
- * The text of a PDF, read by inflating its streams. Enough for a journey that asks whether a word the review recorded is
- * in the document: the generator writes text as literal strings inside a Flate-compressed content stream.
+ * The text of a PDF, read by the extractor a reader's own PDF tool uses.
+ *
+ * The previous version inflated the file's streams and searched the bytes. That measured how this renderer encodes text,
+ * not what the document says: it found the string inside glyph runs whether or not a reader would see it, and it broke
+ * as soon as the renderer embedded a subset font and wrote glyph ids instead of characters. `pdftotext` reads the file
+ * the way a reader's tool does, so a match here is a match on the page.
  */
 function textOf(pdf: Buffer): string {
-  const marker = Buffer.from("stream");
-  const end = Buffer.from("endstream");
-  const parts: string[] = [];
-  let at = pdf.indexOf(marker);
-  while (at !== -1) {
-    const start = at + marker.length + 1;
-    const stop = pdf.indexOf(end, start);
-    if (stop === -1) break;
-    const raw = pdf.subarray(start, stop);
-    try {
-      parts.push(inflateSync(raw).toString("latin1"));
-    } catch {
-      // This renderer writes plain literal streams as well as compressed ones, so an inflated stream is not the only place
-      // text lives. The bytes between the markers are the content stream itself in that case.
-      parts.push(raw.toString("latin1"));
+  const dir = mkdtempSync(join(tmpdir(), "tracex-pdf-"));
+  const file = join(dir, "report.pdf");
+  try {
+    writeFileSync(file, pdf);
+    return execFileSync("pdftotext", ["-q", "-enc", "UTF-8", file, "-"], {
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024,
+    });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      throw new Error(
+        "pdftotext is not installed: the web-e2e-real job installs poppler-utils, so this means the job's install step " +
+          "did not run and the report assertions below were never made",
+        { cause: error },
+      );
     }
-    at = pdf.indexOf(marker, stop);
+    throw error;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
-  return parts.join("\n");
 }
