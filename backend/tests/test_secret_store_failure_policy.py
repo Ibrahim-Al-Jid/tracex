@@ -4,14 +4,17 @@ The failure is made where it is meant to happen: the secret store's own read rai
 could not be reached rather than a provider that answered badly. A provider error standing in for a store outage is what
 this file replaces.
 
-Scope note, so nothing here is read as more than it proves. What each test does is put a failure into the store, or into
-the client the store was built with, and assert the exception that comes out and the status the transport maps it to.
-Nothing here observes the service or the wire: the SDK error is a stub returning a code, so the cause behind a code is not
-derived in this file, and the adapter's own comment is where a classification is justified.
+Scope note, so nothing here is read as more than it proves. Three kinds of case, asserting three different things:
 
-The first half covers the port boundary, which is where the policy is written: the gateway's answer to each failure the
-port can raise. The second half covers the AWS adapter's classification as botocore 1.44.17 passes it, code by code, and
-then the write path, where the same code can land on a different answer.
+- the mocked read-port cases, which put a failure into the gateway's store and check the error the gateway returns, its
+  retryability and its fallback, or the unclassified fault it raises;
+- the adapter and port cases, which put a stubbed SDK failure into the client the store was built with and check the typed
+  exception that comes out of the adapter, the cleanup delete among them;
+- the three save cases, which assert the domain error a caller of save_key gets and the status the transport maps it to.
+
+The limits, in the same breath: no HTTP request is made and no response read, no live service is called, and no cause is
+derived from a stub that simply returns a code, which is why a classification is justified beside that code in the adapter
+rather than here. Nothing here exercises the unreadable family through the gateway or through the local store.
 
 The two paths do not share one classifier. A read takes the task-local mapping, so a code nothing names becomes our own
 fault there and can be told to a reader as the task it stopped. A save keeps the answer it gave before this series typed
