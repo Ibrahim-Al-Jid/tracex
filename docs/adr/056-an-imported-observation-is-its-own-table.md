@@ -1,0 +1,57 @@
+# 056 An imported observation is its own table, `imported_observations`
+
+**Status:** accepted, 21 December 2026. Adds the table the phase 3 intake items write (E1.3), and the name the rest of
+the design refers to.
+
+## Context
+
+Two different records are both called "an observation" in this project, and only one of them exists today.
+
+- `observations` is what a run found. It is written by the pipeline, it belongs to a run and a scope, it points at a tool
+  run and a rule, and it is evidence for a finding. It is append-only, run-scoped, and it is deleted with the project.
+- An imported observation is what the owner says about their environment: a sanitized export from a cloud account, a
+  dependency inventory, a list of deployed services, with the source it came from, the time it was captured and the
+  environment it describes. Nothing ran to produce it. It is a declaration, and the report separates it from what the
+  review observed in the source tree.
+
+They agree on one word and on nothing else. The first is evidence with a locator that resolves in a snapshot; the second
+is a claim about a system the review never touches, with a capture time that decides whether it is stale. A finding is
+never built from an imported observation, and an imported observation is never a coverage record.
+
+The tempting shortcut is one table with a flag: `observations.origin` = `run` or `imported`, null columns on both sides
+of the divide. It fails on the constraints. `observations` is run-scoped through composite keys
+(`(project_id, run_id, id)` and `(project_id, run_id, scope_id)`), so an imported row would carry a null `run_id` and a
+null `scope_id` and drop out of every key that makes the run-scoped reads safe; the unique keys, the foreign keys and the
+purge all key off the run. A flag also makes every reader responsible for remembering to filter, and the one that forgets
+puts an imported claim in the evidence list of a finding. The design already names the split as its own item (the naming
+split in `docs/blueprint/07-delivery.md`), which is this decision written down before the table existed.
+
+## Decision
+
+The table is `imported_observations`, project-scoped, one row per imported record set, and it is not a variant of
+`observations`:
+
+- `project_id` and `asset_id`: which project and which declared asset it describes.
+- `artifact_version_id`: the stored sanitized bytes, when the import kept them.
+- `source`: where it came from, in the owner's words or the exporting system's name.
+- `captured_at`: when the exporting system captured it. Not nullable, and never defaulted to now: an imported observation
+  with no capture time is rejected rather than stamped with the time of the upload.
+- `environment`: the environment it describes (`production`, `staging`, an account name), because the same inventory from
+  two environments is two observations.
+- `content`: the sanitized content, and `content_digest` and `content_bytes` beside it, so the bytes are pinned the way
+  every other artifact in this project is pinned.
+- `record_count`: how many records the content holds, so the configured record ceiling is checkable per row.
+
+The name is the same in the ADR, in `schema.py`, in the migration and in the service that writes it. A rename is a new
+decision, not an edit.
+
+## Consequences
+
+- The report can say "declared" and mean a table, and "observed" and mean the findings, without a flag deciding which.
+- `observations` keeps its meaning and its keys. Nothing about a run's evidence changes, and no column of it is touched.
+- Two tables with one word in their name is a reader's cost, and it is paid once in each of them: the docstring of the
+  schema entry and this ADR say which is which.
+- The project purge removes imported observations with the project, like every other project-scoped row. They are not
+  audit records.
+- A future "observation" that is neither a run's evidence nor an owner's declaration needs its own name and its own
+  decision. This one does not stretch.
