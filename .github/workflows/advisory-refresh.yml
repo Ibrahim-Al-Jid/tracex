@@ -119,6 +119,7 @@ jobs:
           NUMBER: ${{ steps.publish.outputs.number }}
           CONCLUSION: ${{ steps.publish.outcome }}
           EXPECTED: ${{ github.repository }}
+          SERVER: ${{ github.server_url }}
         run: |
           # This step is observability laid on top of a publish that may already have succeeded, so none of its writes
           # may fail the job. `say` is the group form because redirections are processed left to right: a failed open
@@ -128,16 +129,27 @@ jobs:
 
           # `gh` addresses whatever the checkout's origin points at - this workflow sets neither GH_REPO nor a --repo
           # flag anywhere - so origin is the thing to compare. Comparing github.repository with itself would be the
-          # same value restated and would prove nothing. A number is printed only when the two agree; on a mismatch the
-          # outcome is still reported but no number is, because a number with the wrong repository behind it is worse
-          # than no number.
+          # same value restated and would prove nothing.
+          #
+          # The origin is normalised to `host/path` and then compared for EQUALITY, not by suffix. A suffix match
+          # accepts `https://gitlab.com/owner/repo` and `https://github.com/evil/owner/repo`, and a number attributed
+          # to the wrong repository is worse than no number - which is the whole reason this check exists.
+          #
+          # The forms supported are these and only these: `https://HOST/OWNER/REPO`, the same with a trailing `.git`,
+          # the same with a trailing slash, the token-in-URL form, and `git@HOST:OWNER/REPO` with or without `.git`.
+          # Anything else - an unrecognised host, an extra path segment, a port, a form not listed - normalises to
+          # something that is not equal, so it is unverified rather than falling through to a match.
           origin="$(git config --get remote.origin.url 2>/dev/null || true)"
-          trimmed="${origin%.git}"
+          host="${SERVER#*://}"
+          host="${host%/}"
+          normalised="${origin#*://}"
+          normalised="${normalised#*@}"
+          normalised="${normalised/:/\/}"
+          normalised="${normalised%/}"
+          normalised="${normalised%.git}"
           verified=no
-          if [ -n "$EXPECTED" ]; then
-            case "$trimmed" in
-              *"/$EXPECTED" | *":$EXPECTED") verified=yes ;;
-            esac
+          if [ -n "$host" ] && [ -n "$EXPECTED" ] && [ "$normalised" = "$host/$EXPECTED" ]; then
+            verified=yes
           fi
 
           if [ -z "$OUTCOME" ]; then
