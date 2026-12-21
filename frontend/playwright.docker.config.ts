@@ -19,10 +19,15 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: 0,
   reporter: process.env.CI ? "github" : "list",
-  // Above the test's own 8-minute budget, and below the job's 20-minute cap. The order matters: the test's budget has
-  // to fire first, because it throws inside the `finally` that puts the source file back, and Playwright's timer
-  // cannot interrupt a blocking `execFileSync` anyway. This is the backstop, not the plan. A healthy run builds the
-  // image and reloads in well under two minutes.
+  // Two numbers bound two different things here, and they are not interchangeable.
+  //
+  // BUDGET_MS in the spec (480s) plus the 15-second kill grace bounds the compose build, the restart and the health
+  // wait: the work that blocks, and that Playwright's timer cannot interrupt. This 540s bounds the test as Playwright
+  // sees it - the reload and the assertions once the rebuild has returned. It sits above the budget on purpose, so the
+  // budget fires first and the `finally` that restores the source file still runs.
+  //
+  // The measurement behind the grace bounds the command client under a synthetic child that ignores SIGTERM; it says
+  // nothing about work the docker daemon does for itself. The duration of a real run on that runner is an estimate.
   timeout: 540_000,
   expect: { timeout: 30_000 },
   use: {
