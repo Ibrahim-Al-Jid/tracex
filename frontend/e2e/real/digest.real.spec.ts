@@ -125,50 +125,7 @@ test("the server accepts the digest the client declares, and refuses a wrong one
       (response) => response.request().method() === "POST" && new URL(response.url()).pathname === INTENT(second),
       { timeout: 5_000 },
     );
-    // Diagnostic only: the rejection is timestamped where the waiter already swallows it. The handler records when the
-    // runner handled the rejection, because it runs as a microtask when the rejection is raised rather than after the
-    // click has settled - not server time, and not the exact instant the bound expired.
-    let observedRejectionAt: number | null = null;
-    intentAnswered.catch(() => { observedRejectionAt = performance.now(); });
-    // Diagnostic only, and only for the null case below: what reached the browser for this project's intents, and
-    // when. The listeners observe; they change no request, no response and no assertion.
-    let clickStartedAt = 0;
-    type IntentEvent = {
-      kind: "request" | "response";
-      method: string;
-      pathname: string;
-      atRaw: number;
-      fromServiceWorker?: boolean;
-    };
-    const intentEvents: IntentEvent[] = [];
-    // The literals this file knows by name from the route shape. A segment it cannot identify is treated as sensitive
-    // and replaced, so an identifier never reaches the log by being one nobody recognised.
-    const knownIntentSegments = new Set(["v1", "projects", "upload-intents", "content"]);
-    const redactedPath = (pathname: string): string => pathname
-      .split("/")
-      .map((segment) => {
-        if (segment === "") return segment;
-        if (segment === second) return "PROJECT";
-        return knownIntentSegments.has(segment) ? segment : "<segment>";
-      })
-      .join("/");
-    page.on("request", (sent) => {
-      const pathname = new URL(sent.url()).pathname;
-      if (!pathname.includes("upload-intents")) return;
-      intentEvents.push({ kind: "request", method: sent.method(), pathname: redactedPath(pathname), atRaw: performance.now() });
-    });
-    page.on("response", (received) => {
-      const pathname = new URL(received.url()).pathname;
-      if (!pathname.includes("upload-intents")) return;
-      intentEvents.push({
-        kind: "response",
-        method: received.request().method(),
-        pathname: redactedPath(pathname),
-        atRaw: performance.now(),
-        fromServiceWorker: received.fromServiceWorker(),
-      });
-    });
-    clickStartedAt = performance.now();
+    intentAnswered.catch(() => undefined);
     await page.getByRole("button", { name: "Upload archive" }).click();
     // The evidence is the request attached to the answer the server gave - Playwright's record of what left the browser,
     // not a string this file built. The wait is bounded, so an intent that never gets an answer - diverted, blocked or
@@ -178,27 +135,6 @@ test("the server accepts the digest the client declares, and refuses a wrong one
       intentAnswer = await intentAnswered;
     } catch {
       // No answer inside the bound: named below rather than escaping as a Playwright timeout.
-    }
-    if (intentAnswer === null) {
-      // Diagnostic only. The grace observes only: it does not extend the waiter's acceptance bound and does not accept
-      // a late response. The assertion below still fails on the same null the waiter produced, so an answer that
-      // arrived after the bound can never turn this case green - the record only says whether one arrived at all.
-      const graceStartedAt = performance.now();
-      await new Promise((resolve) => setTimeout(resolve, 2_000));
-      // Raw timestamps are turned into milliseconds here and only here: the click start is zero until it is assigned,
-      // so anything derived through it before that would read as a number this test never measured.
-      console.log(`intent diagnostic: ${JSON.stringify({
-        observedRejectionMs: observedRejectionAt === null ? null : Math.round(observedRejectionAt - clickStartedAt),
-        graceStartMs: Math.round(graceStartedAt - clickStartedAt),
-        graceMs: 2_000,
-        events: intentEvents.map((event) => ({
-          kind: event.kind,
-          method: event.method,
-          pathname: event.pathname,
-          atMs: Math.round(event.atRaw - clickStartedAt),
-          fromServiceWorker: event.fromServiceWorker,
-        })),
-      })}`);
     }
     expect(intentAnswer, "the intent request got no answer, so no wrong digest was declared").not.toBeNull();
     let sentBody: { expected_digest?: string } | null = null;
