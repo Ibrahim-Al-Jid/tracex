@@ -28,7 +28,9 @@
   "fixtures": {
     "positive": "fixtures/positive",
     "clean": "fixtures/clean",
-    "no_lockfile": "fixtures/no_lockfile"
+    "no_lockfile": "fixtures/no_lockfile",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
   },
   "limitations": [
     "Maven resolves versions at build time and writes no lockfile, so the pom's own declarations are the set there is, and a version a parent pom or a property supplies is read only when the pom states it.",

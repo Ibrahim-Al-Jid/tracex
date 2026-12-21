@@ -167,6 +167,14 @@
           "Cargo.lock": "8c123ad7d909a4db044f4e6a3b372d26f05f7618bf9fb6e31ba35cbf6e7d3c8b",
           "Cargo.toml": "fc17ca3122ad666880d7c91e4fede7ebf2eae6a4c5533b35609d21c0acfa82e6"
         },
+        "fixed": {
+          "Cargo.lock": "41f91313b315e9829532472c2d0ef37b9d59a03405366a6ea6267f4f4caffadb",
+          "Cargo.toml": "14b6dba8cd98800eddcaff180192fdc4405483ec0c8317f02351d4569f8b2521"
+        },
+        "near_miss": {
+          "Cargo.lock": "41f91313b315e9829532472c2d0ef37b9d59a03405366a6ea6267f4f4caffadb",
+          "Cargo.toml": "a66947b7fae8293714f871d1470e4924123370538bfdbb4261112d992aa6a57e"
+        },
         "no_lockfile": {
           "Cargo.toml": "76a0bf1f824e14883dbdb6dbf2c0a2980709cd117e386b343418d82dde0de6ae"
         },
@@ -213,6 +221,14 @@
           "go.mod": "b0cdc6b2e406887bdfc9abf24cd7136721e6a5bce0c5ae5fea89c3b09a1df1d7",
           "go.sum": "9bc55208633c3d72ae3654b270e42bf0ca0a771cdc223b09cc93531adce3a217"
         },
+        "fixed": {
+          "go.mod": "40926456375c375b4304f3b94d043573bf545811b4dc0780debdceff6c9a94ee",
+          "go.sum": "12fc5ce867c682f62b51f5d78f9a4fad7abaef105d8c4517cef1fa7856e7c051"
+        },
+        "near_miss": {
+          "go.mod": "ae5640fef10ca6f6d3550a28fff17515d3aeebb643f00ca52936e25697ed3214",
+          "go.sum": "3c112bab20383223d5155de95c0b652a4fad271d6fe4b5fcd774fd295bbf1ed3"
+        },
         "no_lockfile": {
           "go.mod": "02d6e3c88e3a39f0ee2f15f440330a7dc3895be5c1d1812549aecbfebed81623"
         },
@@ -257,6 +273,12 @@
       "fixtures": {
         "clean": {
           "pom.xml": "93301a18bdc9eeb5326f3fe39199023909c5ef089ee6fc8b72707e6087c21624"
+        },
+        "fixed": {
+          "pom.xml": "e6ed889a9ad35f6c87b498e5e005bd2a2e06e44e73e323e2c0d6057ad728558a"
+        },
+        "near_miss": {
+          "pom.xml": "d69162d6e9dbd35639462d702b5b6dbe1abf8119d74a8f7e67ddfb8ec7dd5ebc"
         },
         "no_lockfile": {
           "pom.xml": "6427943fe5459e493e48b917ae0626a25c677430d979fb49f12c268b69d1c978"
@@ -306,6 +328,14 @@
           "package-lock.json": "6f0e5bc1bc7a589e87ed3d0582e98a74c07e3e200ad2a7c45d02a83ecf480f55",
           "package.json": "c70d5274dd66b6d2c912cb289fc03b0a5f1996e73dced5d5e776fa0e17dc1a56"
         },
+        "fixed": {
+          "package-lock.json": "0badd8ac42f279bd25ab340c1a622e41626d68c7ba8edb0b092913c022accb35",
+          "package.json": "61a8b65e557a3b9e94bd64a668b81b4b9231e8ff63536f092f7063656c589a43"
+        },
+        "near_miss": {
+          "package-lock.json": "76d64bd2c0bb2787300e87d4e8d1517fd785755fc69e18ccd797c8e64137969b",
+          "package.json": "80eb71d7cc6787a14760b14bac9fd26c682869e539a12b4d01cc2b736965f3a7"
+        },
         "no_lockfile": {
           "package.json": "f06e0018fd1f06418ce866bd0ff83e5f6fe87dfe813f9def5b7842e4a53ded03"
         },
@@ -352,6 +382,14 @@
           "package.json": "bcf27e0d16b60779716eea93559df79e776d7ac3a852424da55126638ffa09c7",
           "pnpm-lock.yaml": "f9a855a79bf2b361fce51e533af6d33a5bc4c06a8b26d990b15dadba54b9f7ef"
         },
+        "fixed": {
+          "package.json": "79bfa5017092f72c7917e7a4c65cd84e5bfa88e85159e61de017b9aa2c6f8820",
+          "pnpm-lock.yaml": "f9a855a79bf2b361fce51e533af6d33a5bc4c06a8b26d990b15dadba54b9f7ef"
+        },
+        "near_miss": {
+          "package.json": "80eb71d7cc6787a14760b14bac9fd26c682869e539a12b4d01cc2b736965f3a7",
+          "pnpm-lock.yaml": "01303af80ce090cbd0c41cdbb2bb2ffa20cedcb14c1e7d2fa7cb94e432c3d6f9"
+        },
         "no_lockfile": {
           "package.json": "1f375f0394bb202279586e4c1ad9862542a6832e4e65c6d6b0276ad53e2e252e"
         },
@@ -396,6 +434,12 @@
       "fixtures": {
         "clean": {
           "poetry.lock": "e6583614b1df3db49e88934444b3458e0fa05dfa09847563864c89a3ec2d6565"
+        },
+        "fixed": {
+          "poetry.lock": "3c60ad84abad4633566c7ef10eb7cfbefbcc1813823bbbdaf70b24a576980aaa"
+        },
+        "near_miss": {
+          "poetry.lock": "1c43034531a90d6b2429ce5b4ceea9ee850ed2f94a63c9c75758452d1c197092"
         },
         "no_lockfile": {
           "pyproject.toml": "1875e48a7129a0d963628ac88f3faee1d643c5b42036dde1430829d2ba51937b"
@@ -488,6 +532,14 @@
         "clean": {
           "package.json": "bcf27e0d16b60779716eea93559df79e776d7ac3a852424da55126638ffa09c7",
           "yarn.lock": "8b438a54604d02ae71a4b519de16e828ff661d8f555fe0e335c1155a0971a6f1"
+        },
+        "fixed": {
+          "package.json": "79bfa5017092f72c7917e7a4c65cd84e5bfa88e85159e61de017b9aa2c6f8820",
+          "yarn.lock": "8b438a54604d02ae71a4b519de16e828ff661d8f555fe0e335c1155a0971a6f1"
+        },
+        "near_miss": {
+          "package.json": "80eb71d7cc6787a14760b14bac9fd26c682869e539a12b4d01cc2b736965f3a7",
+          "yarn.lock": "97940ad44b27d692ce66f44a6e23ffadae374c4adbc04644cd5e07b24d81a4c7"
         },
         "no_lockfile": {
           "package.json": "1f375f0394bb202279586e4c1ad9862542a6832e4e65c6d6b0276ad53e2e252e"
