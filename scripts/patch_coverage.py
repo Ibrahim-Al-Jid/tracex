@@ -18,6 +18,7 @@ changed is the comment. Everything the diff cannot establish counts.
 from __future__ import annotations
 
 import argparse
+import ast
 import io
 import json
 import re
@@ -68,6 +69,34 @@ class Line(NamedTuple):
 NO_TOKENS = Line(None, False, False)
 
 
+def string_rows(text: str) -> set[int] | None:
+    """Every row a string spanning more than one line covers, read from the syntax tree.
+
+    Token spans do not cover every such row. An f-string's interpolation can have an interior row whose only tokens are
+    ordinary same-row ones - `{a +` on one row and ` b +` on the next, with the newlines as separate same-row tokens - so
+    no single token covers that row, and only the `JoinedStr` node does. The tree is also the same under both interpreters
+    this project meets, where the token stream is not: 3.12 splits an f-string into FSTRING_START, FSTRING_MIDDLE and
+    FSTRING_END. Only nodes that span more than one line count, because a single-line string does not make its line depend
+    on another line, and a file that will not parse returns None so the whole file is refused.
+    """
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return None
+    rows: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.JoinedStr):
+            pass
+        elif not (isinstance(node, ast.Constant) and isinstance(node.value, (str, bytes))):
+            continue
+        first = getattr(node, "lineno", None)
+        last = getattr(node, "end_lineno", None)
+        if first is None or last is None or last <= first:
+            continue
+        rows.update(range(first, last + 1))
+    return rows
+
+
 def line_facts(text: str) -> dict[int, Line] | None:
     """Per line: where a comment token begins on it, whether a code token begins and ends on it, and whether a token
     spanning more than one line covers it.
@@ -76,11 +105,12 @@ def line_facts(text: str) -> dict[int, Line] | None:
     inside a multi-line string can read exactly like code followed by a comment, and a per-line tokenizer would report a
     comment the file does not have.
 
-    A token that spans lines is not evidence about any of them, so every row it covers is marked spanned and is refused
-    later. That marking is the same under both tokenizers this project meets: a multi-line string is one STRING token
-    covering those rows on 3.10, and its content is FSTRING_MIDDLE or STRING covering the same rows on 3.12, so the set of
-    covered rows does not depend on which interpreter tokenized the file. A file this cannot read returns None, and every
-    line of it is treated as code.
+    A token that spans lines is not evidence about any of them, and neither is a row of a multi-line string, so every row
+    either one covers is marked spanned and is refused later. The rows come from the token spans and from the syntax tree,
+    and the tree is what makes the set independent of the interpreter: 3.10 emits one STRING token for a multi-line
+    f-string while 3.12 emits FSTRING_START, FSTRING_MIDDLE and FSTRING_END, and an interpolation's interior row can carry
+    no spanning token at all on 3.12, but the JoinedStr node covers the same rows on both. A file this cannot read, or
+    cannot parse, returns None and every line of it is treated as code.
     """
     facts: dict[int, Line] = {}
     try:
@@ -99,6 +129,11 @@ def line_facts(text: str) -> dict[int, Line] | None:
             facts[start_row] = Line(comment, code, spanned)
     except Exception:  # noqa: BLE001 - fail closed: an unreadable file has no comment tokens we can trust
         return None
+    rows = string_rows(text)
+    if rows is None:
+        return None
+    for row in rows:
+        facts[row] = facts.get(row, NO_TOKENS)._replace(spanned=True)
     return facts
 
 

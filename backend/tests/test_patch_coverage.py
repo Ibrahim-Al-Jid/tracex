@@ -328,11 +328,11 @@ def test_a_string_content_line_is_not_accepted_as_code() -> None:
 
 def test_a_pure_comment_line_replaced_by_another_is_counted() -> None:
     """It has no code token, so it is not exempt. That costs nothing: a pure comment is never in the executable set."""
-    old = OLD.replace("        return work()", "        # a note")
-    new = OLD.replace("        return work()", "        # a longer note")
-    diff = one_hunk(3, 3, "        # a note", "        # a longer note")
-    assert patch.line_facts(old)[3] == patch.Line(8, False, False)
-    assert patch.added_lines(diff, reader(old, new)) == {DEMO: {3}}
+    old = "def handler():\n    # a note\n    return 1\n"
+    new = "def handler():\n    # a longer note\n    return 1\n"
+    diff = one_hunk(2, 2, "    # a note", "    # a longer note")
+    assert patch.line_facts(old)[2] == patch.Line(4, False, False)
+    assert patch.added_lines(diff, reader(old, new)) == {DEMO: {2}}
 
 
 def test_a_line_inside_a_multi_line_fstring_is_never_exempt() -> None:
@@ -361,4 +361,44 @@ def test_a_line_that_starts_a_multi_line_string_after_code_is_not_exempt() -> No
     diff = one_hunk(2, 2, '    text = """Doc.', '    text = """Doc.  # open')
     facts = patch.line_facts(old)[2]
     assert facts.code is True and facts.spanned is True
+    assert patch.added_lines(diff, reader(old, new)) == {DEMO: {2}}
+
+
+def test_the_syntax_tree_marks_every_row_of_a_string_that_spans_lines() -> None:
+    """The rows the tree reports, shape by shape, including the row no token covers."""
+    assert patch.string_rows('x = """a\nb"""\n') == {1, 2}
+    assert patch.string_rows('x = f"""a\nb\nc"""\n') == {1, 2, 3}
+    # The case a token-only guard misses on 3.12: the interpolation's interior rows carry no spanning token.
+    assert patch.string_rows('x = f"""a{\n1 +\n2\n}b"""\n') == {1, 2, 3, 4}
+    assert patch.string_rows('raise ValueError("bad")\n') == set()
+    assert patch.string_rows('def f():\n    """Doc.\n    more\n    end\n    """\n    return 1\n') == {2, 3, 4, 5}
+    assert patch.string_rows('x = """a\nb"""  # note\n') == {1, 2}
+
+
+def test_a_multi_line_fstring_interior_row_is_counted() -> None:
+    """The row the token-only guard would have let through on 3.12, refused through the tree on either interpreter."""
+    old = 'x = f"""a{\n1 +\n2\n}b"""\n'
+    new = 'x = f"""a{\n1 +\n2  # note\n}b"""\n'
+    diff = one_hunk(3, 3, "2", "2  # note")
+    assert patch.line_facts(old)[3].spanned is True
+    assert patch.added_lines(diff, reader(old, new)) == {DEMO: {3}}
+
+
+def test_a_code_line_carrying_a_single_line_string_is_still_exempt() -> None:
+    """A single-line string does not make its line depend on another line, so the row stays eligible."""
+    old = OLD.replace("        return work()", '        raise ValueError("bad")')
+    new = OLD.replace("        return work()", '        raise ValueError("bad")  # a reason')
+    diff = one_hunk(3, 3, '        raise ValueError("bad")', '        raise ValueError("bad")  # a reason')
+    assert patch.string_rows(old) == set()
+    assert patch.line_facts(old)[3] == patch.Line(None, True, False)
+    assert patch.added_lines(diff, reader(old, new)) == {}
+
+
+def test_a_file_that_will_not_parse_is_refused() -> None:
+    """Fail closed the same way a file that will not tokenize is: every added line counts."""
+    old = 'def handler():\n    return 1\n'
+    new = 'def handler(:\n    return 1  # a reason\n'
+    assert patch.string_rows(new) is None
+    assert patch.line_facts(new) is None
+    diff = one_hunk(2, 2, "    return 1", "    return 1  # a reason")
     assert patch.added_lines(diff, reader(old, new)) == {DEMO: {2}}
