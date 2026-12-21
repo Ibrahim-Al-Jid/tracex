@@ -6,9 +6,17 @@ this file replaces.
 
 Scope note, so nothing here is read as more than it proves. The first half proves the port boundary, which is where the
 policy is written: the gateway's answer to each failure the port can raise. The second half proves the AWS adapter's own
-classification as botocore 1.44.17 passes it, code by code, and then the write path at the answer a caller actually gets,
-because the same classifier serves a read and a save. What is not here is a live call to the service: every failure is
-made where it is meant to happen, in the client the store was built with.
+classification as botocore 1.44.17 passes it, code by code, and then the write path at the answer a caller actually gets.
+
+The two paths do not share one classifier, and the file covers both halves of that. A read takes the task-local mapping,
+so a code nothing names is our own fault there and can be told to a reader as the task it stopped. A save keeps the answer
+it gave before this series typed the failures, so the same unnamed code is an outage it may retry rather than an internal
+error. One code is answered differently on purpose: DecryptionFailure, which a read calls a denial because the KMS key's
+policy or state is an operator's to fix, and which a save keeps as the outage it always was, because the save contract
+stays as it was rather than because the condition is transient.
+
+What is not here is a live call to the service: every failure is made where it is meant to happen, in the client the
+store was built with.
 """
 from __future__ import annotations
 
