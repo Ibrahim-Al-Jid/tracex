@@ -76,6 +76,10 @@ PROJECT_TABLES_IN_PURGE_ORDER: tuple[str, ...] = (
     "reviews",
     "source_snapshots",
     "upload_intents",
+    # The two tables 0046 added name an artifact version (and an observation names an asset too), so they go before
+    # both parents: a purge that reached artifact_versions first would be refused by the foreign key.
+    "imported_observations",
+    "artifact_links",
     "artifact_versions",
     "artifacts",
     "assets",
