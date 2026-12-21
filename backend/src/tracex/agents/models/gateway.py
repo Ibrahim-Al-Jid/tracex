@@ -293,8 +293,11 @@ class ModelGateway(ConnectionVerification):
             except ReviewCancelled:
                 return failure("cancelled")
             except SecretStoreUnreadable:
-                # A missing, undecryptable or malformed secret is permanent: the key has to be replaced, and no provider
-                # call was made for it, so it is definitive and never carries the degraded fallback.
+                # The credential cannot be used and no provider call was made for it, so the answer is definitive and
+                # never carries the degraded fallback. What the reader is told is "replace the credential", which is true
+                # of a secret that is gone or undecryptable and untrue of a malformed reference: re-entering a
+                # credential cannot cure a reference that was never one. The two map to the same public code here, and
+                # telling them apart in public words is ERR-42-FU1, deliberately out of this series.
                 return failure("credential_unavailable")
             except TimeoutError:
                 # The store did not answer in time. That is our own deadline if it has passed, and otherwise a
