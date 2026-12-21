@@ -1500,7 +1500,10 @@ export interface components {
             email?: string | null;
             /** Identifier */
             identifier?: string | null;
-            /** Password */
+            /**
+             * Password
+             * @description At most the deployment's configured maximum, which is set at runtime and not published in this document.
+             */
             password: string;
         };
         /** ModelListOut */
@@ -1602,7 +1605,10 @@ export interface components {
             display_name?: string | null;
             /** Email */
             email: string;
-            /** Password */
+            /**
+             * Password
+             * @description At most the deployment's configured maximum, which is set at runtime and not published in this document.
+             */
             password: string;
             /** Username */
             username?: string | null;
@@ -1928,7 +1934,10 @@ export interface components {
         };
         /** ResetConfirmIn */
         ResetConfirmIn: {
-            /** New Password */
+            /**
+             * New Password
+             * @description At most the deployment's configured maximum, which is set at runtime and not published in this document.
+             */
             new_password: string;
             /** Token */
             token: string;

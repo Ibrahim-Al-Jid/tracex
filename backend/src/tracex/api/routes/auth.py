@@ -1,13 +1,11 @@
 """Email and password authentication routes (ADR-015) plus session and logout. The domain is in
 ``modules/identity/service.py``."""
 
-from __future__ import annotations
-
 import logging
 from collections.abc import Callable
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import Connection, text
 
 from tracex.api.deps import Deps
@@ -20,28 +18,6 @@ from tracex.security.session_policy import COOKIE_NAME, csrf_for, origin_ok
 
 log = logging.getLogger("tracex.api")
 BAD_CREDENTIALS = "Username, email or password is incorrect, or the account is temporarily locked."
-
-
-class RegisterIn(BaseModel):
-    email: str = Field(max_length=254)
-    password: str = Field(max_length=1024)
-    display_name: str | None = Field(default=None, max_length=100)
-    username: str | None = Field(default=None, max_length=32)
-
-
-class LoginIn(BaseModel):
-    email: str | None = Field(default=None, max_length=254)
-    identifier: str | None = Field(default=None, max_length=254)
-    password: str = Field(max_length=1024)
-
-
-class ResetRequestIn(BaseModel):
-    email: str = Field(max_length=254)
-
-
-class ResetConfirmIn(BaseModel):
-    token: str = Field(max_length=200)
-    new_password: str = Field(max_length=1024)
 
 
 class CodeSharingIn(BaseModel):
@@ -61,6 +37,51 @@ class SessionOut(BaseModel):
 
 def register(app: FastAPI, d: Deps, delivery: reset.ResetDelivery) -> None:
     engine, settings, now, limiter, secret, audit_denied, principal_dep, conn_dep = d.engine, d.settings, d.now, d.limiter, d.secret, d.audit_denied, d.principal_dep, d.conn_dep
+
+    # The password limit is configured per deployment, so it is not published as a maximum in this document: a maximum
+    # in the schema would be one deployment's number presented as everyone's. The field validates against the effective
+    # configured value instead, which is the same number the policy reads (IMP-41). These models are defined here, per
+    # app, because that value is configuration; this module has no `from __future__ import annotations`, so the local
+    # names resolve when the route signatures are built.
+    LIMIT = ("At most the deployment's configured maximum, which is set at runtime and not published in this document.")
+
+    def within_limit(value: str) -> str:
+        if len(value) > settings.password_max_length:
+            raise ValueError(f"Password must be at most {settings.password_max_length} characters.")
+        return value
+
+    class RegisterIn(BaseModel):
+        email: str = Field(max_length=254)
+        password: str = Field(description=LIMIT)
+        display_name: str | None = Field(default=None, max_length=100)
+        username: str | None = Field(default=None, max_length=32)
+
+        @field_validator("password")
+        @classmethod
+        def _within_limit(cls, value: str) -> str:
+            return within_limit(value)
+
+    class LoginIn(BaseModel):
+        email: str | None = Field(default=None, max_length=254)
+        identifier: str | None = Field(default=None, max_length=254)
+        password: str = Field(description=LIMIT)
+
+        @field_validator("password")
+        @classmethod
+        def _within_limit(cls, value: str) -> str:
+            return within_limit(value)
+
+    class ResetRequestIn(BaseModel):
+        email: str = Field(max_length=254)
+
+    class ResetConfirmIn(BaseModel):
+        token: str = Field(max_length=200)
+        new_password: str = Field(description=LIMIT)
+
+        @field_validator("new_password")
+        @classmethod
+        def _within_limit(cls, value: str) -> str:
+            return within_limit(value)
 
     def _cookie(resp: Response, value: str) -> None:
         resp.set_cookie(COOKIE_NAME, value, max_age=settings.session_ttl_seconds, path="/", httponly=True,
