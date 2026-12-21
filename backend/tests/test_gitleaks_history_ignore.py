@@ -37,6 +37,10 @@ FINGERPRINTS = {
     ":github-fine-grained-pat:3",
     f"{INTRODUCED_IN}:catalog/checks/CAP-WK-036-github-fine-grained-pat/fixtures/positive/settings.py"
     ":github-fine-grained-pat:4",
+    "78c61cd5edd0f535d58e58244b2e2e8cd4290cda:backend/tests/test_revoked_connection_default.py:generic-api-key:12",
+    "78c61cd5edd0f535d58e58244b2e2e8cd4290cda:backend/tests/test_revoked_connection_default.py:generic-api-key:32",
+    "78c61cd5edd0f535d58e58244b2e2e8cd4290cda:backend/tests/test_unc13_verify_retry.py:generic-api-key:17",
+    "41f3258770f19bc7c55356bb6a06dc5b345b3b16:backend/tests/test_unkeyed_mutation_retries.py:generic-api-key:39",
 }
 
 
