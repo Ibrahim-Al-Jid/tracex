@@ -232,6 +232,30 @@ def test_cancellation_stops_before_any_call():
     assert out.state == "cancelled"
 
 
+def test_a_cancel_that_lands_mid_call_propagates_instead_of_becoming_an_outcome():
+    """Cancellation is not a task outcome: it leaves run_task as a cancellation, never as a failed outcome or a fallback.
+
+    The event above is the engine's stop flag, checked between calls. This is the other boundary: work cancelled while the
+    model call is in flight, where the cancellation arrives as an exception rather than as a flag. It has to come back out
+    as one, because a caller that turned it into an outcome would keep the results of a review that was stopped.
+    """
+    started = asyncio.Event()
+
+    async def gen(*a):
+        started.set()
+        await asyncio.Event().wait()  # the call is still in flight when the cancel lands
+
+    async def scenario():
+        task = asyncio.create_task(
+            rt.run_task(SRC, _task(_item()), ctxmod.BuiltContext("C", (), (), (), False), "", rt.RunModel("f"), gen, None))
+        await started.wait()
+        task.cancel()
+        return await task
+
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(scenario())
+
+
 def test_no_log_record_carries_a_key_a_prompt_or_the_model_text(caplog, tmp_path):
     key = "sk-" + "Zq9Xw8Ev7Ru6Ty5Ui4Oo3Pp2"
     secret_answer = "MODEL-ANSWER-SENTINEL"
