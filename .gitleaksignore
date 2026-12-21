@@ -10,3 +10,5 @@
 # rule exception: the same files are scanned in every other commit, and the same rule still fires anywhere else.
 8bcfd55c3a5a9891af715879fa33ce22466466dc:catalog/checks/CAP-WK-036-github-fine-grained-pat/fixtures/partial/settings.py:github-fine-grained-pat:3
 8bcfd55c3a5a9891af715879fa33ce22466466dc:catalog/checks/CAP-WK-036-github-fine-grained-pat/fixtures/positive/settings.py:github-fine-grained-pat:4
+c29fba10fd58f24a0a763c102d5cf74020326713:backend/tests/test_aws_secret_store.py:generic-api-key:202
+backend/tests/test_aws_secret_store.py:generic-api-key:210
