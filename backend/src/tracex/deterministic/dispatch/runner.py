@@ -6,6 +6,7 @@ hands the runner's answer to the normalizer for that tool. It never builds a com
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -77,6 +78,11 @@ class ToolResult:
     #: What the tool itself wrote, scrubbed and bounded, for the record a disputed finding needs. The pipeline stores it
     #: and the diagnostics route serves it; it is never parsed again.
     raw_output: str | None = None
+    #: The SHA-256 of the output as the tool wrote it, taken before the scrub and the cut above (IMP-21). It is what a
+    #: disputed finding is checked against once the redacted, bounded record is all that is kept, and it is not derived
+    #: from that record or from the stored-bytes digest beside it on the row. Null means there is no single output to
+    #: name: a tool invoked once per config has its invocations merged, and a merged result carries no raw output.
+    untruncated_output_digest: str | None = None
 
 
 def _stop(proc: subprocess.Popen[str]) -> None:
@@ -293,6 +299,9 @@ def merge_results(results: list[ToolResult]) -> ToolResult:
     describes the tool's whole run. If any invocation failed the tool failed, because a run that could not complete one
     of its configs has not read the tree under it, and publishing the other invocations' findings as a complete run
     would say it had.
+
+    The merged result carries no raw output and no digest of one: several invocations are several outputs, and a row
+    that named one digest would say the tool wrote something it did not (IMP-21).
     """
     first = results[0]
     failed = next((res for res in results if res.failure_reason is not None), None)
@@ -440,7 +449,14 @@ def run_registered_tool(
         if normalizer is None:
             raise ToolFailure("no_normalizer")  # a registered tool without a normalizer must fail loudly, never publish nothing
         try:
-            raw_text = output.read_text(encoding="utf-8")
+            # One capture of the output file, read once: two reads of one path are two snapshots, and this is the last
+            # moment the file exists at all, because the directory it sits in is temporary. The digest is of these
+            # bytes exactly - a digest over the text would follow the reader rather than the output, because reading a
+            # file as text translates line endings - and the text is derived from the same bytes with the translation
+            # reading as text would have done, so neither reading can disagree with the other.
+            raw_bytes = output.read_bytes()
+            full_output_digest = hashlib.sha256(raw_bytes).hexdigest()
+            raw_text = raw_bytes.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
             data = json.loads(raw_text)
             # The normaliser reads the report first: not every tool writes an object (gitleaks writes a list), and
             # asking a list for "errors" before the normaliser saw it turned every gitleaks run into invalid_output.
@@ -455,7 +471,8 @@ def run_registered_tool(
                       reports_checks=adapted.reports_checks, names_verdicts=adapted.names_verdicts,
                       config_path=relative,
                       config_paths={config_check: relative} if relative else {},
-                      raw_output=record_of(raw_text, limits.analyzer_max_output_bytes))
+                      raw_output=record_of(raw_text, limits.analyzer_max_output_bytes),
+                      untruncated_output_digest=full_output_digest)
 
 
 # The only entries a tool may list in its "errors" without failing the scan: (tool, entry type, level). Each is a file
