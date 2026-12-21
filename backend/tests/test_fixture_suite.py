@@ -387,9 +387,11 @@ def test_same_snapshot_gives_the_same_report(pg_admin_url, tmp_path, cap_id, kin
 #: rule stops matching, which would hide the false positive behind a test that passes. The finding itself lives in
 #: `docs/gaps.md` ("Two analyzer checks are not quiet on their own quiet tree"), which is where a reader who is not
 #: looking at this file will find it.
-#: The two AWS-0092 cases this map also held were the fixture's rather than the rule's: both of its trees were missing
-#: the public access block their own concept says the corrected form carries, so the check was right to fire. With the
-#: block there they are quiet and are asserted quiet with the rest of the quiet trees (ERR-19).
+#: The two CAP-WK-039 cases this map also held were the fixture's rather than the rule's: both trees were missing the
+#: public access block their own concept says the corrected form carries. The WK-039 observation they counted came from
+#: the sibling rule AWS-0086, and the corrected trees no longer produce it. AWS-0092 reported nothing on either tree
+#: before the correction or after it, and nothing is drawn from that silence. They are asserted quiet with the rest of
+#: the quiet trees (ERR-19).
 NOT_QUIET = {
     ("CAP-WK-030-dockerfile-do-not-pass-secrets", "near_miss"):
         "fires on `ENV API_TOKEN=abcd1234efgh5678`, a value that is not a credential",

@@ -43,8 +43,9 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "assets" {
 
 # The public access block the concept describes for a bucket that is not publicly accessible, which this tree was
 # missing. The near-miss tree is not the corrected form of anything: the concept describes it as a bucket whose policy
-# grants read to one named role, which is not public. The missing block was the fixture's defect, and this is the
-# correction.
+# grants read to one named role, which is not public. What this tree counted as its own weakness before the block was a
+# WK-039 observation from the sibling rule AWS-0086, not from AWS-0092. The missing block was the fixture's defect, and
+# this is the correction.
 resource "aws_s3_bucket_public_access_block" "assets" {
   bucket                  = aws_s3_bucket.assets.id
   block_public_acls       = true
