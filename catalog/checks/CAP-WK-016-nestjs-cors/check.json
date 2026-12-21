@@ -26,7 +26,9 @@
   ],
   "fixtures": {
     "positive": "fixtures/positive",
-    "clean": "fixtures/clean"
+    "clean": "fixtures/clean",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
   },
   "limitations": [
     "A NestJS application reflects any origin with credentials in a direct enableCors call. Adapter overrides and dynamic options are outside this check."

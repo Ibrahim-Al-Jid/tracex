@@ -730,6 +730,15 @@
           "app.js": "9e6b5a75c1e58bd3c8891ca56c849d07a907ebc3bcdaa754ed643d939a89282e",
           "variable.js": "563ee3d0b99f585f6bfe27f9d4518085e94ac24469e837594fc333a1b53632d1"
         },
+        "fixed": {
+          "app.js": "1b9d6ed45e6413fd70b9e84f6aa85709a866a5d8b323dbb91dc6453c2fdfa40d",
+          "server.ts": "588bb27f1eebab6b5e45b4996a05b072f62425dbd0f710a6a25bacc12ef3f710",
+          "variable.js": "2e1e148fea7ae6621457939c9f992c5f249dadc1888ddf02117def0fa2b8c59a"
+        },
+        "near_miss": {
+          "function.js": "944d4d0ff830478f77145f7a5e6185d84610e1b6eb3548f52dc2a0a15241bd1f",
+          "unused.js": "96de2ceac8103602a50709d55d1639d62bad373447b0a2c61326a1a47c1b5d37"
+        },
         "positive": {
           "app.js": "051510d5958a21060d25b1ff9525186ed19109be00a4b2ca318f431c917d7347",
           "server.ts": "c1313acd76079165f5200a90dba2086feccee6510a0b257e700c2073ca3e238c",
@@ -872,6 +881,15 @@
         "clean": {
           "app.js": "8a18593a7e5e2c24797d39638cd21380a3435a3d3bf2a3f4282fe7a39aad5808",
           "namespace.ts": "e293e254c1b86e117bc4adb5d0a1b14304c6be9f6230c4e5edd99ed2de891806"
+        },
+        "fixed": {
+          "app.js": "8a18593a7e5e2c24797d39638cd21380a3435a3d3bf2a3f4282fe7a39aad5808",
+          "namespace.ts": "e293e254c1b86e117bc4adb5d0a1b14304c6be9f6230c4e5edd99ed2de891806",
+          "server.ts": "6239f0162dc0e231699906c2fb8e51ebeeaaf0349c6c8466809b52921249265e"
+        },
+        "near_miss": {
+          "inline.js": "a26d938c0a8ac3453c855f1b97e7073fffd43f051794a53ee8b7810389433c1c",
+          "variable.js": "fb739861667f9b27f57898ce0e96541a16b4e3da1af9d81eb8290f468ddad97e"
         },
         "positive": {
           "app.js": "2ab9a2a2a3c1b11b7f085cdc2b60a8ebb2432156a2a1ca34486e571adf1c6e17",
@@ -1018,6 +1036,12 @@
         "clean": {
           "settings.py": "25a182c8ba538396cf958f7504dd35d0baa631f94ac61dd348d2b4a0d659c581"
         },
+        "fixed": {
+          "settings.py": "25a182c8ba538396cf958f7504dd35d0baa631f94ac61dd348d2b4a0d659c581"
+        },
+        "near_miss": {
+          "settings.py": "e2af3e0149ce1bcbfc1cdc1f023f422ca5202a4399cfa7d61e1bde1e4ca9b837"
+        },
         "positive": {
           "settings.py": "11b8a6dd59a48278adc1e4d85d9ff54b4516863c99d7a78f9534fba4ba556209"
         }
@@ -1055,6 +1079,12 @@
       "fixtures": {
         "clean": {
           "app.ts": "317942a98fd3c26ee9e6e0fea957eedf65527d9e194859845eb3509698aacd40"
+        },
+        "fixed": {
+          "app.ts": "317942a98fd3c26ee9e6e0fea957eedf65527d9e194859845eb3509698aacd40"
+        },
+        "near_miss": {
+          "app.ts": "aa9411709c656e9a5facaafbd0476a048e952c93c5c880f4952c414f818b31f0"
         },
         "positive": {
           "app.ts": "5bc353308ecb4ad2d1d39f0da107d54635b4dd0fd7feed4720b73df902401983"
@@ -1094,6 +1124,12 @@
         "clean": {
           "app.py": "95e5c1540ff028fb0a25f547184992e970d0c3a98ae52cd1e8156ebf6319d693"
         },
+        "fixed": {
+          "app.py": "95e5c1540ff028fb0a25f547184992e970d0c3a98ae52cd1e8156ebf6319d693"
+        },
+        "near_miss": {
+          "app.py": "c9e8591bba3d3b9bac54b68921e3d86bb091021a0b16dc7a7d26789fdad7470a"
+        },
         "positive": {
           "app.py": "b3c1caf53b25a57bb4846d4b017c486210b1c3eda3085d68008b7e0814d9dd9a"
         }
@@ -1130,6 +1166,12 @@
       "fixtures": {
         "clean": {
           "app.ts": "efb652ef89c9e35d46937aa2b916dfe022ce52bde71fdec144a548fa5128ced3"
+        },
+        "fixed": {
+          "app.ts": "efb652ef89c9e35d46937aa2b916dfe022ce52bde71fdec144a548fa5128ced3"
+        },
+        "near_miss": {
+          "app.ts": "ef1f1e0e3a88f2ec73ecb95cc3587b9d038583e2aaf7357b14d02bb135e5a9e2"
         },
         "positive": {
           "app.ts": "98a3c57003dcc91c4906c41d9f750ec7d080e59615d8bf31057360f07f419d7d"
@@ -1168,6 +1210,12 @@
       "fixtures": {
         "clean": {
           "app.ts": "7af84270d3f8b21f4de87ad24aa744ddaa6012e98de28c1720f82a68de4a57de"
+        },
+        "fixed": {
+          "app.ts": "7af84270d3f8b21f4de87ad24aa744ddaa6012e98de28c1720f82a68de4a57de"
+        },
+        "near_miss": {
+          "app.ts": "3c80471adb4dfa02df52ac5c4ce1debe80111463f644e9684735b37d7c5af808"
         },
         "positive": {
           "app.ts": "8e3e9ad8c72f631e5d9a7b79188e5e27bd41b7f7263b40ddd4c75d1f45e7b60d"
