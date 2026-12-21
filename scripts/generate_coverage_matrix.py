@@ -88,6 +88,25 @@ def _ecosystem_of(check: dict) -> str:
     return "unmapped"
 
 
+def ecosystem_problems(registry: Registry) -> list[str]:
+    """Every ecosystem the catalogue declares has a capability, so the page cannot list a smaller set than the file.
+
+    `catalog/ecosystems.json` is the file that defines the ecosystems, and `ECOSYSTEMS` above is read from it. A record
+    is tied to an ecosystem by the segment of its id that names one, so a declared ecosystem with no record is an
+    ecosystem the catalogue claims to read and nothing detects in. The generated line would not show it: it counts the
+    records it has rather than the declaration, so an ecosystem with no record simply drops out of the page and the page
+    lists a smaller set than the file declares. That is the drift this guard exists to catch, and it runs in both modes
+    so `--check` fails on it before the committed section is compared.
+
+    The other direction is not checked here because it cannot happen: `_ecosystem_of` only ever returns a member of
+    `ECOSYSTEMS` or `unmapped`, so a capability cannot be tied to an ecosystem the file does not declare. A capability
+    whose id names no declared ecosystem is counted as unmapped and the generated line already reports that count.
+    """
+    counts = Counter(_ecosystem_of(check) for check in registry.capabilities.values())
+    return [f"{ecosystem}: declared in catalog/ecosystems.json and no capability is tied to it"
+            for ecosystem in sorted(ECOSYSTEMS) if counts.get(ecosystem, 0) == 0]
+
+
 def _cwe_cell(registry: Registry, known: object, check: dict) -> str:
     """The CWEs the check's weakness names, each with its published rank when the Top 25 has one."""
     cwe_ids = registry.weaknesses.get(check["weakness_id"], {}).get("cwe", [])
@@ -214,6 +233,11 @@ def main(argv: list[str] | None = None) -> int:
     if registry.errors:
         for error in registry.errors:
             print(f"registry: {error}", file=sys.stderr)
+        return 1
+    ecosystems = ecosystem_problems(registry)
+    if ecosystems:
+        for problem in ecosystems:
+            print(f"ecosystems: {problem}", file=sys.stderr)
         return 1
     rendered = render(registry)
     document = args.output.read_text(encoding="utf-8") if args.output.is_file() else ""
