@@ -17,6 +17,10 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
+# The export formats are one list, read from the schema module: a migration that restated it would be a second copy that
+# can disagree with the model the application checks against.
+from tracex.infrastructure.database.schema import EXPORT_FORMATS
+
 revision = "0046"
 down_revision = "0045"
 branch_labels = None
@@ -25,7 +29,6 @@ depends_on = None
 ASSET_KINDS = ("source", "url", "openapi", "policy")
 ARTIFACT_KINDS = ("zip", "github", "openapi", "policy")
 LINK_STATES = ("verified", "unverified", "mismatch")
-EXPORT_FORMATS = ("json", "pdf", "sarif")
 
 
 def _in(values: tuple[str, ...]) -> str:
@@ -66,8 +69,7 @@ def upgrade() -> None:
         sa.CheckConstraint("content_bytes BETWEEN 1 AND 16777216", name="content_bytes_range"),
         sa.CheckConstraint("record_count BETWEEN 0 AND 10000", name="record_count_range"),
     )
-    op.create_index("ix_imported_observations_project_id_asset_id", "imported_observations",
-                    ["project_id", "asset_id"])
+    # (project_id, asset_id) is the first half of the unique key below, so an index on it alone adds nothing.
     op.create_index("ix_imported_observations_project_id_artifact_version_id", "imported_observations",
                     ["project_id", "artifact_version_id"])
 
@@ -107,8 +109,7 @@ def upgrade() -> None:
         sa.CheckConstraint("(state = 'verified' AND reason IS NULL) OR "
                            "(state <> 'verified' AND length(btrim(reason)) > 0)", name="reason_when_unverified"),
     )
-    op.create_index("ix_artifact_links_project_id_left_artifact_version_id", "artifact_links",
-                    ["project_id", "left_artifact_version_id"])
+    # (project_id, left_artifact_version_id) is the first half of the unique pair, so it needs no index of its own.
     op.create_index("ix_artifact_links_project_id_right_artifact_version_id", "artifact_links",
                     ["project_id", "right_artifact_version_id"])
 
@@ -137,8 +138,6 @@ def downgrade() -> None:
     op.execute("ALTER TABLE assets DROP CONSTRAINT ck_assets_kind")
     op.execute("ALTER TABLE assets ADD CONSTRAINT ck_assets_kind CHECK (kind IN ('source', 'url', 'openapi'))")
     op.drop_index("ix_artifact_links_project_id_right_artifact_version_id", table_name="artifact_links")
-    op.drop_index("ix_artifact_links_project_id_left_artifact_version_id", table_name="artifact_links")
     op.drop_table("artifact_links")
     op.drop_index("ix_imported_observations_project_id_artifact_version_id", table_name="imported_observations")
-    op.drop_index("ix_imported_observations_project_id_asset_id", table_name="imported_observations")
     op.drop_table("imported_observations")
