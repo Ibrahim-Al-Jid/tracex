@@ -853,7 +853,7 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
-      - run: cd frontend && npx playwright install --with-deps chromium
+      - run: cd frontend && npx playwright install --with-deps chromium firefox
       - name: Record the browser version
         working-directory: frontend
         run: |
@@ -875,6 +875,20 @@ jobs:
       - name: Install the PDF text extractor the report journey reads with
         run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - run: cd frontend && npm run test:e2e:real
+      # One journey on a second engine, in the job that already runs it. `playwright.real.config.ts` has no
+      # `projects` block and does not read `TRACEX_BROWSERS`, so `--browser` is the only engine selector available
+      # here, and it needs no config change. `--grep` matches the full title of each test: both strings below are
+      # whole titles and no other spec's title contains either of them, so the filter selects these two tests and
+      # nothing else. Two tests and not one, because `journeys.real.spec.ts` is `test.describe.configure({ mode:
+      # "serial" })` and the PDF journey opens the project the test before it created, on an account `beforeAll` has
+      # just registered. Run alone it has no project to open and fails for a reason that has nothing to do with the
+      # engine, which would be a false result on a second browser. This step is separate from the suite above so a
+      # Firefox-only failure is named in the job instead of being folded into the Chromium result.
+      - name: Read the report's PDF in Firefox
+        run: |
+          cd frontend
+          npx playwright test -c playwright.real.config.ts --browser=firefox \
+            --grep "creates a project and lands on its workspace|uploads an archive, runs the review and reads the report it produced"
       # A journey that fails leaves one assertion behind: no page state, no network, and only the last hundred lines of
       # the API log from the step below. `playwright.real.config.ts` already runs `trace: on-first-retry` with one retry
       # in CI, so a retry produces a trace and this job then throws it away. On failure it now keeps Playwright's
