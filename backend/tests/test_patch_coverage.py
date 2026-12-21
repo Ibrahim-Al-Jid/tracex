@@ -150,7 +150,7 @@ def test_a_comment_added_to_a_line_that_had_none_is_not_added_code() -> None:
                       "    except Exception as exc:  # a timeout answers 503, anything else 500")
     diff = one_hunk(4, 4, "    except Exception as exc:",
                     "    except Exception as exc:  # a timeout answers 503, anything else 500")
-    assert patch.comment_columns(OLD).get(4) is None
+    assert patch.line_facts(OLD)[4] == (None, True)
     assert patch.added_lines(diff, reader(OLD, new)) == {}
 
 
@@ -182,7 +182,7 @@ def test_a_hash_inside_a_string_literal_is_not_a_comment() -> None:
     old = OLD.replace("        return work()", '        marker = "a # b"')
     new = OLD.replace("        return work()", '        marker = "a # c"')
     diff = one_hunk(3, 3, '        marker = "a # b"', '        marker = "a # c"')
-    assert patch.comment_columns(old).get(3) is None
+    assert patch.line_facts(old)[3] == (None, True)
     assert patch.added_lines(diff, reader(old, new)) == {DEMO: {3}}
 
 
@@ -191,7 +191,7 @@ def test_a_hash_at_the_start_of_a_line_inside_a_multi_line_string_is_not_a_comme
     old = 'def handler():\n    """Doc.\n\n    # not a comment\n    """\n    return 1\n'
     new = 'def handler():\n    """Doc.\n\n    # not a comment, edited\n    """\n    return 1\n'
     diff = one_hunk(4, 4, "    # not a comment", "    # not a comment, edited")
-    assert patch.comment_columns(old).get(4) is None
+    assert patch.line_facts(old).get(4, (None, False)) == (None, False)
     assert patch.added_lines(diff, reader(old, new)) == {DEMO: {4}}
 
 
@@ -219,7 +219,7 @@ def test_a_file_that_will_not_tokenize_counts_every_added_line() -> None:
     old = OLD.replace("        return work()", "        return 1")
     new = 'def handler():\n    """Unterminated.\n        return 1  # a comment the file never closes\n'
     diff = one_hunk(3, 3, "        return 1", "        return 1  # a comment the file never closes")
-    assert patch.comment_columns(new) is None
+    assert patch.line_facts(new) is None
     assert patch.added_lines(diff, reader(old, new)) == {DEMO: {3}}
 
 
@@ -302,3 +302,34 @@ def test_the_two_anchors_are_full_object_ids_and_both_reads_use_them(monkeypatch
     read("scripts/x.py")
     assert ("git", "show", "base-sha:scripts/x.py") in seen
     assert ("git", "show", "head-sha:scripts/x.py") in seen
+
+
+def test_a_comment_only_replacement_in_a_file_this_gate_does_not_measure_is_counted() -> None:
+    """A YAML or Markdown `#` is a different language's comment: exempting it would change what this gate reports."""
+    old = "key: value  # note\nother: 1\n"
+    new = "key: value  # a longer note\nother: 1\n"
+    diff = (
+        "diff --git a/docs/example.yml b/docs/example.yml\n--- a/docs/example.yml\n+++ b/docs/example.yml\n"
+        "@@ -1 +1 @@\n-key: value  # note\n+key: value  # a longer note\n"
+    )
+    assert patch.added_lines(diff, lambda path: (old, new)) == {"docs/example.yml": {1}}
+
+
+def test_a_string_content_line_is_not_accepted_as_code() -> None:
+    """The old side has no token of its own, so nothing establishes it as code even though the text matches."""
+    old = 'def handler():\n    """Doc.\n    note = 1\n    """\n    return 1\n'
+    new = 'def handler():\n    """Doc."""\n    note = 1  # now code\n    return 1\n'
+    assert patch.line_facts(old).get(3, (None, False)) == (None, False)
+    assert patch.line_facts(new)[3] == (14, True)
+    removed = ("-", 3, 0, "    note = 1")
+    added = ("+", 0, 3, "    note = 1  # now code")
+    assert patch._only_the_comment(DEMO, removed, added, reader(old, new), {}) is False
+
+
+def test_a_pure_comment_line_replaced_by_another_is_counted() -> None:
+    """It has no code token, so it is not exempt. That costs nothing: a pure comment is never in the executable set."""
+    old = OLD.replace("        return work()", "        # a note")
+    new = OLD.replace("        return work()", "        # a longer note")
+    diff = one_hunk(3, 3, "        # a note", "        # a longer note")
+    assert patch.line_facts(old)[3] == (8, False)
+    assert patch.added_lines(diff, reader(old, new)) == {DEMO: {3}}

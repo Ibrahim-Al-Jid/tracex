@@ -10,8 +10,9 @@ Only added lines that the coverage report calls executable are counted: a commen
 line a test can cover. A change that adds no measurable line (a document, a fixture) passes and says so.
 
 A replacement is not an addition. One shape of replacement is exempt: a block with exactly one removed line and exactly
-one added line, where the new line carries a real comment token in its own file and the code before that token is the
-same on both sides. Then the only thing that changed is the comment. Everything the diff cannot establish counts.
+one added line, in a file this gate measures, where both lines carry a real code token in their own file, the new line
+carries a real comment token there, and the code before that token is the same on both sides. Then the only thing that
+changed is the comment. Everything the diff cannot establish counts.
 """
 
 from __future__ import annotations
@@ -48,23 +49,38 @@ _HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 #: One entry of a block: its kind, its line number on its own side, and its text without the diff marker.
 _Entry = tuple[str, int, int, str]
 
+#: Token types that are structure rather than code. A line carrying only these states nothing a test could run.
+_NOT_CODE = frozenset({
+    tokenize.COMMENT, tokenize.NL, tokenize.NEWLINE, tokenize.INDENT, tokenize.DEDENT,
+    tokenize.ENCODING, tokenize.ENDMARKER,
+})
 
-def comment_columns(text: str) -> dict[int, int] | None:
-    """The column where a comment token starts on each line of a file, or None when the file will not tokenize.
+
+def line_facts(text: str) -> dict[int, tuple[int | None, bool]] | None:
+    """Per line: where a comment token begins on it, and whether a code token begins and ends on it.
 
     The whole file is tokenized rather than one line at a time, because a line has no lexical context of its own: a line
     inside a multi-line string can read exactly like code followed by a comment, and a per-line tokenizer would report a
-    comment the file does not have. A file this cannot read is a file whose comments cannot be found, so it returns None
-    and every line of it is treated as code.
+    comment the file does not have. A token that spans lines is recorded on neither: a line whose meaning depends on a
+    line we are not looking at cannot be established as code from this one. A file this cannot read returns None, and
+    every line of it is treated as code.
     """
-    columns: dict[int, int] = {}
+    facts: dict[int, tuple[int | None, bool]] = {}
     try:
         for token in tokenize.generate_tokens(io.StringIO(text).readline):
+            start_row, start_column = token.start
+            end_row, _ = token.end
+            if start_row != end_row:
+                continue
+            comment, code = facts.get(start_row, (None, False))
             if token.type == tokenize.COMMENT:
-                columns.setdefault(token.start[0], token.start[1])
+                comment = start_column
+            elif token.type not in _NOT_CODE:
+                code = True
+            facts[start_row] = (comment, code)
     except Exception:  # noqa: BLE001 - fail closed: an unreadable file has no comment tokens we can trust
         return None
-    return columns
+    return facts
 
 
 def _only_the_comment(
@@ -72,36 +88,45 @@ def _only_the_comment(
     removed: _Entry,
     added: _Entry,
     read: Callable[[str], tuple[str | None, str | None]] | None,
-    cache: dict[str, tuple[dict[int, int] | None, dict[int, int] | None]],
+    cache: dict[str, tuple[dict[int, tuple[int | None, bool]] | None, dict[int, tuple[int | None, bool]] | None]],
 ) -> bool:
     """Whether a one-for-one replacement changes nothing but a trailing comment.
 
+    Only a type this gate measures is judged at all: a comment token in a file no shard measures is a different language,
+    and exempting a line there would change what the gate reports for a file it does not measure.
+
     The new side must carry a comment token that begins on its own line of its own file: without one there is no comment
-    to change and nothing is exempt. The old side is the whole line when it carries no comment there, and its prefix when
-    it does. The two are compared after stripping trailing whitespace, so the whitespace between the last code character
-    and the comment token is not compared - in Python that whitespace is interstitial, it belongs to no token and cannot
-    change the syntax tree, so an exemption on it cannot let executable code through. Leading whitespace is not stripped,
-    so a line that moved into a block is a change.
+    to change and nothing is exempt. Both sides must carry a code token that begins and ends on their own line, because
+    otherwise there is no evidence the line is code: a line inside a multi-line string has no token of its own, and its
+    text would be accepted as an executable prefix when it is string content.
+
+    The old side is the whole line when it carries no comment there, and its prefix when it does. The two are compared
+    after stripping trailing whitespace, so the whitespace between the last code character and the comment token is not
+    compared - in Python that whitespace is interstitial, it belongs to no token and cannot change the syntax tree, so an
+    exemption on it cannot let executable code through. Leading whitespace is not stripped, so a line that moved into a
+    block is a change.
     """
+    if Path(path).suffix not in COVERABLE:
+        return False
     if read is None:
         return False
     if path not in cache:
         old_text, new_text = read(path)
         cache[path] = (
-            None if old_text is None else comment_columns(old_text),
-            None if new_text is None else comment_columns(new_text),
+            None if old_text is None else line_facts(old_text),
+            None if new_text is None else line_facts(new_text),
         )
-    old_columns, new_columns = cache[path]
-    if old_columns is None or new_columns is None:
+    old_facts, new_facts = cache[path]
+    if old_facts is None or new_facts is None:
         return False
     _, old_no, _, old_line = removed
     _, _, new_no, new_line = added
-    old_column = old_columns.get(old_no)
-    new_column = new_columns.get(new_no)
-    if new_column is None:
+    old_comment, old_code = old_facts.get(old_no, (None, False))
+    new_comment, new_code = new_facts.get(new_no, (None, False))
+    if not (old_code and new_code) or new_comment is None:
         return False
-    old_code = old_line if old_column is None else old_line[:old_column]
-    return old_code.rstrip() == new_line[:new_column].rstrip()
+    old_code_text = old_line if old_comment is None else old_line[:old_comment]
+    return old_code_text.rstrip() == new_line[:new_comment].rstrip()
 
 
 def added_lines(
@@ -116,7 +141,7 @@ def added_lines(
     another so it counts, and so does every added line of a file that will not tokenize or that the reader cannot supply.
     """
     files: dict[str, set[int]] = {}
-    cache: dict[str, tuple[dict[int, int] | None, dict[int, int] | None]] = {}
+    cache: dict[str, tuple[dict[int, tuple[int | None, bool]] | None, dict[int, tuple[int | None, bool]] | None]] = {}
     current: str | None = None
     old_line = new_line = 0
     header = False
