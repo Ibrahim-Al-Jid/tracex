@@ -57,7 +57,7 @@ export function ProjectForm({ initialInput = "source", onClose }: { initialInput
   const close = () => {
     if (busy) return;
     onClose();
-    if (createdId !== null) void navigate(`/projects/${createdId}/input`);
+    if (createdId !== null) void navigate(`/projects/${createdId}/intake/source`);
   };
 
   return (

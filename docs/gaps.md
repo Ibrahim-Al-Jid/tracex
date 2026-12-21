@@ -292,11 +292,13 @@ all call it that.
   entire blob to a one-shot digest, where the API bounds an archive at 50 MiB and the backend spools for the same reason.
   A bounded-memory streaming digest needs an incremental SHA-256 and compatibility tests against the digest the server
   checks; it is not done in this lane, and no dependency was added for it.
-- The intake screen still has two live URLs: `/projects/:projectId/input` renders the same page as
-  `/projects/:projectId/intake`. A redirect was written and withdrawn in the same pass, because the unit harness mounts
-  that route on its own, so the redirect resolves to nothing there and the upload panel's own test stops finding the
-  screen. Proving it needs a router-level test that renders the tree and asserts the address changes, or the browser
-  suite; until then two URLs that work beat one redirect that might not.
+- The intake screen has one address per input type: `/projects/:projectId/intake/source` is the archive uploader and
+  `/projects/:projectId/intake` is the GitHub importer, and the page's own nav says which one you are on. The uploader's
+  old address, `/projects/:projectId/input`, is a permanent redirect: the web image's nginx answers `301` for it and
+  carries the query string (`frontend/nginx.conf`, held by `frontend/src/testing/nginx-redirect.test.ts`), and the router
+  makes the same move for the dev server, where no host rule runs (`src/app/router/routes.tsx`, proven in the browser
+  suite). The earlier note here called the two URLs one page twice; they are two screens of one page, so the redirect
+  points at the uploader's address and not at the importer's.
 
 ## The organisation installation path is proven against a stub, not a live App (21 December 2026)
 

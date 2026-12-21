@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { json } from "./support";
+import { artifactsList, json } from "./support";
 
 /**
  * Phase 1 frontend regression journeys, answered by route interception like journeys.spec.ts. They cover what the unit
@@ -109,7 +109,7 @@ test("reloads every deep link to the same screen", async ({ page }) => {
   await signedIn(page);
   await page.route("**/v1/projects/p1/scans/s1/status", (r) => r.fulfill(json(200, status())));
   await page.route("**/v1/projects/p1/scans/s1/report", (r) => r.fulfill(json(200, report)));
-  await page.route("**/v1/projects/p1/artifacts", (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
+  await page.route(artifactsList, (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
   await page.route("**/v1/projects/p1/scans", (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
   await page.route("**/v1/model-connections", (r) => r.fulfill(json(200, { items: [] })));
   await page.route("**/v1/model-connections/providers", (r) => r.fulfill(json(200, { items: ["openrouter", "openai"] })));
@@ -166,7 +166,7 @@ test("keeps the code-sharing choice the server answered and explains a refused c
 
 test("shows a revoked installation after GitHub withdraws access", async ({ page }) => {
   await signedIn(page);
-  await page.route("**/v1/projects/p1/artifacts", (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
+  await page.route(artifactsList, (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
   await page.route("**/v1/projects/p1/assets", (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
   // The account list is read before the connection list, so a screen that cannot read it says so instead of this state.
   await page.route("**/v1/github/available-installations", (r) =>
@@ -217,7 +217,7 @@ test.describe("at a phone width", () => {
       agents: [{ agent_id: "AGT-001", name: "Source and configuration specialist", state: "completed", reason_code: null, message: null, started_at: null, ended_at: null, model_calls: 2, tokens: 1200 }],
     }))));
     await page.route("**/v1/projects/p1/scans/s1/report", (r) => r.fulfill(json(200, report)));
-    await page.route("**/v1/projects/p1/artifacts", (r) => r.fulfill(json(200, { items: [{ artifact_id: "art1", artifact_version_id: "ver1", asset_id: "a1", kind: "source", digest: "0123456789abcdef0123456789abcdef", size_bytes: 2048, created_at: "2026-12-01T09:00:00Z" }], next_cursor: null })));
+    await page.route(artifactsList, (r) => r.fulfill(json(200, { items: [{ artifact_id: "art1", artifact_version_id: "ver1", asset_id: "a1", kind: "source", digest: "0123456789abcdef0123456789abcdef", size_bytes: 2048, created_at: "2026-12-01T09:00:00Z" }], next_cursor: null })));
     await page.route("**/v1/projects/p1/scans", (r) => r.fulfill(json(200, { items: [{ scan_id: "s1", state: "completed", message: "The review finished.", ended_at: null }], next_cursor: null })));
     await page.route("**/v1/model-connections", (r) => r.fulfill(json(200, { items: [connection("c-ready-0001", "openrouter", "ready"), connection("c-bad-00002", "openai", "invalid")] })));
     await page.route("**/v1/model-connections/providers", (r) => r.fulfill(json(200, { items: ["openrouter", "openai"] })));

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { json } from "./support";
+import { artifactsList, json } from "./support";
 
 /**
  * Motion, for the people who ask for less of it. The stylesheet turns animation and transition off under
@@ -18,7 +18,7 @@ async function answered(page: Page) {
   await page.route("**/v1/projects/p1/scans", (r) => r.fulfill(json(200, { items: [scan], next_cursor: null })));
   await page.route("**/v1/projects/p1/scans/s2/status", (r) => r.fulfill(json(200, scan)));
   await page.route("**/v1/projects/p1/scans/s2", (r) => r.fulfill(json(200, scan)));
-  await page.route("**/v1/projects/p1/artifacts", (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
+  await page.route(artifactsList, (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
   await page.route("**/v1/projects/p1/assets", (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
   await page.route("**/v1/model-connections", (r) => r.fulfill(json(200, { items: [] })));
   await page.route("**/v1/account/code-sharing", (r) => r.fulfill(json(200, { enabled: false })));
@@ -61,7 +61,7 @@ test("with motion on, the same control carries its transition", async ({ page })
 test("a surface that opens something looks clickable, and a panel that does nothing does not", async ({ page }) => {
   await answered(page);
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/projects/p1/input");
+  await page.goto("/projects/p1/intake/source");
 
   // The dropzone is a label around the file input, so the whole panel is the target.
   const dropzone = page.locator(".tx-dropzone").first();

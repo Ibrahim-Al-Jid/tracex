@@ -117,7 +117,14 @@ def test_upload_digest_mismatch_and_bad_archive(env):
     good = zip_bytes({"a.js": b"1"})
     r = cl.post(f"/v1/projects/{pid}/upload-intents", headers=h,
                 json={"asset_id": aid, "expected_size": len(good), "expected_digest": hashlib.sha256(good).hexdigest()}).json()
-    assert cl.put(r["upload_url"], headers=h, content=b"A" * len(good)).status_code == 422
+    mismatch = cl.put(r["upload_url"], headers=h, content=b"A" * len(good))
+    assert mismatch.status_code == 422
+    # The code, not only the status: a wrong digest is refused as `unprocessable`, which is the same contract the
+    # browser case pins, and it distinguishes this refusal from the archive rule below, which answers `archive_rejected`.
+    assert mismatch.json()["code"] == "unprocessable"
+    # No artifact version is listed for this project immediately after the refusal. Read here, before the cases below
+    # archive anything, so the emptiness is this refusal's and cannot be satisfied or spoiled by a later step.
+    assert cl.get(f"/v1/projects/{pid}/artifacts", headers=h).json()["items"] == []
     evil = zip_bytes({"../x.js": b"1"})
     iid, fin = upload(cl, h, pid, aid, evil)
     assert fin.status_code == 422 and "rejected" in fin.json()["message"]

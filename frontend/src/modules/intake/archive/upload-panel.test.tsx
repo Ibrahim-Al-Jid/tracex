@@ -12,7 +12,7 @@ function setup(extra: Record<string, Response | ((init: RequestInit) => Response
   const calls: string[] = [];
   const handlers: Record<string, Response | ((init: RequestInit) => Response)> = {
     "GET /v1/projects/p1": json(200, project),
-    "GET /v1/projects/p1/artifacts": json(200, { items: [], next_cursor: null }),
+    "GET /v1/projects/p1/artifacts?limit=1&order=newest": json(200, { items: [], next_cursor: null }),
     "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }),
     "GET /v1/model-connections": json(200, { items: [] }),
     "GET /v1/account": json(200, accountBody()),
@@ -27,7 +27,7 @@ function setup(extra: Record<string, Response | ((init: RequestInit) => Response
   });
   render(
     <AppProviders client={createApiClient(f as unknown as typeof fetch)} queryClient={createQueryClient()}>
-      <RouterProvider router={createTestRouter("/projects/p1/input")} />
+      <RouterProvider router={createTestRouter("/projects/p1/intake/source")} />
     </AppProviders>,
   );
   return { calls };

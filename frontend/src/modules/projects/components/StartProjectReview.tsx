@@ -85,7 +85,7 @@ export function StartProjectReview({ projectId, artifacts, assets, sources }: {
         {artifacts.isError && <ErrorNotice className="py-3 text-sm" message={describeDisplayError(artifacts.error)} />}
         {artifacts.isSuccess && sources.size === 0 && (
           <p className="pt-3 text-sm text-fg-muted">
-            Nothing uploaded yet. <Link className="text-accent underline" to={`/projects/${projectId}/input`}>Add input</Link>
+            Nothing uploaded yet. <Link className="text-accent underline" to={`/projects/${projectId}/intake/source`}>Add input</Link>
           </p>
         )}
 

@@ -5,7 +5,6 @@ import { assetKeys } from "../assets/hooks";
 import { createUploadIntent, finalizeUpload, getInventory, listArtifacts, type FinalizedArtifact } from "./api";
 import { useApiClient } from "../../../shared/api/useApiClient";
 import { SafeDisplayError } from "../../../shared/utilities/errors";
-import { readEveryPage } from "../../../shared/api/pagination";
 import { useSession } from "../../authentication";
 import { sha256Hex } from "../../../shared/utilities/digest";
 
@@ -32,8 +31,9 @@ export function useInventory(projectId: string, artifactVersionId: string) {
 }
 
 /**
- * Every snapshot of the project, newest first. The API pages them oldest first, so the pages are read to the end and put
- * in the order the screens read: the inventory opens the latest snapshot, not the first one uploaded.
+ * The project's latest snapshot, and the list it is the head of. The route pages oldest first by default, so this used to
+ * read every page and reverse the lot to reach the last one; it now asks the route for the other end (`order=newest`)
+ * with one row (`limit=1`), which is the same row without walking a project's whole upload history on every load.
  */
 export function useArtifacts(projectId: string) {
   const client = useApiClient();
@@ -41,8 +41,8 @@ export function useArtifacts(projectId: string) {
   return useQuery({
     queryKey: artifactKeys(account_id, projectId),
     queryFn: async ({ signal }) => {
-      const items = await readEveryPage((cursor) => listArtifacts(client, projectId, { cursor }, signal));
-      return { items: items.reverse(), next_cursor: null };
+      const page = await listArtifacts(client, projectId, { order: "newest", limit: 1 }, signal);
+      return { items: page.items, next_cursor: null };
     },
   });
 }

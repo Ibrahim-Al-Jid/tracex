@@ -41,7 +41,7 @@ function setup(handlers: Record<string, Handler | Response>) {
 
 const shell = (assets: unknown[]): Record<string, Handler | Response> => ({
   "GET /v1/projects/p1": json(200, project),
-  "GET /v1/projects/p1/artifacts": json(200, { items: [], next_cursor: null }),
+  "GET /v1/projects/p1/artifacts?limit=1&order=newest": json(200, { items: [], next_cursor: null }),
   "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }),
   "GET /v1/model-connections": json(200, { items: [] }),
   "GET /v1/projects/p1/assets": json(200, { items: assets, next_cursor: null }),

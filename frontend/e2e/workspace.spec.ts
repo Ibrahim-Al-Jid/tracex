@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { json } from "./support";
+import { artifactsList, json } from "./support";
 
 /**
  * The workspace has two shapes and the width decides which: a 380px context rail beside the reading column from 1200px,
@@ -14,7 +14,7 @@ async function answered(page: Page) {
   await page.route("**/v1/projects", (r) => r.fulfill(json(200, { items: [project], next_cursor: null })));
   await page.route("**/v1/projects/p1", (r) => r.fulfill(json(200, project)));
   await page.route("**/v1/projects/p1/scans", (r) => r.fulfill(json(200, { items: [scan], next_cursor: null })));
-  await page.route("**/v1/projects/p1/artifacts", (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
+  await page.route(artifactsList, (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
   await page.route("**/v1/projects/p1/assets", (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
   await page.route("**/v1/model-connections", (r) => r.fulfill(json(200, { items: [] })));
   await page.route("**/v1/account/code-sharing", (r) => r.fulfill(json(200, { share_code_with_models: false })));

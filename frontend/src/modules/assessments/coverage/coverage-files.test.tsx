@@ -86,7 +86,7 @@ describe("coverage and files", () => {
     expect((await screen.findAllByText("package.json")).length).toBeGreaterThan(0);
     // The version comes from the report. The snapshot list is never read, so the screen cannot offer another snapshot.
     expect(calls).toContain("GET /v1/projects/p1/artifacts/ver1/inventory");
-    expect(calls.some((c) => c === "GET /v1/projects/p1/artifacts")).toBe(false);
+    expect(calls.some((c) => c === "GET /v1/projects/p1/artifacts?limit=1&order=newest")).toBe(false);
     expect(screen.queryByLabelText("Snapshot")).toBeNull();
   });
 

@@ -36,6 +36,8 @@ export function ProjectTabs({ projectId }: { projectId: string }) {
    * is still the answer, and a project with no review yet is sent to the reviews list, which is where /results ends up.
    */
   const hrefFor = (key: string): string => {
+    // The Input section is the archive uploader, which now sits under the intake page rather than at its old address.
+    if (key === "input") return `${base}/intake/source${context}`;
     if (key !== "results") return `${base}/${key}${context}`;
     if (selected) return `${base}/reviews/${encodeURIComponent(selected)}`;
     if (!scans.isSuccess) return `${base}/results`;
@@ -54,7 +56,7 @@ export function ProjectTabs({ projectId }: { projectId: string }) {
       return pathname === `${base}/results` || pathname === `${base}/findings` || pathname.startsWith(`${base}/reviews/`) || pathname.startsWith(`${base}/findings/`);
     }
     if (key === "reviews") return pathname === `${base}/reviews` || pathname.startsWith(`${base}/scans/`);
-    if (key === "input" && pathname === `${base}/intake`) return true;
+    if (key === "input") return pathname === `${base}/intake` || pathname.startsWith(`${base}/intake/`);
     return pathname === `${base}/${key}` || pathname.startsWith(`${base}/${key}/`);
   };
 

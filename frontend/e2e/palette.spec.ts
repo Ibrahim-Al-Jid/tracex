@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { json } from "./support";
+import { artifactsList, json } from "./support";
 
 /**
  * One field for everything: Cmd/Ctrl+K has to reach a finding of the review the reader is in, not only the project list,
@@ -41,7 +41,7 @@ async function answered(page: Page) {
       snapshot: null,
     })),
   );
-  await page.route("**/v1/projects/p1/artifacts", (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
+  await page.route(artifactsList, (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
   await page.route("**/v1/projects/p1/assets", (r) => r.fulfill(json(200, { items: [], next_cursor: null })));
   await page.route("**/v1/model-connections", (r) => r.fulfill(json(200, { items: [] })));
 }

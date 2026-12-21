@@ -55,7 +55,7 @@ describe("the workspace (B1)", () => {
     // The page's own work stays in the main column; only the facts beside it moved.
     const panel = within(main as HTMLElement).getByRole("region", { name: "Start a review" });
     // Uploading and starting are one job, so they are one panel, in that order.
-    expect(within(panel).getByRole("link", { name: "Add input" })).toHaveAttribute("href", "/projects/p1/input");
+    expect(within(panel).getByRole("link", { name: "Add input" })).toHaveAttribute("href", "/projects/p1/intake/source");
     expect(within(panel).getByRole("heading", { name: "Review settings" })).toBeInTheDocument();
     expect(within(panel).queryByLabelText("Source archive")).toBeNull();
     expect(within(main as HTMLElement).queryByRole("heading", { name: "Latest review" })).toBeNull();

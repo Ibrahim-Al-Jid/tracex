@@ -168,9 +168,9 @@ describe("scan detail (B2)", () => {
 
 describe("upload panel (B2)", () => {
   it("rejects a non-zip archive before any request is sent", async () => {
-    const { calls } = setup("/projects/p1/input", {
+    const { calls } = setup("/projects/p1/intake/source", {
       "GET /v1/projects/p1": json(200, project),
-      "GET /v1/projects/p1/artifacts": json(200, { items: [], next_cursor: null }),
+      "GET /v1/projects/p1/artifacts?limit=1&order=newest": json(200, { items: [], next_cursor: null }),
       "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }),
     });
     const input = await screen.findByLabelText("Source archive");
@@ -195,7 +195,7 @@ const scanCreated = {
 function workspaceHandlers(connections: unknown) {
   return {
     "GET /v1/projects/p1": json(200, project),
-    "GET /v1/projects/p1/artifacts": json(200, { items: [artifact], next_cursor: null }),
+    "GET /v1/projects/p1/artifacts?limit=1&order=newest": json(200, { items: [artifact], next_cursor: null }),
     "GET /v1/projects/p1/scans": json(200, { items: [], next_cursor: null }),
     "GET /v1/model-connections": json(200, connections),
     "GET /v1/account/code-sharing": json(200, { share_code_with_models: false }),
@@ -208,7 +208,7 @@ describe("project overview, routine labels (item 5)", () => {
   it("offers one choice per source and defaults to the source with the latest upload", async () => {
     setup("/projects/p1/overview", {
       ...workspaceHandlers({ items: [] }),
-      "GET /v1/projects/p1/artifacts": json(200, {
+      "GET /v1/projects/p1/artifacts?limit=1&order=newest": json(200, {
         items: [
           artifact,
           { ...artifact, asset_id: "a2", artifact_version_id: "ver2" },
