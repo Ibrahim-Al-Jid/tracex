@@ -8,16 +8,23 @@ test shards recorded, and fails under a floor.
 
 Only added lines that the coverage report calls executable are counted: a comment, a blank line or a docstring is not a
 line a test can cover. A change that adds no measurable line (a document, a fixture) passes and says so.
+
+A replacement is not an addition. One shape of replacement is exempt: a block with exactly one removed line and exactly
+one added line, where the new line carries a real comment token in its own file and the code before that token is the
+same on both sides. Then the only thing that changed is the comment. Everything the diff cannot establish counts.
 """
 
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import re
 import subprocess
 import sys
+import tokenize
 import tomllib
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -36,33 +43,149 @@ COVERABLE = (".py",)
 #: gate and the tool that produces its input cannot drift apart.
 COVERAGE_CONFIG = "backend/pyproject.toml"
 
-_HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
+_HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+
+#: One entry of a block: its kind, its line number on its own side, and its text without the diff marker.
+_Entry = tuple[str, int, int, str]
 
 
-def added_lines(diff: str) -> dict[str, set[int]]:
-    """The line numbers a unified diff adds, per file in the new tree."""
+def comment_columns(text: str) -> dict[int, int] | None:
+    """The column where a comment token starts on each line of a file, or None when the file will not tokenize.
+
+    The whole file is tokenized rather than one line at a time, because a line has no lexical context of its own: a line
+    inside a multi-line string can read exactly like code followed by a comment, and a per-line tokenizer would report a
+    comment the file does not have. A file this cannot read is a file whose comments cannot be found, so it returns None
+    and every line of it is treated as code.
+    """
+    columns: dict[int, int] = {}
+    try:
+        for token in tokenize.generate_tokens(io.StringIO(text).readline):
+            if token.type == tokenize.COMMENT:
+                columns.setdefault(token.start[0], token.start[1])
+    except Exception:  # noqa: BLE001 - fail closed: an unreadable file has no comment tokens we can trust
+        return None
+    return columns
+
+
+def _only_the_comment(
+    path: str,
+    removed: _Entry,
+    added: _Entry,
+    read: Callable[[str], tuple[str | None, str | None]] | None,
+    cache: dict[str, tuple[dict[int, int] | None, dict[int, int] | None]],
+) -> bool:
+    """Whether a one-for-one replacement changes nothing but a trailing comment.
+
+    The new side must carry a comment token that begins on its own line of its own file: without one there is no comment
+    to change and nothing is exempt. The old side is the whole line when it carries no comment there, and its prefix when
+    it does. The two are compared after stripping trailing whitespace, so the whitespace between the last code character
+    and the comment token is not compared - in Python that whitespace is interstitial, it belongs to no token and cannot
+    change the syntax tree, so an exemption on it cannot let executable code through. Leading whitespace is not stripped,
+    so a line that moved into a block is a change.
+    """
+    if read is None:
+        return False
+    if path not in cache:
+        old_text, new_text = read(path)
+        cache[path] = (
+            None if old_text is None else comment_columns(old_text),
+            None if new_text is None else comment_columns(new_text),
+        )
+    old_columns, new_columns = cache[path]
+    if old_columns is None or new_columns is None:
+        return False
+    _, old_no, _, old_line = removed
+    _, _, new_no, new_line = added
+    old_column = old_columns.get(old_no)
+    new_column = new_columns.get(new_no)
+    if new_column is None:
+        return False
+    old_code = old_line if old_column is None else old_line[:old_column]
+    return old_code.rstrip() == new_line[:new_column].rstrip()
+
+
+def added_lines(
+    diff: str, read: Callable[[str], tuple[str | None, str | None]] | None = None
+) -> dict[str, set[int]]:
+    """The line numbers a unified diff adds, per file in the new tree.
+
+    A replacement is not an addition, but only one shape of replacement is exempt: a block with exactly one removed line
+    and exactly one added line. A block with more on either side says nothing about which removal corresponds to which
+    addition, so its added lines all count. An insertion has nothing removed above it and counts, a pair whose text
+    before the comment differs counts, a line that only moved arrives as a removal in one block and an addition in
+    another so it counts, and so does every added line of a file that will not tokenize or that the reader cannot supply.
+    """
     files: dict[str, set[int]] = {}
+    cache: dict[str, tuple[dict[int, int] | None, dict[int, int] | None]] = {}
     current: str | None = None
-    new_line = 0
+    old_line = new_line = 0
+    header = False
+    block: list[_Entry] = []
+
+    def flush() -> None:
+        nonlocal block
+        if current is not None and block:
+            removed = [entry for entry in block if entry[0] == "-"]
+            added = [entry for entry in block if entry[0] == "+"]
+            exempt = len(removed) == 1 and len(added) == 1 and _only_the_comment(
+                current, removed[0], added[0], read, cache
+            )
+            if not exempt:
+                for entry in added:
+                    files.setdefault(current, set()).add(entry[2])
+        block = []
+
     for raw in diff.splitlines():
+        if raw.startswith("diff --git "):
+            flush()
+            header = True
+            continue
+        if header and raw.startswith("--- "):
+            continue  # the old side of a file header, not a removed line
         if raw.startswith("+++ "):
+            flush()
+            header = False
             path = raw[4:].strip()
             current = None if path == "/dev/null" else path.removeprefix("b/")
             continue
         hunk = _HUNK.match(raw)
         if hunk:
-            new_line = int(hunk.group(1))
+            flush()
+            old_line = int(hunk.group(1))
+            new_line = int(hunk.group(3))
             continue
         if current is None or not raw:
             continue
         if raw.startswith("+"):
-            files.setdefault(current, set()).add(new_line)
+            block.append(("+", 0, new_line, raw[1:]))
             new_line += 1
         elif raw.startswith("-"):
-            continue  # a removed line does not move the new file's numbering
+            block.append(("-", old_line, 0, raw[1:]))
+            old_line += 1
         elif raw.startswith(" "):
+            flush()
+            old_line += 1
             new_line += 1
+    flush()
     return files
+
+
+def _file_text(rev: str, path: str) -> str | None:
+    """One version of one file, or None when that revision does not have it."""
+    result = subprocess.run(["git", "show", f"{rev}:{path}"], capture_output=True, text=True, check=False)
+    return result.stdout if result.returncode == 0 else None
+
+
+def file_reader(base: str, head: str = "HEAD") -> Callable[[str], tuple[str | None, str | None]]:
+    """The two versions of a file as the diff's line numbers see them.
+
+    ``git diff base...HEAD`` measures from the merge base, so the old side of the diff is the file at the merge base and
+    the new side is the file at HEAD.
+    """
+    merge_base = subprocess.run(
+        ["git", "merge-base", base, head], capture_output=True, text=True, check=True
+    ).stdout.strip()
+    return lambda path: (_file_text(merge_base, path), _file_text(head, path))
 
 
 def _relative(path: str, root: str) -> str:
@@ -144,7 +267,7 @@ def main(argv: list[str] | None = None) -> int:
     root = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True).stdout.strip()
     coverage = json.loads(args.coverage_json.read_text(encoding="utf-8"))
     roots = measured_roots()
-    added = added_lines(diff)
+    added = added_lines(diff, file_reader(args.base))
     for path, lines in sorted(unmeasured(added, roots).items()):
         print(f"::notice title=patch-coverage::{path}: {len(lines)} added line(s) not measured - no coverage root "
               f"covers this file ({', '.join(roots)}), so this gate cannot judge it")

@@ -2,12 +2,18 @@
 
 The measurement itself needs the test shards' coverage files, which a CI run produces. What is tested here is what the
 gate does with them: which lines of a diff count, which files are measured, and when the share is under the floor.
+
+A replacement is not an addition, and only one shape of replacement is exempt: a block with exactly one removed line and
+one added line where both lines carry a real comment token in their own file and the text before that token is identical.
+Every test below that is about a replacement supplies the two file versions, because that is the only way the gate can
+know where a comment really begins.
 """
 
 from __future__ import annotations
 
 import importlib.util
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 from tracex.core.limits import repo_root
@@ -16,6 +22,8 @@ REPO = repo_root()
 _SPEC = importlib.util.spec_from_file_location("patch_coverage", REPO / "scripts" / "patch_coverage.py")
 patch = importlib.util.module_from_spec(_SPEC)  # type: ignore[arg-type]
 _SPEC.loader.exec_module(patch)  # type: ignore[union-attr]
+
+DEMO = "backend/src/tracex/demo.py"
 
 DIFF = """diff --git a/backend/src/tracex/demo.py b/backend/src/tracex/demo.py
 --- a/backend/src/tracex/demo.py
@@ -38,20 +46,49 @@ diff --git a/backend/migrations/versions/0099_x.py b/backend/migrations/versions
 +op = 1
 """
 
+#: A file whose line 4 is an `except` clause and whose line 8 is a return. The replacement tests below rewrite one line of
+#: it, so every line number in their hunks is the number the whole-file tokenizer sees.
+OLD = """def handler():
+    try:
+        return work()
+    except Exception as exc:
+        return 500
+
+
+def later():
+    return 1
+"""
+
 
 def coverage(executed: list[int], missing: list[int], path: str = "src/tracex/demo.py") -> dict:
     return {"files": {path: {"executed_lines": executed, "missing_lines": missing}}}
 
 
+def one_hunk(old_line: int, new_line: int, removed: str, added: str) -> str:
+    """A diff with one replaced line, in the shape `git diff --unified=0` writes it."""
+    return (
+        f"diff --git a/{DEMO} b/{DEMO}\n"
+        f"--- a/{DEMO}\n"
+        f"+++ b/{DEMO}\n"
+        f"@@ -{old_line} +{new_line} @@\n"
+        f"-{removed}\n"
+        f"+{added}\n"
+    )
+
+
+def reader(old: str, new: str) -> Callable[[str], tuple[str | None, str | None]]:
+    return lambda path: (old, new)
+
+
 def test_only_the_added_lines_are_counted_and_they_are_the_ones_the_diff_marks() -> None:
     files = patch.added_lines(DIFF)
-    assert files["backend/src/tracex/demo.py"] == {11, 12, 45}
+    assert files[DEMO] == {11, 12, 45}
     assert files["backend/tests/test_demo.py"] == {2}
 
 
 def test_a_test_or_a_migration_is_not_what_this_measures() -> None:
     files = patch.measured(patch.added_lines(DIFF))
-    assert list(files) == ["backend/src/tracex/demo.py"]
+    assert list(files) == [DEMO]
 
 
 def test_a_change_that_covers_what_it_adds_passes() -> None:
@@ -90,8 +127,151 @@ def test_the_floor_is_read_from_the_constant_and_is_a_patch_floor(tmp_path: Path
     # Two of three lines is 66%, under the floor; the same three lines all covered is not.
     coverage_file = tmp_path / "coverage.json"
     coverage_file.write_text(json.dumps(coverage([11, 12], [45])), encoding="utf-8")
-    monkeypatch.setattr(patch, "measured", lambda files, roots=patch.MEASURED: {"backend/src/tracex/demo.py": {11, 12, 45}})
-    monkeypatch.setattr(patch.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": DIFF})())
+    monkeypatch.setattr(patch, "measured", lambda files, roots=patch.MEASURED: {DEMO: {11, 12, 45}})
+    monkeypatch.setattr(patch.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": DIFF, "returncode": 1})())
     assert patch.main(["--coverage-json", str(coverage_file)]) == 1
     coverage_file.write_text(json.dumps(coverage([11, 12, 45], [])), encoding="utf-8")
     assert patch.main(["--coverage-json", str(coverage_file)]) == 0
+
+
+def test_a_trailing_comment_rewritten_on_an_uncovered_line_is_not_added_code() -> None:
+    """Both files carry a real comment token on that line and the text before it is the same, so nothing was added."""
+    old = OLD.replace("    except Exception as exc:", "    except Exception as exc:  # noqa: BLE001")
+    new = OLD.replace("    except Exception as exc:",
+                      "    except Exception as exc:  # noqa: BLE001 - a timeout answers 503, anything else 500")
+    diff = one_hunk(4, 4, "    except Exception as exc:  # noqa: BLE001",
+                    "    except Exception as exc:  # noqa: BLE001 - a timeout answers 503, anything else 500")
+    assert patch.added_lines(diff, reader(old, new)) == {}
+
+
+def test_a_comment_added_to_a_line_that_had_none_is_not_added_code() -> None:
+    """The new side carries the comment and the old line is the same code, so only the comment is new."""
+    new = OLD.replace("    except Exception as exc:",
+                      "    except Exception as exc:  # a timeout answers 503, anything else 500")
+    diff = one_hunk(4, 4, "    except Exception as exc:",
+                    "    except Exception as exc:  # a timeout answers 503, anything else 500")
+    assert patch.comment_columns(OLD).get(4) is None
+    assert patch.added_lines(diff, reader(OLD, new)) == {}
+
+
+def test_the_whitespace_before_a_comment_token_is_not_compared() -> None:
+    """The stated limit: interstitial whitespace before the token is not compared, because it cannot change the tree."""
+    old = OLD.replace("        return work()", "        value = 1  # a reason")
+    new = OLD.replace("        return work()", "        value = 1      # a reason")
+    diff = one_hunk(3, 3, "        value = 1  # a reason", "        value = 1      # a reason")
+    assert patch.added_lines(diff, reader(old, new)) == {}
+
+
+def test_a_change_in_indentation_is_still_added_code() -> None:
+    """Leading whitespace is compared exactly, so a line that moved into a block is a change."""
+    old = OLD.replace("        return work()", "        value = 1  # a reason")
+    new = OLD.replace("        return work()", "            value = 1  # a reason")
+    diff = one_hunk(3, 3, "        value = 1  # a reason", "            value = 1  # a reason")
+    assert patch.added_lines(diff, reader(old, new)) == {DEMO: {3}}
+
+
+def test_a_real_statement_change_that_carries_a_comment_is_still_added_code() -> None:
+    """A line with a comment on both sides is not a comment-only line: `compute()` became `compute_fast()`."""
+    old = OLD.replace("        return work()", "        value = compute()  # keep it cheap")
+    new = OLD.replace("        return work()", "        value = compute_fast()  # keep it cheap")
+    diff = one_hunk(3, 3, "        value = compute()  # keep it cheap", "        value = compute_fast()  # keep it cheap")
+    assert patch.added_lines(diff, reader(old, new)) == {DEMO: {3}}
+
+
+def test_a_hash_inside_a_string_literal_is_not_a_comment() -> None:
+    old = OLD.replace("        return work()", '        marker = "a # b"')
+    new = OLD.replace("        return work()", '        marker = "a # c"')
+    diff = one_hunk(3, 3, '        marker = "a # b"', '        marker = "a # c"')
+    assert patch.comment_columns(old).get(3) is None
+    assert patch.added_lines(diff, reader(old, new)) == {DEMO: {3}}
+
+
+def test_a_hash_at_the_start_of_a_line_inside_a_multi_line_string_is_not_a_comment() -> None:
+    """The case a per-line tokenizer gets wrong: this line tokenizes alone as a comment and is string content here."""
+    old = 'def handler():\n    """Doc.\n\n    # not a comment\n    """\n    return 1\n'
+    new = 'def handler():\n    """Doc.\n\n    # not a comment, edited\n    """\n    return 1\n'
+    diff = one_hunk(4, 4, "    # not a comment", "    # not a comment, edited")
+    assert patch.comment_columns(old).get(4) is None
+    assert patch.added_lines(diff, reader(old, new)) == {DEMO: {4}}
+
+
+def test_a_trailing_whitespace_only_replacement_is_still_added_code() -> None:
+    """No comment token on the new side, so no exemption is considered: a whitespace edit is an edit."""
+    old = OLD.replace("        return work()", "        return 1")
+    new = OLD.replace("        return work()", "        return 1   ")
+    diff = one_hunk(3, 3, "        return 1", "        return 1   ")
+    assert patch.added_lines(diff, reader(old, new)) == {DEMO: {3}}
+
+
+def test_a_block_with_two_removals_and_two_additions_counts_its_added_lines() -> None:
+    """Nothing in the diff says which removal corresponds to which addition, so no pair is exempt."""
+    old = OLD.replace("        return work()", "        first = 1\n        second = 2")
+    new = OLD.replace("        return work()", "        first = 1  # one\n        second = 2  # two")
+    diff = (
+        f"diff --git a/{DEMO} b/{DEMO}\n--- a/{DEMO}\n+++ b/{DEMO}\n@@ -3,2 +3,2 @@\n"
+        "-        first = 1\n-        second = 2\n+        first = 1  # one\n+        second = 2  # two\n"
+    )
+    assert patch.added_lines(diff, reader(old, new)) == {DEMO: {3, 4}}
+
+
+def test_a_file_that_will_not_tokenize_counts_every_added_line() -> None:
+    """Fail closed: a file whose comments cannot be found is a file whose every added line counts."""
+    old = OLD.replace("        return work()", "        return 1")
+    new = 'def handler():\n    """Unterminated.\n        return 1  # a comment the file never closes\n'
+    diff = one_hunk(3, 3, "        return 1", "        return 1  # a comment the file never closes")
+    assert patch.comment_columns(new) is None
+    assert patch.added_lines(diff, reader(old, new)) == {DEMO: {3}}
+
+
+def test_a_pair_is_not_exempt_without_the_two_file_versions() -> None:
+    """No reader, or a reader that cannot supply a side, means nothing is established and nothing is exempted."""
+    diff = one_hunk(4, 4, "    except Exception as exc:", "    except Exception as exc:  # a reason")
+    assert patch.added_lines(diff) == {DEMO: {4}}
+    assert patch.added_lines(diff, lambda path: (None, None)) == {DEMO: {4}}
+    assert patch.added_lines(diff, lambda path: (OLD, None)) == {DEMO: {4}}
+
+
+def test_an_insertion_and_a_moved_line_are_still_added_code() -> None:
+    """Nothing was removed above the insertion, and a line that only moved arrives in a different block."""
+    old = OLD.replace("        return work()", "        return work()\n        moved = 1")
+    new = OLD.replace("        return work()", "        return work()\n        inserted = 2").replace(
+        "def later():\n    return 1", "def later():\n    return 1\n    moved = 1"
+    )
+    diff = (
+        f"diff --git a/{DEMO} b/{DEMO}\n--- a/{DEMO}\n+++ b/{DEMO}\n"
+        "@@ -4,0 +5,1 @@\n+        inserted = 2\n"
+        "@@ -9,0 +11,1 @@\n+    moved = 1\n"
+    )
+    assert patch.added_lines(diff, reader(old, new)) == {DEMO: {5, 11}}
+
+
+def test_a_comment_only_replacement_passes_while_the_report_calls_its_line_missing(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    """The uncovered line the replacement touches is not counted, so a comment-only change is not asked to cover it."""
+    new = OLD.replace("    except Exception as exc:",
+                      "    except Exception as exc:  # a timeout answers 503, anything else 500")
+    diff = one_hunk(4, 4, "    except Exception as exc:",
+                    "    except Exception as exc:  # a timeout answers 503, anything else 500")
+    coverage_file = tmp_path / "coverage.json"
+    coverage_file.write_text(json.dumps(coverage([], [4])), encoding="utf-8")
+    monkeypatch.setattr(patch.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": diff, "returncode": 0})())
+    monkeypatch.setattr(patch, "file_reader", lambda base, head="HEAD": reader(OLD, new))
+    assert patch.main(["--coverage-json", str(coverage_file)]) == 0
+    assert "nothing to cover" in capsys.readouterr().out
+
+
+def test_a_comment_only_replacement_in_a_file_that_is_not_the_last_one_is_still_exempt() -> None:
+    """A file header's `---` line is not a removed line, so the block before it stays one-for-one."""
+    old = OLD.replace("    except Exception as exc:", "    except Exception as exc:  # noqa: BLE001")
+    new = OLD.replace("    except Exception as exc:",
+                      "    except Exception as exc:  # noqa: BLE001 - a timeout answers 503, anything else 500")
+    diff = (
+        f"diff --git a/{DEMO} b/{DEMO}\n--- a/{DEMO}\n+++ b/{DEMO}\n@@ -4 +4 @@\n"
+        "-    except Exception as exc:  # noqa: BLE001\n"
+        "+    except Exception as exc:  # noqa: BLE001 - a timeout answers 503, anything else 500\n"
+        "diff --git a/scripts/demo.py b/scripts/demo.py\n--- a/scripts/demo.py\n+++ b/scripts/demo.py\n"
+        "@@ -1 +1 @@\n-old = 1\n+old = 2\n"
+    )
+    files = patch.added_lines(diff, lambda path: (old, new) if path == DEMO else ("old = 1\n", "old = 2\n"))
+    assert files == {"scripts/demo.py": {1}}
