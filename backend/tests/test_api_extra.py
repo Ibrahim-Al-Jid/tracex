@@ -72,12 +72,12 @@ def test_secret_roundtrip_and_deletion(env):  # noqa: F811
     cl.post("/v1/model-connections", json={"provider": "fake", "api_key": KEY}, headers=h)
     with eng.connect() as c:
         ref = c.execute(text("SELECT secret_ref FROM model_connections")).scalar_one()
-    from tracex.infrastructure.secrets.store import LocalSecretStore
+    from tracex.infrastructure.secrets.store import LocalSecretStore, SecretStoreMissing
     store = LocalSecretStore(objstore.root.parent / "sec", b"y" * 40)
     assert store.get(ref) == KEY
     cid = cl.get("/v1/model-connections").json()["items"][0]["id"]
     cl.delete(f"/v1/model-connections/{cid}", headers=h)
-    with pytest.raises(KeyError):
+    with pytest.raises(SecretStoreMissing):
         store.get(ref)
 
 

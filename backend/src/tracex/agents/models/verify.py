@@ -26,7 +26,7 @@ from tracex.core.model_connections import (
 )
 from tracex.core.model_contracts import ErrorCode
 from tracex.infrastructure.observability.logging import protect
-from tracex.infrastructure.secrets.store import SecretStore, SecretStoreDenied, SecretStoreUnavailable
+from tracex.infrastructure.secrets.store import SecretStore, SecretStoreDenied, SecretStoreUnavailable, SecretStoreUnreadable
 
 if TYPE_CHECKING:
     from tracex.agents.models.selector import ProviderProfile
@@ -82,8 +82,8 @@ class ConnectionVerification:
             key = await _run(lambda: asyncio.to_thread(self.secrets.get, connection.secret_ref), deadline, None)
         except TimeoutError:
             return result("timeout", "verification_timeout")
-        except KeyError:
-            # The secret is gone or cannot be read: permanent, the key has to be replaced (the same answer the
+        except SecretStoreUnreadable:
+            # The secret is gone, cannot be read, or the reference was never one: permanent, the key has to be replaced (the same answer the
             # generation path gives), so the code says so and the message does not promise a retry will help.
             return result("unavailable", "credential_unavailable")
         except SecretStoreDenied:
@@ -98,6 +98,12 @@ class ConnectionVerification:
             # request reached the provider and nothing has shown the key to be wrong, so verification_failed would
             # claim a verification that never ran and send the user to replace a key that may be fine. The retry
             # answer is the true one, and the adapter's own failures below are what verification_failed is for.
+            #
+            # ERR-42 records this as its one deliberate exception: the ruling is that a failure nothing classified is
+            # a permanent internal error, and this branch cannot say that, because the only permanent answer the
+            # verification body has is "error" with verification_failed, which would claim a verification that never
+            # ran. Changing the status here would be a change to what callers see, which the item's scope rules out.
+            # The follow-up is a decision on adding that answer to the verification body.
             log.warning("Credential read failed during verification: %s", type(exc).__name__)
             return result("unavailable")
         guard.enter_context(protect(key))

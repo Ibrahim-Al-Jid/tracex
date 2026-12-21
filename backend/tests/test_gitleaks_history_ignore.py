@@ -32,6 +32,7 @@ BINARY = TOOL_ROOT / "bin" / "gitleaks"
 #: The commit that introduced the two fixtures, and the two findings gitleaks reports in it. A fingerprint is
 #: commit:file:rule:line, so each entry covers one finding in one commit and nothing else.
 INTRODUCED_IN = "8bcfd55c3a5a9891af715879fa33ce22466466dc"
+# History findings include the commit; gitleaks dir scans the working tree and has no commit, so its fingerprint is file:rule:line.
 FINGERPRINTS = {
     f"{INTRODUCED_IN}:catalog/checks/CAP-WK-036-github-fine-grained-pat/fixtures/partial/settings.py"
     ":github-fine-grained-pat:3",
@@ -41,6 +42,8 @@ FINGERPRINTS = {
     "78c61cd5edd0f535d58e58244b2e2e8cd4290cda:backend/tests/test_revoked_connection_default.py:generic-api-key:32",
     "78c61cd5edd0f535d58e58244b2e2e8cd4290cda:backend/tests/test_unc13_verify_retry.py:generic-api-key:17",
     "41f3258770f19bc7c55356bb6a06dc5b345b3b16:backend/tests/test_unkeyed_mutation_retries.py:generic-api-key:39",
+    'c29fba10fd58f24a0a763c102d5cf74020326713:backend/tests/test_aws_secret_store.py:generic-api-key:202',
+    'backend/tests/test_aws_secret_store.py:generic-api-key:210',
 }
 
 
@@ -49,12 +52,20 @@ def _entries() -> list[str]:
             if line.strip() and not line.lstrip().startswith("#")]
 
 
-def test_the_ignore_file_holds_exactly_the_two_fingerprints_and_nothing_else() -> None:
+def test_the_ignore_file_holds_exactly_the_declared_fingerprints_and_nothing_else() -> None:
     """A later entry that widens this to a path, a rule or a whole file has to fail here rather than pass review."""
     assert set(_entries()) == FINGERPRINTS
     assert len(_entries()) == len(FINGERPRINTS)  # no duplicate line hiding a second finding
     for entry in _entries():
-        assert entry.count(":") == 3, entry  # commit:file:rule:line, never a path or a rule on its own
+        parts = entry.split(":")
+        assert len(parts) in (3, 4), entry  # working-tree file:rule:line or history commit:file:rule:line
+        file_path, rule, line = parts[-3:]
+        assert file_path and rule and line.isdigit(), entry
+        assert not any(char in entry for char in "*?[]"), entry
+        assert Path(file_path).suffix, entry  # a file, not a bare directory
+        if len(parts) == 4:
+            commit = parts[0]
+            assert len(commit) == 40 and all(char in "0123456789abcdef" for char in commit), entry
 
 
 def _scan(ignore_aside: bool, tmp_path: Path) -> int:

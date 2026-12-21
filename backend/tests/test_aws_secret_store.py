@@ -7,13 +7,20 @@ shapes (error codes, HTTP status, the ARN) and nothing leaves the process. Wheth
 
 from __future__ import annotations
 
+from unittest.mock import Mock
+
 import boto3
 import pytest
 from botocore.exceptions import ClientError, ReadTimeoutError
 from botocore.stub import ANY, Stubber
 
 from tracex.infrastructure.secrets.aws import AwsSecretStore
-from tracex.infrastructure.secrets.store import SecretStoreDenied, SecretStoreUnavailable
+from tracex.infrastructure.secrets.store import (
+    InvalidSecretReference,
+    SecretStoreDenied,
+    SecretStoreMissing,
+    SecretStoreUnavailable,
+)
 
 ARN = "arn:aws:secretsmanager:eu-west-1:123456789012:secret:tracex/test/abc-AbCdEf"
 CANARY = "sk-canary-0123456789"
@@ -53,16 +60,24 @@ def test_get_returns_the_value():
 def test_get_of_a_gone_or_scheduled_for_deletion_secret_is_permanent(code):
     store, stub = _store()
     stub.add_client_error("get_secret_value", code, "gone", 400)
-    with stub, pytest.raises(KeyError):
+    with stub, pytest.raises(SecretStoreMissing):
         store.get(ARN)
 
 
-@pytest.mark.parametrize("code,status", [("ThrottlingException", 400), ("InternalServiceError", 500),
-                                         ("DecryptionFailure", 400)])
+@pytest.mark.parametrize("code,status", [("ThrottlingException", 400), ("InternalServiceError", 500)])
 def test_get_that_fails_for_any_other_reason_is_a_store_outage_not_a_missing_key(code, status):
     store, stub = _store()
     stub.add_client_error("get_secret_value", code, "x", status)
     with stub, pytest.raises(SecretStoreUnavailable):
+        store.get(ARN)
+
+
+def test_a_secret_it_cannot_decrypt_is_a_permission_to_fix_not_an_outage():
+    """DecryptionFailure is the KMS key's policy or state, so it is the denial answer: a person grants kms:Decrypt,
+    re-enables the key or re-encrypts the secret, and a retry asks the same key for the same answer."""
+    store, stub = _store()
+    stub.add_client_error("get_secret_value", "DecryptionFailure", "cannot decrypt", 400)
+    with stub, pytest.raises(SecretStoreDenied):
         store.get(ARN)
 
 
@@ -75,7 +90,7 @@ def test_get_that_the_service_refuses_is_a_refused_permission_not_an_outage():
 
 def test_get_of_a_reference_that_is_not_an_arn_never_reaches_the_service():
     store, stub = _store()
-    with stub, pytest.raises(KeyError):
+    with stub, pytest.raises(InvalidSecretReference):
         store.get("secret://local-ref")
     stub.assert_no_pending_responses()
 
@@ -181,3 +196,29 @@ def test_a_create_that_fails_and_cannot_be_checked_is_an_outage_after_a_cleanup_
     with pytest.raises(SecretStoreUnavailable):
         store.put(CANARY)
     assert [name for name, _ in client.calls] == ["create_secret", "describe_secret", "delete_secret"]
+
+
+def test_a_malformed_reference_and_a_deleted_secret_are_distinct_internal_types() -> None:
+    """ERR-42: the two unreadable cases are told apart by type, not only by message text.
+
+    Both are unreadable and both are permanent, and a caller that catches the unreadable answer catches both, so nothing
+    a consumer sees changes. What the two internal types buy is a test, and a log line, that can say which one happened.
+    The two checks Ragab asked for are here and asserted rather than assumed: a malformed reference never reaches the
+    service's read method, and the missing-or-deleted answer comes from the Mock side effect that the exact call assertion
+    triggers, so the call that was made is the call whose failure was read.
+    """
+    arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:tracex/missing"
+    client = Mock()
+
+    with pytest.raises(InvalidSecretReference) as malformed:
+        AwsSecretStore(None, "tracex", client=client).get("not-an-arn")
+    client.get_secret_value.assert_not_called()
+    assert not isinstance(malformed.value, type(None))
+
+    client.get_secret_value.side_effect = ClientError(
+        {"Error": {"Code": "ResourceNotFoundException", "Message": "gone"}}, "GetSecretValue")
+    with pytest.raises(SecretStoreMissing) as deleted:
+        AwsSecretStore(None, "tracex", client=client).get(arn)
+    client.get_secret_value.assert_called_once_with(SecretId=arn)
+    assert not isinstance(deleted.value, InvalidSecretReference)
+    assert type(malformed.value) is not type(deleted.value)

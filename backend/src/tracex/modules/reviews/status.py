@@ -149,10 +149,20 @@ def stage_view(row: Any) -> dict[str, Any]:
 MODEL_REASON_MESSAGES: dict[str, str] = {code: entry[0] for code, entry in GATEWAY_ERROR_MESSAGES.items()}
 
 
+# One task that stopped on a fault of ours. Deliberately not REASON_MESSAGES["internal_error"], which says the review was
+# stopped and nothing was published: that is true of a failed review and untrue of one failed task in a review that
+# carries on, and this message is only ever attached to one task's row.
+TASK_INTERNAL_MESSAGE = "This task couldn't complete because of an internal error."
+
+
 def unit_message(state: str, code: str | None) -> str | None:
     """The allowlisted message for one model unit's activity state and safe reason code."""
     if state == "failed":
-        return MODEL_REASON_MESSAGES.get(code or "", REASON_MESSAGES["internal_error"])
+        if code in MODEL_REASON_MESSAGES:
+            return MODEL_REASON_MESSAGES[code]
+        if code == "internal_error":
+            return TASK_INTERNAL_MESSAGE
+        return REASON_MESSAGES["internal_error"]
     if state == "cancelled":
         return STAGE_STATE_MESSAGES["cancelled"]
     return STAGE_STATE_MESSAGES.get(state)
@@ -220,9 +230,14 @@ def agent_view(row: Any, cancelled_at: Any = None) -> dict[str, Any]:
     state = row.state if row.state in STAGE_STATES else "failed"
     state, ended = settled(state, row.ended_at, cancelled_at)
     code = reason_code(row.reason) if state in ("skipped", "failed") or row.reason else None
+    # A failed task whose reason is internal_error says what happened to the task, not what happens to a review that
+    # stopped: the review-level sentence would be untrue here for exactly the reason the task row exists. The sentence
+    # has one home, the constant above, and nothing else in this function or this module moves.
+    message = (TASK_INTERNAL_MESSAGE if state == "failed" and code == "internal_error"
+               else reason_message(code) if code else STAGE_STATE_MESSAGES.get(state))
     return {
         "agent_id": row.agent_id, "name": AGENT_NAMES.get(row.agent_id, "Review agent"), "state": state,
-        "reason_code": code, "message": reason_message(code) if code else STAGE_STATE_MESSAGES.get(state),
+        "reason_code": code, "message": message,
         "started_at": row.started_at.isoformat() if row.started_at else None,
         "ended_at": ended.isoformat() if ended else None,
         "model_calls": int((row.usage or {}).get("model_calls", 0)), "tokens": int((row.usage or {}).get("charged_tokens", 0)),

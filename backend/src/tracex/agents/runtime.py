@@ -39,6 +39,7 @@ from tracex.agents.profiles import AgentProfile
 from tracex.agents.tasks import AgentTask
 from tracex.core.model_contracts import GenerationRequest, GenerationResponse, Message, StaticFallback
 from tracex.infrastructure.observability.logging import scrub
+from tracex.infrastructure.secrets.store import UnclassifiedStoreFault
 from tracex.seam import ReviewerOutput
 
 GenerateFn = Callable[[GenerationRequest, uuid.UUID, asyncio.Event | None], Awaitable[GenerationResponse]]
@@ -50,6 +51,9 @@ R_UNAVAILABLE = "model_unavailable"
 R_REJECTED = "model_rejected"
 R_BUDGET = "budget_exhausted"
 R_INVALID = "invalid_model_output"
+# A task that stopped on a fault of ours rather than on anything the model or the provider did. Not a new public code:
+# it is the code this module's caller already stored for an unexplained failure, so a reader's reason_code is unchanged.
+R_INTERNAL = "internal_error"
 
 _BUDGET_CODES = {"budget_exceeded"}
 
@@ -172,7 +176,17 @@ def _error_outcome(resp: GenerationResponse, calls: int, tokens: int, attempts: 
 async def run_task(profile: AgentProfile, task: AgentTask, ctx: BuiltContext, user_suffix: str, model: RunModel,
                    generate: GenerateFn, cancelled: asyncio.Event | None = None) -> TaskOutcome:
     """Run one task and stamp the outcome with how much of its evidence the model was actually shown (M6)."""
-    outcome = await _run_task(profile, task, ctx, user_suffix, model, generate, cancelled)
+    try:
+        outcome = await _run_task(profile, task, ctx, user_suffix, model, generate, cancelled)
+    except asyncio.CancelledError:
+        raise
+    except UnclassifiedStoreFault:
+        # The one task-level branch, and it is this narrow on purpose: only a credential read that nothing classified
+        # reaches it. Every other failure keeps the path it had, so no other fault is relabelled by this branch.
+        # A fault here is ours, not the model's and not the provider's. It stops this task only: the review keeps the
+        # results of every other task, so the reader is told one task could not complete rather than that the review
+        # was stopped. No retry advice and no credential advice, because neither is true of a fault on our side.
+        outcome = TaskOutcome("failed", R_INTERNAL, "failed")
     return replace(outcome, eligible=len(task.items), shown=len(ctx.included_refs),
                    omissions=tuple(sorted({(o.path, o.reason) for o in ctx.omissions})))
 
