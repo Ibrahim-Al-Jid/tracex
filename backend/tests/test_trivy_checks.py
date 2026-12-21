@@ -17,7 +17,8 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from tests.tool_requirements import DEFAULT_TOOL_ROOT, tool_reason
+from tests.conftest import TOOL_ROOT
+from tests.tool_requirements import tool_reason
 
 from tracex.core.limits import repo_root
 from tracex.deterministic.trivy_checks import (
@@ -30,8 +31,6 @@ from tracex.deterministic.trivy_checks import (
 )
 
 ROOT = repo_root()
-#: Where the analyzer tools are installed: the same root every other tool test resolves its binaries under.
-TOOL_ROOT = Path(os.environ.get("TRACEX_ANALYZER_TOOL_ROOT", str(DEFAULT_TOOL_ROOT)))
 VERSION = "0.77.0"
 REGISTER = register_path(VERSION)
 CONCEPTS = json.loads((ROOT / CONCEPTS_FILE).read_text(encoding="utf-8"))
