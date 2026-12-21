@@ -25,5 +25,10 @@
   "fixtures": {
     "positive": "fixtures/positive",
     "clean": "fixtures/clean"
-  }
+  },
+  "limitations": [
+    "Only the four literal values are read: \"*\", \"latest\", \"x\" and an empty string. A caret, tilde or inequality range (^1.2.3, ~1.2, >=1.0.0) has a floor and is not reported, and neither is a wildcard inside a range such as 1.x.",
+    "The four dependency sections are read (dependencies, devDependencies, optionalDependencies, peerDependencies); a range written anywhere else in the file is not.",
+    "A workspace: or npm: alias value is skipped because its version is resolved elsewhere, and a git, URL, file or link source is the non-registry dependency check's question rather than this one's."
+  ]
 }

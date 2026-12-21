@@ -292,7 +292,9 @@ One entry per check, as its record states it. A limitation is what the check can
 
 #### CAP-WK-002-npm-lockfile
 
-- No limitation is recorded for this check.
+- Only the versions package-lock.json, npm-shrinkwrap.json, yarn.lock or pnpm-lock.yaml resolve are read, so a range in package.json is not this check's question.
+- The advisory match is offline against the pinned OSV npm snapshot, so an advisory or a version the snapshot does not carry produces no finding rather than a network lookup.
+- A dependency resolved from a git URL, a tarball or a local path carries no registry version, so no advisory is matched for it; the non-registry dependency check is the one that reports it.
 
 #### CAP-WK-002-pnpm-lockfile
 
@@ -319,11 +321,15 @@ One entry per check, as its record states it. A limitation is what the check can
 
 #### CAP-WK-003-npm-lifecycle-script
 
-- No limitation is recorded for this check.
+- Only the three install-time script names are read: preinstall, install and postinstall. prepare, prepack, postpack and every other script name are not reported, and an empty string under one of the three still counts.
+- The record points at the line of the script key, not at the command it runs, so a harmless and a destructive install hook read the same.
+- Only package.json files in the uploaded tree are read, with node_modules and .git skipped, so a dependency's own install hook is not seen unless that package is vendored into the tree.
 
 #### CAP-WK-003-npm-unpinned-range
 
-- No limitation is recorded for this check.
+- Only the four literal values are read: "*", "latest", "x" and an empty string. A caret, tilde or inequality range (^1.2.3, ~1.2, >=1.0.0) has a floor and is not reported, and neither is a wildcard inside a range such as 1.x.
+- The four dependency sections are read (dependencies, devDependencies, optionalDependencies, peerDependencies); a range written anywhere else in the file is not.
+- A workspace: or npm: alias value is skipped because its version is resolved elsewhere, and a git, URL, file or link source is the non-registry dependency check's question rather than this one's.
 
 #### CAP-WK-014-django-cookie-httponly
 
