@@ -108,23 +108,24 @@ test("the server accepts the digest the client declares, and refuses a wrong one
   // Abandoned on a failure path, where the upload never happens: this settles the wait so a page closed at teardown
   // cannot leave a rejection nobody is listening to. The `await` below still sees it.
   void refused.catch(() => undefined);
-  // Both waits are registered before the click, because the answer can arrive before the next line of this file runs:
-  // a wait created after the request that answers it is a race, and on a fast server it would be an intermittent
-  // timeout rather than a failure that says something.
-  const intentAnswered = page.waitForResponse(
-    (response) => response.request().method() === "POST" && new URL(response.url()).pathname === INTENT(second),
-    { timeout: 5_000 },
-  );
-  intentAnswered.catch(() => undefined);
   // From here the gate exists, so every exit settles it. The `try` starts before the screen is touched, not after the
   // click: a setup failure or a click that never lands would otherwise leave a held upload waiting on a route nobody
   // resolves. `carriedTheSentinel` is assigned only on the passing path, so any other exit releases the gate as an
-  // abort. The two waits above are promises and need no settlement of their own.
+  // abort. The wait above is a promise and needs no settlement of its own.
   let carriedTheSentinel = false;
   try {
     await page.setInputFiles('input[type="file"]', fileURLToPath(ARCHIVE_PATH));
     // And the selection has to reach that panel: the archive's name on screen is the proof it did, before the click.
     await expect(page.getByText("express-app.zip")).toBeVisible();
+    // Registered here rather than before the selection: a bounded wait's clock starts when it is created, so the time
+    // spent choosing the file and waiting for its name to appear on screen would otherwise be spent against the wait
+    // for the intent's answer. Nothing between this line and the click can issue that request, so registering here
+    // still lands before the request it waits for.
+    const intentAnswered = page.waitForResponse(
+      (response) => response.request().method() === "POST" && new URL(response.url()).pathname === INTENT(second),
+      { timeout: 5_000 },
+    );
+    intentAnswered.catch(() => undefined);
     await page.getByRole("button", { name: "Upload archive" }).click();
     // The evidence is the request attached to the answer the server gave - Playwright's record of what left the browser,
     // not a string this file built. The wait is bounded, so an intent that never gets an answer - diverted, blocked or
