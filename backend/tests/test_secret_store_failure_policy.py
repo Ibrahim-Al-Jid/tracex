@@ -4,12 +4,13 @@ The failure is made where it is meant to happen: the secret store's own read rai
 could not be reached rather than a provider that answered badly. A provider error standing in for a store outage is what
 this file replaces.
 
-Scope note, so nothing here is read as more than it proves. Three kinds of case, asserting three different things:
+Scope note, so nothing here is read as more than it proves. The store-failure cases here are these three, and they
+assert three different things:
 
 - the mocked read-port cases, which put a failure into the gateway's store and check the error the gateway returns, its
   retryability and its fallback, or the unclassified fault it raises;
-- the adapter and port cases, which put a stubbed SDK failure into the client the store was built with and check the typed
-  exception that comes out of the adapter, the cleanup delete among them;
+- the AWS adapter cases, which put a stubbed SDK failure into the client the store was built with and check the typed
+  exception that comes out, the cleanup delete among them;
 - the three save cases, which assert the domain error a caller of save_key gets and the status the transport maps it to.
 
 The limits, in the same breath: no HTTP request is made and no response read, no live service is called, and no cause is
