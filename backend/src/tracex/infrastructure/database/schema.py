@@ -298,20 +298,23 @@ check(artifact_versions, "size_nonnegative", "size_bytes >= 0")
 
 upload_intents = table(
     "upload_intents", c("asset_id", UUID), account_fk("created_by"), c("artifact_kind", sa.Text), c("object_key", sa.Text),
-    # The version the put produced, once there is one. The key and the version are two values; they were packed into one
-    # string with an "@" between them, which made "has the put happened" a substring search on a path and left the two
-    # readers splitting it differently (IMP-52). NULL means no version yet, which is how every intent is created.
-    # This column lands first and the readers follow: until they do, nothing writes it and the packed key still decides.
+    # The version the put produced, once there is one. The key and the version are two values; they used to be packed
+    # into one string with an "@" between them, which made "has the put happened" a substring search on a path and left
+    # the two readers splitting it differently (IMP-52). NULL means no version yet, which is how every intent is created.
+    # Rows written before the split were moved into this column by 0045; the readers still accept a packed key so a row
+    # written in the window between the two is read the same way.
     c("object_version", sa.Text, nullable=True),
     c("expected_digest", sa.Text), c("expected_size", sa.BigInteger), c("expires_at", TS),
     c("state", sa.Text, default="'pending'"), c("reuse_object_key", sa.Text, nullable=True),
     c("reuse_object_version", sa.Text, nullable=True), mutable=True,
 )
 project_fk(upload_intents, "asset_id", "assets")
-# Still one intent per object key while the readers still pack the version into it. The pair replaces this in the step
-# that moves the version out of the key, together with the split and its preflight (IMP-52, deferred by the coordinator
-# until the ingestion readers handle both shapes).
-upload_intents.append_constraint(sa.UniqueConstraint("object_key"))
+# One intent per stored object, which is the key and the version together. NULLS NOT DISTINCT because two intents that
+# have not stored anything yet both carry a null version for one key, and those are the same object: without it the
+# constraint would let a second pending intent claim a key a pending intent already holds.
+upload_intents.append_constraint(
+    sa.UniqueConstraint("object_key", "object_version", name="uq_upload_intents_object_key_object_version",
+                        postgresql_nulls_not_distinct=True))
 check(upload_intents, "reuse_pair", "(reuse_object_key IS NULL) = (reuse_object_version IS NULL)")
 check(upload_intents, "state", _in("state", UPLOAD_STATES))
 check(upload_intents, "digest_sha256", "expected_digest ~ '^[0-9a-f]{64}$'")

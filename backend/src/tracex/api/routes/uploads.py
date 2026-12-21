@@ -90,6 +90,7 @@ class IntentIn(BaseModel):
 
 def register(app: FastAPI, d: Deps) -> None:
     limits, now, limiter, store, audit_denied, project_for, principal_dep, conn_dep = d.limits, d.now, d.limiter, d.store, d.audit_denied, d.project_for, d.principal_dep, d.conn_dep
+    settings = d.settings
     engine, verify_principal_dep = d.engine, d.verify_principal_dep
     secret = d.secret
 
@@ -244,7 +245,8 @@ def register(app: FastAPI, d: Deps) -> None:
                     if (stored := done.stored()) is not None:
                         return done.replay(stored)
                     current = ingestion.find_intent(c, project_id=project, intent_id=str(intent.intent_id))
-                    if ingestion.store_content(c, intent=current, body=body, store=store, now=now()):
+                    if ingestion.store_content(c, intent=current, body=body, store=store, now=now(),
+                                               split_writes=settings.upload_version_column):
                         done.record(status_code=204)
                     return Response(status_code=204)
 
