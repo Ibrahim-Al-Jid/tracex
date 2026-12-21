@@ -104,6 +104,9 @@ class ReportInputs:
     #: computed from. Both are optional so a caller that has nothing to declare still builds a report-4 body.
     declared: list[DeclaredItem] = ()
     source_created_at: datetime | None = None
+    #: Every scope the review read. Empty means the one scope the single-scope fields already name, which is what every
+    #: run today has; a review that reads more than one says so here and the body keeps them apart (P6.4).
+    scopes: Sequence[dict[str, Any]] = ()
 
 
 def build_payload(inputs: ReportInputs) -> dict[str, Any]:
@@ -122,7 +125,8 @@ def build_payload(inputs: ReportInputs) -> dict[str, Any]:
         # uploads can normalize to the same digest. It is written here, from the version this attempt opened,
         # rather than derived from the asset later, where a newer upload would silently repoint it.
         "artifact_version_id": inputs.artifact_version_id,
-        "scopes": [{"scope_id": inputs.scope_id, "asset_id": inputs.asset_id, "perspective": "source"}],
+        "scopes": list(inputs.scopes) or [{"scope_id": inputs.scope_id, "asset_id": inputs.asset_id,
+                                           "perspective": "source"}],
         "findings": sorted(inputs.occurrences, key=lambda o: (o["weakness_id"], o["locator"]["path"],
                                                               o["locator"].get("start_line", 0), o["fingerprint"])),
         "coverage": {"counts": dict(sorted(inputs.counts.items())),
@@ -140,6 +144,11 @@ def build_payload(inputs: ReportInputs) -> dict[str, Any]:
         # present on every report-4 body, even when nothing was declared, so a reader never has to tell "none" from
         # "published before the section existed".
         "declared": declared_section(inputs.declared, inputs.source_created_at),
+        # P6.4: the scopes stay separate. A review compares rounds of one asset; two scopes in one report are listed
+        # beside each other and are never compared to each other, and each finding is counted in the scope it was
+        # observed in and nowhere else.
+        "scope_rollup": scope_rollup(list(inputs.scopes) or [{"scope_id": inputs.scope_id}], inputs.occurrences),
+        "scope_comparison": scope_comparison(list(inputs.scopes) or [{"scope_id": inputs.scope_id}]),
         "observed": {"scope_ids": [inputs.scope_id], "finding_count": len(inputs.occurrences),
                      "note": OBSERVED_NOTE},
     }
@@ -167,6 +176,44 @@ def declared_section(items: Sequence[DeclaredItem], source_created_at: datetime 
         })
     any_stale = any(row["stale"] for row in rows)
     return {"items": rows, "stale": any_stale, "stale_note": DECLARED_STALE_NOTE if any_stale else None}
+
+
+def scope_rollup(scopes: Sequence[dict[str, Any]], occurrences: Sequence[dict[str, Any]]) -> dict[str, Any]:
+    """How many findings each scope holds, and the count that could not be placed in one.
+
+    Every finding is counted once, in the scope it carries. A finding whose scope is not one of the report's is counted
+    in ``unassigned`` rather than folded into a scope it does not belong to, so ``sum(counts) + unassigned`` is the number
+    of findings and never more: nothing is counted twice across scopes.
+    """
+    known = [str(scope.get("scope_id")) for scope in scopes]
+    counts = {scope_id: 0 for scope_id in known}
+    unassigned = 0
+    for occurrence in occurrences:
+        scope_id = occurrence.get("scope_id")
+        if scope_id is not None and str(scope_id) in counts:
+            counts[str(scope_id)] += 1
+        elif len(known) == 1:
+            counts[known[0]] += 1
+        else:
+            unassigned += 1
+    return {"counts": [{"scope_id": scope_id, "finding_count": counts[scope_id]} for scope_id in known],
+            "unassigned": unassigned}
+
+
+def scope_comparison(scopes: Sequence[dict[str, Any]]) -> dict[str, Any]:
+    """Whether this report compares its scopes with each other, and why not.
+
+    It never does. A comparison in this product is between two rounds of the same asset (C1); a review that read two
+    scopes lists both and says plainly that they were not compared, rather than producing a difference between two
+    things that are not the same thing.
+    """
+    ids = [str(scope.get("scope_id")) for scope in scopes]
+    if len(ids) < 2:
+        return {"compared": False, "reason": "one_scope", "scope_ids": ids,
+                "note": "This review read one scope, so there is nothing to compare across scopes."}
+    return {"compared": False, "reason": "scopes_are_not_compared", "scope_ids": ids,
+            "note": "This review read more than one scope. They are listed separately and are not compared to each "
+                    "other; a comparison is between two rounds of the same asset."}
 
 
 def build_body(inputs: ReportInputs) -> str:

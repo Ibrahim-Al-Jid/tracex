@@ -227,6 +227,31 @@ class ReportObservedOut(BaseModel):
     note: str
 
 
+class ReportScopeCountOut(BaseModel):
+    """One scope and how many findings it holds."""
+
+    scope_id: str
+    finding_count: int
+
+
+class ReportScopeRollupOut(BaseModel):
+    """The per-scope counts. `unassigned` is a finding whose scope is not one of the report's, counted once and not
+    folded into a scope it does not belong to."""
+
+    counts: list[ReportScopeCountOut]
+    unassigned: int
+
+
+class ReportScopeComparisonOut(BaseModel):
+    """Whether the report compares its scopes to each other. It never does: a comparison is between two rounds of one
+    asset, and two scopes are listed side by side instead."""
+
+    compared: bool
+    reason: str
+    scope_ids: list[str]
+    note: str
+
+
 class TracexReport(BaseModel):
     """The body ``GET /v1/projects/{project_id}/scans/{scan_id}/report`` serves: the stored report, unchanged.
 
@@ -268,6 +293,10 @@ class TracexReport(BaseModel):
         default=None, description="Absent from reports published before the field existed; an empty list is a review "
                                   "that ran as configured.")
     model: ReportModelOut | None = Field(default=None, description="Present when a model connection was pinned.")
+    scope_rollup: ReportScopeRollupOut | None = Field(
+        default=None, description="Absent from reports published before the field existed (report-4).")
+    scope_comparison: ReportScopeComparisonOut | None = Field(
+        default=None, description="Absent from reports published before the field existed (report-4).")
     declared: ReportDeclaredOut | None = Field(
         default=None, description="Absent from reports published before the section existed (report-4).")
     observed: ReportObservedOut | None = Field(

@@ -67,6 +67,10 @@ ARTIFACT_KINDS = ("zip", "github", "openapi", "policy")
 #: Whether a declared link between two artifact versions holds. ``verified`` means both sides exist and the digest on
 #: each side matches the stored version; ``unverified`` is a link nobody checked, and it takes a coverage record rather
 #: than a finding (P6.2); ``mismatch`` is a link whose recorded digest disagrees with the stored version.
+#: The canonical forms a content digest can be taken over. JCS (RFC 8785) is the only one today: it fixes key order and
+#: number form, so the digest does not depend on how a database or a client happened to serialise the JSON.
+DIGEST_SERIALIZATIONS = ("jcs-rfc8785-v1",)
+
 LINK_STATES = ("verified", "unverified", "mismatch")
 
 
@@ -542,7 +546,12 @@ run_fk(observations, "tool_run_id", "tool_runs")
 imported_observations = table(
     "imported_observations", c("asset_id", UUID), c("artifact_version_id", UUID, nullable=True),
     c("source", sa.Text), c("captured_at", TS), c("environment", sa.Text),
-    c("content", JSONB), c("content_digest", sa.Text), c("content_bytes", sa.BigInteger), c("record_count", sa.Integer),
+    c("content", JSONB), c("content_digest", sa.Text),
+    # Which canonical form the digest was taken over. The digest of a JSON document depends on how it was serialised, so a
+    # row that records a digest without saying how it was computed cannot be re-checked the day the rule changes. No
+    # default: the intake writes the value it used, and a row that does not say is refused rather than assumed.
+    c("content_digest_serialization", sa.Text),
+    c("content_bytes", sa.BigInteger), c("record_count", sa.Integer),
 )
 project_fk(imported_observations, "asset_id", "assets")
 project_fk(imported_observations, "artifact_version_id", "artifact_versions")
@@ -550,10 +559,13 @@ imported_observations.append_constraint(
     sa.UniqueConstraint("project_id", "asset_id", "source", "captured_at",
                         name="uq_imported_observations_project_asset_source_captured_at"))
 check(imported_observations, "digest_sha256", "content_digest ~ '^[0-9a-f]{64}$'")
+check(imported_observations, "content_digest_serialization",
+      _in("content_digest_serialization", DIGEST_SERIALIZATIONS))
 check(imported_observations, "source_len", "length(btrim(source)) BETWEEN 1 AND 200")
 check(imported_observations, "environment_len", "length(btrim(environment)) BETWEEN 1 AND 100")
-# The ceiling the configured limits have to stay under (``observations_max_bytes`` and ``observations_max_records`` in
-# ``configs/limits.json``, handoff H-3). The database bound is the backstop, not the setting: the service refuses first
+# The ceiling the configured limits have to stay under. The endpoint limits decided on 21 December 2026 are 10 MiB and
+# 10000 records for an imported observation, and 5 MiB for an OpenAPI contract or a policy, measured on the encoded bytes
+# that are stored - the same bytes the digest covers. The configured values live in ``configs/limits.json`` (handoff H-3). The database bound is the backstop, not the setting: the service refuses first
 # and says the value it refused, and a row that reaches here past a broken service still cannot be larger than this.
 # The obligation that follows is on the limits file, which is not this module's: an import ceiling above 16 MiB or above
 # 10000 records would be refused by the database, so the configured value has to be at or below these two.

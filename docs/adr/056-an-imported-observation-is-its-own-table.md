@@ -39,7 +39,17 @@ The table is `imported_observations`, project-scoped, one row per imported recor
 - `environment`: the environment it describes (`production`, `staging`, an account name), because the same inventory from
   two environments is two observations.
 - `content`: the sanitized content, and `content_digest` and `content_bytes` beside it, so the bytes are pinned the way
-  every other artifact in this project is pinned.
+  every other artifact in this project is pinned. The digest is taken over the JCS (RFC 8785) serialisation of that JSON,
+  and the row says so in `content_digest_serialization` (`jcs-rfc8785-v1`, not nullable and not defaulted): a digest of a
+  JSON document depends on how it was serialised, so a row that does not name the form cannot be re-checked when the rule
+  changes. This is also why the digest does not depend on `JSONB` key order.
+- The ceilings are the endpoint's, decided on 21 December 2026: 10 MiB and 10000 records for an imported observation, and
+  5 MiB for an OpenAPI contract or a policy, measured on the encoded bytes that are stored - the same bytes the digest
+  covers. An OpenAPI document and a policy are stored and returned byte for byte as they were accepted, with no
+  re-encoding, and the digest and the 5 MiB are over exactly those bytes. All three arrive over a streamed upload path,
+  not an inline body: the 1 MiB guard that already exists for inline requests stays as it is and is not the ceiling these
+  limits are measured against. The database's 16 MiB and 10000 are backstops
+  on `content_bytes`, not a limit anybody asked for.
 - `record_count`: how many records the content holds, so the configured record ceiling is checkable per row.
 
 The name is the same in the ADR, in `schema.py`, in the migration and in the service that writes it. A rename is a new
