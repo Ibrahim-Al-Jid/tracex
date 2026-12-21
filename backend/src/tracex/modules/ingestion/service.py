@@ -208,13 +208,17 @@ def create(conn: Connection, *, project_id: Any, asset_id: Any, created_by: Any,
 
 
 def store_content(conn: Connection, *, intent: UploadIntent, body: SpooledBody, store: ObjectStore,
-                  now: datetime) -> bool:
+                  now: datetime, split_writes: bool = False) -> bool:
     """Keep the bytes an intent declared, and say whether this call wrote them.
 
     A retry of an upload that already landed writes nothing and answers the same: the bytes are immutable once stored.
     Bytes this project already holds are reused instead of written again, because the digest identifies the content
     and the stored version is immutable, so one copy serves every artifact with those bytes (ADR-028). The lookup is
     project-scoped: bytes never cross a project boundary.
+
+    ``split_writes`` says which row shape this call writes, and it is the caller's decision, not a global read: off, the
+    version is packed into the key exactly as every deployment writes it today; on, the key and the version are stored
+    as the two values they are (IMP-52). Turning it on is a rollout step, gated outside this code.
     """
     if intent.state != "pending" or intent.expires_at <= now:
         raise Conflict("Upload intent is not open.")
@@ -240,11 +244,12 @@ def store_content(conn: Connection, *, intent: UploadIntent, body: SpooledBody, 
         raise Unavailable("The object store could not be reached. Try the upload again.") from exc
     except ObjectStoreError as exc:
         raise Unprocessable("Object could not be stored.") from exc
-    # The version stays packed into the key. Writing it to the column instead is a cutover of its own: it may only start
-    # once the pair constraint exists in the database and the compatible readers are running in the deployment, and
-    # that is a gated rollout, not a code path this branch can switch on (IMP-52).
-    conn.execute(text("UPDATE upload_intents SET object_key=:k, updated_at=:n WHERE id=:i"),
-                 {"k": f"{key}@{stored_object.version}", "n": now, "i": intent.intent_id})
+    if split_writes:
+        conn.execute(text("UPDATE upload_intents SET object_key=:k, object_version=:v, updated_at=:n WHERE id=:i"),
+                     {"k": key, "v": stored_object.version, "n": now, "i": intent.intent_id})
+    else:
+        conn.execute(text("UPDATE upload_intents SET object_key=:k, updated_at=:n WHERE id=:i"),
+                     {"k": f"{key}@{stored_object.version}", "n": now, "i": intent.intent_id})
     return True
 
 

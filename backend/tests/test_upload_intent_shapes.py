@@ -42,13 +42,14 @@ def zip_bytes(files: dict[str, bytes]) -> bytes:
     return b.getvalue()
 
 
-@pytest.fixture()
-def env(fresh_db_url, tmp_path):
+def _app(fresh_db_url, tmp_path, *, split_writes: bool):  # type: ignore[no-untyped-def]
+    """The app under test. ``split_writes`` is configuration handed to this app and to nothing else."""
     command.upgrade(alembic_config(fresh_db_url), "head")
     eng = create_engine(fresh_db_url)
     store = LocalObjectStore(tmp_path / "obj")
     app = create_app(eng, Settings(session_secret=SecretStr(SECRET), allowed_origins=[ORIGIN],
-                                   secret_store_dir=tmp_path / "sec", object_store_dir=tmp_path / "obj"),
+                                   secret_store_dir=tmp_path / "sec", object_store_dir=tmp_path / "obj",
+                                   upload_version_column=split_writes),
                      load_limits(), clock=lambda: NOW, store=store)
     with eng.begin() as c:
         account = c.execute(text("INSERT INTO accounts(email) VALUES ('shapes@x.test') RETURNING id")).scalar_one()
@@ -56,6 +57,20 @@ def env(fresh_db_url, tmp_path):
     client = KeyedClient(app, base_url=ORIGIN)
     client.cookies.set(COOKIE_NAME, token)
     headers = {"Origin": ORIGIN, "X-CSRF-Token": csrf_for(SECRET.encode(), hash_token(token))}
+    return eng, store, client, headers
+
+
+@pytest.fixture()
+def env(fresh_db_url, tmp_path):
+    eng, store, client, headers = _app(fresh_db_url, tmp_path, split_writes=False)
+    yield eng, store, client, headers
+    eng.dispose()
+
+
+@pytest.fixture()
+def split_env(fresh_db_url, tmp_path):
+    """The same app with the cutover switched on for this test only: no environment variable, no global."""
+    eng, store, client, headers = _app(fresh_db_url, tmp_path, split_writes=True)
     yield eng, store, client, headers
     eng.dispose()
 
@@ -122,6 +137,27 @@ def test_the_writer_still_packs_the_version_into_the_key(env) -> None:
 
     assert client.post(f"/v1/projects/{pid}/artifacts/finalize", headers=headers,
                        json={"intent_id": intent_id}).status_code == 201
+
+
+def test_the_cutover_on_writes_the_column_through_the_real_route(split_env) -> None:
+    """With the setting on, the route stores a plain key with the version in the column, read back with SQL."""
+    eng, store, client, headers = split_env
+    pid, _aid, intent_id, data = start(split_env, "cutover-on")
+    put(split_env, pid, intent_id, data)
+
+    held = row(eng, intent_id)
+    assert "@" not in held.object_key
+    assert held.object_version and "@" not in held.object_version
+    assert (store.root / held.object_key / held.object_version).is_file()
+
+    assert client.post(f"/v1/projects/{pid}/artifacts/finalize", headers=headers,
+                       json={"intent_id": intent_id}).status_code == 201
+
+    with eng.connect() as c:
+        stored = c.execute(text(
+            "SELECT object_key, object_version FROM artifact_versions WHERE artifact_id IN"
+            " (SELECT artifact_id FROM artifacts WHERE project_id=:p)"), {"p": pid}).one()
+    assert (stored.object_key, stored.object_version) == (held.object_key, held.object_version)
 
 
 def test_a_row_written_the_way_the_cutover_will_write_it_reads_back_through_the_route(env) -> None:

@@ -49,6 +49,13 @@ class Settings(BaseSettings):
     cookie_secure: bool = True
     allowed_origins: list[str] = ["https://localhost"]
 
+    # Upload intent storage cutover (IMP-52). Off: the writer packs the version into the object key, which is the row
+    # shape every deployment writes today. On: it stores the key and the version separately, in the column 0040 added.
+    # Turning this on is not part of the change that introduces it: enablement is not authorised before a startup check
+    # verifies the exact valid pair constraint, the compatible readers are confirmed running in the deployment, and the
+    # owner approves the rollout separately.
+    upload_version_column: bool = False
+
     # GitHub App read-only intake (R1.6). Off unless an App id is set. The private key is never a setting: it lives in
     # the secret store and this names its reference, read only when intake is on.
     github_app_id: str = ""
