@@ -283,3 +283,13 @@ all call it that.
   that route on its own, so the redirect resolves to nothing there and the upload panel's own test stops finding the
   screen. Proving it needs a router-level test that renders the tree and asserts the address changes, or the browser
   suite; until then two URLs that work beat one redirect that might not.
+
+## The organisation installation path is proven against a stub, not a live App (21 December 2026)
+
+ERR-07 (`6353aad6`) lets an installation on an organisation connect like any other installation the user can reach: the
+selected installation id is matched against `GET /user/installations`, and there is no account-type test on that branch -
+only the path that runs without an installation id still requires the caller's own `User` account. The recorded evidence
+is six tests against a stubbed client in `backend/tests/test_github_organisation_install.py`. This change did not verify
+the flow with a live organisation installation, so the path is reasoned from source and tested against a stub, not
+observed end to end. Closing it needs one real App with an installation on an organisation and a browser pass over the
+install leg.

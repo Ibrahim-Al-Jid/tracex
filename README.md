@@ -179,8 +179,10 @@ Get-Content -Raw -LiteralPath $env:TRACEX_GITHUB_PEM_PATH |
 
 Put the printed reference in `.env`, run `docker compose up -d api`, then run `docker compose restart web`.
 For a deployed site, use its HTTPS origin in both GitHub URLs.
-The browser flow connects the authenticated user's personal installation. The user selects repository access on GitHub
-and returns to the project without entering an installation number.
+The browser flow connects the authenticated user's installation. When the flow starts from a specific installation, that
+installation is connected provided it is one the authenticated user can reach, whether it is personal or on an
+organisation. When it starts without one, the flow looks for the user's personal installation. The user selects
+repository access on GitHub and returns to the project without entering an installation number.
 
 ### Model catalogue
 
