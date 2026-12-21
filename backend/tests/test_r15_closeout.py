@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import text
-from tests.conftest import run_attempt
+from tests.conftest import TOOL_ROOT, run_attempt
 from tests.test_api_flow import env, fixture_zip, zip_bytes  # noqa: F401
 from tests.test_d5_specialists import _generate_for, _interp, _proposing, _proposing_per_file
 from tests.test_foundation_units import NOW
@@ -55,7 +55,7 @@ def _run_zip(env, data, script, key, *, seam_kw=None, seen=None):  # noqa: F811
                             store=store,
                             reg=load_registry(),
                             limits=load_limits(),
-                            tool_root=Path("/tmp/sg"),
+                            tool_root=TOOL_ROOT,
                             now=NOW,
                             specialists=seam,
                         ))

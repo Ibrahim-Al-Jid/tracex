@@ -9,6 +9,7 @@ from collections import Counter
 from pathlib import Path
 
 from sqlalchemy import text
+from tests.conftest import TOOL_ROOT
 from tests.test_api_flow import env, zip_bytes  # noqa: F401
 from tests.test_d5_specialists import _proposing_per_file
 from tests.test_d6_recovery import NEEDS_TOOLS, Crash
@@ -104,7 +105,7 @@ def _run(eng, job, store, seam):
                            store=store,
                            reg=load_registry(),
                            limits=load_limits(),
-                           tool_root=Path("/tmp/sg"),
+                           tool_root=TOOL_ROOT,
                            now=NOW,
                            specialists=seam,
                        ))
@@ -204,7 +205,7 @@ def _api_run(env, data, seam_factory, key):  # noqa: F811
                             store=store,
                             reg=load_registry(),
                             limits=load_limits(),
-                            tool_root=Path("/tmp/sg"),
+                            tool_root=TOOL_ROOT,
                             now=NOW,
                             specialists=seam,
                         ))

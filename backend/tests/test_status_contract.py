@@ -5,10 +5,10 @@ import hashlib
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
 import pytest
 from sqlalchemy import create_engine, event, text
+from tests.conftest import TOOL_ROOT
 from tests.helpers import seed_report
 from tests.test_api_flow import env, fixture_zip, setup_project, zip_bytes  # noqa: F401
 from tests.test_foundation_units import NOW
@@ -25,7 +25,7 @@ from tracex.modules.reviews import report as report_module
 from tracex.modules.reviews import status as pub
 from tracex.modules.reviews.report import build_export, json_bytes
 
-SEMGREP = pytest.mark.skipif(not Path("/tmp/sg/bin/semgrep").exists(), reason="needs semgrep at /tmp/sg")
+SEMGREP = pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists(), reason="needs semgrep at /tmp/sg")
 SECRET_TEXT = "boom /etc/shadow TOKEN-123 Traceback"
 
 
@@ -46,7 +46,7 @@ def _work(eng, store):
                                         store=store,
                                         reg=load_registry(),
                                         limits=load_limits(),
-                                        tool_root=Path("/tmp/sg"),
+                                        tool_root=TOOL_ROOT,
                                         now=NOW,
                                     ))
 
@@ -443,7 +443,7 @@ def test_a_publish_that_loses_the_ordinal_race_fails_with_its_own_code(env):  # 
                               store=store,
                               reg=load_registry(),
                               limits=load_limits(),
-                              tool_root=Path("/tmp/sg"),
+                              tool_root=TOOL_ROOT,
                               now=NOW,
                           )
                 pending = pool.submit(process_job, attempt)

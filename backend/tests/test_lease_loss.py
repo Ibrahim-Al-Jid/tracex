@@ -10,10 +10,10 @@ moment the loss is signalled against the rows after the attempt has stopped.
 from __future__ import annotations
 
 import threading
-from pathlib import Path
 
 import pytest
 from sqlalchemy import text
+from tests.conftest import TOOL_ROOT
 from tests.test_api_flow import NOW, env, fixture_zip, setup_project  # noqa: F401
 
 from tracex.core.limits import load_limits
@@ -71,7 +71,7 @@ def test_a_lost_claim_stops_the_attempt_and_writes_nothing_after_it(env) -> None
                         store=store,
                         reg=load_registry(),
                         limits=load_limits(),
-                        tool_root=Path("/tmp/sg"),
+                        tool_root=TOOL_ROOT,
                         now=NOW,
                         should_stop=should_stop,
                     ))
