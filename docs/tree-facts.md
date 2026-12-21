@@ -66,8 +66,8 @@ The operations whose 2xx answer names no schema, which is the set a client canno
 ### The test tree
 
 - 323 test modules and 2340 test functions under `backend/tests/`.
-- Modules imported from `tests.*`, and how many test modules import each: `test_api_flow` 65, `helpers` 57,
-  `conftest` 55, `test_foundation_units` 42, `test_pipeline_e2e` 22, `tool_requirements` 21, `test_d5_specialists` 8,
+- Modules imported from `tests.*`, and how many test modules import each: `conftest` 68, `test_api_flow` 65,
+  `helpers` 57, `test_foundation_units` 42, `test_pipeline_e2e` 22, `tool_requirements` 21, `test_d5_specialists` 8,
   `test_d5_units` 7, `test_d6_recovery` 7, `test_status_contract` 7, `rule_integrity_tree` 6, `test_model_gateway` 5,
   `test_dependency_scan` 4, `test_pagination` 4, `test_model_usage` 3, `test_r15_closeout` 3, `test_r15_resume` 3,
   `test_worker_attempts` 3, `test_fixture_suite` 2, `test_r15_last_proofs` 2, `test_r15_proofs` 2,
