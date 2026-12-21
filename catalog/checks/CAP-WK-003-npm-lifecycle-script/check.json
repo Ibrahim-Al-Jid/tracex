@@ -24,7 +24,9 @@
   ],
   "fixtures": {
     "positive": "fixtures/positive",
-    "clean": "fixtures/clean"
+    "clean": "fixtures/clean",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
   },
   "limitations": [
     "Only the three install-time script names are read: preinstall, install and postinstall. prepare, prepack, postpack and every other script name are not reported, and an empty string under one of the three still counts.",

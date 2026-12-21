@@ -531,6 +531,12 @@
         "clean": {
           "package.json": "7d5bb12dccc12ddfa09a7c4f9610d5596401cf33063826ac0043379288505c50"
         },
+        "fixed": {
+          "package.json": "7ccd4a329c8050a20dc6e34639bb5e5690606567a468fb8954f68fe0a785da0e"
+        },
+        "near_miss": {
+          "package.json": "2d27a2c2400fdd6d16176aca349c0e8652ca2416318649d99dbed49a5e5cdc5a"
+        },
         "positive": {
           "package.json": "c5b9b65ccdb6b003303f88dbc6ad1935f9cec4a47cc45906742f67c1dc4b6125"
         }
@@ -568,6 +574,12 @@
       "fixtures": {
         "clean": {
           "package.json": "7d5bb12dccc12ddfa09a7c4f9610d5596401cf33063826ac0043379288505c50"
+        },
+        "fixed": {
+          "package.json": "80ae05ea3309e5d84e4cdd1e8717daf895996d1123703855f4b559794ebf1697"
+        },
+        "near_miss": {
+          "package.json": "1bf28d064292c147c2ee7a9fe22689a1f8d7839900d65f82e9ec399a7e563cb0"
         },
         "positive": {
           "package.json": "e548f2ec60e2964a4d0d278ec60f9a07780f528c0751f0e63873dd877bb0908f"
@@ -1189,6 +1201,12 @@
         "clean": {
           "package-lock.json": "02878c8c90ff0f95c4d4ad22ca6ce3f428fcfcb93f214def00f2940e9726a0c0"
         },
+        "fixed": {
+          "package-lock.json": "7f33cb24f31bbfae956d7f8c9fd621dd2d6338fd39fac4e1f4da8c9325655beb"
+        },
+        "near_miss": {
+          "package-lock.json": "b7d73d137dff11bb747fef3c942ea1523cbb457673e56009bc0b585d7f18e504"
+        },
         "positive": {
           "package-lock.json": "2982430792550860e28d0d769ef96b58c8ca7da3e6ed8fc195a6b727fa92922d"
         }
@@ -1228,6 +1246,12 @@
         "clean": {
           "poetry.lock": "83eb772b6b1fb58cc561eb392b665cf97470dfe4d75e284325d3d2b0a8f17e0d"
         },
+        "fixed": {
+          "poetry.lock": "83eb772b6b1fb58cc561eb392b665cf97470dfe4d75e284325d3d2b0a8f17e0d"
+        },
+        "near_miss": {
+          "poetry.lock": "5ade7aae2c67b18afe7a0b9fc589c66643afa5abf09923cf76d38499935f9ed1"
+        },
         "positive": {
           "poetry.lock": "e6ab829010933f2f48c354b41bf2a372b7594dfbc47d456c8c33867a0a2b5f86"
         }
@@ -1264,6 +1288,12 @@
       "fixtures": {
         "clean": {
           ".npmrc": "41c4abde37e6825ea1b055e4b82856fadb569116e3bb8162992d461f01bff7f1"
+        },
+        "fixed": {
+          ".npmrc": "9148774a5be36d5c8628e3fe6cc9c3f81ccec55ae30f0cf9581b4030452ae9ce"
+        },
+        "near_miss": {
+          ".npmrc": "60a43cc1c748329d3abb13f99d6e554cb5c6a36dcff0971ec48aadb570b1c791"
         },
         "positive": {
           ".npmrc": "6ca4ae61746a24fd0cdd59f830073e702a7d50df7666ca7f24cc767defd14922"
@@ -1303,6 +1333,12 @@
         "clean": {
           "pip.conf": "fcb22606a1bca2a7cec07c29ca1e6c50a0b274176e707ea2c5b2a92a0726ac50"
         },
+        "fixed": {
+          "pip.conf": "fcb22606a1bca2a7cec07c29ca1e6c50a0b274176e707ea2c5b2a92a0726ac50"
+        },
+        "near_miss": {
+          "pip.conf": "ca1198414a1c3c061ad6576877739478da2a25011eda1c88aa69b3746218a201"
+        },
         "positive": {
           "pip.conf": "84eb8a400ad854045fab05f5d55c6b57cbe62ebf8a9098096cfad330687061a1"
         }
@@ -1339,6 +1375,12 @@
       "fixtures": {
         "clean": {
           "setup.py": "2b4a8d84fc98421269d2b2f0eb64889a74ce65b98e6f6f1586a2d87d5de3a0f2"
+        },
+        "fixed": {
+          "setup.py": "2b4a8d84fc98421269d2b2f0eb64889a74ce65b98e6f6f1586a2d87d5de3a0f2"
+        },
+        "near_miss": {
+          "setup.py": "d0fdf2e09460786392739e5a104cd64f70a1ef7a74e7940df6a7091a8c3fd4c0"
         },
         "positive": {
           "setup.py": "95bda1d5e5a3288f14b27f79395cd1a263d1f6857308623452bcf513f075b197"
@@ -1377,6 +1419,12 @@
         "clean": {
           "requirements.txt": "978d726dfa2651aeaf7f7ce67671ecfae75b239c65b75a3be2a92eacb094498c"
         },
+        "fixed": {
+          "requirements.txt": "978d726dfa2651aeaf7f7ce67671ecfae75b239c65b75a3be2a92eacb094498c"
+        },
+        "near_miss": {
+          "requirements.txt": "800d9b5d0ff0872f54af6fc7e35c491489d7f1c0a9f65d5db9d51e6dc76536bf"
+        },
         "positive": {
           "requirements.txt": "f2861d351d7677b2b80da8bd3d2d6fb5e954a76d1bb81940cd6c26e03167ed64"
         }
@@ -1414,6 +1462,12 @@
       "fixtures": {
         "clean": {
           "requirements.txt": "86f2b91362bf2502543d7bdd1d777027cace1da8d18a2815cfec57fedbef7363"
+        },
+        "fixed": {
+          "requirements.txt": "978d726dfa2651aeaf7f7ce67671ecfae75b239c65b75a3be2a92eacb094498c"
+        },
+        "near_miss": {
+          "requirements.txt": "e65962639a5a4f01727cc12c4ee731dc544467ebce81ab2b5f705fcfc34b528e"
         },
         "positive": {
           "requirements.txt": "70a2eb4fd6963bcd1bf26fe556845ff7d04c7e5d411e6d9138301510b84cdaa6"
