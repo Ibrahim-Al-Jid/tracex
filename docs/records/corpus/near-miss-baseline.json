@@ -157,7 +157,7 @@
     },
     "CAP-WK-039-aws-s3-no-public-access-with-acl": {
       "other_findings": [],
-      "own_weakness": 1,
+      "own_weakness": 0,
       "state": "completed"
     },
     "CAP-WK-041-shell-command-built-string": {
@@ -276,6 +276,6 @@
       "state": "completed"
     }
   },
-  "own_weakness_total": 2,
+  "own_weakness_total": 1,
   "trees": 54
 }

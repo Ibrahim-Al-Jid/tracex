@@ -238,11 +238,16 @@ def commit(engine: Engine, job: leases.ClaimedJob, reg: Registry, results: list[
             # the tool's configuration, kept with the run that used it.
             checks_here = [cid for cid, plan_entry in plan.capabilities.items()
                            if reg.capabilities.get(cid, {}).get("tool_id") == res.tool_id]
+            # The digest of the tool's own output as it wrote it, taken before the record was scrubbed and cut
+            # (IMP-21). Null where there is no single output to name: a tool invoked once per config has its
+            # invocations merged, and a merged result carries no raw output and no digest of one. ``output_digest``,
+            # the digest of the bytes that were stored (ERR-18), is a different value and is not written here.
             tool_run_id = c.execute(
-                text("INSERT INTO tool_runs(project_id,run_id,stage_run_id,tool_id,tool_version,config_digest,state) "
-                     "VALUES (:p,:r,:s,:t,:v,:cd,:state) RETURNING id"),
+                text("INSERT INTO tool_runs(project_id,run_id,stage_run_id,tool_id,tool_version,config_digest,state,"
+                     "untruncated_output_digest) VALUES (:p,:r,:s,:t,:v,:cd,:state,:ud) RETURNING id"),
                 {"p": job.project_id, "r": job.run_id, "s": stage, "t": res.tool_id, "v": res.tool_version,
-                 "cd": config_digest(reg, res.tool_id, checks_here), "state": "failed" if res.failure_reason else "completed"}).scalar_one()
+                 "cd": config_digest(reg, res.tool_id, checks_here), "state": "failed" if res.failure_reason else "completed",
+                 "ud": res.untruncated_output_digest}).scalar_one()
             if store is not None and res.raw_output:
                 store_raw_output(c, store, project_id=job.project_id, run_id=job.run_id, tool_run_id=tool_run_id,
                                  tool_id=res.tool_id, raw_output=res.raw_output)
