@@ -15,7 +15,7 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import text
 from tests.conftest import run_attempt
-from tests.helpers import make_world
+from tests.helpers import make_world, relabel_ids, scope_labels
 from tests.test_pipeline_e2e import TOOL_ROOT, _setup
 from tests.tool_requirements import tool_reason
 
@@ -181,10 +181,12 @@ def _normalized(rep):
     """The report with every per-run id removed: the deterministic content two runs must share.
 
     ``artifact_version_id`` is one of them: each run here reads its own upload, so the two reports name different rows by
-    design. What has to match is the review of the files, not the row the files were stored as.
+    design. What has to match is the review of the files, not the row the files were stored as. A scope id is the same
+    kind of value, and it is replaced by the position its scope is listed in rather than dropped: dropping it would
+    leave the rollup's counts unattached, so a count that moved from one scope to another would compare equal.
     """
     drop = {"run_id", "scan_id", "generated_at", "finding_id", "occurrence_id", "id", "previous_run_id",
-            "scope_id", "asset_id", "artifact_version_id"}
+            "asset_id", "artifact_version_id"}
 
     def walk(x):
         if isinstance(x, dict):
@@ -193,7 +195,7 @@ def _normalized(rep):
             return [walk(i) for i in x]
         return x
 
-    return walk(rep)
+    return walk(relabel_ids(rep, scope_labels(rep)))
 
 
 @NEEDS_TOOLS
