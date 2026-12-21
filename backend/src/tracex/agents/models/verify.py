@@ -98,6 +98,12 @@ class ConnectionVerification:
             # request reached the provider and nothing has shown the key to be wrong, so verification_failed would
             # claim a verification that never ran and send the user to replace a key that may be fine. The retry
             # answer is the true one, and the adapter's own failures below are what verification_failed is for.
+            #
+            # ERR-42 records this as its one deliberate exception: the ruling is that a failure nothing classified is
+            # a permanent internal error, and this branch cannot say that, because the only permanent answer the
+            # verification body has is "error" with verification_failed, which would claim a verification that never
+            # ran. Changing the status here would be a change to what callers see, which the item's scope rules out.
+            # The follow-up is a decision on adding that answer to the verification body.
             log.warning("Credential read failed during verification: %s", type(exc).__name__)
             return result("unavailable")
         guard.enter_context(protect(key))

@@ -38,7 +38,13 @@ from tracex.core.limits import Limits
 from tracex.core.model_connections import ModelConnection, ModelUsageRecord
 from tracex.core.model_contracts import ErrorCode, GatewayError, GenerationRequest, GenerationResponse, ModelProfile, Usage
 from tracex.infrastructure.observability.logging import protect
-from tracex.infrastructure.secrets.store import SecretStore, SecretStoreDenied, SecretStoreUnreadable
+from tracex.infrastructure.secrets.store import (
+    SecretStore,
+    SecretStoreDenied,
+    SecretStoreUnavailable,
+    SecretStoreUnreadable,
+    UnclassifiedStoreFault,
+)
 
 log = logging.getLogger(__name__)
 
@@ -293,11 +299,8 @@ class ModelGateway(ConnectionVerification):
             except ReviewCancelled:
                 return failure("cancelled")
             except SecretStoreUnreadable:
-                # The credential cannot be used and no provider call was made for it, so the answer is definitive and
-                # never carries the degraded fallback. What the reader is told is "replace the credential", which is true
-                # of a secret that is gone or undecryptable and untrue of a malformed reference: re-entering a
-                # credential cannot cure a reference that was never one. The two map to the same public code here, and
-                # telling them apart in public words is ERR-42-FU1, deliberately out of this series.
+                # A missing, undecryptable or malformed secret is permanent: the key has to be replaced, and no provider
+                # call was made for it, so it is definitive and never carries the degraded fallback.
                 return failure("credential_unavailable")
             except TimeoutError:
                 # The store did not answer in time. That is our own deadline if it has passed, and otherwise a
@@ -306,12 +309,23 @@ class ModelGateway(ConnectionVerification):
             except SecretStoreDenied:
                 # A refused permission is permanent: no retry can grant it, and it is not an outage of the store.
                 return failure("secret_store_denied")
-            except Exception as exc:
-                # A store outage is transient, so the request can be retried; it is not an outage code, so the
-                # retries end as an error and never as the degraded static fallback. Nothing from the secret or
-                # the store's own error is logged, only the exception type.
+            except PermissionError as exc:
+                # The store refused the deployment's own access, which is permanent and is the operator's to fix: the
+                # same answer the AWS adapter gives for a denied call. Not an outage to wait out, and not our bug.
+                log.warning("The provider credential could not be read: %s", type(exc).__name__)
+                return failure("secret_store_denied")
+            except (SecretStoreUnavailable, ConnectionError) as exc:
+                # The store's own outage answer, and the two local transients that mean the same thing: a refused
+                # connection or a broken pipe to the store. Named explicitly rather than caught as OSError, because a
+                # permission error is a permanent fault of the deployment and must not be answered as a temporary one.
                 log.warning("The provider credential could not be read: %s", type(exc).__name__)
                 return failure("secret_store_unavailable")
+            except Exception as exc:
+                # Everything the store can answer is above. What is left is a failure nothing classified, which is our
+                # own bug rather than an outage to wait out, so it is raised as the internal fault the task-level branch
+                # answers, and never returned as a retryable store answer.
+                log.warning("The credential read failed in a way nothing classified: %s", type(exc).__name__)
+                raise UnclassifiedStoreFault("the credential read failed in a way nothing classified") from exc
             guard.enter_context(protect(key))
 
             # Counting input tokens is a metadata request: it never produces output and spends no call slot.

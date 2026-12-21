@@ -149,10 +149,20 @@ def stage_view(row: Any) -> dict[str, Any]:
 MODEL_REASON_MESSAGES: dict[str, str] = {code: entry[0] for code, entry in GATEWAY_ERROR_MESSAGES.items()}
 
 
+# One task that stopped on a fault of ours. Deliberately not REASON_MESSAGES["internal_error"], which says the review was
+# stopped and nothing was published: that is true of a failed review and untrue of one failed task in a review that
+# carries on, and this message is only ever attached to one task's row.
+TASK_INTERNAL_MESSAGE = "This task couldn't complete because of an internal error."
+
+
 def unit_message(state: str, code: str | None) -> str | None:
     """The allowlisted message for one model unit's activity state and safe reason code."""
     if state == "failed":
-        return MODEL_REASON_MESSAGES.get(code or "", REASON_MESSAGES["internal_error"])
+        if code in MODEL_REASON_MESSAGES:
+            return MODEL_REASON_MESSAGES[code]
+        if code == "internal_error":
+            return TASK_INTERNAL_MESSAGE
+        return REASON_MESSAGES["internal_error"]
     if state == "cancelled":
         return STAGE_STATE_MESSAGES["cancelled"]
     return STAGE_STATE_MESSAGES.get(state)

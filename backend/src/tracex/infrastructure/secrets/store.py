@@ -53,6 +53,15 @@ class InvalidSecretReference(SecretStoreUnreadable):
     """
 
 
+class UnclassifiedStoreFault(Exception):
+    """A store read failed in a way nothing classified, so the fault is ours and not the store's and not the key's.
+
+    Internal, and raised rather than answered: the answer a caller can give for it is a permanent internal failure, and the
+    model contract has no code for one. It is raised only where a store read has already been classified as none of the
+    answers the port declares, so a caller can tell "we do not know what happened" from an outage to wait out.
+    """
+
+
 class SecretStore(Protocol):
     def put(self, value: str) -> str: ...
     def get(self, ref: str) -> str: ...
