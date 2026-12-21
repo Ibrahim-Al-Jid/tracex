@@ -196,3 +196,54 @@ def test_a_collision_stops_the_migration_and_leaves_every_row_as_it_was(fresh_db
                 "the side table was created before the collision was checked"
     finally:
         engine.dispose()
+
+
+def test_a_finding_that_is_gone_leaves_its_rekey_row_and_the_downgrade_does_not_raise_it(fresh_db_url: str) -> None:
+    """The re-key row is a record of what the migration did, not a child of the finding (ERR-17, decided in #356).
+
+    No path deletes a single finding today: the only delete is the project purge, and that removes the mapping rows with
+    the project because it removes every project-scoped table in its own order. This pins the rule for the path that will
+    exist, and the two halves of it:
+
+    * deleting a finding does not delete its row, because the row can only restore that finding's key and the finding is
+      already gone - so nothing is preserved by deleting it, and the record of the re-key (and of any collision it
+      recorded) is;
+    * a downgrade over a row whose finding is gone updates nothing, raises nothing, and never re-creates the finding.
+    """
+    command.upgrade(alembic_config(fresh_db_url), "0043")
+    seeded = _seed(fresh_db_url)
+    finding = seeded["finding"]
+    command.upgrade(alembic_config(fresh_db_url), "0044")
+
+    engine = create_engine(fresh_db_url, future=True)
+    try:
+        with engine.begin() as c:
+            recorded = c.execute(text("SELECT old_fingerprint, new_fingerprint FROM finding_rekey_0044 "
+                                      "WHERE finding_id=:f"), {"f": finding}).one()
+            # The immutable tables reject a delete unless the transaction names the project it is purging - the same
+            # setting the purge uses (migration 0005, ADR-027). Nothing else in the tree deletes a finding.
+            c.execute(text("SELECT set_config('tracex.purge_project', :p, true)"), {"p": str(seeded["world"]["project_id"])})
+            # The finding's children first, in the order their RESTRICT foreign keys demand, the way the purge does it.
+            for statement in (
+                "DELETE FROM finding_evidence WHERE occurrence_id IN "
+                "(SELECT id FROM finding_occurrences WHERE finding_id=:f)",
+                "DELETE FROM risk_assessments WHERE occurrence_id IN "
+                "(SELECT id FROM finding_occurrences WHERE finding_id=:f)",
+                "DELETE FROM finding_occurrences WHERE finding_id=:f",
+                "DELETE FROM finding_dispositions WHERE finding_id=:f",
+                "DELETE FROM finding_overrides WHERE finding_id=:f",
+                "DELETE FROM findings WHERE id=:f",
+            ):
+                c.execute(text(statement), {"f": finding})
+            left = c.execute(text("SELECT old_fingerprint, new_fingerprint FROM finding_rekey_0044 "
+                                  "WHERE finding_id=:f"), {"f": finding}).one_or_none()
+        assert left is not None, "deleting the finding deleted the record of what the migration did to it"
+        assert (left.old_fingerprint, left.new_fingerprint) == (recorded.old_fingerprint, recorded.new_fingerprint)
+
+        command.downgrade(alembic_config(fresh_db_url), "0043")
+        with engine.begin() as c:
+            assert c.execute(text("SELECT id FROM findings WHERE id=:f"), {"f": finding}).one_or_none() is None, (
+                "the downgrade raised a finding that had been deleted")
+            assert c.execute(text("SELECT to_regclass('finding_rekey_0044')")).scalar() is None
+    finally:
+        engine.dispose()

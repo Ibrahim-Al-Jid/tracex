@@ -38,7 +38,7 @@ from tracex.infrastructure.storage.objects import ObjectStore
 from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.dependencies.lockfiles import LockfileError, find_lockfiles, parse_lockfile
 from tracex.modules.reviews import status as pub
-from tracex.modules.reviews.coverage import compute_coverage
+from tracex.modules.reviews.coverage import IncompleteReporting, compute_coverage
 
 log = logging.getLogger(__name__)
 
@@ -48,7 +48,9 @@ class StaticStage:
 
     scanned: set[str]
     tool_notes: list[str]
-    tool_scanned: dict[str, list[str]] | None
+    #: What each tool reported reading. A ``None`` value is a tool that does not report a read set, which is not the
+    #: same as a tool that read nothing (ERR-01).
+    tool_scanned: dict[str, list[str] | None] | None
     tool_failures: dict[str, str] | None
     tool_configs: dict[str, str] | None
     advisory_notes: list[str]
@@ -57,9 +59,14 @@ class StaticStage:
     # Findings no registered capability owns, grouped by check id: check, severity, count and one example path. They
     # are recorded, counted in the run summary and listed in the coverage matrix, and they never make a run partial.
     unclaimed: list[dict[str, Any]] = field(default_factory=list)
-    # Registered rule ids whose check the tool never reported on this run: neither failed nor passed. Coverage turns
-    # each into a skipped record with a reason, which is what makes such a run partial.
+    # Registered rule ids a non-exhaustive tool gave no verdict for on this run. Coverage omits them from the
+    # per-check result: unknown is neither executed nor skipped, and the note below is what a reader is told.
     unreported: list[str] = field(default_factory=list)
+    # Registered rule ids an exhaustive-reporting tool failed to mention. Silence from that tool is evidence the check
+    # did not run, so coverage records it as skipped with a reason, which is what makes such a run partial.
+    penalised: list[str] = field(default_factory=list)
+    #: One note per tool that left a check unknown, rendered into the report's limitations.
+    incomplete_reporting: list[IncompleteReporting] = field(default_factory=list)
 
 
 def run(engine: Engine, job: leases.ClaimedJob, store: ObjectStore, scope: Any, *, reg: Registry, limits: Limits,
@@ -78,7 +85,7 @@ def run(engine: Engine, job: leases.ClaimedJob, store: ObjectStore, scope: Any, 
     """
     # A resumed unit may have recorded no per-tool mapping at all, and coverage answers that case differently from an
     # empty one: the absence is carried, not flattened.
-    tool_scanned: dict[str, list[str]] | None
+    tool_scanned: dict[str, list[str] | None] | None
     if checkpoint is None:
         provenance: dict[str, str] = {}  # tool id -> "hit" or "miss", only when the cache is on
 
@@ -132,7 +139,9 @@ def run(engine: Engine, job: leases.ClaimedJob, store: ObjectStore, scope: Any, 
             results = run_tools(tools_to_run(reg, snap.files), run_one, cancelled, parallelism)
         except ToolCancelled:
             raise RunCancelled() from None
-        scanned = {pth for res in results for pth in res.scanned_paths}
+        # The run's own read set: only the files a tool said it read. A tool that reports none contributes nothing here
+        # rather than the whole tree it was handed (ERR-01).
+        scanned = {pth for res in results for pth in (res.scanned_paths or [])}
         tool_scanned = {res.tool_id: res.scanned_paths for res in results}
         tool_failures = {res.tool_id: res.failure_reason for res in results if res.failure_reason is not None}
         # Which config file each check ran under, so the coverage record can say what shaped a verdict. The file is the
@@ -140,19 +149,34 @@ def run(engine: Engine, job: leases.ClaimedJob, store: ObjectStore, scope: Any, 
         tool_configs = {check_id: path for res in results for check_id, path in res.config_paths.items()}
         tool_notes = sorted({n for res in results for n in res.notes})
         unclaimed = _unclaimed(results, reg)
-        unreported = _unreported(results, reg)
-        advisory_notes = _advisory_snapshot_notes(plan, tool_scanned.get("osv-scanner", []))
+        unreported, penalised, incomplete_reporting = _unreported(results, reg)
+        advisory_notes = _advisory_snapshot_notes(plan, tool_scanned.get("osv-scanner") or [])
+        inventory_note = _inventory_note(snap)  # measured once, and stored with the unit it describes
         checkpoints.commit(engine, job, reg, results, scanned, snap, plan, now, provenance, tool_notes,
-                           advisory_notes, unclaimed, unreported, store=store)
+                           advisory_notes, unclaimed, unreported, penalised,
+                           [{"tool_id": n.tool_id, "checks": n.checks} for n in incomplete_reporting],
+                           store=store, inventory_note=inventory_note)
     else:
         # A committed unit is never re-executed: reload what the committed attempt stored, verified
         # against the checkpoint's digest. The tools do not run again on this attempt.
         (scanned, tool_notes, tool_scanned, tool_failures, tool_configs,
-         advisory_notes, unclaimed, unreported) = checkpoints.resume(engine, job, checkpoint)
-    inventory_note = _inventory_note(snap)
+         advisory_notes, unclaimed, unreported, penalised, stored_notes) = checkpoints.resume(engine, job, checkpoint)
+        incomplete_reporting = [IncompleteReporting(str(n["tool_id"]), int(n["checks"])) for n in stored_notes]
+        inventory_note = _note_for_resume(checkpoint, snap)
     no_files = _no_applicable_files(reg, snap, scanned, plan, index)
     return StaticStage(scanned, tool_notes, tool_scanned, tool_failures, tool_configs, advisory_notes, inventory_note,
-                       no_files, unclaimed, unreported)
+                       no_files, unclaimed, unreported, penalised, incomplete_reporting)
+
+def _note_for_resume(checkpoint: Any, snap: Any) -> str | None:
+    """The inventory count a resumed attempt reports: the one its first attempt measured, when it recorded one.
+
+    The tools do not run again on a resumed attempt, and neither does the count: it is the same tree and the same
+    lockfiles, and re-reading every one of them to say the same sentence is work the committed unit already did
+    (IMP-32). A unit committed before the note was carried has no key, and is measured here as it always was.
+    """
+    known, stored = checkpoints.stored_inventory_note(checkpoint)
+    return stored if known else _inventory_note(snap)
+
 
 def _inventory_note(snap) -> str | None:  # type: ignore[no-untyped-def]
     """What the dependency task read, from our own parser: a count, no package contents in the report."""
@@ -200,7 +224,10 @@ def _advisory_snapshot_notes(plan: ScanPlan, scanned_paths: list[str]) -> list[s
 
 def _no_applicable_files(reg: Registry, snap: Any, scanned: set[str], plan: ScanPlan, index: CodeIndex) -> bool:
     """True when nothing had anything to run on: every registered check was not applicable or declared its own skip."""
-    records = compute_coverage(reg.capabilities, snap.files, scanned, plan, {str(m["specifier"]) for m in index.external_modules})
+    # The question here is applicability, not what each tool read: no per-tool read sets are supplied, so a check with
+    # something to run on is neither not_applicable nor a declared skip, whatever its tool said about its reads.
+    records = compute_coverage(reg.capabilities, snap.files, scanned, plan,
+                               {str(m["specifier"]) for m in index.external_modules}, tool_scanned={})
     return all(rec.state == "not_applicable" or rec.declared for rec in records if not rec.check_id.startswith("framework:"))
 
 def _unclaimed(results: list[Any], reg: Registry) -> list[dict[str, Any]]:
@@ -229,20 +256,36 @@ def _unclaimed(results: list[Any], reg: Registry) -> list[dict[str, Any]]:
     return [groups[key] for key in sorted(groups)]
 
 
-def _unreported(results: list[Any], reg: Registry) -> list[str]:
-    """Registered rule ids whose check the tool did not mention at all, failed or passed.
+def _unreported(results: list[Any], reg: Registry
+                ) -> tuple[list[str], list[str], list[IncompleteReporting]]:
+    """The registered checks a tool gave no verdict for, split by what its output contract lets us conclude.
 
-    Only a tool that names every check it evaluated can answer this, and trivy does: a check absent from its report was
-    not evaluated on the files it read, which is not the same as a clean file. A tool that reports nothing per check
-    leaves this empty, and coverage then says what it always said.
+    A tool that declares exhaustive reporting names every check it evaluated, so a check it does not mention was not
+    evaluated: those rule ids are penalised, and coverage records them as skipped. A tool that does not claim
+    exhaustiveness - trivy is one - lists the checks its findings could have come from, so a check it does not mention
+    is simply unknown: those rule ids are omitted from the per-check result and the run carries a note saying which
+    tool left them unknown, which is not a reason to call the run partial. A tool that names no checks at all says
+    nothing either way, and both lists stay empty for it.
     """
-    out: set[str] = set()
+    unknown: set[str] = set()
+    penalised: set[str] = set()
+    notes: list[IncompleteReporting] = []
     for res in results:
-        seen: frozenset[str] = getattr(res, "checks_seen", frozenset())
-        if not seen:
+        seen: frozenset[str] = res.checks_seen
+        exhaustive = bool(getattr(res, "reports_checks", False))
+        # The question is what the tool's output can answer, not how many checks one report happened to name. A tool
+        # that reports findings only has no per-check verdict to be missing, whatever this run's output holds. A tool
+        # that names verdicts and names none has given no verdict for every registered check it could have answered -
+        # that is the empty report, and this branch used to read it as silence about the run (ERR-14).
+        if not getattr(res, "names_verdicts", False):
             continue
         tool = reg.tools.get(res.tool_id) or {}
-        for check, rule_id in (tool.get("check_ids") or {}).items():
-            if check not in seen:
-                out.add(str(rule_id))
-    return sorted(out)
+        missing = {str(rule_id) for check, rule_id in (tool.get("check_ids") or {}).items() if check not in seen}
+        if not missing:
+            continue
+        if exhaustive:
+            penalised |= missing
+        else:
+            unknown |= missing
+            notes.append(IncompleteReporting(str(res.tool_id), len(missing)))
+    return sorted(unknown), sorted(penalised), notes

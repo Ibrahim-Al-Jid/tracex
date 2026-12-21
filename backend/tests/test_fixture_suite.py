@@ -24,18 +24,18 @@ from pathlib import Path
 import pytest
 from alembic import command
 from sqlalchemy import create_engine, text
-from tests.conftest import _swap_db, alembic_config, run_attempt
+from tests.conftest import TOOL_ROOT, _swap_db, alembic_config, run_attempt
 from tests.helpers import make_world
 from tests.tool_requirements import tool_reason
 
 from tracex.core.limits import repo_root
 from tracex.deterministic.catalog import load_registry
+from tracex.engine import recovery
 from tracex.engine.run import process_job
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import LocalObjectStore
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
-TOOL_ROOT = Path("/tmp/sg")
 HAVE_TOOLS = (TOOL_ROOT / "bin" / "semgrep").exists() and shutil.which("bwrap") is not None
 # GitHub Actions sets CI=true, and the backend job installs both tools, so there a missing tool is a failure.
 if (os.environ.get("TRACEX_REQUIRE_SEMGREP") == "1" or os.environ.get("CI") == "true") and not HAVE_TOOLS:
@@ -93,6 +93,97 @@ def completed_fixture_evidence(db_url: str, cap: dict, payload: dict) -> tuple[l
     return coverage, findings
 
 
+def reviewed_evidence(coverage: list[dict]) -> bool:
+    """Whether a coverage record shows that this check ran on this tree.
+
+    A tool that reports the files it read shows a positive reviewed count. gitleaks and trivy report what they found
+    and not what they read, so their record says exactly that and counts no files (ERR-01); for those, the executed
+    state and the record's own words are the evidence, and a positive count is not something to assert.
+    """
+    return any(row["state"] == "executed"
+               and (row["reviewed_count"] > 0 or "does not report which files it read" in (row["reason"] or ""))
+               for row in coverage)
+
+
+def non_exhaustive_note(payload: dict, tool_id: str) -> str | None:
+    """The report's own statement that this tool gave no verdict for some checks and claims no exhaustive reporting.
+
+    The output contract, read from the run rather than from a list of checks: a tool that names per-check verdicts but
+    does not claim to name every check it evaluated leaves the ones it did not mention unknown, and the report says so
+    in one line naming the tool. A tool that does claim exhaustive reporting is not covered by this and keeps the
+    older, stricter answer.
+    """
+    prefix = f"{tool_id}: the tool reported no verdict for "
+    for line in payload["limitations"]:
+        if line.startswith(prefix) and "does not claim exhaustive reporting" in line:
+            return line
+    return None
+
+
+#: The fixture kinds that assert a quiet tree: a tree on which the check must find nothing. They are named, not
+#: derived by excluding `positive`, because the silence this suite explains is a property of these trees and a kind
+#: nobody listed must not inherit it.
+QUIET_KINDS = frozenset({"clean", "fixed", "near_miss"})
+
+
+def coverage_verdict(payload: dict, cap: dict, coverage: list[dict], kind: str) -> str:
+    """What the report says about this check: a reviewed record, a declared silence, or nothing that explains it.
+
+    `reviewed` keeps the strict assertion, and it is the answer whenever a record exists at all - a skipped or failed
+    record is something the report has to show and be held to, never something a note elsewhere may excuse - and
+    whenever the fixture is not one of :data:`QUIET_KINDS`, where evidence is required whatever the report says.
+    `silent` is only a genuinely empty list on a quiet kind, with the tool's own statement in the report that it gave
+    no verdict for checks and does not claim exhaustive reporting. `unexplained` is an empty list without that
+    statement for this tool, which is a record that went missing and is reported as one.
+    """
+    if coverage or kind not in QUIET_KINDS:
+        return "reviewed"
+    return "silent" if non_exhaustive_note(payload, cap["tool_id"]) is not None else "unexplained"
+
+
+def missing_record(cap_id: str) -> str:
+    """Why an empty coverage list is only acceptable when the report itself explains it."""
+    return (f"{cap_id}: the report carries no coverage record for this check and does not say the tool gave no verdict "
+            f"and claims no exhaustive reporting, so either a record went missing or this tool's silence is a gap")
+
+
+def assert_non_exhaustive_silence(url: str, payload: dict, cap: dict, note: str) -> None:
+    """A quiet tree for a check whose tool named no verdict and does not claim exhaustive reporting.
+
+    Four things, asserted together and none inferred from another: the review says nothing about this weakness; the
+    report's limitations name the tool and say it gave no verdict and claims no exhaustive reporting; the tool's own
+    run row says it succeeded, rather than that success being inferred from a report existing; and the run is not
+    partial for that silence. No coverage row is asserted: a report that does not claim to name every check it
+    evaluated cannot warrant one for a check the tool never mentioned, because `executed` and `skipped` would both be
+    verdicts the tool did not give.
+
+    An eligible near-miss on this branch proves the target verdict was omitted and that the report names the tool in its
+    limitation; it does not prove the target was reviewed.
+    """
+    check_id = cap["id"]
+    assert not [row for row in payload["findings"] if row["weakness_id"] == cap["weakness_id"]], (
+        f"{check_id}: a quiet tree produced a finding")
+    assert cap["tool_id"] in note, note
+    assert payload["partial"] is False, payload["limitations"]
+    with create_engine(url).connect() as c:
+        unit = c.execute(text("SELECT payload FROM run_checkpoints WHERE run_id = CAST(:r AS uuid) "
+                              "AND stage_id = :s ORDER BY generation DESC LIMIT 1"),
+                         {"r": payload["run_id"], "s": recovery.UNIT_STATIC_ANALYSIS}).scalar_one()
+        states = [row.state for row in c.execute(
+            text("SELECT state FROM tool_runs WHERE run_id = CAST(:r AS uuid) AND tool_id = :t"),
+            {"r": payload["run_id"], "t": cap["tool_id"]}).all()]
+    assert states == ["completed"], (
+        f"{check_id}: {cap['tool_id']} did not run to completion on this tree, so its silence is not the silence of a "
+        f"successful run: {states}")
+    # The per-check evidence, from the committed unit rather than from a tool-level note: this check's own rule id is
+    # among the ones the tool gave no verdict for, and the tool is not recorded as having failed.
+    assert cap["rule_id"] in set(unit.get("unreported") or ()), (
+        f"{check_id}: the run did not record {cap['rule_id']} as a check {cap['tool_id']} gave no verdict for, so "
+        f"nothing here shows that this check was left unstated rather than lost")
+    assert cap["tool_id"] not in (unit.get("tool_failures") or {}), (
+        f"{check_id}: {cap['tool_id']} is recorded as failed on this run, so its silence is not a successful silence")
+
+
 def run_fixture(db_url: str, workdir: Path, fixture_rel: str) -> tuple[str, dict]:
     command.upgrade(alembic_config(db_url), "head")
     eng = create_engine(db_url)
@@ -146,6 +237,43 @@ def parity_projection(payload: dict) -> dict:
     return out
 
 
+TRIVY_NOTE = ("trivy: the tool reported no verdict for 12 registered checks and does not claim exhaustive reporting, "
+              "so whether it evaluated them is unknown")
+
+
+def test_a_record_that_is_not_reviewed_evidence_is_held_to_the_strict_assertion():
+    """The fallback is for a report with nothing to show, not for a record that shows the wrong thing."""
+    payload = {"limitations": [TRIVY_NOTE]}
+    cap = {"id": "CAP-X", "tool_id": "trivy"}
+    skipped = [{"check_id": "CAP-X", "state": "skipped", "reviewed_count": 0, "reason": "read none of the eligible"}]
+    assert coverage_verdict(payload, cap, skipped, "clean") == "reviewed"
+    failed = [{"check_id": "CAP-X", "state": "failed", "reviewed_count": 0, "reason": "the tool failed"}]
+    assert coverage_verdict(payload, cap, failed, "near_miss") == "reviewed"
+
+
+def test_an_empty_list_without_this_tools_statement_is_unexplained():
+    """Silence is only explained by the report saying so about this tool: no note, or another tool's note, fails."""
+    cap = {"id": "CAP-X", "tool_id": "trivy"}
+    assert coverage_verdict({"limitations": []}, cap, [], "clean") == "unexplained"
+    other_tool = {"limitations": ["semgrep: the tool reported no verdict for 3 registered checks and does not claim "
+                                 "exhaustive reporting, so whether it evaluated them is unknown"]}
+    assert coverage_verdict(other_tool, cap, [], "fixed") == "unexplained"
+
+
+def test_a_positive_fixture_never_reaches_the_silence_fallback():
+    """Evidence is required for a positive whatever the report says, so an empty list there stays a failure."""
+    assert coverage_verdict({"limitations": [TRIVY_NOTE]}, {"id": "CAP-X", "tool_id": "trivy"}, [],
+                            "positive") == "reviewed"
+
+
+def test_a_kind_outside_the_quiet_three_is_never_explained():
+    """The fallback names the quiet kinds, so a kind nobody listed cannot borrow their silence."""
+    payload = {"limitations": [TRIVY_NOTE]}
+    cap = {"id": "CAP-X", "tool_id": "trivy"}
+    assert coverage_verdict(payload, cap, [], "partial") == "reviewed"
+    assert coverage_verdict(payload, cap, [], "reintroduced") == "reviewed"
+
+
 def test_every_capability_has_both_fixtures():
     for cap in REGISTRY.capabilities.values():
         assert {"positive", "clean"} <= set(cap.get("fixtures", {})), f"{cap['id']} needs a positive and a clean fixture"
@@ -197,7 +325,14 @@ def test_fixture_result_matches_its_kind(pg_admin_url, tmp_path, cap_id, kind, f
         state, payload = run_fixture(url, tmp_path, fixture)
         if cap_id in PHASE5_PROMOTED:
             coverage, exact = completed_fixture_evidence(url, cap, payload)
-            assert any(row["state"] == "executed" and row["reviewed_count"] > 0 for row in coverage), cap_id
+            verdict = coverage_verdict(payload, cap, coverage, kind)
+            assert verdict != "unexplained", missing_record(cap_id)
+            if verdict == "silent":
+                note = non_exhaustive_note(payload, cap["tool_id"])
+                assert note is not None
+                assert_non_exhaustive_silence(url, payload, cap, note)
+            else:
+                assert reviewed_evidence(coverage), cap_id
             if kind == "positive":
                 assert any(row["validation_state"] == "validated" and row["validation"]["evidence_level"] == "E3"
                            for row in exact), cap_id
@@ -265,13 +400,39 @@ QUIET_CASES = [(cap_id, kind) for cap_id in sorted(REGISTRY.capabilities)
                if kind in REGISTRY.capabilities[cap_id].get("fixtures", {}) and (cap_id, kind) not in NOT_QUIET]
 
 
+@pytest.mark.parametrize(("cap_id", "kind"), sorted(NOT_QUIET), ids=[f"{c}:{k}" for c, k in sorted(NOT_QUIET)])
+def test_a_known_false_positive_is_still_the_one_we_recorded(pg_admin_url, tmp_path, cap_id, kind):
+    """The quiet trees we do not assert as quiet, asserted the other way round (ERR-19, IMP-22).
+
+    Three cases across two checks fire on a tree written to be clean for them, and the rule that fires is an external
+    one we do not own: the fixture is right and the rule is wrong. Leaving them unasserted means that if the upstream
+    rule is corrected, nothing here notices and the note goes stale. So the expectation is written down: this tree
+    still produces a finding for its own weakness. The day it stops, this test fails and the note and the rule digests
+    get revisited, which is the point of recording a known defect rather than skipping it.
+    """
+    cap = REGISTRY.capabilities[cap_id]
+    with _database(pg_admin_url) as url:
+        state, payload = run_fixture(url, tmp_path, cap["fixtures"][kind])
+    assert state == "completed", payload["limitations"]
+    own = [row for row in payload["findings"] if row["weakness_id"] == cap["weakness_id"]]
+    assert own, (f"{cap_id} {kind} no longer fires: the upstream rule may have been corrected, so "
+                 f"{NOT_QUIET[(cap_id, kind)]} needs revisiting")
+
+
 @pytest.mark.parametrize(("cap_id", "kind"), QUIET_CASES, ids=[f"{c}:{k}" for c, k in QUIET_CASES])
 def test_a_quiet_tree_is_actually_reviewed(pg_admin_url, tmp_path, cap_id, kind):
     cap = REGISTRY.capabilities[cap_id]
     with _database(pg_admin_url) as url:
         state, payload = run_fixture(url, tmp_path, cap["fixtures"][kind])
         coverage, exact = completed_fixture_evidence(url, cap, payload)
+        verdict = coverage_verdict(payload, cap, coverage, kind)
+        assert verdict != "unexplained", missing_record(cap_id)
+        if verdict == "silent":
+            note = non_exhaustive_note(payload, cap["tool_id"])
+            assert note is not None
+            assert_non_exhaustive_silence(url, payload, cap, note)
+        else:
+            assert reviewed_evidence(coverage), cap_id
     assert state == "completed", payload["limitations"]
-    assert any(row["state"] == "executed" and row["reviewed_count"] > 0 for row in coverage), cap_id
     assert not exact, cap_id
     assert not [row for row in payload["findings"] if row["weakness_id"] == cap["weakness_id"]], cap_id

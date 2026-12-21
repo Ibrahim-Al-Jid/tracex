@@ -4,8 +4,12 @@ The layout is deliberately plain: A4, one column, a header with the scan on ever
 tables for the parts that are tabular. Nothing decorative is drawn and no section is invented: a part of the body with
 nothing in it is left out rather than printed as an empty table.
 
-A finding that carries a code block prints it under its detail, set in Courier with the file's line numbers in the gutter.
-The block is drawn as one element: it moves to the next page whole rather than leaving its lead line behind.
+A finding that carries a code block prints it under its detail, set in a monospace face with the file's line numbers in
+the gutter. The block is drawn as one element: it moves to the next page whole rather than leaving its lead line behind.
+
+Every width on the page comes from the font file the text is set in - see ``typeface`` for what that means and
+``fonts/README.md`` for where the faces came from. The three base-14 faces this module used to write are gone with the
+half-em estimate that went with them, and a script the page can draw is drawn rather than marked.
 
 This half reads the document half and never the other way round, so the content rules can be changed and read without
 knowing anything about page breaks.
@@ -14,15 +18,16 @@ knowing anything about page breaks.
 from __future__ import annotations
 
 import json
+import zlib
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Final
 
+from tracex.infrastructure.render.pdf import arabic
 from tracex.infrastructure.render.pdf.document import (
     BOTTOM,
-    CHAR_WIDTH,
     CONTENT_WIDTH,
     MARGIN,
-    MONO_CHAR_WIDTH,
     PAGE_HEIGHT,
     PAGE_WIDTH,
     Document,
@@ -31,44 +36,73 @@ from tracex.infrastructure.render.pdf.document import (
     Table,
     build_document,
 )
+from tracex.infrastructure.render.pdf.typeface import (
+    MARKER,
+    Face,
+    Stack,
+    stack,
+)
+
+#: What a character no face in the stack can draw is printed as. It is visible and it is countable, which is what a
+#: reader needs; the page cannot draw a character no embedded font carries.
+UNDRAWABLE: Final = MARKER
 
 # --- the page layout and the file
 
 
 @dataclass
 class _Page:
-    #: x, y, text, size, bold, mono: the mono flag chooses Courier, which is the only face whose columns line up.
+    #: x, y, text, size, bold, mono: what to draw, where, and in which of the three roles. ``text`` is already in the
+    #: order the eye reads it, so a right-to-left line arrives here reversed and shaped.
     ops: list[tuple[float, float, str, float, bool, bool]] = field(default_factory=list)
     rules: list[tuple[float, float, float]] = field(default_factory=list)
 
 
+def _faces(bold: bool, mono: bool) -> Stack:
+    return stack(bold, mono)
+
+
 def _wrap(text: str, width: float, size: float, bold: bool = False, mono: bool = False) -> list[str]:
-    """Split one line into the pieces the page has room for.
+    """Split one line into the pieces the page has room for, measured in the face it will be set in.
 
     Prose breaks at spaces. A code line breaks at the column, not at a space: the spaces in a line of code are part of
-    what it says, so moving a token down to the next piece would show the code as something other than it is. The
-    advance is 0.6 em for Courier and an estimate of 0.5 em for Helvetica, so a block and the prose around it do not
-    share a limit, which is the whole of what mono-aware wrapping means here.
+    what it says, so moving a token down to the next piece would show the code as something other than it is. The column
+    is a width, not a character count: in a code stack each character's advance is rounded to whole cells, so a line of
+    ideographs fills the same width as a line of Latin letters rather than overrunning it.
     """
+    faces = _faces(bold, mono)
     if mono:
-        limit = max(8, int(width / (size * MONO_CHAR_WIDTH)))
-        if len(text) <= limit:
+        if faces.width(text, size) <= width:
             return [text]
-        return [text[start:start + limit] for start in range(0, len(text), limit)]
-    limit = max(8, int(width / (size * CHAR_WIDTH * (1.06 if bold else 1.0))))
-    if len(text) <= limit:
+        pieces: list[str] = []
+        current = ""
+        for character in text:
+            if current and faces.width(current + character, size) > width:
+                pieces.append(current)
+                current = character
+            else:
+                current += character
+        if current:
+            pieces.append(current)
+        return pieces or [""]
+    if faces.width(text, size) <= width:
         return [text]
     lines: list[str] = []
     current = ""
     for word in text.split(" "):
-        while len(word) > limit:  # one long token: split it rather than run off the page
+        while faces.width(word, size) > width:  # one long token: split it rather than run off the page
             if current:
                 lines.append(current)
                 current = ""
-            lines.append(word[:limit])
-            word = word[limit:]
+            cut = ""
+            for character in word:
+                if cut and faces.width(cut + character, size) > width:
+                    break
+                cut += character
+            lines.append(cut)
+            word = word[len(cut):]
         candidate = f"{current} {word}".strip()
-        if len(candidate) <= limit:
+        if faces.width(candidate, size) <= width:
             current = candidate
         else:
             if current:
@@ -77,6 +111,11 @@ def _wrap(text: str, width: float, size: float, bold: bool = False, mono: bool =
     if current:
         lines.append(current)
     return lines or [""]
+
+
+def _text_width(text: str, size: float, bold: bool = False, mono: bool = False) -> float:
+    """How wide a string sets, from the advance widths of the faces it is drawn in."""
+    return _faces(bold, mono).width(text, size)
 
 
 class _Layout:
@@ -92,21 +131,30 @@ class _Layout:
         self.pages.append(self.page)
         self.y = PAGE_HEIGHT - MARGIN
         if self.document.running_header:
-            self.page.ops.append((MARGIN, self.y, self.document.running_header, 9.0, False, False))
+            self._place(MARGIN, self.document.running_header, 9.0)
             self.y -= 14.0
             self.page.rules.append((self.y + 4.0, MARGIN, PAGE_WIDTH - MARGIN))
             self.y -= 8.0
             self._header_height = 0.0
+
+    def _place(self, left: float, text: str, size: float, bold: bool = False, mono: bool = False,
+               width: float = CONTENT_WIDTH) -> None:
+        """One string at its own x, in the order the eye reads it, right-aligned when the line runs right to left."""
+        drawn, rtl = arabic.visual(text)
+        x = left
+        if rtl:
+            x = left + width - _faces(bold, mono).width(drawn, size)
+        self.page.ops.append((x, self.y, drawn, size, bold, mono))
 
     def _room(self, height: float) -> None:
         if self.y - height < BOTTOM:
             self._new_page()
 
     def _header(self) -> None:
-        self.page.ops.append((MARGIN, self.y, self.document.title, 15.0, True, False))
+        self._place(MARGIN, self.document.title, 15.0, True)
         self.y -= 20.0
         for line in self.document.header:
-            self.page.ops.append((MARGIN, self.y, line.text, 9.0, False, False))
+            self._place(MARGIN, line.text, 9.0)
             self.y -= 12.0
         self.page.rules.append((self.y + 6.0, MARGIN, PAGE_WIDTH - MARGIN))
         self.y -= 10.0
@@ -123,7 +171,8 @@ class _Layout:
             self.y -= 6.0
             return
         left = MARGIN + line.indent
-        pieces = _wrap(line.text, CONTENT_WIDTH - line.indent, line.size, line.bold, line.mono)
+        width = CONTENT_WIDTH - line.indent
+        pieces = _wrap(line.text, width, line.size, line.bold, line.mono)
         if line.keep_together:
             self._room(len(pieces) * (line.size + 3.5))
         for position, piece in enumerate(pieces):
@@ -132,14 +181,14 @@ class _Layout:
             # number repeated against the tail would read as another line of the file.
             if position == 0 and line.gutter:
                 self.page.ops.append((MARGIN, self.y, line.gutter, line.size, False, True))
-            self.page.ops.append((left, self.y, piece, line.size, line.bold, line.mono))
+            self._place(left, piece, line.size, line.bold, line.mono, width)
             self.y -= line.size + 3.5
 
     def section(self, section: Section) -> None:
         self._room(60.0)
         if section.title:
             self.y -= 6.0
-            self.page.ops.append((MARGIN, self.y, section.title, 12.5, True, False))
+            self._place(MARGIN, section.title, 12.5, True)
             self.y -= 16.0
         index = 0
         while index < len(section.lines):
@@ -176,8 +225,18 @@ class _Layout:
             self._row(row, table.widths, 8.5, False)
 
     def _table_head(self, table: Table) -> None:
-        self._row(table.columns, table.widths, 9.0, True)
-        self.page.rules.append((self.y + 9.0, MARGIN, MARGIN + sum(table.widths)))
+        """The column headings, set as large as the narrowest column allows.
+
+        A heading that does not fit its column wraps mid-word - "Confidenc e" - which reads as a mistake and is one. The
+        size is chosen from the faces rather than fixed: with a wider face than the one the widths were chosen for, the
+        heading gets smaller instead of breaking.
+        """
+        size = 9.0
+        while size > 7.0 and any(_faces(True, False).width(cell, size) > width - 6.0
+                                 for cell, width in zip(table.columns, table.widths, strict=True)):
+            size -= 0.5
+        self._row(table.columns, table.widths, size, True)
+        self.page.rules.append((self.y + size, MARGIN, MARGIN + sum(table.widths)))
 
     def _row_height(self, cells: tuple[str, ...], widths: tuple[float, ...], size: float, bold: bool) -> float:
         wrapped = [_wrap(cell, width - 6.0, size, bold) for cell, width in zip(cells, widths, strict=True)]
@@ -192,7 +251,8 @@ class _Layout:
         for lines, width in zip(wrapped, widths, strict=True):
             yy = top
             for piece in lines:
-                self.page.ops.append((x, yy, piece, size, bold, False))
+                drawn, _ = arabic.visual(piece)
+                self.page.ops.append((x, yy, drawn, size, bold, False))
                 yy -= size + 3.0
             x += width
         self.y = top - height
@@ -201,94 +261,146 @@ class _Layout:
         return self.pages
 
 
-def _winansi() -> dict[str, int]:
-    """Unicode to the byte WinAnsi prints it with, built from the codec that table is.
+def undrawable(text: str, bold: bool = False, mono: bool = False) -> int:
+    """How many characters of ``text`` the embedded faces cannot draw: what a limitation line would have to name."""
+    faces = _faces(bold, mono)
+    return sum(1 for character in text if not faces.draws(character))
 
-    The three base-14 faces this file writes declare ``/Encoding /WinAnsiEncoding``, which is CP1252 with two bytes
-    named differently and the same meaning: 0xA0 is a space and 0xAD a hyphen. Reading the map out of the codec keeps
-    the table honest without a hand-typed list of two hundred entries, and leaves the four undefined slots (0x81, 0x8D,
-    0x8F, 0x90, 0x9D) out of it, which is what the encoding says they are.
+
+def _encode(text: str, size: float, bold: bool, mono: bool,
+            resources: dict[Face, str], glyphs: dict[Face, dict[int, str]]) -> list[tuple[str, float, str]]:
+    """One drawn string as the runs a PDF writes: the resource, the x offset, and the glyph ids in hex.
+
+    A run is the longest stretch of characters that share a face, which is what a fallback chain produces when a line
+    mixes scripts. The offsets are measured in the same advances the wrapping used, so where a run starts is where the
+    layout said it starts.
     """
-    mapping: dict[str, int] = {}
-    for byte in range(32, 256):
-        try:
-            mapping.setdefault(bytes([byte]).decode("cp1252"), byte)
-        except UnicodeDecodeError:
+    faces = _faces(bold, mono)
+    runs: list[tuple[str, float, str]] = []
+    offset = 0.0
+    current: Face | None = None
+    hexes: list[str] = []
+    start = 0.0
+    for character in text:
+        resolved = faces.resolve(character) or faces.resolve(UNDRAWABLE)
+        if resolved is None:  # no face draws even the marker, which a font with a cmap always can
+            offset += faces.advance(character, size)
             continue
-    return mapping
+        face, glyph = resolved
+        if face not in resources:  # first use of a face names its resource, in the order the document meets it
+            resources[face] = f"F{len(resources) + 1}"
+        if face is not current and hexes and current is not None:
+            runs.append((resources[current], start, "".join(hexes)))
+            hexes = []
+            start = offset
+        if face is not current:
+            start = offset
+        current = face
+        hexes.append(f"{glyph:04X}")
+        # What the glyph stands for, not the shape it was drawn in: a reader selecting Arabic text gets the letters
+        # that were stored rather than the presentation forms the page draws with.
+        glyphs.setdefault(face, {})[glyph] = arabic.original(character) if faces.draws(character) else UNDRAWABLE
+        offset += faces.advance(character, size)
+    if hexes and current is not None:
+        runs.append((resources[current], start, "".join(hexes)))
+    return runs
 
 
-_WINANSI = _winansi()
-
-#: What a character the faces cannot draw is printed as. It is visible and it is countable, which is what a reader
-#: needs; the page cannot draw the character itself without a font that covers its script.
-UNDRAWABLE: Final = "?"
-
-
-def _escape(text: str) -> str:
-    """The text as a PDF literal string in WinAnsi, which is what the three faces in this file declare.
-
-    Three things happen to a character, in this order: the two parentheses and the backslash are escaped, because they
-    end or alter a literal string; a character WinAnsi prints is written as the byte it prints with, so ``é``,
-    ``—``, ``…`` and ``’`` reach the page as themselves instead of as question marks (ERR-02); and a character the
-    encoding has no byte for - Arabic, CJK, and any script outside CP1252 - becomes ``?``.
-
-    That last case is a real limit of a base-14 font and not a defect of this function: the faces are the ones every
-    reader already has, and none of them carries a non-Latin script. ``undrawable`` counts what a caller would have to
-    say on the page, and the report says it.
-    """
-    out: list[str] = []
-    for ch in text:
-        if ch in "()\\":
-            out.append("\\" + ch)
-        elif ch in _WINANSI:
-            out.append(chr(_WINANSI[ch]))
-        else:
-            out.append(UNDRAWABLE)
-    return "".join(out)
-
-
-def undrawable(text: str) -> int:
-    """How many characters of ``text`` the faces cannot draw: what a limitation line would have to name."""
-    return sum(1 for ch in text if ch not in "()\\" and ch not in _WINANSI)
-
-
-#: Helvetica's advance widths, in thousandths of an em, for the characters the footer and the page number are made of.
-#: These are the standard-14 metrics every reader already has; nothing here is measured at run time because there is no
-#: font file to measure.
-_HELVETICA: Final = {
-    " ": 278, "a": 556, "e": 556, "f": 278, "g": 556, "o": 556, "P": 667,
-    **{digit: 556 for digit in "0123456789"},
-}
-
-
-def _text_width(text: str, size: float) -> float:
-    """How wide a string sets, from the face's advance widths. A character the table does not carry is charged at the
-    widest one it does, so the answer is never narrower than the text."""
-    widest = max(_HELVETICA.values())
-    return sum(_HELVETICA.get(ch, widest) for ch in text) / 1000.0 * size
-
-
-def _content(page: _Page, footer: tuple[str, str]) -> str:
+def _content(page: _Page, footer: tuple[str, str], resources: dict[Face, str],
+             glyphs: dict[Face, dict[int, str]]) -> str:
     parts = ["BT"]
     for x, y, text, size, bold, mono in page.ops:
-        face = "F3" if mono else ("F2" if bold else "F1")
-        parts.append(f"/{face} {size:.1f} Tf 1 0 0 1 {x:.2f} {y:.2f} Tm ({_escape(text)}) Tj")
+        for resource, offset, hexes in _encode(text, size, bold, mono, resources, glyphs):
+            parts.append(f"/{resource} {size:.1f} Tf 1 0 0 1 {x + offset:.2f} {y:.2f} Tm <{hexes}> Tj")
     parts.append("ET")
     for y, x1, x2 in page.rules:
         parts.append(f"0.5 w 0.6 G {x1:.2f} {y:.2f} m {x2:.2f} {y:.2f} l S")
-    parts.append(f"BT /F1 8 Tf 1 0 0 1 {MARGIN:.2f} 30.00 Tm ({_escape(footer[0])}) Tj ET")
+    _foot(parts, MARGIN, footer[0], resources, glyphs)
     right = f"Page {footer[1]}"
-    # Right-aligned from the face's own advance widths, not from a per-character guess: at 8 pt the guess was 4.0 points
-    # per character while Helvetica's digits are 4.45, so a three-digit page count started further right than the room
-    # it had and could run into the left footer text (IMP-43, UNC-11).
-    parts.append(f"BT /F1 8 Tf 1 0 0 1 {PAGE_WIDTH - MARGIN - _text_width(right, 8.0):.2f} 30.00 Tm "
-                 f"({_escape(right)}) Tj ET")
+    # Right-aligned from the face's own advance widths, so a three-digit page count starts where its width says it
+    # starts and cannot drift into the left footer text (IMP-43, UNC-11).
+    _foot(parts, PAGE_WIDTH - MARGIN - _text_width(right, 8.0), right, resources, glyphs)
     return "\n".join(parts)
 
 
+def _foot(parts: list[str], x: float, text: str, resources: dict[Face, str], glyphs: dict[Face, dict[int, str]]) -> None:
+    for resource, offset, hexes in _encode(text, 8.0, False, False, resources, glyphs):
+        parts.append(f"BT /{resource} 8 Tf 1 0 0 1 {x + offset:.2f} 30.00 Tm <{hexes}> Tj ET")
+
+
+def _to_unicode(glyphs: dict[int, str]) -> bytes:
+    """The map from glyph id back to the character it draws, so a reader can copy the text and search it.
+
+    A PDF whose text is written as glyph ids carries no text a person can select without this table: the page would look
+    right and be a picture of a page. One entry per glyph the document uses.
+    """
+    entries = sorted(glyphs.items())
+    lines = ["/CIDInit /ProcSet findresource begin", "12 dict begin", "begincmap",
+             "/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def",
+             "/CMapName /Adobe-Identity-UCS def", "/CMapType 2 def", "1 begincodespacerange",
+             "<0000> <FFFF>", "endcodespacerange"]
+    for start in range(0, len(entries), 100):
+        block = entries[start:start + 100]
+        lines.append(f"{len(block)} beginbfchar")
+        for glyph, character in block:
+            # UTF-16BE, which is what a bfchar target is: one character, or the two that stand for one above the BMP,
+            # or the two letters a ligature stands for.
+            target = character.encode("utf-16-be").hex().upper()
+            lines.append(f"<{glyph:04X}> <{target}>")
+        lines.append("endbfchar")
+    lines += ["endcmap", "CMapName currentdict /CMap defineresource pop", "end", "end"]
+    return "\n".join(lines).encode("ascii")
+
+
+def _descriptor(face: Face, file_object: int, key: str) -> bytes:
+    scale = 1000.0 / face.units_per_em
+    x0, y0, x1, y1 = (round(value * scale) for value in face.bbox)
+    return (f"<< /Type /FontDescriptor /FontName /{face.postscript_name} /Flags 32 "
+            f"/FontBBox [{x0} {y0} {x1} {y1}] /ItalicAngle 0 /Ascent {round(face.ascent * scale)} "
+            f"/Descent {round(face.descent * scale)} /CapHeight {round(face.cap_height * scale)} /StemV 80 "
+            f"/{key} {file_object} 0 R >>").encode("ascii")
+
+
+def _font(add: Callable[[bytes], int], face: Face, used: dict[int, str]) -> int:
+    """One embedded face as the objects a page names, returning the resource object.
+
+    The file is embedded whole, not subset: the report's text is not known when the face is written, and a subset would
+    be a modification of the font - which the licence allows only under a rename, and which would make the bytes in the
+    repository stop being the bytes upstream published.
+    """
+    program = face.program
+    # Compressed: the face is embedded whole, and a report's own streams stay readable, but a font program is the one
+    # thing in the file that gains nothing from being legible. 1.8 MB of three faces becomes 0.7 MB.
+    packed = zlib.compress(program, 9)
+    if face.is_cff:
+        stream = add(b"<< /Length " + str(len(packed)).encode() + b" /Filter /FlateDecode /Subtype /OpenType >>"
+                     b"\nstream\n" + packed + b"\nendstream")
+        key = "FontFile3"
+        subtype = "/CIDFontType0"
+    else:
+        stream = add(b"<< /Length " + str(len(packed)).encode() + b" /Filter /FlateDecode /Length1 "
+                     + str(len(program)).encode() + b" >>\nstream\n" + packed + b"\nendstream")
+        key = "FontFile2"
+        subtype = "/CIDFontType2"
+    descriptor = add(_descriptor(face, stream, key))
+    widths = " ".join(f"{glyph} [{round(face.advance_em(glyph) * 1000)}]"
+                      for glyph in sorted(used) if glyph < face.num_glyphs)
+    descendant = add((f"<< /Type /Font /Subtype {subtype} /BaseFont /{face.postscript_name} "
+                      f"/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> "
+                      f"/FontDescriptor {descriptor} 0 R /DW 1000 /W [{widths}] "
+                      + ("/CIDToGIDMap /Identity >>" if not face.is_cff else ">>")).encode("ascii"))
+    table = add(b"<< /Length " + str(len(cmap := _to_unicode(used))).encode() + b" >>\nstream\n" + cmap
+                + b"\nendstream")
+    return add((f"<< /Type /Font /Subtype /Type0 /BaseFont /{face.postscript_name} /Encoding /Identity-H "
+                f"/DescendantFonts [{descendant} 0 R] /ToUnicode {table} 0 R >>").encode("ascii"))
+
+
 def render(document: Document) -> bytes:
-    """The document as PDF bytes. Uncompressed, so a reader (and a test) can find the text it was given."""
+    """The document as PDF bytes.
+
+    The streams are uncompressed, so a reader (and a test) can find the text it was given: the content is glyph ids, but
+    the ToUnicode table beside each face maps every one of them back to its character.
+    """
     count = undrawn(document)
     if count:  # the note is ASCII, so adding it does not change the count it reports
         document = _noted(document, count)
@@ -304,26 +416,28 @@ def render(document: Document) -> bytes:
         objects.append(payload)
         return len(objects)
 
+    resources: dict[Face, str] = {}
+    glyphs: dict[Face, dict[int, str]] = {}
+    streams: list[bytes] = []
+    for number, page in enumerate(pages, start=1):
+        text = _content(page, (document.footer_left, f"{number} of {len(pages)}"), resources, glyphs)
+        streams.append(text.encode("ascii"))
+
     catalog = add(b"")
     pages_obj = add(b"")
-    font_regular = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")
-    font_bold = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>")
-    # The third face is the one a code block needs. A base-14 font is a name the reader already has, so the file stays
-    # a few kilobytes and still carries a monospaced face on every reader that can open a PDF at all.
-    font_mono = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>")
+    fonts = {face: _font(add, face, glyphs.get(face, {})) for face in resources}
     page_ids: list[int] = []
-    for number, page in enumerate(pages, start=1):
-        stream = _content(page, (document.footer_left, f"{number} of {len(pages)}")).encode("latin-1", "replace")
+    for stream in streams:
         content_id = add(b"<< /Length " + str(len(stream)).encode() + b" >>\nstream\n" + stream + b"\nendstream")
+        font_dict = " ".join(f"/{name} {fonts[face]} 0 R" for face, name in resources.items())
         page_ids.append(add(
             f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {PAGE_WIDTH:.2f} {PAGE_HEIGHT:.2f}] "
-            f"/Resources << /Font << /F1 {font_regular} 0 R /F2 {font_bold} 0 R /F3 {font_mono} 0 R >> >> "
-            f"/Contents {content_id} 0 R >>".encode()))
+            f"/Resources << /Font << {font_dict} >> >> /Contents {content_id} 0 R >>".encode("ascii")))
     objects[catalog - 1] = b"<< /Type /Catalog /Pages 2 0 R >>"
-    kids = " ".join(f"{pid} 0 R" for pid in page_ids).encode()
+    kids = " ".join(f"{pid} 0 R" for pid in page_ids).encode("ascii")
     objects[pages_obj - 1] = b"<< /Type /Pages /Kids [" + kids + b"] /Count " + str(len(page_ids)).encode() + b" >>"
 
-    out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+    out = bytearray(b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n")
     offsets: list[int] = []
     for number, payload in enumerate(objects, start=1):
         offsets.append(len(out))
@@ -339,9 +453,9 @@ def render(document: Document) -> bytes:
 #: What the page says when it had to mark characters it could not draw. One sentence, in the limitations, so a file
 #: never quietly prints a project's own name as question marks with nothing to say about it (IMP-02). The JSON export
 #: carries the text itself, which is what makes the statement checkable rather than a promise.
-UNDRAWN_NOTE: Final = ("{count} {characters} in this report {is_are} printed as '{mark}' because the PDF's built-in "
-                       "fonts carry no glyph for their script. The JSON export of the same report carries the text as "
-                       "stored.")
+UNDRAWN_NOTE: Final = ("{count} {characters} in this report {is_are} printed as '{mark}' because the fonts the report "
+                       "is set in carry no glyph for their script. The JSON export of the same report carries the text "
+                       "as stored.")
 
 
 def _drawn_text(document: Document) -> list[str]:
@@ -362,7 +476,7 @@ def _drawn_text(document: Document) -> list[str]:
 
 
 def undrawn(document: Document) -> int:
-    """How many characters the three faces cannot draw. What ``UNDRAWN_NOTE`` names, and what IMP-02 counts."""
+    """How many characters the embedded faces cannot draw. What ``UNDRAWN_NOTE`` names, and what IMP-02 counts."""
     return sum(undrawable(piece) for piece in _drawn_text(document))
 
 
@@ -379,6 +493,22 @@ def _noted(document: Document, count: int) -> Document:
         last = document.sections[-1]
         return replace(document, sections=(*document.sections[:-1], replace(last, lines=(*last.lines, line))))
     return replace(document, sections=(*document.sections, Section("Limitations", lines=(line,))))
+
+
+def page_texts(document: Document) -> list[list[str]]:
+    """The strings the page draws, page by page, in the order they are drawn.
+
+    The PDF carries glyph ids, so a test that wants to know what a reader will see asks here rather than searching the
+    bytes: this is the same layout the file is written from.
+    """
+    count = undrawn(document)
+    if count:
+        document = _noted(document, count)
+    layout = _Layout(document)
+    layout._header()
+    for section in document.sections:
+        layout.section(section)
+    return [[op[2] for op in page.ops] for page in layout.finish()]
 
 
 def render_body(body: str) -> bytes:

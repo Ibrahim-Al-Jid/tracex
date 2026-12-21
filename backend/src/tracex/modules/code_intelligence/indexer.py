@@ -51,15 +51,17 @@ def index_snapshot(snap: Snapshot, max_file_bytes: int) -> CodeIndex:
         except UnicodeDecodeError:
             index.files.append(IndexedFile(f.path, f.digest, lang, "failed", "not_utf8"))
             continue
+        lines = src.count("\n") + (1 if src and not src.endswith("\n") else 0)
         tokens, errors = tokenize(src)
         if errors:
             index.files.append(
-                IndexedFile(f.path, f.digest, lang, "failed", "parser_errors", tuple({"code": e.code, "line": e.line} for e in errors[:20]))
+                IndexedFile(f.path, f.digest, lang, "failed", "parser_errors",
+                            tuple({"code": e.code, "line": e.line} for e in errors[:20]), line_count=lines)
             )
             continue
         facts = extract_file(f.path, src, tokens)
         facts_by_path[f.path] = facts
-        index.files.append(IndexedFile(f.path, f.digest, lang, "parsed"))
+        index.files.append(IndexedFile(f.path, f.digest, lang, "parsed", line_count=lines))
         mod = _sym(f.path, f.path, "module", 0, len(src), src)
         index.symbols.append(mod)
         index.symbols.extend(facts.symbols)

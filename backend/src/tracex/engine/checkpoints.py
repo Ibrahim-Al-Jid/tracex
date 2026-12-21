@@ -181,6 +181,16 @@ def publishable_observations(reg: Registry, plan: ScanPlan, files: dict[str, Sna
     return known
 
 
+#: The contract a committed static unit's payload is written under. A payload that does not carry it was written
+#: before the unit recorded whether checks were omitted, and a resume cannot tell "nothing was omitted" from "this
+#: payload cannot say" - so it fails closed instead of publishing coverage rows nobody can support (ERR-14).
+OMISSION_DECISION = 1
+
+
+class CheckpointPredatesOmissionDecision(Exception):
+    """A committed static unit whose payload cannot say whether checks were omitted. The resume stops here."""
+
+
 def store_raw_output(c: Connection, store: ObjectStore, *, project_id: Any, run_id: Any, tool_run_id: Any,
                      tool_id: str, raw_output: str) -> None:
     """Keep what one tool wrote, and point its row at it.
@@ -200,7 +210,9 @@ def commit(engine: Engine, job: leases.ClaimedJob, reg: Registry, results: list[
            scanned: set[str], snap: Any, plan: ScanPlan, now: datetime,
            provenance: dict[str, str] | None = None, tool_notes: list[str] | None = None,
            advisory_notes: list[str] | None = None, unclaimed: list[dict[str, Any]] | None = None,
-           unreported: list[str] | None = None, store: ObjectStore | None = None) -> None:
+           unreported: list[str] | None = None, penalised: list[str] | None = None,
+           incomplete_reporting: list[dict[str, Any]] | None = None, store: ObjectStore | None = None,
+           inventory_note: str | None = None) -> None:
     """Commit the static-analysis unit: tool runs, publishable observations and the unit's checkpoint.
 
     One fenced transaction, so a crash either leaves the whole unit committed (the next attempt resumes
@@ -219,8 +231,11 @@ def commit(engine: Engine, job: leases.ClaimedJob, reg: Registry, results: list[
         for res in results:
             # The config digest is the tool plus every check this run can report on, each by its own digest (C2): a
             # check owns its rules, so a run is identified by its checks rather than by the folder they used to share.
-            # It is written for provenance and no endpoint reads it back yet; the run manifest read that will
-            # (blueprint 03, "immutable") belongs to a later stage, so the column is recorded here rather than dropped.
+            # It is the tool run's own provenance. The run's manifest is a different row, recorded when the scan is
+            # created and read back at publication: ``runs.manifest`` is called by the publish stage, and the report
+            # body carries it so a reader can check a finding against the versions and limits that produced it
+            # (blueprint 03, "immutable"; ERR-36). No endpoint reads this column, which is what it is: the digest of
+            # the tool's configuration, kept with the run that used it.
             checks_here = [cid for cid, plan_entry in plan.capabilities.items()
                            if reg.capabilities.get(cid, {}).get("tool_id") == res.tool_id]
             tool_run_id = c.execute(
@@ -262,7 +277,11 @@ def commit(engine: Engine, job: leases.ClaimedJob, reg: Registry, results: list[
                                        **({"identity": obs["identity"]} if obs.get("identity") else {})})})
         recovery.write(c, job, recovery.UNIT_STATIC_ANALYSIS,
                        recovery.digest_of(digest_rows(c, job)),
-                       {"scanned": sorted(scanned), "tool_notes": list(tool_notes or []),
+                       {"omission_decision": OMISSION_DECISION,
+                        "scanned": sorted(scanned), "tool_notes": list(tool_notes or []),
+                        # The dependency inventory the run measured, so a resumed attempt reports the count its first
+                        # attempt took instead of reading and parsing every lockfile again (IMP-32).
+                        "inventory_note": inventory_note,
                         "advisory_notes": list(advisory_notes or []),
                         # findings no registered capability owns: carried through a resume so a committed unit reports
                         # the same unclaimed list as the run that executed it
@@ -276,20 +295,40 @@ def commit(engine: Engine, job: leases.ClaimedJob, reg: Registry, results: list[
                             for reason, row in sorted(by_reason.items())],
                         # registered checks the tool never reported, so a resumed unit marks the same ones not observed
                         "unreported": list(unreported or []),
+                        "penalised": list(penalised or []),
+                        "incomplete_reporting": list(incomplete_reporting or []),
                         "tool_scanned": {res.tool_id: res.scanned_paths for res in results},
                         "tool_configs": {check_id: path for res in results for check_id, path in res.config_paths.items()},
                         "tool_failures": {res.tool_id: res.failure_reason for res in results if res.failure_reason}})
 
 
+def stored_inventory_note(checkpoint: recovery.Checkpoint) -> tuple[bool, str | None]:
+    """The inventory note a committed unit recorded, and whether it recorded one at all.
+
+    A unit committed before the note was carried has no key, and that is not the same as a run with no lockfiles: the
+    first means the count has to be measured again, the second means there was nothing to measure (IMP-32).
+    """
+    payload = checkpoint.payload or {}
+    return ("inventory_note" in payload, payload.get("inventory_note"))
+
+
 def resume(engine: Engine, job: leases.ClaimedJob, checkpoint: recovery.Checkpoint
-           ) -> tuple[set[str], list[str], dict[str, list[str]] | None, dict[str, str],
-                      dict[str, str], list[str], list[dict[str, Any]], list[str]]:
+           ) -> tuple[set[str], list[str], dict[str, list[str] | None] | None, dict[str, str],
+                      dict[str, str], list[str], list[dict[str, Any]], list[str], list[str],
+                      list[dict[str, Any]]]:
     """Reload a committed static-analysis unit instead of re-running it. The tools are not executed."""
     with engine.begin() as c:
         leases.require_current(c, job)
         recovery.verify(checkpoint, digest_rows(c, job))
     payload = checkpoint.payload or {}
+    if payload.get("omission_decision") != OMISSION_DECISION:
+        # Written before the unit recorded the omission decision, so the lists below are absent rather than empty and
+        # a resume would publish executed rows with no verdict behind them. Failing here leaves the committed rows
+        # untouched and the run failed, which the operator answers by starting the review again; replaying the unit
+        # instead would add a second set of tool_runs and observations to the same run.
+        raise CheckpointPredatesOmissionDecision(checkpoint.unit_id)
     return (set(payload.get("scanned", [])), list(payload.get("tool_notes", [])),
             payload.get("tool_scanned"), payload.get("tool_failures", {}), payload.get("tool_configs", {}),
             list(payload.get("advisory_notes", [])), list(payload.get("unclaimed", [])),
-            list(payload.get("unreported", [])))
+            list(payload.get("unreported", [])), list(payload.get("penalised", [])),
+            list(payload.get("incomplete_reporting", [])))

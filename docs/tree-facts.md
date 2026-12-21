@@ -65,14 +65,14 @@ The operations whose 2xx answer names no schema, which is the set a client canno
 
 ### The test tree
 
-- 295 test modules and 2177 test functions under `backend/tests/`.
-- Modules imported from `tests.*`, and how many test modules import each: `test_api_flow` 64, `helpers` 55,
-  `conftest` 47, `test_foundation_units` 41, `test_pipeline_e2e` 20, `tool_requirements` 20, `test_d5_specialists` 8,
+- 317 test modules and 2294 test functions under `backend/tests/`.
+- Modules imported from `tests.*`, and how many test modules import each: `test_api_flow` 65, `helpers` 56,
+  `conftest` 49, `test_foundation_units` 41, `test_pipeline_e2e` 21, `tool_requirements` 21, `test_d5_specialists` 8,
   `test_d5_units` 7, `test_d6_recovery` 7, `test_status_contract` 7, `rule_integrity_tree` 6,
   `test_dependency_scan` 4, `test_pagination` 4, `test_model_usage` 3, `test_r15_closeout` 3, `test_r15_resume` 3,
   `test_worker_attempts` 3, `test_fixture_suite` 2, `test_model_gateway` 2, `test_r15_last_proofs` 2,
   `test_r15_proofs` 2, `registry_fingerprint` 1, `test_auth_password` 1, `test_authorization_matrix` 1,
   `test_github_intake` 1, `test_maintenance` 1, `test_project_purge` 1, `test_r15_usage` 1,
-  `test_r16_live_opt_in_scan` 1, `test_raw_diagnostics` 1, `test_report_contract` 1, `test_rule_packs_e2e` 1,
-  `test_static_parallel_parity` 1, `test_upload_hardening` 1.
+  `test_r16_live_opt_in_scan` 1, `test_r16_seam` 1, `test_raw_diagnostics` 1, `test_report_contract` 1,
+  `test_rule_packs_e2e` 1, `test_static_parallel_parity` 1, `test_upload_hardening` 1.
 <!-- /generated: tree-facts -->

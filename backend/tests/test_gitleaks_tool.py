@@ -49,7 +49,9 @@ def test_a_finding_carries_a_path_a_rule_and_a_line_and_never_the_secret() -> No
     blob = json.dumps(observations)
     for forbidden in ("AKIAIOSFODNN7EXAMPLE", "aws_access_key_id", "someone@example.test", "someone"):
         assert forbidden not in blob
-    assert scanned == []  # gitleaks reports what it found, not what it read
+    # Gitleaks reports what it found, not what it read. None is that statement; an empty list would say the tool
+    # read nothing, and coverage would then count no files for a check that did run (ERR-01).
+    assert scanned is None
 
 
 def test_every_rule_it_reports_is_a_rule_the_registry_knows() -> None:
