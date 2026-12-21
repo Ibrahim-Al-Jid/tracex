@@ -25,6 +25,7 @@ depends_on = None
 ASSET_KINDS = ("source", "url", "openapi", "policy")
 ARTIFACT_KINDS = ("zip", "github", "openapi", "policy")
 LINK_STATES = ("verified", "unverified", "mismatch")
+EXPORT_FORMATS = ("json", "pdf", "sarif")
 
 
 def _in(values: tuple[str, ...]) -> str:
@@ -115,14 +116,22 @@ def upgrade() -> None:
     op.execute(f"ALTER TABLE assets ADD CONSTRAINT ck_assets_kind CHECK (kind IN ({_in(ASSET_KINDS)}))")
     op.execute("ALTER TABLE artifacts DROP CONSTRAINT ck_artifacts_kind")
     op.execute(f"ALTER TABLE artifacts ADD CONSTRAINT ck_artifacts_kind CHECK (kind IN ({_in(ARTIFACT_KINDS)}))")
+    # An export can be recorded in the SARIF form the phase 3 export item serves (S1.1/S1.2). It widens here rather than
+    # in a migration of its own so that item never waits on a schema change.
+    op.execute("ALTER TABLE exports DROP CONSTRAINT ck_exports_format")
+    op.execute(f"ALTER TABLE exports ADD CONSTRAINT ck_exports_format CHECK (format IN ({_in(EXPORT_FORMATS)}))")
 
 
 def downgrade() -> None:
     """Put the two narrow checks back, then drop the tables.
 
-    The checks come first on purpose: a database holding a `policy` asset or an `openapi` artifact refuses here, while
-    the two tables still exist, rather than after they are gone.
+    The checks come first on purpose: a database holding a `policy` asset, an `openapi` artifact or a recorded `sarif`
+    export refuses here, while the two tables still exist, rather than after they are gone. That refusal is the honest
+    answer - the alternative is deleting somebody's row - and the rollback check runs on an empty database, where there is
+    nothing to refuse.
     """
+    op.execute("ALTER TABLE exports DROP CONSTRAINT ck_exports_format")
+    op.execute("ALTER TABLE exports ADD CONSTRAINT ck_exports_format CHECK (format IN ('json', 'pdf'))")
     op.execute("ALTER TABLE artifacts DROP CONSTRAINT ck_artifacts_kind")
     op.execute("ALTER TABLE artifacts ADD CONSTRAINT ck_artifacts_kind CHECK (kind IN ('zip', 'github'))")
     op.execute("ALTER TABLE assets DROP CONSTRAINT ck_assets_kind")

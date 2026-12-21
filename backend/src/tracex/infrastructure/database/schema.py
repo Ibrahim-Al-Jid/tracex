@@ -710,7 +710,10 @@ exports = table("exports", c("report_id", UUID), c("format", sa.Text), c("object
                 account_fk("actor_id"))
 project_fk(exports, "report_id", "reports")
 exports.append_constraint(sa.UniqueConstraint("report_id", "format"))
-check(exports, "format", _in("format", ("json", "pdf")))
+#: The formats an export row can record. ``sarif`` is the third: the stored report rendered for a repository's code
+#: scanning (S1.1), recorded like the other two so a download can be matched against what was served.
+EXPORT_FORMATS = ("json", "pdf", "sarif")
+check(exports, "format", _in("format", EXPORT_FORMATS))
 
 #: The record of the one-time finding re-key (migration 0044, ERR-17): the old fingerprint each finding had and the new
 #: key it was given. It exists so the re-key can be undone, and so a collision - two findings that would take one key -
