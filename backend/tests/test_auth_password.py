@@ -73,7 +73,10 @@ def test_register_hashes_with_argon2id_and_normalises_email(env):
 
 
 @pytest.mark.parametrize("email,pw,code", [("nope", PW, "invalid_email"), ("a@b.test", "short", "weak_password"),
-                                           ("a@b.test", "x" * 129, "weak_password")])
+                                           # 129 characters is past the configured maximum, so it is refused by the
+                                           # field rather than by the policy: an invalid field, not a weak password
+                                           # (IMP-41).
+                                           ("a@b.test", "x" * 129, "unprocessable")])
 def test_register_validation(env, email, pw, code):
     _, cl, *_ = env
     r = reg(cl, email, pw)

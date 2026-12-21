@@ -166,6 +166,10 @@ def store_result(engine: Engine, store: ObjectStore, project_id: Any, doc: dict[
     digest = key_digest(doc)
     body = asdict(result)
     body["checks_seen"] = sorted(body["checks_seen"])  # a set is not JSON; the sorted list is the same information
+    # The digest of the output before it was scrubbed is written on the tool run's own row and nowhere else (IMP-21), so
+    # a cached entry keeps no copy of it: this payload is a second place a value could surface, and a cache hit records
+    # no digest rather than one read back out of here.
+    body.pop("untruncated_output_digest", None)
     data = _canon(body)
     key = _object_key(project_id, digest)
     stored = store.put(key, data)

@@ -71,12 +71,30 @@ def _protected_values() -> list[str]:
         return sorted(_protected, key=len, reverse=True)
 
 
-@lru_cache(maxsize=64)
+#: A protected value longer than this is escaped on demand instead of being kept in the form cache. The cache is there
+#: so a value that stays protected across many lines is escaped once; a prompt is protected for the length of one call,
+#: and holding its forms here would keep the prompt text alive in a module-level cache after the call has returned.
+MAX_CACHED_FORM_LENGTH = 4096
+
+
 def _forms(value: str) -> tuple[str, ...]:
     """The ways a value can appear in a line: as is, JSON-escaped, as a Python repr, and the repr JSON-escaped.
 
-    The last two are what an object holding the value looks like after ``str()`` and then serialisation.
+    The last two are what an object holding the value looks like after ``str()`` and then serialisation. Every form is
+    at least as long as the value it came from, which is what ``scrub`` relies on to skip a value that cannot fit in
+    the text it is scrubbing.
     """
+    if len(value) > MAX_CACHED_FORM_LENGTH:
+        return _build_forms(value)
+    return _cached_forms(value)
+
+
+@lru_cache(maxsize=64)
+def _cached_forms(value: str) -> tuple[str, ...]:
+    return _build_forms(value)
+
+
+def _build_forms(value: str) -> tuple[str, ...]:
     plain = value.encode("unicode_escape").decode("ascii", "backslashreplace")
     reprs = {repr(value)[1:-1], plain, plain.replace("'", "\\'"), plain.replace('"', '\\"')}
     forms = [value, json.dumps(value)[1:-1], *reprs, *(json.dumps(r)[1:-1] for r in reprs)]
@@ -84,9 +102,16 @@ def _forms(value: str) -> tuple[str, ...]:
 
 
 def scrub(text: str, extra: Iterable[str] = ()) -> str:
-    """Remove the known secret shapes and every protected value from a string."""
+    """Remove the known secret shapes and every protected value from a string.
+
+    A protected value longer than the text cannot occur in it, so it is skipped rather than escaped and searched for.
+    That is what keeps a long prompt from costing a scan on every short line written while it is held; a line long
+    enough to contain the value is still searched, and still redacted.
+    """
     out = text
     for value in [*_protected_values(), *extra]:
+        if len(value) > len(text):
+            continue
         for form in _forms(value):
             if form in out:
                 out = out.replace(form, REDACTED)

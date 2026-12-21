@@ -1520,7 +1520,7 @@
             "title": "Identifier"
           },
           "password": {
-            "maxLength": 1024,
+            "description": "At most the deployment's configured maximum, which is set at runtime and not published in this document.",
             "title": "Password",
             "type": "string"
           }
@@ -1821,7 +1821,7 @@
             "type": "string"
           },
           "password": {
-            "maxLength": 1024,
+            "description": "At most the deployment's configured maximum, which is set at runtime and not published in this document.",
             "title": "Password",
             "type": "string"
           },
@@ -2602,7 +2602,7 @@
       "ResetConfirmIn": {
         "properties": {
           "new_password": {
-            "maxLength": 1024,
+            "description": "At most the deployment's configured maximum, which is set at runtime and not published in this document.",
             "title": "New Password",
             "type": "string"
           },

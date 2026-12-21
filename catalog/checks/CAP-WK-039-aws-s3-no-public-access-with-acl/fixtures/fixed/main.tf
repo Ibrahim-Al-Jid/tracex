@@ -27,3 +27,15 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "assets" {
     }
   }
 }
+
+# The public access block the concept describes for a bucket that is not publicly accessible, which this tree was
+# missing. The concept says `fixed` is the positive tree with this block added, so a tree without it is not the
+# corrected form. What this tree counted as its own weakness before the block was a WK-039 observation from the sibling
+# rule AWS-0086, not from AWS-0092. The missing block was the fixture's defect, and this is the correction.
+resource "aws_s3_bucket_public_access_block" "assets" {
+  bucket                  = aws_s3_bucket.assets.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
