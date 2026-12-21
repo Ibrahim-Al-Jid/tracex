@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
 import json
 import logging
@@ -250,12 +251,10 @@ def test_a_cancel_that_lands_mid_call_propagates_instead_of_becoming_an_outcome(
             rt.run_task(SRC, _task(_item()), ctxmod.BuiltContext("C", (), (), (), False), "", rt.RunModel("f"), gen, None))
         try:
             await asyncio.wait_for(started.wait(), timeout=5)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             task.cancel()
-            try:
+            with contextlib.suppress(asyncio.CancelledError):
                 await task
-            except asyncio.CancelledError:
-                pass
             raise AssertionError("the generation was never entered within five seconds") from None
         task.cancel()
         return await task
