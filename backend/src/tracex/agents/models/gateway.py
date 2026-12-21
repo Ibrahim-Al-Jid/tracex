@@ -38,7 +38,7 @@ from tracex.core.limits import Limits
 from tracex.core.model_connections import ModelConnection, ModelUsageRecord
 from tracex.core.model_contracts import ErrorCode, GatewayError, GenerationRequest, GenerationResponse, ModelProfile, Usage
 from tracex.infrastructure.observability.logging import protect
-from tracex.infrastructure.secrets.store import SecretStore, SecretStoreDenied
+from tracex.infrastructure.secrets.store import SecretStore, SecretStoreDenied, SecretStoreUnreadable
 
 log = logging.getLogger(__name__)
 
@@ -292,8 +292,8 @@ class ModelGateway(ConnectionVerification):
                 key = await _run(lambda: asyncio.to_thread(self.secrets.get, connection.secret_ref), deadline, cancelled)
             except ReviewCancelled:
                 return failure("cancelled")
-            except KeyError:
-                # A missing or undecryptable secret is permanent: the key has to be replaced, and no provider
+            except SecretStoreUnreadable:
+                # A missing, undecryptable or malformed secret is permanent: the key has to be replaced, and no provider
                 # call was made for it, so it is definitive and never carries the degraded fallback.
                 return failure("credential_unavailable")
             except TimeoutError:

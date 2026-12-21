@@ -11,7 +11,7 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
 
-from tracex.infrastructure.secrets.store import SecretStoreDenied, SecretStoreUnavailable
+from tracex.infrastructure.secrets.store import InvalidSecretReference, SecretStoreDenied, SecretStoreMissing, SecretStoreUnavailable
 
 for sdk_logger in ("boto3", "botocore", "urllib3"):
     logging.getLogger(sdk_logger).setLevel(logging.CRITICAL + 1)
@@ -116,7 +116,7 @@ class AwsSecretStore:
 
     def get(self, ref: str) -> str:
         if not ref.startswith("arn:"):
-            raise KeyError("secret not available")
+            raise InvalidSecretReference("not a secret ARN")
         try:
             value = self.client.get_secret_value(SecretId=ref)["SecretString"]
             if not isinstance(value, str) or not value:
@@ -127,7 +127,7 @@ class AwsSecretStore:
                 # ResourceNotFoundException means the secret is gone. InvalidRequestException is what AWS
                 # answers for a secret scheduled for deletion (and for a malformed reference): neither is
                 # fixed by trying again, so both take the permanent path instead of reading as an outage.
-                raise KeyError("secret not available") from None
+                raise SecretStoreMissing("secret not available") from None
             raise self._fault(exc) from None
         except Exception:
             raise SecretStoreUnavailable from None

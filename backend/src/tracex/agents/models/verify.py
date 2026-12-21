@@ -26,7 +26,7 @@ from tracex.core.model_connections import (
 )
 from tracex.core.model_contracts import ErrorCode
 from tracex.infrastructure.observability.logging import protect
-from tracex.infrastructure.secrets.store import SecretStore, SecretStoreDenied, SecretStoreUnavailable
+from tracex.infrastructure.secrets.store import SecretStore, SecretStoreDenied, SecretStoreUnavailable, SecretStoreUnreadable
 
 if TYPE_CHECKING:
     from tracex.agents.models.selector import ProviderProfile
@@ -82,8 +82,8 @@ class ConnectionVerification:
             key = await _run(lambda: asyncio.to_thread(self.secrets.get, connection.secret_ref), deadline, None)
         except TimeoutError:
             return result("timeout", "verification_timeout")
-        except KeyError:
-            # The secret is gone or cannot be read: permanent, the key has to be replaced (the same answer the
+        except SecretStoreUnreadable:
+            # The secret is gone, cannot be read, or the reference was never one: permanent, the key has to be replaced (the same answer the
             # generation path gives), so the code says so and the message does not promise a retry will help.
             return result("unavailable", "credential_unavailable")
         except SecretStoreDenied:

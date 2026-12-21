@@ -25,6 +25,34 @@ class SecretStoreDenied(Exception):
     """The store refused the deployment's access: a permission to fix, not an outage to wait out."""
 
 
+class SecretStoreUnreadable(Exception):
+    """The store could not give the credential, and nothing about the provider was learned.
+
+    Internal: this is the family a caller catches when its answer is the same for every member of it, and the two
+    members below are siblings beneath it rather than one being a special case of the other. A missing secret and a
+    malformed reference are two different things a caller can tell apart, and neither is "a missing secret that happens
+    to be malformed". It is deliberately not a ``KeyError``: a ``KeyError`` escaping a store is a bug in the store rather
+    than a missing secret, and every ``KeyError`` catch that means something else keeps meaning it.
+    """
+
+
+class SecretStoreMissing(SecretStoreUnreadable):
+    """The reference names a secret this store issues, and it is not there or cannot be decrypted.
+
+    The answer for a credential that cannot be used, which is permanent: the key has to be replaced. Deliberately not
+    ``SecretStoreUnavailable``, so an outage to wait out and a key that has to be re-entered never reach a caller as the
+    same answer.
+    """
+
+
+class InvalidSecretReference(SecretStoreUnreadable):
+    """The reference is not one this store could have issued: a malformed name, or an ARN this store does not mint.
+
+    A sibling of the missing answer, not a kind of it: the reference was never a reference, so nothing was looked up and
+    nothing was found absent. Internal, so no public code, status, envelope or OpenAPI entry moves.
+    """
+
+
 class SecretStore(Protocol):
     def put(self, value: str) -> str: ...
     def get(self, ref: str) -> str: ...
@@ -53,7 +81,7 @@ class LocalSecretStore:
         name = ref[9:]
         # An empty name would resolve to the store's own directory, so it is refused like any other bad reference.
         if not ref.startswith("secret://") or not name or not all(ch.isalnum() or ch in "-" for ch in name):
-            raise KeyError("invalid secret reference")
+            raise InvalidSecretReference("invalid secret reference")
         return self.root / name
 
     def put(self, value: str) -> str:
@@ -78,7 +106,7 @@ class LocalSecretStore:
         try:
             return self._fernet.decrypt(self._path(ref).read_bytes()).decode()
         except (FileNotFoundError, InvalidToken) as exc:
-            raise KeyError("secret not available") from exc
+            raise SecretStoreMissing("secret not available") from exc
 
     def delete(self, ref: str) -> None:
         self._path(ref).unlink(missing_ok=True)

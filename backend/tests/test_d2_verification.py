@@ -422,7 +422,7 @@ def test_failed_verification_never_ready(env, monkeypatch):  # noqa: F811
 
 def test_a_missing_secret_and_a_silent_store_are_stored_and_served_differently(env, monkeypatch):  # noqa: F811
     """Through the API and the row: a gone secret says to replace the key, a store that did not answer says retry."""
-    from tracex.infrastructure.secrets.store import LocalSecretStore, SecretStoreUnavailable
+    from tracex.infrastructure.secrets.store import LocalSecretStore, SecretStoreMissing, SecretStoreUnavailable
 
     eng, _, login = env
     cl, h = login("a")
@@ -430,7 +430,7 @@ def test_a_missing_secret_and_a_silent_store_are_stored_and_served_differently(e
     real_get = LocalSecretStore.get
 
     def gone(self, ref):
-        raise KeyError("secret not available")
+        raise SecretStoreMissing("secret not available")
 
     monkeypatch.setattr(LocalSecretStore, "get", gone)
     missing = cl.post(f"/v1/model-connections/{cid}/verify", headers=h).json()
