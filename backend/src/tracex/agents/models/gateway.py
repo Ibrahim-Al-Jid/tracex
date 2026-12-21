@@ -303,7 +303,9 @@ class ModelGateway(ConnectionVerification):
                 # never carries the degraded fallback. What the reader is told is "replace the credential", which is true
                 # of a secret that is gone or undecryptable and untrue of a malformed reference: re-entering a
                 # credential cannot cure a reference that was never one. The two map to the same public code here, and
-                # telling them apart in public words is ERR-42-FU1, deliberately out of this series.
+                # telling them apart in public words is ERR-42-FU1, deliberately out of this series. This note is about
+                # the malformed-reference case only: on a read, DecryptionFailure from the AWS adapter follows its own
+                # denial path below, which is outside this branch and outside this series.
                 return failure("credential_unavailable")
             except TimeoutError:
                 # The store did not answer in time. That is our own deadline if it has passed, and otherwise a
