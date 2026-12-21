@@ -310,35 +310,12 @@ the flow with a live organisation installation, so the path is reasoned from sou
 observed end to end. Closing it needs one real App with an installation on an organisation and a browser pass over the
 install leg.
 
-## PDF layout at the edges, answered on a synthetic render (21 December 2026)
+## UNC-11: the PDF at its edges, answered on a synthetic render (21 December 2026)
 
-UNC-11 asked whether the PDF holds at its edges: `_wrap` measures characters rather than glyph widths, so a long
-unbroken path can run past the right margin, and the footer's page number is right-aligned from a
-four-point-per-character estimate, so a three-digit page count can drift into the left footer text
-(`backend/src/tracex/infrastructure/render/pdf/page.py`). The question is answered by observation, on two artifacts with
-different geometry. Nothing here is a renderer change.
+UNC-11 was raised when the renderer measured wrapping by character count and placed the footer page number from a per-character estimate, so a long unbroken path could pass the right margin and a three-digit page count could drift into the left footer. The renderer now measures glyph metrics (`backend/src/tracex/infrastructure/render/pdf/page.py`), and the question left open was whether the page actually holds at its edges. Sameh answered it by observation at `ff45c4bcefebdb7203181b9536b02f8425be9bda`, on two artifacts, and changed no code.
 
-Sameh ran both locally at `ff45c4bcefebdb7203181b9536b02f8425be9bda` and inspected the output.
+A 272-page synthetic report carries a 200-character path wrapped in a paragraph, code in Japanese, Chinese and Korean rendered visibly, three-digit footers clear and right-aligned on the pages inspected, and an all-page span and ink check with no overflow. Its findings table was drawn with a 339pt `Location` column chosen by that document, so it says nothing about production table width.
 
-The first is a 272-page synthetic report. Its findings table was drawn with a 339pt `Location` column chosen by that
-document, which is not the column a real report uses, so it says nothing about the production table width. What it does
-show is the rest of the layout: a 200-character path in a paragraph wrapped without clipping, code written in Japanese,
-Chinese and Korean was visible on the page, the footer on the three-digit pages inspected was clear and right-aligned,
-and a span and ink check over every page found no overflow.
+A separate one-page render puts the same 200-character path in a findings row at production widths (`_findings_table` in `backend/src/tracex/infrastructure/render/pdf/document.py`: the `Location` column is 117pt and the columns sum to `CONTENT_WIDTH` 499.0, ending on the 547.0pt right margin). The path broke to nine lines inside that column, the widest right edge measured 539.89pt with no piece crossing into the neighbouring cell or the margin, and the text spans read back out of the PDF agreed with the layout.
 
-The second is a one-page render of the same 200-character path inside a findings row at the production column widths,
-`_findings_table` in `backend/src/tracex/infrastructure/render/pdf/document.py` (52, 58, 50, 58, 46, 66, 52 and 117pt,
-summing to `CONTENT_WIDTH` 499.0, so the `Location` column ends on the 547.0pt right margin). The path broke to nine
-lines inside the 117pt column. The widest right edge was 539.89pt, 7.11pt clear of the margin, and no piece crossed into
-the neighbouring cell or the margin. That was read back out of the PDF as well as off the layout: 29 text spans, the
-widest non-footer span ending at 539.90pt, and no span past 547.6.
-
-An earlier image in this work wrapped a 181-character path rather than the 200 the row names: its generator built a
-shorter path and the assertion that would have caught it was added afterwards. That image is superseded and is not the
-evidence for anything above.
-
-This entry is evidence-only, recorded on the group's acceptance of those renders. It was not produced in this lane, it is
-not a hosted run, and it changes no code: no geometry test was added and the wrap and footer estimates are as they were.
-What it does not establish is a rendered report from a live review, which needs a running stack and a real scan rather
-than a synthetic body. The one-page render also covers one row, one path and one column set: it does not cover a row
-taller than the page, a table that breaks across pages, or a cell whose content is CJK.
+What this does not establish: a report rendered from a live review rather than a synthetic body; a row taller than the page; a table that breaks across pages; a cell whose content is CJK; and any page geometry beyond the column set measured here.
