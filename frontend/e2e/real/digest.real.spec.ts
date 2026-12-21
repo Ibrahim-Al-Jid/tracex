@@ -68,16 +68,12 @@ test("the server accepts the digest the client declares, and refuses a wrong one
 
   // The negative control, on the same fixture: a wrong declared digest must be refused by the server, not by the screen.
   const second = await createProject(page, "e2e-digest-wrong");
-  // `createProject` returns as soon as the address changes, and the intake page renders a loading block until
-  // `useProject` answers (`GitHubIntakePage.tsx:25`), so which panel is mounted when the next line runs depends on
-  // whether the destination is already loaded. If it is, its query answers from cache, the page never takes the loading
-  // branch, and the panel from the previous project stays - so a selection made now lands on a panel carrying that
-  // project's state. If it is not, the loading branch unmounts the panel and a fresh one replaces it, and a selection
-  // made in that window lands on a panel that is about to be replaced: the one that stays has no file, its button is
-  // disabled by `!file` (`UploadPanel.tsx:174`), and the click waits out the test's timeout - which is what the first
-  // hosted run of this spec did. The breadcrumb renders only in the loaded branch (`:33-37`), so waiting for it is what
-  // proves the screen this test is about to act on.
-  await expect(page.getByRole("link", { name: "e2e-digest-wrong" })).toBeVisible();
+  // The breadcrumb renders only in the loaded branch (`:33-37`), so waiting for the breadcrumb's own link is what
+  // establishes that the intake page for this project has loaded. It has to be that link, not any link with the same
+  // name: the rail renders every recent project as a link of the same accessible name (`Sidebar.tsx:117-122`, fed by
+  // `useProjects()`), so an unscoped lookup can be satisfied by the rail and passing it would not establish that.
+  const breadcrumb = page.getByRole("navigation", { name: "Breadcrumb" });
+  await expect(breadcrumb.getByRole("link", { name: "e2e-digest-wrong" })).toBeVisible();
   // The intent is where the wrong digest can be declared: the content upload carries the archive bytes themselves,
   // so the digest the server compares is its own hash of what it received (`modules/ingestion/service.py:192`). The
   // app hashes the real file honestly; we lie only about what the intent expects.
