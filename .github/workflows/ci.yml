@@ -193,11 +193,20 @@ jobs:
           install -m 0755 /tmp/dl/osv-scanner /tmp/sg/bin/osv-scanner
       # What a full run would collect depends on the tools present (some tests are skipped at import without Semgrep,
       # OSV-Scanner or bubblewrap), so the reference list is collected here, in the shards' own environment.
+      #
+      # `test_pinned_scanner_regressions.py` is ignored by both pytest calls in this job - this one and the shard run
+      # below - because those tests belong to `tool-e2e`, which installs and pins the binaries they need. Both calls
+      # carry the ignore because the cover job compares what ran against what was collected (`cmp` on the two lists)
+      # and compares every shard's collected list with shard 1's: ignoring in one and not the other would make a shard
+      # look as though it lost tests. The path is relative to this step's working directory, which is `backend`.
+      #
+      # An `--ignore` naming a file that does not exist is quiet and collects everything else, so this is safe while
+      # the file is absent. It is not evidence that the file is routed correctly - that needs the file present.
       - name: Collect every test id in this environment (the shards must add up to this list)
         run: |
           set -e
           cd backend
-          env -u TRACEX_TEST_SHARD -u TRACEX_TEST_SHARD_IDS python -m pytest tests --collect-only -q | grep '::' | sort > /tmp/collected-ids.txt
+          env -u TRACEX_TEST_SHARD -u TRACEX_TEST_SHARD_IDS python -m pytest tests --collect-only -q --ignore=tests/test_pinned_scanner_regressions.py | grep '::' | sort > /tmp/collected-ids.txt
           test -s /tmp/collected-ids.txt
           wc -l /tmp/collected-ids.txt
       # -rs lists every skip with its reason. A skip whose class is `tool` or `unexplained` fails the shard
@@ -214,7 +223,7 @@ jobs:
           set -o pipefail
           mkdir -p /tmp/coverage-data
           cd backend
-          python -m coverage run -m pytest tests -q -rs | tee /tmp/pytest-out.txt
+          python -m coverage run -m pytest tests -q -rs --ignore=tests/test_pinned_scanner_regressions.py | tee /tmp/pytest-out.txt
       - if: always()
         name: Check the skips
         run: |
