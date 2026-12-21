@@ -482,7 +482,7 @@ class LazyKeyGitHubClient:
         if self._client is None:
             try:
                 key = self._read_key()
-            except Exception:
+            except Exception:  # the key is read on first use, so a read failure answers this request unavailable, not the process
                 raise GitHubUnavailable() from None
             self._client = HttpGitHubClient(self._app_id, key, timeout=self._timeout)
         return self._client
