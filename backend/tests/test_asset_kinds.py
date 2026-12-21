@@ -18,8 +18,10 @@ from tracex.infrastructure.database.schema import ASSET_KINDS
 from tracex.modules.assets import service as assets
 
 
-def test_the_vocabulary_is_the_three_kinds_the_plan_names() -> None:
-    assert ASSET_KINDS == ("source", "url", "openapi")
+def test_the_vocabulary_is_the_four_kinds_the_plan_names() -> None:
+    """`policy` joins the three phase 3 intake names (P6.1). The route that creates an asset still lists three, so the
+    fourth is reachable from the service and the database first; the vocabulary is the one that has to hold it."""
+    assert ASSET_KINDS == ("source", "url", "openapi", "policy")
 
 
 def test_an_asset_is_created_with_the_kind_the_caller_asked_for(env) -> None:  # noqa: F811

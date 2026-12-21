@@ -53,10 +53,21 @@ CRITICALITY = ("unknown", "low", "medium", "high", "critical")
 # How an asset is reached, as its owner declares it (ADR-036). Code cannot confirm internet exposure, so the declaration is
 # the only input, and the default is "unknown", which escalates nothing.
 EXPOSURES = ("unknown", "internal", "internet")
-#: What a project's source can be. ``source`` is a repository tree, the only kind the pipeline reads today; ``url`` and
-#: ``openapi`` are the two the plan names for intake that has not been built, and they are in the vocabulary so the
-#: database and the contract say the same thing rather than one of them promising what the other forbids.
-ASSET_KINDS = ("source", "url", "openapi")
+#: What a project's source can be. ``source`` is a repository tree, the only kind the pipeline reads today; ``url``,
+#: ``openapi`` and ``policy`` are the three the plan names for intake that has not been built, and they are in the
+#: vocabulary so the database and the contract say the same thing rather than one of them promising what the other
+#: forbids. A ``policy`` asset holds the owner's internal policy (P6.1); the route that creates one still lists three
+#: kinds, so the fourth is reachable from the service and the database before it is reachable from the API.
+ASSET_KINDS = ("source", "url", "openapi", "policy")
+
+#: What an artifact version holds. ``zip`` and ``github`` are the source tree; ``openapi`` is a contract the owner
+#: declared (E1.2) and ``policy`` is an internal policy (P6.1), and both are declared rather than observed.
+ARTIFACT_KINDS = ("zip", "github", "openapi", "policy")
+
+#: Whether a declared link between two artifact versions holds. ``verified`` means both sides exist and the digest on
+#: each side matches the stored version; ``unverified`` is a link nobody checked, and it takes a coverage record rather
+#: than a finding (P6.2); ``mismatch`` is a link whose recorded digest disagrees with the stored version.
+LINK_STATES = ("verified", "unverified", "mismatch")
 
 
 def _col_id() -> sa.Column[Any]:
@@ -275,7 +286,7 @@ check(assets, "kind", _in("kind", ASSET_KINDS))
 
 artifacts = table("artifacts", c("asset_id", UUID), c("kind", sa.Text), c("label", sa.Text))
 project_fk(artifacts, "asset_id", "assets")
-check(artifacts, "kind", _in("kind", ("zip", "github")))
+check(artifacts, "kind", _in("kind", ARTIFACT_KINDS))
 
 # `seq` is what "the newest version" means: two versions written in one transaction share `created_at`, and the scan
 # that pins one used to break the tie on a random id, which made "newest" a coin flip between them (ERR-12). The comment
@@ -295,6 +306,40 @@ artifact_versions.append_constraint(
 )
 check(artifact_versions, "digest_sha256", "digest ~ '^[0-9a-f]{64}$'")
 check(artifact_versions, "size_nonnegative", "size_bytes >= 0")
+
+# A declared link between two artifact versions (P6.2). It is the owner's statement that a contract describes the
+# service whose source was uploaded, and it is verified rather than trusted: both sides have to exist in the same
+# project, and each recorded digest has to be the digest of the version it names. A link nobody could verify keeps its
+# row with state ``unverified`` and takes a coverage record, because the alternative - dropping it - hides a declaration
+# the report is supposed to show.
+#
+# Direction is not symmetric and the pair is not ordered by anything else, so the unique key is the ordered pair: a link
+# from A to B and one from B to A are two statements, and each may hold or fail on its own.
+artifact_links = table(
+    "artifact_links", c("left_artifact_version_id", UUID), c("right_artifact_version_id", UUID),
+    c("left_digest", sa.Text), c("right_digest", sa.Text), c("state", sa.Text),
+    c("relation", sa.Text, default="'references'"),
+    c("reason", sa.Text, nullable=True), mutable=True,
+)
+project_fk(artifact_links, "left_artifact_version_id", "artifact_versions")
+project_fk(artifact_links, "right_artifact_version_id", "artifact_versions")
+# One row per ordered pair, and re-verification replaces it: the state column is what changes, so the row carries the
+# verdict of the last check rather than a history of checks nobody reads. The history of who checked what is in
+# ``audit_events``, which is where the actor lives (decided 21 December 2026, H-1).
+artifact_links.append_constraint(
+    sa.UniqueConstraint("project_id", "left_artifact_version_id", "right_artifact_version_id",
+                        name="uq_artifact_links_project_left_right"))
+check(artifact_links, "state", _in("state", LINK_STATES))
+#: The one relation a link may declare today. A second one (``covers``, ``supersedes``) is a new decision, not a value
+#: added to a check, because the report has to say what a link means before a screen can show it.
+LINK_RELATIONS = ("references",)
+check(artifact_links, "relation", _in("relation", LINK_RELATIONS))
+check(artifact_links, "ends_differ", "left_artifact_version_id <> right_artifact_version_id")
+check(artifact_links, "left_digest_sha256", "left_digest ~ '^[0-9a-f]{64}$'")
+check(artifact_links, "right_digest_sha256", "right_digest ~ '^[0-9a-f]{64}$'")
+# An unverified link says why it could not be checked; a verified one has nothing to explain.
+check(artifact_links, "reason_when_unverified",
+      "(state = 'verified' AND reason IS NULL) OR (state <> 'verified' AND length(btrim(reason)) > 0)")
 
 upload_intents = table(
     "upload_intents", c("asset_id", UUID), account_fk("created_by"), c("artifact_kind", sa.Text), c("object_key", sa.Text),
@@ -483,6 +528,35 @@ observations = table(
 project_fk(observations, "run_id", "review_runs")
 run_fk(observations, "scope_id", "run_scopes")
 run_fk(observations, "tool_run_id", "tool_runs")
+
+# An imported observation is what the owner says about their environment, not what a run found (ADR-056). It has no
+# run, no scope and no tool run, so it is its own table rather than a row of ``observations`` behind a flag: the
+# run-scoped keys above would carry a null ``run_id`` for every row of it, and the readers that join through those keys
+# would quietly drop it.
+#
+# ``captured_at`` is required and never defaulted: an import with no capture time is rejected, because a record with no
+# time cannot be called stale and the report has to say which declarations are older than the source it read.
+# Re-importing the same export is a conflict on (project_id, asset_id, source, captured_at) rather than a second row
+# (decided 21 December 2026, H-1). There is no ``imported_by``: the actor of an import is in ``audit_events``, which is
+# the one place this project records who did a thing.
+imported_observations = table(
+    "imported_observations", c("asset_id", UUID), c("artifact_version_id", UUID, nullable=True),
+    c("source", sa.Text), c("captured_at", TS), c("environment", sa.Text),
+    c("content", JSONB), c("content_digest", sa.Text), c("content_bytes", sa.BigInteger), c("record_count", sa.Integer),
+)
+project_fk(imported_observations, "asset_id", "assets")
+project_fk(imported_observations, "artifact_version_id", "artifact_versions")
+imported_observations.append_constraint(
+    sa.UniqueConstraint("project_id", "asset_id", "source", "captured_at",
+                        name="uq_imported_observations_project_asset_source_captured_at"))
+check(imported_observations, "digest_sha256", "content_digest ~ '^[0-9a-f]{64}$'")
+check(imported_observations, "source_len", "length(btrim(source)) BETWEEN 1 AND 200")
+check(imported_observations, "environment_len", "length(btrim(environment)) BETWEEN 1 AND 100")
+# The ceiling the configured limits have to stay under (``observations_max_bytes`` and ``observations_max_records`` in
+# ``configs/limits.json``, handoff H-3). The database bound is the backstop, not the setting: the service refuses first
+# and says the value it refused, and a row that reaches here past a broken service still cannot be larger than this.
+check(imported_observations, "content_bytes_range", "content_bytes BETWEEN 1 AND 16777216")
+check(imported_observations, "record_count_range", "record_count BETWEEN 0 AND 10000")
 
 evidence = table(
     "evidence", c("run_id", UUID), c("scope_id", UUID), c("artifact_version_id", UUID), c("locator", JSONB),
