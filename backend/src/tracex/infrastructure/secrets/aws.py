@@ -9,9 +9,25 @@ from uuid import uuid4
 
 import boto3
 from botocore.config import Config
-from botocore.exceptions import ClientError
+from botocore.exceptions import (
+    ClientError,
+    CredentialRetrievalError,
+    HTTPClientError,
+    NoCredentialsError,
+    PartialCredentialsError,
+    TokenRetrievalError,
+)
+from botocore.exceptions import (
+    ConnectionError as BotoConnectionError,
+)
 
-from tracex.infrastructure.secrets.store import InvalidSecretReference, SecretStoreDenied, SecretStoreMissing, SecretStoreUnavailable
+from tracex.infrastructure.secrets.store import (
+    InvalidSecretReference,
+    SecretStoreDenied,
+    SecretStoreMissing,
+    SecretStoreUnavailable,
+    UnclassifiedStoreFault,
+)
 
 for sdk_logger in ("boto3", "botocore", "urllib3"):
     logging.getLogger(sdk_logger).setLevel(logging.CRITICAL + 1)
@@ -27,9 +43,33 @@ GONE = frozenset({"ResourceNotFoundException", "InvalidRequestException"})
 # name, which is the shape a lost response takes here.
 EXISTS = "ResourceExistsException"
 
-# What the service answers when the deployment's IAM policy does not allow the call. Retrying cannot grant a
-# permission and nothing about the key is wrong, so it is a fault to fix rather than an outage to wait out.
-DENIED = frozenset({"AccessDeniedException"})
+# What the service answers when the deployment's IAM policy does not allow the call, or when the deployment's own
+# credentials are expired or not recognised. Retrying cannot grant a permission and nothing about the stored key is
+# wrong, so each is a fault for an operator to fix rather than an outage to wait out. The names are the service's own
+# codes as botocore 1.44.17 passes them through; the SDK has no ExpiredToken exception class of its own in this version,
+# which is why the expired cases appear here as codes rather than as classes.
+DENIED = frozenset({
+    "AccessDeniedException",
+    "ExpiredTokenException",
+    "ExpiredToken",
+    "UnrecognizedClientException",
+    "InvalidClientTokenId",
+    "SignatureDoesNotMatch",
+})
+
+# What the service answers when it is not answering now. The client is built with two total attempts in standard mode,
+# so what arrives here is what is left after the SDK's own single retry: it is still transient, and the caller's retry is
+# the one that can succeed later.
+OUTAGE = frozenset({
+    "ThrottlingException",
+    "Throttling",
+    "InternalServiceError",
+    "InternalFailure",
+    "ServiceUnavailable",
+    "RequestTimeout",
+    "RequestTimeoutException",
+    "DecryptionFailure",
+})
 
 
 class AwsSecretStore:
@@ -82,10 +122,13 @@ class AwsSecretStore:
 
     @staticmethod
     def _fault(exc: ClientError) -> Exception:
-        """What a ClientError means for this store: a permission the deployment must fix, or an outage."""
-        if exc.response.get("Error", {}).get("Code") in DENIED:
+        """What a ClientError means for this store: the deployment's access, an outage, or a fault of ours."""
+        code = exc.response.get("Error", {}).get("Code")
+        if code in DENIED:
             return SecretStoreDenied()
-        return SecretStoreUnavailable()
+        if code in OUTAGE:
+            return SecretStoreUnavailable()
+        return UnclassifiedStoreFault("the store answered with a code nothing classified")
 
     def _reconcile(self, name: str) -> str:
         """The ARN of the secret this call created, or a store outage after removing what it cannot use."""
@@ -129,8 +172,26 @@ class AwsSecretStore:
                 # fixed by trying again, so both take the permanent path instead of reading as an outage.
                 raise SecretStoreMissing("secret not available") from None
             raise self._fault(exc) from None
-        except Exception:
+        except (KeyError, ValueError):
+            # The stored value is not a secret string: a binary-only or empty secret. Unchanged from before this series,
+            # and deliberately not reclassified here, because what a caller should be told about it is not this batch's
+            # decision. It is a stored-shape fault, so it is the outage answer rather than our own bug.
             raise SecretStoreUnavailable from None
+        except (NoCredentialsError, PartialCredentialsError):
+            # Terminal: the deployment has no credentials to reach the service with, or only part of a set. Permanent
+            # until an operator fixes the deployment, and nothing about the stored key is wrong.
+            raise SecretStoreDenied() from None
+        except (CredentialRetrievalError, TokenRetrievalError):
+            # Refreshable: a credential provider could not hand over a credential this time. Transient by nature, so it
+            # is the outage answer and the caller may retry it.
+            raise SecretStoreUnavailable from None
+        except (BotoConnectionError, HTTPClientError):
+            # Transport: the request never reached the service, or its answer never arrived. The client already retried
+            # once; the caller's retry is the one that can succeed later.
+            raise SecretStoreUnavailable from None
+        except Exception:
+            # Nothing above and nothing the port declares: our own bug, never an outage to wait out.
+            raise UnclassifiedStoreFault("the credential read failed in a way nothing classified") from None
         return value
 
     def delete(self, ref: str) -> None:

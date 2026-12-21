@@ -113,3 +113,76 @@ def test_a_provider_outage_is_still_retried_and_still_never_falls_back() -> None
     assert adapter.generate.await_count == 3
     assert result.status == "error"
     assert result.fallback is None
+
+
+# ---- the adapter's own classification, grounded in botocore 1.44.17 -------------------------------------------------
+
+def _aws_store(error: BaseException):
+    from tracex.infrastructure.secrets.aws import AwsSecretStore
+
+    client = Mock()
+    client.get_secret_value.side_effect = error
+    return AwsSecretStore("eu-west-1", "tracex", client=client)
+
+
+def _client_error(code: str):
+    from botocore.exceptions import ClientError
+
+    return ClientError({"Error": {"Code": code, "Message": "x"}}, "GetSecretValue")
+
+
+@pytest.mark.parametrize("code", ["AccessDeniedException", "ExpiredTokenException", "ExpiredToken",
+                                  "UnrecognizedClientException", "InvalidClientTokenId", "SignatureDoesNotMatch"])
+def test_a_service_side_access_or_token_code_is_the_denial_answer(code: str) -> None:
+    from tracex.infrastructure.secrets.store import SecretStoreDenied
+
+    with pytest.raises(SecretStoreDenied):
+        _aws_store(_client_error(code)).get("arn:aws:secretsmanager:eu-west-1:1:secret:tracex/x")
+
+
+@pytest.mark.parametrize("code", ["ThrottlingException", "Throttling", "InternalServiceError", "InternalFailure",
+                                  "ServiceUnavailable", "RequestTimeout", "RequestTimeoutException",
+                                  "DecryptionFailure"])
+def test_a_service_side_outage_code_is_the_retryable_answer(code: str) -> None:
+    with pytest.raises(SecretStoreUnavailable):
+        _aws_store(_client_error(code)).get("arn:aws:secretsmanager:eu-west-1:1:secret:tracex/x")
+
+
+@pytest.mark.parametrize("code", ["ValidationException", "MissingParameter", "InvalidParameterType"])
+def test_a_service_side_code_nothing_classified_is_our_bug(code: str) -> None:
+    with pytest.raises(UnclassifiedStoreFault):
+        _aws_store(_client_error(code)).get("arn:aws:secretsmanager:eu-west-1:1:secret:tracex/x")
+
+
+def test_terminal_deployment_credentials_are_a_denial_and_never_an_outage() -> None:
+    from botocore.exceptions import NoCredentialsError, PartialCredentialsError
+
+    from tracex.infrastructure.secrets.store import SecretStoreDenied
+
+    for error in (NoCredentialsError(), PartialCredentialsError(provider="env", cred_var="AWS_SECRET_ACCESS_KEY")):
+        with pytest.raises(SecretStoreDenied):
+            _aws_store(error).get("arn:aws:secretsmanager:eu-west-1:1:secret:tracex/x")
+
+
+def test_refreshable_credentials_and_transport_are_retryable() -> None:
+    from botocore.exceptions import (
+        CredentialRetrievalError,
+        EndpointConnectionError,
+        ReadTimeoutError,
+        TokenRetrievalError,
+    )
+
+    for error in (CredentialRetrievalError(provider="ec2", error_msg="metadata unavailable"),
+                  TokenRetrievalError(provider="sso", error_msg="refresh failed"),
+                  EndpointConnectionError(endpoint_url="https://secretsmanager.eu-west-1.amazonaws.com"),
+                  ReadTimeoutError(endpoint_url="https://secretsmanager.eu-west-1.amazonaws.com")):
+        with pytest.raises(SecretStoreUnavailable):
+            _aws_store(error).get("arn:aws:secretsmanager:eu-west-1:1:secret:tracex/x")
+
+
+def test_a_parameter_validation_error_from_our_own_call_is_our_bug() -> None:
+    from botocore.exceptions import ParamValidationError
+
+    with pytest.raises(UnclassifiedStoreFault):
+        _aws_store(ParamValidationError(report="Invalid type for parameter SecretId")).get(
+            "arn:aws:secretsmanager:eu-west-1:1:secret:tracex/x")
