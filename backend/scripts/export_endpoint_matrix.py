@@ -168,7 +168,7 @@ NEGATIVE_PATHS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("Historical export parity",
      "A stored report body keeps its shape and version, two runs whose ids differ project the same, and the export "
      "document keeps the shape a consumer was promised.",
-     ("tests/test_report_projection.py::test_the_schema_version_stays_report_3",
+     ("tests/test_report_projection.py::test_the_schema_version_is_report_4",
       "tests/test_report_identity.py::test_two_runs_whose_ids_differ_still_project_the_same",
       "tests/test_report_body_contract.py::test_the_export_document_has_the_recorded_shape")),
     ("No production credentials or external data",
