@@ -170,22 +170,34 @@ def added_lines(
     return files
 
 
-def _file_text(rev: str, path: str) -> str | None:
-    """One version of one file, or None when that revision does not have it."""
-    result = subprocess.run(["git", "show", f"{rev}:{path}"], capture_output=True, text=True, check=False)
-    return result.stdout if result.returncode == 0 else None
+def _git(*args: str, check: bool = True) -> str:
+    result = subprocess.run(["git", *args], capture_output=True, text=True, check=False)
+    if check and result.returncode != 0:
+        raise SystemExit(f"git {' '.join(args)} failed: {result.stderr.strip()}")
+    return result.stdout.strip() if check else result.stdout
 
 
-def file_reader(base: str, head: str = "HEAD") -> Callable[[str], tuple[str | None, str | None]]:
-    """The two versions of a file as the diff's line numbers see them.
+def anchors(base: str, head: str = "HEAD") -> tuple[str, str]:
+    """The two commit ids the diff is measured between, resolved once, as full object ids.
 
-    ``git diff base...HEAD`` measures from the merge base, so the old side of the diff is the file at the merge base and
-    the new side is the file at HEAD.
+    The diff is ``base...HEAD``, which measures from the merge base, so the old side of every file is that commit and the
+    new side is HEAD. Both are resolved here, once, and every file read uses those ids: the contents come from two
+    commits and never from the working tree, which can be dirty, sparse or checked out at another commit.
     """
-    merge_base = subprocess.run(
-        ["git", "merge-base", base, head], capture_output=True, text=True, check=True
-    ).stdout.strip()
-    return lambda path: (_file_text(merge_base, path), _file_text(head, path))
+    head_sha = _git("rev-parse", head)
+    base_sha = _git("merge-base", base, head_sha)
+    return base_sha, head_sha
+
+
+def file_reader(base_sha: str, head_sha: str) -> Callable[[str], tuple[str | None, str | None]]:
+    """The two versions of a file, read at the two commits the diff was measured between."""
+
+    def read(path: str) -> tuple[str | None, str | None]:
+        return _git("show", f"{base_sha}:{path}", check=False) or None, _git(
+            "show", f"{head_sha}:{path}", check=False
+        ) or None
+
+    return read
 
 
 def _relative(path: str, root: str) -> str:
@@ -262,12 +274,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--base", default="origin/main", help="the commit the change is measured against")
     parser.add_argument("--floor", type=float, default=FLOOR)
     args = parser.parse_args(argv)
-    diff = subprocess.run(["git", "diff", "--unified=0", f"{args.base}...HEAD"], capture_output=True, text=True,
-                          check=True).stdout
-    root = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True).stdout.strip()
+    base_sha, head_sha = anchors(args.base)
+    print(f"patch coverage: comparing {base_sha}..{head_sha}")
+    diff = _git("diff", "--unified=0", f"{base_sha}...{head_sha}")
+    root = _git("rev-parse", "--show-toplevel")
     coverage = json.loads(args.coverage_json.read_text(encoding="utf-8"))
     roots = measured_roots()
-    added = added_lines(diff, file_reader(args.base))
+    added = added_lines(diff, file_reader(base_sha, head_sha))
     for path, lines in sorted(unmeasured(added, roots).items()):
         print(f"::notice title=patch-coverage::{path}: {len(lines)} added line(s) not measured - no coverage root "
               f"covers this file ({', '.join(roots)}), so this gate cannot judge it")

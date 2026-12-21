@@ -128,7 +128,7 @@ def test_the_floor_is_read_from_the_constant_and_is_a_patch_floor(tmp_path: Path
     coverage_file = tmp_path / "coverage.json"
     coverage_file.write_text(json.dumps(coverage([11, 12], [45])), encoding="utf-8")
     monkeypatch.setattr(patch, "measured", lambda files, roots=patch.MEASURED: {DEMO: {11, 12, 45}})
-    monkeypatch.setattr(patch.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": DIFF, "returncode": 1})())
+    monkeypatch.setattr(patch.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": DIFF, "stderr": "", "returncode": 0})())
     assert patch.main(["--coverage-json", str(coverage_file)]) == 1
     coverage_file.write_text(json.dumps(coverage([11, 12, 45], [])), encoding="utf-8")
     assert patch.main(["--coverage-json", str(coverage_file)]) == 0
@@ -255,13 +255,13 @@ def test_a_comment_only_replacement_passes_while_the_report_calls_its_line_missi
                     "    except Exception as exc:  # a timeout answers 503, anything else 500")
     coverage_file = tmp_path / "coverage.json"
     coverage_file.write_text(json.dumps(coverage([], [4])), encoding="utf-8")
-    monkeypatch.setattr(patch.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": diff, "returncode": 0})())
+    monkeypatch.setattr(patch.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": diff, "stderr": "", "returncode": 0})())
     monkeypatch.setattr(patch, "file_reader", lambda base, head="HEAD": reader(OLD, new))
     assert patch.main(["--coverage-json", str(coverage_file)]) == 0
     assert "nothing to cover" in capsys.readouterr().out
 
 
-def test_a_comment_only_replacement_in_a_file_that_is_not_the_last_one_is_still_exempt() -> None:
+def test_a_file_header_is_a_block_boundary_and_not_a_removed_line() -> None:
     """A file header's `---` line is not a removed line, so the block before it stays one-for-one."""
     old = OLD.replace("    except Exception as exc:", "    except Exception as exc:  # noqa: BLE001")
     new = OLD.replace("    except Exception as exc:",
@@ -275,3 +275,30 @@ def test_a_comment_only_replacement_in_a_file_that_is_not_the_last_one_is_still_
     )
     files = patch.added_lines(diff, lambda path: (old, new) if path == DEMO else ("old = 1\n", "old = 2\n"))
     assert files == {"scripts/demo.py": {1}}
+
+
+def test_a_comment_removed_from_a_line_is_still_added_code() -> None:
+    """Conservative and deliberate: the rule needs a comment token on the side it exempts, so a removal counts."""
+    old = OLD.replace("        return work()", "        value = 1  # a reason")
+    new = OLD.replace("        return work()", "        value = 1")
+    diff = one_hunk(3, 3, "        value = 1  # a reason", "        value = 1")
+    assert patch.added_lines(diff, reader(old, new)) == {DEMO: {3}}
+
+
+def test_the_two_anchors_are_full_object_ids_and_both_reads_use_them(monkeypatch) -> None:
+    """The files come from two commits, resolved once, never from the working tree."""
+    seen: list[tuple[str, ...]] = []
+
+    def fake(*args, **kwargs):
+        command = tuple(args[0])
+        seen.append(command)
+        stdout = {"rev-parse": "head-sha\n", "merge-base": "base-sha\n"}.get(command[1], "")
+        return type("R", (), {"stdout": stdout, "stderr": "", "returncode": 0})()
+
+    monkeypatch.setattr(patch.subprocess, "run", fake)
+    assert patch.anchors("origin/main") == ("base-sha", "head-sha")
+    assert ("git", "rev-parse", "HEAD") in seen
+    read = patch.file_reader("base-sha", "head-sha")
+    read("scripts/x.py")
+    assert ("git", "show", "base-sha:scripts/x.py") in seen
+    assert ("git", "show", "head-sha:scripts/x.py") in seen
