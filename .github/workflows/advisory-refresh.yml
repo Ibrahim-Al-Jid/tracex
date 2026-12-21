@@ -49,14 +49,19 @@ jobs:
           # numbers come from the answer the call above already returned, so this adds no request, no dispatch and no
           # notification. A number is carried only when it is all digits: it is read back into a summary line, and a
           # value that is not a number is not something to put there.
+          #
+          # The writes are non-fatal on purpose. This step runs under `bash -e`, so a redirect that fails would abort
+          # it - and a marker is a note about what happened, not part of it, so a publish that already succeeded must
+          # not become a failed run because the note could not be written. Losing a marker costs the summary line,
+          # which then says no outcome was recorded, and that is true.
           record() {
             outcome="$1"
             number="${2:-}"
             case "$number" in
               '' | *[!0-9]*) number="" ;;
             esac
-            echo "outcome=$outcome" >> "$GITHUB_OUTPUT"
-            echo "number=$number" >> "$GITHUB_OUTPUT"
+            echo "outcome=$outcome" >> "$GITHUB_OUTPUT" 2>/dev/null || true
+            echo "number=$number" >> "$GITHUB_OUTPUT" 2>/dev/null || true
           }
           git add catalog/advisories/osv-snapshot catalog/advisories/exploit-signals/SIGNALS.json
           if git diff --cached --quiet; then
@@ -110,6 +115,10 @@ jobs:
           OUTCOME: ${{ steps.publish.outputs.outcome }}
           NUMBER: ${{ steps.publish.outputs.number }}
           CONCLUSION: ${{ steps.publish.outcome }}
+          # The repository the run is in, and the one `gh` addressed: this workflow sets neither `GH_REPO` nor a
+          # `--repo` flag anywhere, so the CLI resolves its target from the checkout's origin, which is this repository.
+          # Printing it means a number is never bare - it always arrives with the repository it belongs to.
+          REPO: ${{ github.repository }}
         run: |
           if [ -z "$OUTCOME" ]; then
             # No recorded outcome is not the same as nothing having happened: a failure can land after a pull request
@@ -118,12 +127,12 @@ jobs:
             {
               echo "### Advisory refresh: no outcome recorded"
               echo ""
-              echo "The publish step concluded \`${CONCLUSION:-unknown}\` and recorded no outcome, so this run does not say what it published."
+              echo "The publish step concluded \`${CONCLUSION:-unknown}\` in ${REPO:-an unnamed repository} and recorded no outcome, so this run does not say what it published."
             } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           if [ -n "$NUMBER" ]; then
-            echo "### Advisory refresh: $OUTCOME #$NUMBER" >> "$GITHUB_STEP_SUMMARY"
+            echo "### Advisory refresh: $OUTCOME #$NUMBER in ${REPO:-an unnamed repository}" >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "### Advisory refresh: $OUTCOME" >> "$GITHUB_STEP_SUMMARY"
+            echo "### Advisory refresh: $OUTCOME in ${REPO:-an unnamed repository}" >> "$GITHUB_STEP_SUMMARY"
           fi
