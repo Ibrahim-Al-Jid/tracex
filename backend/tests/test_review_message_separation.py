@@ -66,6 +66,19 @@ def test_the_task_sentence_is_reachable_from_one_case_only() -> None:
     assert pub.run_message("failed") != TASK_SENTENCE
 
 
+def test_a_unit_row_that_names_an_allowlisted_gateway_reason_gets_that_code_s_message() -> None:
+    """The helper's own contract: a failed unit with an allowlisted gateway reason returns that code's fixed message.
+
+    This pins the input and output of a pure function, not a persisted path. No writer in the engine stores a gateway
+    code as a unit reason, so this states what the helper does with an input its own table names as one it can map, and
+    it does not claim that a row can carry one. The assertions are exact so that a task-outcome sentence, or a
+    provider's own text in place of the mapped message, would fail them.
+    """
+    assert pub.unit_message("failed", "rate_limited") == "The provider is limiting requests. Try again later."
+    assert pub.unit_message("failed", "rate_limited") == GATEWAY_ERROR_MESSAGES["rate_limited"][0]
+    assert pub.unit_message("failed", "rate_limited") not in (REVIEW_SENTENCE, TASK_SENTENCE)
+
+
 def test_a_failed_review_row_still_cannot_carry_the_task_sentence() -> None:
     row = SimpleNamespace(stage_id="validation", state="failed", reason="internal_error", started_at=None, ended_at=None)
     view = pub.stage_view(row)
