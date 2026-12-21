@@ -2623,6 +2623,57 @@
         "title": "ReportProjectOut",
         "type": "object"
       },
+      "ReportScopeComparisonOut": {
+        "description": "Whether the report compares its scopes to each other. It never does: a comparison is between two rounds of one\nasset, and two scopes are listed side by side instead.",
+        "properties": {
+          "compared": {
+            "title": "Compared",
+            "type": "boolean"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "scope_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scope Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "compared",
+          "reason",
+          "scope_ids",
+          "note"
+        ],
+        "title": "ReportScopeComparisonOut",
+        "type": "object"
+      },
+      "ReportScopeCountOut": {
+        "description": "One scope and how many findings it holds.",
+        "properties": {
+          "finding_count": {
+            "title": "Finding Count",
+            "type": "integer"
+          },
+          "scope_id": {
+            "title": "Scope Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope_id",
+          "finding_count"
+        ],
+        "title": "ReportScopeCountOut",
+        "type": "object"
+      },
       "ReportScopeOut": {
         "properties": {
           "asset_id": {
@@ -2644,6 +2695,28 @@
           "perspective"
         ],
         "title": "ReportScopeOut",
+        "type": "object"
+      },
+      "ReportScopeRollupOut": {
+        "description": "The per-scope counts. `unassigned` is a finding whose scope is not one of the report's, counted once and not\nfolded into a scope it does not belong to.",
+        "properties": {
+          "counts": {
+            "items": {
+              "$ref": "#/components/schemas/ReportScopeCountOut"
+            },
+            "title": "Counts",
+            "type": "array"
+          },
+          "unassigned": {
+            "title": "Unassigned",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "counts",
+          "unassigned"
+        ],
+        "title": "ReportScopeRollupOut",
         "type": "object"
       },
       "ReportSnippetLineOut": {
@@ -3412,6 +3485,28 @@
             "description": "The report schema, e.g. `report-4` (ADR-050).",
             "title": "Schema Version",
             "type": "string"
+          },
+          "scope_comparison": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportScopeComparisonOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Absent from reports published before the field existed (report-4)."
+          },
+          "scope_rollup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportScopeRollupOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Absent from reports published before the field existed (report-4)."
           },
           "scopes": {
             "items": {
