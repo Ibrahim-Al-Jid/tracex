@@ -345,6 +345,12 @@ class ModelGateway(ConnectionVerification):
                 # deliberately no second check here, because one guard with a test is worth more than two.
                 reservation = budget.try_reserve(reserved, request_id)
                 if not isinstance(reservation, Reservation):
+                    if reservation == "already_reserved":
+                        # This dispatch already holds a live reservation for this request: an earlier attempt kept it
+                        # rather than giving it back. When that attempt recorded an outage, its marked fallback is the
+                        # answer; when nothing was recorded, the answer is the existing budget refusal, with no
+                        # fallback and no provider call. A request is never labelled an outage it did not record.
+                        return failure(kept_outage) if kept_outage is not None else failure("budget_exceeded")
                     # Only the token limit can be the outage's doing: a stopped review and the call limit are real
                     # budget refusals. The second clause is a defensive check that is never false given how
                     # reservations work (every attempt of a dispatch reserves the same size, and no other call can
