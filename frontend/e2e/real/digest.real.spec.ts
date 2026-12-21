@@ -108,6 +108,18 @@ test("the server accepts the digest the client declares, and refuses a wrong one
   // Abandoned on a failure path, where the upload never happens: this settles the wait so a page closed at teardown
   // cannot leave a rejection nobody is listening to. The `await` below still sees it.
   void refused.catch(() => undefined);
+  // The answer's body is read as soon as the answer exists, because a response body is only readable while the page it
+  // belongs to is still the one the response arrived on: reading it later, after anything has navigated, can fail with
+  // the body already evicted. The outcome is settled here rather than left floating - a rejection that nothing was
+  // awaiting would surface as an unhandled rejection at a place this test does not control. The error is carried, not
+  // swallowed: it is rethrown at the assertion below, so a body that cannot be read still fails this test, at that
+  // line, for the reason it could not be read.
+  const refusedJson: Promise<{ body: { code?: string } | null; error: unknown }> = refused
+    .then((response) => response.json() as Promise<{ code?: string }>)
+    .then(
+      (body) => ({ body, error: null }),
+      (error: unknown) => ({ body: null, error }),
+    );
   // From here the gate exists, so every exit settles it. The `try` starts before the screen is touched, not after the
   // click: a setup failure or a click that never lands would otherwise leave a held upload waiting on a route nobody
   // resolves. `carriedTheSentinel` is assigned only on the passing path, so any other exit releases the gate as an
@@ -163,7 +175,9 @@ test("the server accepts the digest the client declares, and refuses a wrong one
   // for the wrong reason.
   expect(answer.ok(), `the server accepted a wrong digest: ${answer.status()}`).toBe(false);
   expect(answer.status(), "the content upload is where the declared digest is compared").toBe(422);
-  expect(((await answer.json()) as { code?: string }).code).toBe("unprocessable");
+  const refusal = await refusedJson;
+  if (refusal.error !== null) throw refusal.error;
+  expect((refusal.body as { code?: string }).code).toBe("unprocessable");
 
   // The screen is not the evidence here. The upload panel is rendered without a `key` (`GitHubIntakePage.tsx:59`), so
   // its success state travels with the component instance across a project change and "Upload stored" can be on screen
