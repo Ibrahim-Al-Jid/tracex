@@ -8,10 +8,10 @@ how many ids one run happened to return.
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any
 
 from pydantic import SecretStr
+from tests.conftest import TOOL_ROOT
 from tests.test_api_flow import NOW, env, setup_project, zip_bytes  # noqa: F401  (the shared PostgreSQL-backed fixture)
 
 from tracex.core.limits import load_limits
@@ -24,7 +24,7 @@ SECRET = "s" * 40
 
 
 def _settings() -> Settings:
-    return Settings(session_secret=SecretStr(SECRET), analyzer_tool_root=Path("/tmp/sg"))
+    return Settings(session_secret=SecretStr(SECRET), analyzer_tool_root=TOOL_ROOT)
 
 
 def _run(engine: Any, store: Any, login: Any, files: dict[str, bytes], key: str) -> dict[str, Any]:

@@ -1,4 +1,4 @@
-"""scripts/report_skips.py classifies every skip, prints it, and fails nothing."""
+"""scripts/report_skips.py classifies every skip, prints it, and fails nothing except a required summary it cannot write within the cap."""
 
 from __future__ import annotations
 

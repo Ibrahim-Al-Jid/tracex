@@ -16,6 +16,7 @@ from unittest.mock import Mock
 
 import pytest
 from sqlalchemy import Engine, text
+from tests.conftest import TOOL_ROOT
 
 from helpers import make_world
 from tracex.bootstrap import model_seam as seam_module
@@ -119,7 +120,7 @@ def test_run_once_hands_the_factory_to_the_pipeline(engine: Engine, tmp_path: Pa
     # The worker imported process_job by name, so the binding to replace is the one in the worker's namespace.
     monkeypatch.setattr(worker_main, "process_job", capture)
     factory = Mock(name="seam_for")
-    settings = Settings(session_secret="s" * 40, analyzer_tool_root=Path("/tmp/sg"))
+    settings = Settings(session_secret="s" * 40, analyzer_tool_root=TOOL_ROOT)
     state = worker_main.run_once(engine, settings, LIMITS, LocalObjectStore(tmp_path / "obj"), "w1",
                                  lambda: dt.datetime(2026, 1, 1, tzinfo=dt.UTC), seam_for=factory)
     assert state == "completed"

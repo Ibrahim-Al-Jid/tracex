@@ -193,11 +193,20 @@ jobs:
           install -m 0755 /tmp/dl/osv-scanner /tmp/sg/bin/osv-scanner
       # What a full run would collect depends on the tools present (some tests are skipped at import without Semgrep,
       # OSV-Scanner or bubblewrap), so the reference list is collected here, in the shards' own environment.
+      #
+      # `test_pinned_scanner_regressions.py` is ignored by both pytest calls in this job - this one and the shard run
+      # below - because those tests belong to `tool-e2e`, which installs and pins the binaries they need. Both calls
+      # carry the ignore because the cover job compares what ran against what was collected (`cmp` on the two lists)
+      # and compares every shard's collected list with shard 1's: ignoring in one and not the other would make a shard
+      # look as though it lost tests. The path is relative to this step's working directory, which is `backend`.
+      #
+      # An `--ignore` naming a file that does not exist is quiet and collects everything else, so this is safe while
+      # the file is absent. It is not evidence that the file is routed correctly - that needs the file present.
       - name: Collect every test id in this environment (the shards must add up to this list)
         run: |
           set -e
           cd backend
-          env -u TRACEX_TEST_SHARD -u TRACEX_TEST_SHARD_IDS python -m pytest tests --collect-only -q | grep '::' | sort > /tmp/collected-ids.txt
+          env -u TRACEX_TEST_SHARD -u TRACEX_TEST_SHARD_IDS python -m pytest tests --collect-only -q --ignore=tests/test_pinned_scanner_regressions.py | grep '::' | sort > /tmp/collected-ids.txt
           test -s /tmp/collected-ids.txt
           wc -l /tmp/collected-ids.txt
       # -rs lists every skip with its reason. A skip whose class is `tool` or `unexplained` fails the shard
@@ -214,7 +223,7 @@ jobs:
           set -o pipefail
           mkdir -p /tmp/coverage-data
           cd backend
-          python -m coverage run -m pytest tests -q -rs | tee /tmp/pytest-out.txt
+          python -m coverage run -m pytest tests -q -rs --ignore=tests/test_pinned_scanner_regressions.py | tee /tmp/pytest-out.txt
       - if: always()
         name: Check the skips
         run: |
@@ -329,8 +338,12 @@ jobs:
           path: /tmp/tool-skips
           pattern: "tool-skips-*"
       # The 4 is the shard matrix above and the 3 the tool matrix, as the aggregate job's own checks say they are too.
+      # --require-summary is why this step can fail: a step summary over the platform's 1 MiB cap is dropped while the
+      # job stays green, so an over-long report would vanish from a green run. The script keeps the summary inside the
+      # cap, writes it, and exits non-zero when it cannot be written within the cap. It cannot see the platform's upload,
+      # which happens after this step ends, so it does not claim delivery.
       - name: Every skip, with its class
-        run: python scripts/report_skips.py --expect 4 --expect-tool 3 /tmp/ids /tmp/tool-skips
+        run: python scripts/report_skips.py --require-summary --expect 4 --expect-tool 3 /tmp/ids /tmp/tool-skips
   # A test that skips because a tool is missing is a test that did not run. The shards install Semgrep and
   # OSV-Scanner and gate on a tool skip (scripts/check_skips.py), but that gate named only those two, so gitleaks and
   # trivy arrived outside it: their end-to-end tests skipped for a missing binary in every job, and three defects read
@@ -849,7 +862,7 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
-      - run: cd frontend && npx playwright install --with-deps chromium
+      - run: cd frontend && npx playwright install --with-deps chromium firefox
       - name: Record the browser version
         working-directory: frontend
         run: |
@@ -871,6 +884,20 @@ jobs:
       - name: Install the PDF text extractor the report journey reads with
         run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - run: cd frontend && npm run test:e2e:real
+      # One journey on a second engine, in the job that already runs it. `playwright.real.config.ts` has no
+      # `projects` block and does not read `TRACEX_BROWSERS`, so `--browser` is the only engine selector available
+      # here, and it needs no config change. `--grep` matches the full title of each test: both strings below are
+      # whole titles and no other spec's title contains either of them, so the filter selects these two tests and
+      # nothing else. Two tests and not one, because `journeys.real.spec.ts` is `test.describe.configure({ mode:
+      # "serial" })` and the PDF journey opens the project the test before it created, on an account `beforeAll` has
+      # just registered. Run alone it has no project to open and fails for a reason that has nothing to do with the
+      # engine, which would be a false result on a second browser. This step is separate from the suite above so a
+      # Firefox-only failure is named in the job instead of being folded into the Chromium result.
+      - name: Read the report's PDF in Firefox
+        run: |
+          cd frontend
+          npx playwright test -c playwright.real.config.ts --browser=firefox \
+            --grep "creates a project and lands on its workspace|uploads an archive, runs the review and reads the report it produced"
       # A journey that fails leaves one assertion behind: no page state, no network, and only the last hundred lines of
       # the API log from the step below. `playwright.real.config.ts` already runs `trace: on-first-retry` with one retry
       # in CI, so a retry produces a trace and this job then throws it away. On failure it now keeps Playwright's
@@ -980,7 +1007,9 @@ jobs:
           fi
   docker:
     needs: [changes]
-    if: needs.changes.outputs.infra == 'true'
+    # A frontend change is what the bundle-refresh test below exists for, so this job now runs for one as well. The
+    # stack it builds is the only place that test can run: every other frontend job has a dev server and no daemon.
+    if: needs.changes.outputs.infra == 'true' || needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -1025,6 +1054,20 @@ jobs:
           docker compose down --remove-orphans
           docker compose up --detach --wait
           curl -fsS -X POST http://localhost:8080/auth/login -H 'Origin: http://localhost:8080' -H 'Content-Type: application/json' -d '{"email":"ci@example.test","password":"a long enough password"}'
+      # A redeploy has to reach a browser that simply reloads. One source file gains one marker statement, the web
+      # image is rebuilt from it, only the web service is recreated, and the page the browser already has is reloaded:
+      # it must fetch a bundle whose name it did not have and run it. The source file is restored in the test's
+      # `finally`, and the step after it fails if anything under frontend/src is left changed.
+      - uses: actions/setup-node@v7
+        with: {node-version: "26", cache: npm, cache-dependency-path: frontend/package-lock.json}
+      - run: cd frontend && npm ci
+      - run: cd frontend && npx playwright install --with-deps chromium
+      - name: A plain reload after a rebuilt bundle fetches the new asset
+        working-directory: frontend
+        run: npx playwright test -c playwright.docker.config.ts
+      - name: The rebuild left no changed source file behind
+        if: always()
+        run: git diff --exit-code -- frontend/src
       - if: failure()
         run: docker compose ps -a; docker compose logs --no-color | tail -200
       - if: always()
