@@ -4,10 +4,11 @@ The failure is made where it is meant to happen: the secret store's own read rai
 could not be reached rather than a provider that answered badly. A provider error standing in for a store outage is what
 this file replaces.
 
-Scope note, so nothing here is read as more than it proves: the AWS adapter still converts an unexpected exception from
-the SDK into SecretStoreUnavailable, so through that adapter an unclassified failure never reaches the gateway as itself.
-These tests prove the port boundary, which is where the policy is written, and the adapter's own catch is recorded in the
-pull request as the remaining gap.
+Scope note, so nothing here is read as more than it proves. The first half proves the port boundary, which is where the
+policy is written: the gateway's answer to each failure the port can raise. The second half proves the AWS adapter's own
+classification as botocore 1.44.17 passes it, code by code, and then the write path at the answer a caller actually gets,
+because the same classifier serves a read and a save. What is not here is a live call to the service: every failure is
+made where it is meant to happen, in the client the store was built with.
 """
 from __future__ import annotations
 
@@ -132,7 +133,8 @@ def _client_error(code: str):
 
 
 @pytest.mark.parametrize("code", ["AccessDeniedException", "ExpiredTokenException", "ExpiredToken",
-                                  "UnrecognizedClientException", "InvalidClientTokenId", "SignatureDoesNotMatch"])
+                                  "UnrecognizedClientException", "InvalidClientTokenId", "SignatureDoesNotMatch",
+                                  "DecryptionFailure"])
 def test_a_service_side_access_or_token_code_is_the_denial_answer(code: str) -> None:
     from tracex.infrastructure.secrets.store import SecretStoreDenied
 
@@ -141,8 +143,7 @@ def test_a_service_side_access_or_token_code_is_the_denial_answer(code: str) -> 
 
 
 @pytest.mark.parametrize("code", ["ThrottlingException", "Throttling", "InternalServiceError", "InternalFailure",
-                                  "ServiceUnavailable", "RequestTimeout", "RequestTimeoutException",
-                                  "DecryptionFailure"])
+                                  "ServiceUnavailable", "RequestTimeout", "RequestTimeoutException"])
 def test_a_service_side_outage_code_is_the_retryable_answer(code: str) -> None:
     with pytest.raises(SecretStoreUnavailable):
         _aws_store(_client_error(code)).get("arn:aws:secretsmanager:eu-west-1:1:secret:tracex/x")
@@ -186,3 +187,92 @@ def test_a_parameter_validation_error_from_our_own_call_is_our_bug() -> None:
     with pytest.raises(UnclassifiedStoreFault):
         _aws_store(ParamValidationError(report="Invalid type for parameter SecretId")).get(
             "arn:aws:secretsmanager:eu-west-1:1:secret:tracex/x")
+
+
+# ---- the write path, at the answer a caller of the save endpoint actually gets --------------------------------
+
+def _refusal(code: str, status: int = 400):
+    from botocore.exceptions import ClientError
+
+    return ClientError({"Error": {"Code": code, "Message": "x"}, "ResponseMetadata": {"HTTPStatusCode": status}},
+                       "CreateSecret")
+
+
+def _writer(**side_effects):
+    from unittest.mock import Mock
+
+    from tracex.infrastructure.secrets.aws import AwsSecretStore
+
+    client = Mock()
+    for method, effect in side_effects.items():
+        getattr(client, method).side_effect = effect
+    return AwsSecretStore("eu-west-1", "tracex", client=client), client
+
+
+def _save(store):
+    from tracex.modules.model_connections.service import save_key
+
+    return save_key(store, "provider-key-value")
+
+
+def test_a_save_the_service_refuses_with_a_code_nothing_names_is_still_the_retryable_answer() -> None:
+    """The write path's contract at the answer the caller gets: 503 unavailable, not the envelope's internal error.
+
+    A create refused with a code neither set names answered SecretStoreUnavailable before this series typed the failures,
+    and save_key turns that into Unavailable. Typing them must not change it: the client is told the key could not be
+    stored and may retry, instead of a 500 it can do nothing with.
+    """
+    from tracex.api.errors import status_for
+    from tracex.core.errors import Unavailable
+
+    store, _client = _writer(create_secret=_refusal("ValidationException"))
+    with pytest.raises(Unavailable) as raised:
+        _save(store)
+    assert raised.value.code == "unavailable"
+    assert raised.value.retryable is True
+    assert status_for(raised.value) == 503
+
+
+def test_a_save_whose_create_may_have_landed_and_whose_describe_is_unclassified_is_still_retryable() -> None:
+    """The reconcile half of the write path: the secret it may have made is removed, and the caller still gets the
+    retryable answer rather than our own fault."""
+    from tracex.api.errors import status_for
+    from tracex.core.errors import Unavailable
+
+    store, client = _writer(create_secret=_refusal("SomethingNobodyClassified", 500),
+                            describe_secret=_refusal("ValidationException"))
+    with pytest.raises(Unavailable) as raised:
+        _save(store)
+    assert status_for(raised.value) == 503
+    assert client.delete_secret.call_args.kwargs["ForceDeleteWithoutRecovery"] is True
+
+
+def test_a_save_that_cannot_decrypt_is_a_permission_to_fix_rather_than_a_retry() -> None:
+    """DecryptionFailure is the KMS key's policy or state, so it takes the denial answer on both paths.
+
+    GetSecretValue's reference documents it as a 400 and the remedy is an operator's: grant kms:Decrypt, re-enable the
+    key, or re-encrypt the secret. A save that meets it is told to fix the store's access, not to try again.
+    """
+    from tracex.api.errors import status_for
+    from tracex.core.errors import SecretStoreRefused
+
+    store, _client = _writer(create_secret=_refusal("DecryptionFailure"))
+    with pytest.raises(SecretStoreRefused) as raised:
+        _save(store)
+    assert raised.value.code == "secret_store_denied"
+    assert status_for(raised.value) == 500
+
+
+def test_a_cleanup_delete_that_fails_with_a_code_nothing_names_is_an_outage_not_our_bug() -> None:
+    """The cleanup delete answers an outage rather than the internal fault. Its caller logs either way, so no caller
+    sees this one; it is here so the write path's three methods are proved, not only the two a save goes through."""
+    from botocore.exceptions import ClientError
+
+    from tracex.infrastructure.secrets.aws import AwsSecretStore
+    from tracex.infrastructure.secrets.store import SecretStoreUnavailable
+
+    client = Mock()
+    client.delete_secret.side_effect = ClientError({"Error": {"Code": "ValidationException", "Message": "x"}},
+                                                   "DeleteSecret")
+    with pytest.raises(SecretStoreUnavailable):
+        AwsSecretStore("eu-west-1", "tracex", client=client).delete("arn:aws:secretsmanager:eu-west-1:1:secret:tracex/x")

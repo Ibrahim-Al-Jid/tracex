@@ -64,12 +64,20 @@ def test_get_of_a_gone_or_scheduled_for_deletion_secret_is_permanent(code):
         store.get(ARN)
 
 
-@pytest.mark.parametrize("code,status", [("ThrottlingException", 400), ("InternalServiceError", 500),
-                                         ("DecryptionFailure", 400)])
+@pytest.mark.parametrize("code,status", [("ThrottlingException", 400), ("InternalServiceError", 500)])
 def test_get_that_fails_for_any_other_reason_is_a_store_outage_not_a_missing_key(code, status):
     store, stub = _store()
     stub.add_client_error("get_secret_value", code, "x", status)
     with stub, pytest.raises(SecretStoreUnavailable):
+        store.get(ARN)
+
+
+def test_a_secret_it_cannot_decrypt_is_a_permission_to_fix_not_an_outage():
+    """DecryptionFailure is the KMS key's policy or state, so it is the denial answer: a person grants kms:Decrypt,
+    re-enables the key or re-encrypts the secret, and a retry asks the same key for the same answer."""
+    store, stub = _store()
+    stub.add_client_error("get_secret_value", "DecryptionFailure", "cannot decrypt", 400)
+    with stub, pytest.raises(SecretStoreDenied):
         store.get(ARN)
 
 

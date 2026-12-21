@@ -55,6 +55,11 @@ DENIED = frozenset({
     "UnrecognizedClientException",
     "InvalidClientTokenId",
     "SignatureDoesNotMatch",
+    # What Secrets Manager answers when it cannot decrypt the stored text with the KMS key: botocore 1.44.17 passes the
+    # code through, and GetSecretValue's reference documents it as a 400. The cause is the key's policy, its state, or a
+    # key this deployment may not use, and the remedy is an operator's - grant kms:Decrypt, re-enable the key, or
+    # re-encrypt the secret. Asking again returns the same answer, so it is here and not in OUTAGE.
+    "DecryptionFailure",
 })
 
 # What the service answers when it is not answering now. The client is built with two total attempts in standard mode,
@@ -68,7 +73,6 @@ OUTAGE = frozenset({
     "ServiceUnavailable",
     "RequestTimeout",
     "RequestTimeoutException",
-    "DecryptionFailure",
 })
 
 
@@ -101,7 +105,7 @@ class AwsSecretStore:
             result = self.client.create_secret(Name=name, SecretString=value)
         except ClientError as exc:
             if self._refused(exc):
-                raise self._fault(exc) from None
+                raise self._write_fault(exc) from None
             return self._reconcile(name)
         except Exception:
             return self._reconcile(name)
@@ -130,6 +134,19 @@ class AwsSecretStore:
             return SecretStoreUnavailable()
         return UnclassifiedStoreFault("the store answered with a code nothing classified")
 
+    @staticmethod
+    def _write_fault(exc: ClientError) -> Exception:
+        """What a ClientError means on the write path, which keeps the answer a caller already got.
+
+        A create, its reconcile, or a cleanup delete that fails with a code neither set above names is answered as an
+        outage, the way it was before this series typed the store's failures: the save answers unavailable and the caller
+        may try again, instead of the fault reaching the envelope as an internal error. Only a read answers an
+        unclassified code as our own fault, because a read is where a caller can be told which task it stopped.
+        """
+        if exc.response.get("Error", {}).get("Code") in DENIED:
+            return SecretStoreDenied()
+        return SecretStoreUnavailable()
+
     def _reconcile(self, name: str) -> str:
         """The ARN of the secret this call created, or a store outage after removing what it cannot use."""
         try:
@@ -138,7 +155,7 @@ class AwsSecretStore:
             if exc.response.get("Error", {}).get("Code") in GONE:
                 raise SecretStoreUnavailable from None  # the create did not land: nothing was made to clean up
             self._discard(name)
-            raise self._fault(exc) from None
+            raise self._write_fault(exc) from None
         except Exception:
             self._discard(name)
             raise SecretStoreUnavailable from None
@@ -203,6 +220,6 @@ class AwsSecretStore:
             # Gone, or already scheduled for deletion (AWS answers InvalidRequestException for that): the secret is
             # as deleted as it will get, so a retried or repeated delete is done, not an outage.
             if exc.response["Error"]["Code"] not in GONE:
-                raise self._fault(exc) from None
+                raise self._write_fault(exc) from None
         except Exception:
             raise SecretStoreUnavailable from None
