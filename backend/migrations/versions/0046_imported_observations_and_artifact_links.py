@@ -28,7 +28,7 @@ depends_on = None
 
 ASSET_KINDS = ("source", "url", "openapi", "policy")
 ARTIFACT_KINDS = ("zip", "github", "openapi", "policy")
-LINK_STATES = ("verified", "unverified", "mismatch")
+LINK_STATE_VALUES = ("verified", "unverified", "mismatch")
 
 
 def _in(values: tuple[str, ...]) -> str:
@@ -103,7 +103,7 @@ def upgrade() -> None:
                                 ["artifact_versions.project_id", "artifact_versions.id"],
                                 name="fk_artifact_links_project_id_right_artifact_version_id_artifact",
                                 ondelete="RESTRICT"),
-        sa.CheckConstraint(f"state IN ({_in(LINK_STATES)})", name="state"),
+        sa.CheckConstraint(f"state IN ({_in(LINK_STATE_VALUES)})", name="state"),
         sa.CheckConstraint("relation IN ('references')", name="relation"),
         sa.CheckConstraint("left_artifact_version_id <> right_artifact_version_id", name="ends_differ"),
         sa.CheckConstraint("left_digest ~ '^[0-9a-f]{64}$'", name="left_digest_sha256"),
