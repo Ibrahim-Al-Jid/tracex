@@ -37,10 +37,23 @@ def test_an_observation_captured_after_the_source_version_is_current() -> None:
 
 
 def test_an_item_with_no_capture_time_is_not_called_stale() -> None:
-    """A contract or a policy is a file the owner uploaded; there is no earlier moment to compare, so the flag is false."""
+    """Nothing says an undated declaration is old, so the flag is false rather than a guess."""
     section = declared_section([DeclaredItem(kind="openapi", label="api.yaml", digest="b" * 64)], SOURCE)
     assert section["items"][0]["stale"] is False and section["items"][0]["stale_note"] is None
     assert section["items"][0]["captured_at"] is None
+
+
+def test_a_contract_that_entered_before_the_source_snapshot_is_stale() -> None:
+    """A contract uploaded before the code changed may no longer describe the code, and the flag is why it is shown."""
+    contract = DeclaredItem(kind="openapi", label="api.yaml", digest="b" * 64, captured_at=SOURCE - timedelta(days=2))
+    row = declared_section([contract], SOURCE)["items"][0]
+    assert row["stale"] is True and row["stale_note"] == DECLARED_STALE_NOTE
+
+
+def test_a_contract_that_entered_after_the_source_snapshot_is_current() -> None:
+    contract = DeclaredItem(kind="openapi", label="api.yaml", digest="b" * 64, captured_at=SOURCE + timedelta(minutes=5))
+    row = declared_section([contract], SOURCE)["items"][0]
+    assert row["stale"] is False and row["stale_note"] is None
 
 
 def test_the_section_is_stale_when_any_row_is() -> None:
@@ -95,3 +108,18 @@ def test_a_report_with_a_contract_and_an_observation_carries_both(fresh_db_url: 
     assert rows["openapi"]["label"] == "api.yaml" and rows["openapi"]["digest"] == contract_digest
     assert rows["observation"]["label"] == "aws-inventory" and rows["observation"]["environment"] == "production"
     assert rows["observation"]["stale"] is True and section["stale"] is True
+    # The contract is dated by the artifact version it was uploaded as, so a contract that entered before the snapshot
+    # this review read is stale, and one that entered after it is not.
+    assert rows["openapi"]["captured_at"] is not None, "the publish path dates the contract from its artifact version"
+    assert rows["openapi"]["stale"] is False
+    with engine.begin() as c:
+        c.execute(text("UPDATE artifact_versions SET created_at = :t WHERE id = :v"),
+                  {"t": datetime.now(UTC) - timedelta(days=5), "v": version})
+    engine.dispose()
+    engine = create_engine(fresh_db_url)
+    with engine.connect() as c:
+        items, source_created = _declared_inputs(c, world["project_id"], world["asset_id"], world["scope_id"],
+                                                 world["artifact_version_id"])
+    engine.dispose()
+    contract_row = {row["kind"]: row for row in declared_section(items, source_created)["items"]}["openapi"]
+    assert contract_row["stale"] is True and contract_row["stale_note"] == DECLARED_STALE_NOTE

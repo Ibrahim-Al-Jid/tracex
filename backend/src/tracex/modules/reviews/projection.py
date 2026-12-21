@@ -54,10 +54,12 @@ def schema_number(schema: str | None = None) -> int:
 class DeclaredItem:
     """One thing the owner declared, as the report shows it.
 
-    ``captured_at`` is the time the exporting system captured it, and it is what staleness is measured from. The two
-    kinds that have no capture time of their own - a contract and a policy, both of which are files the owner uploaded -
-    are never stale: there is no earlier moment to compare, so the flag is false and the note is null rather than a
-    guess (decided 21 December 2026).
+    ``captured_at`` is when the declared thing entered the system, and it is what staleness is measured from. For an
+    imported observation that is the time the exporting system captured it; for a contract or a policy it is the time
+    its artifact version was created here, which is the same fact stated about a file the owner uploaded. A declaration
+    that entered before the source version this review read may describe code that has since changed, so it is stale
+    and the body says so. An item with no time at all is not stale: nothing says it is old, and the flag is false and
+    the note is null rather than a guess (decided 22 December 2026).
     """
 
     kind: str
