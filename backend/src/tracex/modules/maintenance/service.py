@@ -132,8 +132,8 @@ def expire_upload_intents(
             expired = len(due)
 
     # What still owes a deletion: every expired or rejected intent that still names a version, in either shape the
-    # table can be in. The rows this code writes carry the version packed into the key; a row written by a later writer
-    # would carry it in the column. Nothing here writes that column, so both shapes are only read (IMP-52).
+    # table can be in. The rows this code writes carry the version in the column; a row written before 0045 carries it
+    # packed into the key. Both are read here, so a row left in either shape still has its bytes reclaimed (IMP-52).
     with engine.begin() as conn:
         owing = conn.execute(
             text(
@@ -164,10 +164,11 @@ def expire_upload_intents(
     if finished:
         with engine.begin() as conn:
             conn.execute(
-                # The key is unpacked and the version dropped from it, which is what this path did before this branch.
-                # object_version is left alone: clearing it is part of the writer change that is held (IMP-52).
-                text("UPDATE upload_intents SET object_key = split_part(object_key, '@', 1), updated_at = :now "
-                     "WHERE id = ANY(:ids)"),
+                # Both shapes end up as the one this code writes: a plain key with no version, because the bytes the
+                # version named are gone. The key is unpacked as well, so a row written before 0045 is not left
+                # claiming a version in its key (IMP-52).
+                text("UPDATE upload_intents SET object_key = split_part(object_key, '@', 1), object_version = NULL, "
+                     "updated_at = :now WHERE id = ANY(:ids)"),
                 {"now": now, "ids": finished},
             )
     if expired or objects:

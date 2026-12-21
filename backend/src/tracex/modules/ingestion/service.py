@@ -150,15 +150,18 @@ class StoredRef:
 def stored_ref(object_key: str, object_version: str | None) -> StoredRef:
     """The stored object an intent row names, read from either shape the table can be in (IMP-52).
 
-    Two shapes are live at once, on purpose. The rows this code writes carry the version packed into the key as
-    ``key@version`` with a null column; a row written by a later writer would carry a plain key and the version in the
-    column. Nothing backfills the packed rows until the migration that adds the pair constraint, so every reader has to
-    accept both, and the column wins when it is set because only a writer that split the two sets it.
+    Two shapes are live at once, on purpose. The rows this code writes carry a plain key and the version in the column,
+    which is what 0045 moved every older row to; a row written before that migration carries the version packed into the
+    key as ``key@version`` with a null column. Every reader accepts both, and the column wins when it is set, which is
+    the precedence the migration's split applies too.
+
+    The key is taken from the text before any ``@`` in every case. A row can carry both while a deployment is halfway
+    through the change, because the writer that packed the key never wrote the column and the writer that writes the
+    column does not pack: whichever of the two wrote last, the key half of the string is the key.
     """
-    if object_version is not None:
-        return StoredRef(object_key, object_version)
-    key, separator, version = object_key.partition("@")
-    return StoredRef(key, version) if separator else StoredRef(object_key, None)
+    key, separator, packed = object_key.partition("@")
+    version = object_version if object_version is not None else (packed if separator else None)
+    return StoredRef(key, version)
 
 
 def has_stored_bytes(intent: UploadIntent) -> bool:
@@ -205,13 +208,17 @@ def create(conn: Connection, *, project_id: Any, asset_id: Any, created_by: Any,
 
 
 def store_content(conn: Connection, *, intent: UploadIntent, body: SpooledBody, store: ObjectStore,
-                  now: datetime) -> bool:
+                  now: datetime, split_writes: bool = False) -> bool:
     """Keep the bytes an intent declared, and say whether this call wrote them.
 
     A retry of an upload that already landed writes nothing and answers the same: the bytes are immutable once stored.
     Bytes this project already holds are reused instead of written again, because the digest identifies the content
     and the stored version is immutable, so one copy serves every artifact with those bytes (ADR-028). The lookup is
     project-scoped: bytes never cross a project boundary.
+
+    ``split_writes`` says which row shape this call writes, and it is the caller's decision, not a global read: off, the
+    version is packed into the key exactly as every deployment writes it today; on, the key and the version are stored
+    as the two values they are (IMP-52). Turning it on is a rollout step, gated outside this code.
     """
     if intent.state != "pending" or intent.expires_at <= now:
         raise Conflict("Upload intent is not open.")
@@ -237,11 +244,12 @@ def store_content(conn: Connection, *, intent: UploadIntent, body: SpooledBody, 
         raise Unavailable("The object store could not be reached. Try the upload again.") from exc
     except ObjectStoreError as exc:
         raise Unprocessable("Object could not be stored.") from exc
-    # The version stays packed into the key, which is what this path wrote before this branch. Writing the column
-    # instead is held until the compatible readers are merged and confirmed running in the deployment, so nothing here
-    # changes the shape of a stored row (IMP-52).
-    conn.execute(text("UPDATE upload_intents SET object_key=:k, updated_at=:n WHERE id=:i"),
-                 {"k": f"{key}@{stored_object.version}", "n": now, "i": intent.intent_id})
+    if split_writes:
+        conn.execute(text("UPDATE upload_intents SET object_key=:k, object_version=:v, updated_at=:n WHERE id=:i"),
+                     {"k": key, "v": stored_object.version, "n": now, "i": intent.intent_id})
+    else:
+        conn.execute(text("UPDATE upload_intents SET object_key=:k, updated_at=:n WHERE id=:i"),
+                     {"k": f"{key}@{stored_object.version}", "n": now, "i": intent.intent_id})
     return True
 
 
