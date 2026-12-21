@@ -17,7 +17,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
@@ -102,7 +102,7 @@ class ReportInputs:
     model: dict[str, Any]
     #: What the owner declared, and when the source version this review read was created: the two values staleness is
     #: computed from. Both are optional so a caller that has nothing to declare still builds a report-4 body.
-    declared: list[DeclaredItem] = ()
+    declared: list[DeclaredItem] = field(default_factory=list)
     source_created_at: datetime | None = None
     #: Every scope the review read. Empty means the one scope the single-scope fields already name, which is what every
     #: run today has; a review that reads more than one says so here and the body keeps them apart (P6.4).
