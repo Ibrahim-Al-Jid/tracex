@@ -84,14 +84,24 @@ def row(eng, intent_id: str):  # type: ignore[no-untyped-def]
                          {"i": intent_id}).one()
 
 
-def pack_legacy(eng, intent_id: str) -> str:  # type: ignore[no-untyped-def]
-    """Rewrite a row into the shape 0045 moved out of: the version packed into the key, the column null."""
+def to_column_shape(eng, intent_id: str) -> tuple[str, str]:  # type: ignore[no-untyped-def]
+    """Rewrite a packed row into the shape the gated writer will produce: a plain key, the version in the column."""
+    with eng.begin() as c:
+        held = c.execute(text("SELECT object_key, object_version FROM upload_intents WHERE id=:i"),
+                         {"i": intent_id}).one()
+        key, _, version = str(held.object_key).partition("@")
+        c.execute(text("UPDATE upload_intents SET object_key=:k, object_version=:v WHERE id=:i"),
+                  {"k": key, "v": version, "i": intent_id})
+    return key, version
+
+
+def to_packed_shape(eng, intent_id: str) -> None:  # type: ignore[no-untyped-def]
+    """Rewrite a column-shaped row into the shape every row written before the cutover has."""
     with eng.begin() as c:
         held = c.execute(text("SELECT object_key, object_version FROM upload_intents WHERE id=:i"),
                          {"i": intent_id}).one()
         c.execute(text("UPDATE upload_intents SET object_key=:k, object_version=NULL WHERE id=:i"),
                   {"k": f"{held.object_key}@{held.object_version}", "i": intent_id})
-    return str(held.object_version)
 
 
 def test_the_helper_reads_both_shapes() -> None:
@@ -100,28 +110,49 @@ def test_the_helper_reads_both_shapes() -> None:
     assert stored_ref("projects/p/uploads/i.zip", "v").key == "projects/p/uploads/i.zip"
 
 
-def test_a_new_upload_writes_the_version_in_its_own_column(env) -> None:
-    """The row the real writer stores carries a plain key and the version in the column, and the pair addresses the bytes."""
+def test_the_writer_still_packs_the_version_into_the_key(env) -> None:
+    """The cutover is gated, so the row the real writer stores today is the packed one it always wrote."""
     eng, store, client, headers = env
     pid, _aid, intent_id, data = start(env)
     put(env, pid, intent_id, data)
 
     held = row(eng, intent_id)
-    assert "@" not in held.object_key
-    assert held.object_version and "@" not in held.object_version
-    # The two values are the stored object, so a reader that has the row needs nothing else to find the bytes.
-    assert (store.root / held.object_key / held.object_version).is_file()
+    assert "@" in held.object_key
+    assert held.object_version is None
 
     assert client.post(f"/v1/projects/{pid}/artifacts/finalize", headers=headers,
                        json={"intent_id": intent_id}).status_code == 201
 
 
+def test_a_row_written_the_way_the_cutover_will_write_it_reads_back_through_the_route(env) -> None:
+    """The shape the gated writer will produce: a plain key and the version in the column, read back with SQL."""
+    eng, store, client, headers = env
+    pid, _aid, intent_id, data = start(env, "cutover")
+    put(env, pid, intent_id, data)
+    held = row(eng, intent_id)
+    key, _, version = str(held.object_key).partition("@")
+    with eng.begin() as c:  # exactly what store_content will write once the gate opens
+        c.execute(text("UPDATE upload_intents SET object_key=:k, object_version=:v WHERE id=:i"),
+                  {"k": key, "v": version, "i": intent_id})
+
+    assert client.post(f"/v1/projects/{pid}/artifacts/finalize", headers=headers,
+                       json={"intent_id": intent_id}).status_code == 201
+
+    with eng.connect() as c:
+        stored = c.execute(text(
+            "SELECT object_key, object_version FROM artifact_versions WHERE artifact_id IN"
+            " (SELECT artifact_id FROM artifacts WHERE project_id=:p)"), {"p": pid}).one()
+    assert (stored.object_key, stored.object_version) == (key, version)
+    assert (store.root / stored.object_key / stored.object_version).is_file()
+
+
 def test_a_legacy_packed_row_still_finalizes(env) -> None:
-    """A row written before 0045 carries key@version and a null column, and still reads."""
+    """A row carrying key@version with a null column still reads, whichever writer produced it."""
     eng, store, client, headers = env
     pid, _aid, intent_id, data = start(env, "legacy")
     put(env, pid, intent_id, data)
-    pack_legacy(eng, intent_id)
+    to_column_shape(eng, intent_id)
+    to_packed_shape(eng, intent_id)
 
     assert client.post(f"/v1/projects/{pid}/artifacts/finalize", headers=headers,
                        json={"intent_id": intent_id}).status_code == 201
@@ -132,11 +163,12 @@ def test_a_row_that_carries_both_reads_the_column(env) -> None:
     eng, store, client, headers = env
     pid, _aid, intent_id, data = start(env, "mixed")
     put(env, pid, intent_id, data)
-    held = row(eng, intent_id)
+    key, version = to_column_shape(eng, intent_id)
     with eng.begin() as c:
         # A key packed with a version that is not the stored one, while the column still names the bytes that exist.
         c.execute(text("UPDATE upload_intents SET object_key=:k WHERE id=:i"),
-                  {"k": f"{held.object_key}@not-the-stored-version", "i": intent_id})
+                  {"k": f"{key}@not-the-stored-version", "i": intent_id})
+    assert version
 
     assert client.post(f"/v1/projects/{pid}/artifacts/finalize", headers=headers,
                        json={"intent_id": intent_id}).status_code == 201
@@ -151,11 +183,12 @@ def test_the_sweep_reclaims_bytes_from_either_shape(env) -> None:
     for pid, intent_id, data in ((column_pid, column_id, column_data), (legacy_pid, legacy_id, legacy_data),
                                  (mixed_pid, mixed_id, mixed_data)):
         put(env, pid, intent_id, data)
-    pack_legacy(eng, legacy_id)
+    to_column_shape(eng, legacy_id)
+    to_packed_shape(eng, legacy_id)
+    mixed_key, _mixed_version = to_column_shape(eng, mixed_id)
     with eng.begin() as c:
-        held = c.execute(text("SELECT object_key FROM upload_intents WHERE id=:i"), {"i": mixed_id}).one()
         c.execute(text("UPDATE upload_intents SET object_key=:k WHERE id=:i"),
-                  {"k": f"{held.object_key}@also-packed", "i": mixed_id})
+                  {"k": f"{mixed_key}@also-packed", "i": mixed_id})
         c.execute(text("UPDATE upload_intents SET expires_at=:e WHERE id = ANY(:ids)"),
                   {"e": NOW - timedelta(seconds=1), "ids": [column_id, legacy_id, mixed_id]})
 

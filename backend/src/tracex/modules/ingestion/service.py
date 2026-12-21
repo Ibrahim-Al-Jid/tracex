@@ -240,10 +240,11 @@ def store_content(conn: Connection, *, intent: UploadIntent, body: SpooledBody, 
         raise Unavailable("The object store could not be reached. Try the upload again.") from exc
     except ObjectStoreError as exc:
         raise Unprocessable("Object could not be stored.") from exc
-    # The key and the version are stored as the two values they are, not packed into one string (IMP-52). The row this
-    # writes is the shape the readers already take first, and 0045 moved every older row into it.
-    conn.execute(text("UPDATE upload_intents SET object_key=:k, object_version=:v, updated_at=:n WHERE id=:i"),
-                 {"k": key, "v": stored_object.version, "n": now, "i": intent.intent_id})
+    # The version stays packed into the key. Writing it to the column instead is a cutover of its own: it may only start
+    # once the pair constraint exists in the database and the compatible readers are running in the deployment, and
+    # that is a gated rollout, not a code path this branch can switch on (IMP-52).
+    conn.execute(text("UPDATE upload_intents SET object_key=:k, updated_at=:n WHERE id=:i"),
+                 {"k": f"{key}@{stored_object.version}", "n": now, "i": intent.intent_id})
     return True
 
 

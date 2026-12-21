@@ -14,6 +14,8 @@ from sqlalchemy.exc import IntegrityError
 from tests.conftest import alembic_config
 from tests.helpers import make_world
 
+from tracex.infrastructure.database import schema  # noqa: F401  (the mirror the migration has to agree with)
+
 DIGEST = "a" * 64
 KEY = "projects/00000000-0000-0000-0000-000000000000/uploads/intent.zip"
 
@@ -130,3 +132,129 @@ def test_downgrade_refuses_when_packing_back_would_collide(fresh_db_url: str) ->
 
     assert _revision(engine) == "0045"
     assert _rows(engine) == [(KEY, "v1"), (f"{KEY}@v1", None)]
+
+
+INDEX = "uq_upload_intents_object_key_object_version"
+OLD = "uq_upload_intents_object_key"
+
+def _index(engine) -> tuple[int, bool, str] | None:  # type: ignore[no-untyped-def]
+    """The pair index as the database holds it: its oid, whether it is valid, and its definition."""
+    with engine.connect() as c:
+        row = c.execute(text(
+            "SELECT i.indexrelid AS oid, i.indisvalid AS valid, pg_get_indexdef(i.indexrelid) AS definition"
+            " FROM pg_index i JOIN pg_class cl ON cl.oid = i.indexrelid"
+            " WHERE cl.relname = :n AND i.indrelid = 'upload_intents'::regclass"), {"n": INDEX}).first()
+    return None if row is None else (int(row.oid), bool(row.valid), str(row.definition))
+
+
+def _constraint(engine, name: str) -> str | None:  # type: ignore[no-untyped-def]
+    with engine.connect() as c:
+        return c.execute(text(
+            "SELECT pg_get_constraintdef(oid) FROM pg_constraint"
+            " WHERE conname = :n AND conrelid = 'upload_intents'::regclass"), {"n": name}).scalar()
+
+
+def _concurrent(engine, sql: str) -> None:  # type: ignore[no-untyped-def]
+    """A statement PostgreSQL refuses inside a transaction block, on a connection of its own."""
+    url = engine.url.render_as_string(hide_password=False)
+    side = create_engine(url, future=True, isolation_level="AUTOCOMMIT")
+    try:
+        with side.connect() as c:
+            c.execute(text(sql))
+    finally:
+        side.dispose()
+
+
+def test_an_invalid_index_from_a_failed_build_is_repaired(fresh_db_url: str) -> None:
+    """A build that failed on a duplicate leaves an invalid index; the rerun drops that one and builds again."""
+    _at(fresh_db_url, "0044")
+    engine = create_engine(fresh_db_url, future=True)
+    world = make_world(engine)
+    first = _intent(engine, world, f"{KEY}@v1")
+    # The state a build cancelled halfway leaves: the index exists and PostgreSQL marks it invalid. A build that fails
+    # on a duplicate cannot arise here, because two rows sharing one raw pair would already break the old key constraint.
+    _concurrent(engine, f"CREATE UNIQUE INDEX CONCURRENTLY {INDEX} ON upload_intents"
+                        " (object_key, object_version) NULLS NOT DISTINCT")
+    with engine.begin() as c:
+        c.execute(text("UPDATE pg_index SET indisvalid = false WHERE indexrelid = :o"), {"o": _index(engine)[0]})
+    held = _index(engine)
+    assert held is not None and held[1] is False, "an index PostgreSQL marks invalid is the state to repair"
+
+    _at(fresh_db_url, "head")
+
+    repaired = _index(engine)
+    assert repaired is not None and repaired[1] is True, "the rerun replaced the invalid index with a valid one"
+    assert repaired[0] != held[0], "the invalid index was dropped and a new one built, not reused"
+    assert _rows(engine) == [(KEY, "v1")]
+    assert "NULLS NOT DISTINCT" in (_constraint(engine, INDEX) or "")
+    assert first is not None
+
+
+def test_a_valid_index_without_its_constraint_is_attached_not_rebuilt(fresh_db_url: str) -> None:
+    """A crash between the build and the attach leaves a valid index; the rerun attaches that same index."""
+    _at(fresh_db_url, "0044")
+    engine = create_engine(fresh_db_url, future=True)
+    world = make_world(engine)
+    _intent(engine, world, f"{KEY}@v1")
+    _concurrent(engine, f"CREATE UNIQUE INDEX CONCURRENTLY {INDEX} ON upload_intents"
+                        " (object_key, object_version) NULLS NOT DISTINCT")
+    built = _index(engine)
+    assert built is not None and built[1] is True
+
+    _at(fresh_db_url, "head")
+
+    attached = _index(engine)
+    assert attached is not None and attached[0] == built[0], "the index already built is the one the constraint uses"
+    assert "NULLS NOT DISTINCT" in (_constraint(engine, INDEX) or "")
+
+
+def test_an_index_of_another_shape_with_our_name_stops_the_migration(fresh_db_url: str) -> None:
+    """An object with the name but not the shape is not ours to drop."""
+    _at(fresh_db_url, "0044")
+    engine = create_engine(fresh_db_url, future=True)
+    world = make_world(engine)
+    _intent(engine, world, f"{KEY}@v1")
+    _concurrent(engine, f"CREATE INDEX CONCURRENTLY {INDEX} ON upload_intents (object_key)")
+
+    with pytest.raises(RuntimeError, match="is not the one this migration builds"):
+        _at(fresh_db_url, "head")
+
+    assert _revision(engine) == "0044"
+    held = _index(engine)
+    assert held is not None and held[2].rstrip().endswith("(object_key)"), \
+        "the unrelated index is still there, untouched"
+
+
+def test_two_packed_rows_at_distinct_versions_split_and_the_pair_holds(fresh_db_url: str) -> None:
+    """The shape the old key-only constraint admits and the split would break: one key, two versions, two packed rows."""
+    _at(fresh_db_url, "0044")
+    engine = create_engine(fresh_db_url, future=True)
+    world = make_world(engine)
+    _intent(engine, world, f"{KEY}@v1")
+    _intent(engine, world, f"{KEY}@v2")
+
+    _at(fresh_db_url, "head")
+
+    assert sorted(_rows(engine)) == [(KEY, "v1"), (KEY, "v2")]
+    assert "NULLS NOT DISTINCT" in (_constraint(engine, INDEX) or "")
+    assert _constraint(engine, OLD) is None, "the key-only constraint is the thing that had to go first"
+
+
+def test_a_failure_at_the_attach_rolls_back_the_drop_and_the_split(fresh_db_url: str) -> None:
+    """The drop, the split and the attach are one transaction: a failure puts the rows and the old constraint back."""
+    _at(fresh_db_url, "0044")
+    engine = create_engine(fresh_db_url, future=True)
+    world = make_world(engine)
+    _intent(engine, world, f"{KEY}@v1")
+    with engine.begin() as c:
+        # A constraint of another kind already holds the name the attach needs, so the attach must fail.
+        c.execute(text(f"ALTER TABLE upload_intents ADD CONSTRAINT {INDEX} CHECK (expected_size > 0)"))
+
+    with pytest.raises(Exception, match="already exists"):
+        _at(fresh_db_url, "head")
+
+    assert _revision(engine) == "0044"
+    assert _rows(engine) == [(f"{KEY}@v1", None)], "the split rolled back with the rest of the transaction"
+    assert _constraint(engine, OLD) is not None, "and the old key-only constraint is back"
+    held = _index(engine)
+    assert held is not None and held[1] is True, "the prebuilt index survives for the next attempt to reuse"
