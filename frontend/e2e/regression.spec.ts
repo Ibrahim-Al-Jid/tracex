@@ -43,6 +43,15 @@ const report = {
 };
 const connection = (id: string, provider: string, state: string) => ({ id, provider, status: state, created_at: "2026-12-01T09:00:00Z" });
 
+// E1.4 copy, spelled out rather than imported so a reword in the source fails here. The first sentence is the server's,
+// derived at read time for a body published before the sections existed; the other two are the producer's.
+const PREDATES_SECTIONS_SENTENCE =
+  "This report predates the declared and observed sections, so it lists no declared inputs.";
+const DECLARED_STALE_NOTE =
+  "A declaration below entered the system before the source version this review read, so what it describes may have changed since.";
+const OBSERVED_NOTE =
+  "Every finding in this report was observed in the reviewed tree; the entries are in `findings`.";
+
 async function signedIn(page: Page) {
   await page.route("**/v1/session", (r) => r.fulfill(json(200, { account_id: "acc-1", csrf_token: "csrf" })));
   await page.route("**/v1/projects", (r) => r.fulfill(json(200, { items: [project], next_cursor: null })));
@@ -58,7 +67,8 @@ test("follows a running scan until it finishes, then opens the report and export
       ? status({ state: "running", message: "Static analysis is running.", report_available: false, ended_at: null, stages: [stage("ingest", "Prepare source", "completed"), stage("static_analysis", "Static analysis", "running"), stage("report", "Publish report", "queued")] })
       : status()));
   });
-  await page.route("**/v1/projects/p1/scans/s1/report", (r) => r.fulfill(json(200, report)));
+  let servedReport: Record<string, unknown> = report;
+  await page.route("**/v1/projects/p1/scans/s1/report", (r) => r.fulfill(json(200, servedReport)));
   const exported = { format: "tracex-export-5", scan: { id: "s1", partial: true },
     summary: { total_findings: 1 }, findings: [{ id: "f1", location: report.findings[0]!.locator }], report };
   await page.route("**/v1/projects/p1/scans/s1/export", (r) => r.fulfill({
@@ -85,6 +95,44 @@ test("follows a running scan until it finishes, then opens the report and export
   const contents = readFileSync(file, "utf8");
   expect(contents).toContain('\n  "summary": {');
   expect(JSON.parse(contents)).toEqual(exported);
+
+  // The same screen on the later body shapes. The two sections are independently optional in the contract, so the
+  // assertions below are the ones a browser can make and the unit suite cannot: that the words the body supplies reach
+  // the page on a report-4 body, and that the server's legacy sentence reaches it exactly once on a report-3 body.
+
+  // A report-4 body carries both sections, and the screen shows what it was given.
+  servedReport = {
+    ...report,
+    schema_version: "report-4",
+    declared: {
+      stale: true,
+      stale_note: DECLARED_STALE_NOTE,
+      items: [{
+        kind: "openapi", label: "openapi.yaml", artifact_version_id: null, digest: null,
+        source: null, captured_at: null, environment: null, stale: true, stale_note: DECLARED_STALE_NOTE,
+      }],
+    },
+    observed: { scope_ids: ["sc-1"], finding_count: 1, note: OBSERVED_NOTE },
+  };
+  await page.goto("/projects/p1/reviews/s1");
+  await expect(page.getByRole("heading", { name: "Declared" })).toBeVisible();
+  await expect(page.getByText("openapi.yaml", { exact: true })).toBeVisible();
+  await expect(page.getByRole("note")).toContainText(DECLARED_STALE_NOTE);
+  await expect(page.getByRole("heading", { name: "Observed" })).toBeVisible();
+  await expect(page.getByText(OBSERVED_NOTE, { exact: true })).toBeVisible();
+  await expect(page.getByText("1 finding across 1 scope.", { exact: true })).toBeVisible();
+  // A report-4 body is not a report that predates the sections, so that sentence is not on the page at all.
+  await expect(page.getByText(PREDATES_SECTIONS_SENTENCE)).toHaveCount(0);
+
+  // A report-3 body carries neither key, and the server appends the sentence about predating the sections to
+  // `limitations`. It reaches the screen once: the summary renders the server's line, and the sections render nothing
+  // rather than saying it a second time or composing copy of their own.
+  servedReport = { ...report, schema_version: "report-3", limitations: [...report.limitations, PREDATES_SECTIONS_SENTENCE] };
+  await page.goto("/projects/p1/reviews/s1");
+  await expect(page.getByRole("heading", { name: "Review results" })).toBeVisible();
+  await expect(page.getByText(PREDATES_SECTIONS_SENTENCE)).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "Declared" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Observed" })).toHaveCount(0);
 });
 
 test("shows a failed scan with its reason and no report link", async ({ page }) => {

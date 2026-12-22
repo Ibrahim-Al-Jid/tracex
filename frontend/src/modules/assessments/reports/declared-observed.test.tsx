@@ -104,6 +104,65 @@ describe("the declared and observed sections (E1.4)", () => {
     expect(timesShown(NO_INPUTS)).toBe(0);
   });
 
+  // The four combinations below exist because the contract makes the two sections independently optional. A reader that
+  // returned as soon as `declared` was missing would drop an `observed` the body did send, and that is a defect rather
+  // than a missing test.
+
+  it("renders Declared and no Observed when only declared is present", async () => {
+    setup({ ...reportBody, schema_version: "report-4", declared: REPORT_WITH_DECLARED_ITEMS.declared });
+    await screen.findByRole("heading", { name: "Review results" });
+
+    expect(screen.getByRole("region", { name: "Declared" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Observed" })).not.toBeInTheDocument();
+  });
+
+  it("renders Observed and no Declared when only observed is present, and invents no sentence for the missing one", async () => {
+    // No limitations sentence either, because the server did not send one: this body simply has no declared section.
+    setup({ ...reportBody, schema_version: "report-4", observed: REPORT_WITH_DECLARED_ITEMS.observed });
+    await screen.findByRole("heading", { name: "Review results" });
+
+    const observed = within(screen.getByRole("region", { name: "Observed" }));
+    expect(observed.getByText(OBSERVED_NOTE)).toBeInTheDocument();
+    expect(observed.getByText(/0 findings across 1 scope/)).toBeInTheDocument();
+
+    // The missing section says nothing at all: no heading, no empty state, and above all no sentence we composed to
+    // stand in for copy the server owns and did not send.
+    expect(screen.queryByRole("region", { name: "Declared" })).not.toBeInTheDocument();
+    expect(screen.queryByText(NO_INPUTS)).not.toBeInTheDocument();
+    expect(timesShown(PREDATES_SECTIONS_SENTENCE)).toBe(0);
+    expect(timesShown(UNREADABLE)).toBe(0);
+  });
+
+  it("renders neither section when neither is present", async () => {
+    setup({ ...reportBody, schema_version: "report-4" });
+    await screen.findByRole("heading", { name: "Review results" });
+
+    expect(screen.queryByRole("region", { name: "Declared" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Observed" })).not.toBeInTheDocument();
+    expect(timesShown(NO_INPUTS)).toBe(0);
+    expect(timesShown(UNREADABLE)).toBe(0);
+  });
+
+  it("renders both sections when both are present", async () => {
+    setup(REPORT_WITH_DECLARED_ITEMS);
+    await screen.findByRole("heading", { name: "Review results" });
+
+    expect(screen.getByRole("region", { name: "Declared" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Observed" })).toBeInTheDocument();
+  });
+
+  it("renders the unreadable sentence and still renders Observed when declared is not the contract's shape", async () => {
+    // Present, not null, and not an object: the one state no server path produces and no body can describe.
+    setup({ ...reportBody, schema_version: "report-4", declared: "not a section", observed: REPORT_WITH_DECLARED_ITEMS.observed });
+    await screen.findByRole("heading", { name: "Review results" });
+
+    expect(timesShown(UNREADABLE)).toBe(1);
+    expect(timesShown(PREDATES_SECTIONS_SENTENCE)).toBe(0);
+    expect(screen.queryByRole("region", { name: "Declared" })).not.toBeInTheDocument();
+    // The other section is not collateral damage: it is read on its own evidence.
+    expect(screen.getByRole("region", { name: "Observed" })).toBeInTheDocument();
+  });
+
   it("keeps the identifiers and digests it is given in provenance rather than in prose", async () => {
     setup(REPORT_WITH_DECLARED_ITEMS);
     await screen.findByRole("heading", { name: "Review results" });
@@ -117,16 +176,6 @@ describe("the declared and observed sections (E1.4)", () => {
     // A digest and an environment are provenance too, and neither reaches the page face.
     expect(screen.getByText(`sha256 ${"c".repeat(64)}`).closest("details")).not.toBeNull();
     expect(screen.getByText("environment staging").closest("details")).not.toBeNull();
-  });
-
-  it("renders the unreadable sentence once for a declared section that is not the contract's shape", async () => {
-    // Present, not null, and not an object: the one state no server path produces and no body can describe.
-    setup({ ...reportBody, schema_version: "report-4", declared: "not a section" });
-    await screen.findByRole("heading", { name: "Review results" });
-
-    expect(timesShown(UNREADABLE)).toBe(1);
-    expect(timesShown(PREDATES_SECTIONS_SENTENCE)).toBe(0);
-    expect(screen.queryByRole("region", { name: "Declared" })).not.toBeInTheDocument();
   });
 
   it("treats a null declared section as absent, which the contract allows and the producer never emits", async () => {

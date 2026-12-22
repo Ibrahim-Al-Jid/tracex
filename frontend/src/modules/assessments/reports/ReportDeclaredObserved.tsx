@@ -2,7 +2,7 @@ import { AlertTriangle } from "lucide-react";
 import { Badge } from "../../../shared/ui/data-display/badge";
 import { formatDate } from "../../../shared/utilities/date";
 import type { ReportDeclaredItem, TracexReport } from "./api";
-import { readDeclaredSections } from "./declared-observed";
+import { readReportSections } from "./declared-observed";
 
 const KIND_LABELS: Record<ReportDeclaredItem["kind"], string> = {
   openapi: "OpenAPI contract",
@@ -13,41 +13,45 @@ const KIND_LABELS: Record<ReportDeclaredItem["kind"], string> = {
 /**
  * E1.4: the two sections a report now carries, declared and observed.
  *
- * WHO SAYS A REPORT PREDATES THE SECTIONS: the server, not this screen. A stored report-3 body is served with no
- * `declared` key and with the sentence appended to `limitations`, which the summary above already renders. So a body
- * with no section renders NOTHING here. Two copies of that sentence on one screen would be a defect, and the screen is
- * the one that must stay out of the way. `declared-observed.ts` records which shapes can actually reach this component.
+ * THE TWO SECTIONS ARE INDEPENDENTLY OPTIONAL. The contract types each as `anyOf [<object>, null]` separately, so a body
+ * may carry `observed` without `declared`. Each section is rendered on its own evidence here, and neither can suppress
+ * the other.
  *
- * Nothing here decides staleness. Every flag and every note is rendered as the body supplies it, and a body that
- * supplies no note gets no sentence in its place: staleness is the producer's comparison against the source version the
- * review read, and a screen that recomputed it would be inventing policy.
+ * WHO SAYS A REPORT PREDATES THE SECTIONS: the server, not this screen. A stored report-3 body is served with no
+ * `declared` key and with the sentence appended to `limitations`, which the summary above renders. So a section the body
+ * does not carry renders NOTHING here, and no wording is composed in its place. Two copies of that sentence on one
+ * screen would be a defect, and a sentence of our own would be policy this screen does not own. `declared-observed.ts`
+ * records which shapes can reach this component.
+ *
+ * Nothing here decides staleness. Every flag and every note is rendered as the body supplies it: `stale` is the
+ * producer's comparison of a declaration's capture time against the source version the review read.
  *
  * The one sentence this component owns is the unreadable case, because no server path produces it and no body can
- * describe a state its own shape cannot express.
+ * describe a shape it does not have.
  */
 export function ReportDeclaredObserved({ report }: { report: TracexReport }) {
-  const sections = readDeclaredSections(report);
+  const { declared, observed } = readReportSections(report);
 
-  if (sections.kind === "unreadable") {
-    return (
-      <p className="tx-panel mt-5 p-4 text-xs text-fg-muted">
-        This report has a declared section that couldn't be displayed.
-      </p>
+  const declaredSection = (() => {
+    if (declared.kind === "unreadable") {
+      return (
+        <p className="tx-panel mt-5 p-4 text-xs text-fg-muted">
+          This report has a declared section that couldn't be displayed.
+        </p>
+      );
+    }
+    // Absent: the body predates the section, and its own limitations line already says so.
+    if (declared.kind === "absent") return null;
+
+    const items = declared.kind === "items" ? declared.items : [];
+    const staleNote = declared.kind === "items" ? declared.staleNote : null;
+    const artifacts = items.filter((item) => typeof item.artifact_version_id === "string");
+    const described = items.filter(
+      (item) =>
+        typeof item.digest === "string" || typeof item.source === "string" || typeof item.environment === "string",
     );
-  }
 
-  // No section at all, or one the contract allows to be null. The body's own limitations line already says the report
-  // predates the sections, so this renders nothing rather than saying it a second time.
-  if (sections.kind === "absent") return null;
-
-  const items = sections.kind === "items" ? sections.declared : [];
-  const staleNote = sections.kind === "items" ? sections.staleNote : null;
-  const observed = sections.kind === "items" ? sections.observed : undefined;
-  const artifacts = items.filter((item) => typeof item.artifact_version_id === "string");
-  const described = items.filter((item) => typeof item.digest === "string" || typeof item.source === "string" || typeof item.environment === "string");
-
-  return (
-    <>
+    return (
       <section aria-labelledby="declared-h" className="tx-panel mt-5 p-5">
         <h2 id="declared-h" className="text-base font-semibold">Declared</h2>
         <p className="mt-1 text-xs text-fg-subtle">
@@ -75,9 +79,8 @@ export function ReportDeclaredObserved({ report }: { report: TracexReport }) {
                 {typeof item.captured_at === "string" && (
                   <p className="mt-1 text-xs text-fg-muted">Captured {formatDate(item.captured_at)}</p>
                 )}
-                {/* The producer uses one sentence for the section and for each stale item, so printing both would put the same
-                    words on the screen twice. The section note says it once; an item only speaks when it has something
-                    different to say. */}
+                {/* The producer uses one sentence for the section and for each stale item, so printing both would put the
+                    same words on the screen twice. The section note says it once; an item speaks only when it differs. */}
                 {typeof item.stale_note === "string" && item.stale_note !== staleNote && (
                   <p className="mt-1 text-xs text-warn">{item.stale_note}</p>
                 )}
@@ -107,21 +110,26 @@ export function ReportDeclaredObserved({ report }: { report: TracexReport }) {
           </details>
         )}
       </section>
+    );
+  })();
 
-      {observed !== undefined && (
+  return (
+    <>
+      {declaredSection}
+      {observed.kind === "present" && (
         <section aria-labelledby="observed-h" className="tx-panel mt-5 p-5">
           <h2 id="observed-h" className="text-base font-semibold">Observed</h2>
           <p className="mt-1 text-xs text-fg-subtle">What this review saw in the tree, as opposed to what it was told.</p>
-          <p className="mt-3 text-xs text-fg-muted">{observed.note}</p>
+          <p className="mt-3 text-xs text-fg-muted">{observed.observed.note}</p>
           <p className="mt-1 text-xs text-fg-muted">
-            {observed.finding_count} {observed.finding_count === 1 ? "finding" : "findings"} across{" "}
-            {observed.scope_ids.length} {observed.scope_ids.length === 1 ? "scope" : "scopes"}.
+            {observed.observed.finding_count} {observed.observed.finding_count === 1 ? "finding" : "findings"} across{" "}
+            {observed.observed.scope_ids.length} {observed.observed.scope_ids.length === 1 ? "scope" : "scopes"}.
           </p>
-          {observed.scope_ids.length > 0 && (
+          {observed.observed.scope_ids.length > 0 && (
             <details className="mt-2 text-xs text-fg-subtle">
               <summary className="min-h-6 cursor-pointer pt-1 text-fg-muted">Scopes read</summary>
               <ul className="mt-2 grid gap-1 pb-2">
-                {observed.scope_ids.map((scope) => (
+                {observed.observed.scope_ids.map((scope) => (
                   <li key={scope} className="font-mono break-all">{scope}</li>
                 ))}
               </ul>
