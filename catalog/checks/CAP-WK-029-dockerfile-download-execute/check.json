@@ -18,7 +18,7 @@
     ],
     "not_applicable_reason": "no Dockerfile in the snapshot"
   },
-  "support_state": "implemented",
+  "support_state": "supported",
   "evidence_requirements": [
     "file_and_line_locator"
   ],
@@ -39,5 +39,6 @@
     "A finding says one instruction downloads and runs in the same step. It does not say the downloaded content is malicious, that the download succeeded, or that the build ran.",
     "The fixtures are inert by construction, not merely unreachable: each of the three fixture Dockerfiles builds FROM a pinned tag as a non-root user, and its first failing instruction is a COPY of a path the fixture does not contain, so a build stops on a filesystem error before any instruction that could fetch or run anything; that is a property of the file and its build context, not an expectation about a shell or the network. Every host in the fixtures is in the reserved .invalid TLD (RFC 2606), which cannot resolve. The FROM, the USER line and that COPY are instructions the check reads and does not report: none of them carries an ADD source or a download.",
     "Nothing in this package runs the tool end to end: the dockerfile-checks tool has no normalizer under dispatch/normalizers, which the run side owns, so a run that plans this check fails with no_normalizer rather than reporting coverage it does not have. What this record's evidence proves is unit level, the reader over these fixtures, and the registry validating the record."
-  ]
+  ],
+  "proof_scan": "docs/records/live-runs/2026-12-22-phase3-e33-promotion-scans.md"
 }
