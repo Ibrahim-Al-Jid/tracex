@@ -70,9 +70,9 @@ def test_rows_are_ordered_by_kind_then_label() -> None:
     assert [row["label"] for row in declared_section(items, SOURCE)["items"]] == ["a.yaml", "z.yaml", "b.yaml"]
 
 
-def test_a_report_with_a_contract_and_an_observation_carries_both(fresh_db_url: str) -> None:
+def test_a_report_with_a_contract_and_an_observation_carries_both(migrated_url: str) -> None:
     """E1.4's completion condition: a scope holding a contract and an observation renders both, and the old one is stale."""
-    engine = create_engine(fresh_db_url)
+    engine = create_engine(migrated_url)
     world = make_world(engine, with_artifact_version=True)
     contract_digest = "c" * 64
     with engine.begin() as c:
@@ -116,7 +116,7 @@ def test_a_report_with_a_contract_and_an_observation_carries_both(fresh_db_url: 
         c.execute(text("UPDATE artifact_versions SET created_at = :t WHERE id = :v"),
                   {"t": datetime.now(UTC) - timedelta(days=5), "v": version})
     engine.dispose()
-    engine = create_engine(fresh_db_url)
+    engine = create_engine(migrated_url)
     with engine.connect() as c:
         items, source_created = _declared_inputs(c, world["project_id"], world["asset_id"], world["scope_id"],
                                                  world["artifact_version_id"])
