@@ -71,26 +71,18 @@ def test_rows_are_ordered_by_kind_then_label() -> None:
 
 
 def test_a_report_with_a_contract_and_an_observation_carries_both(migrated_url: str) -> None:
-    """E1.4's completion condition: a scope holding a contract and an observation renders both, and the old one is stale."""
+    """E1.4's completion condition: a scope holding contracts and an observation renders all of them, dated."""
     engine = create_engine(migrated_url)
     world = make_world(engine, with_artifact_version=True)
-    contract_digest = "c" * 64
+    older = datetime.now(UTC) - timedelta(days=5)
     with engine.begin() as c:
-        contract = c.execute(
-            text("INSERT INTO artifacts(project_id,asset_id,kind,label) "
-                 "VALUES (:p,:a,'openapi','api.yaml') RETURNING id"),
-            {"p": world["project_id"], "a": world["asset_id"]},
-        ).scalar_one()
-        version = c.execute(
-            text("INSERT INTO artifact_versions(project_id,artifact_id,object_key,object_version,digest,size_bytes) "
-                 "VALUES (:p,:a,'k2','v1',:d,10) RETURNING id"),
-            {"p": world["project_id"], "a": contract, "d": contract_digest},
-        ).scalar_one()
-        c.execute(
-            text("INSERT INTO scope_artifacts(project_id,run_id,scope_id,artifact_version_id,role) "
-                 "VALUES (:p,:r,:s,:v,'declared')"),
-            {"p": world["project_id"], "r": world["run_id"], "s": world["scope_id"], "v": version},
-        )
+        for label, created_at, digest in (("api-old.yaml", older, "c" * 64), ("api-new.yaml", None, "e" * 64)):
+            version = _contract(c, world, label, digest, created_at)
+            c.execute(
+                text("INSERT INTO scope_artifacts(project_id,run_id,scope_id,artifact_version_id,role) "
+                     "VALUES (:p,:r,:s,:v,'declared')"),
+                {"p": world["project_id"], "r": world["run_id"], "s": world["scope_id"], "v": version},
+            )
         c.execute(
             text("INSERT INTO imported_observations(project_id,asset_id,source,captured_at,environment,content,"
                  "content_digest,content_digest_serialization,content_bytes,record_count) "
@@ -102,24 +94,29 @@ def test_a_report_with_a_contract_and_an_observation_carries_both(migrated_url: 
         items, source_created = _declared_inputs(c, world["project_id"], world["asset_id"], world["scope_id"],
                                                  world["artifact_version_id"])
     engine.dispose()
-    assert {item.kind for item in items} == {"openapi", "observation"}, "the contract and the observation both reach it"
-    section = declared_section(items, source_created)
-    rows = {row["kind"]: row for row in section["items"]}
-    assert rows["openapi"]["label"] == "api.yaml" and rows["openapi"]["digest"] == contract_digest
-    assert rows["observation"]["label"] == "aws-inventory" and rows["observation"]["environment"] == "production"
-    assert rows["observation"]["stale"] is True and section["stale"] is True
-    # The contract is dated by the artifact version it was uploaded as, so a contract that entered before the snapshot
-    # this review read is stale, and one that entered after it is not.
-    assert rows["openapi"]["captured_at"] is not None, "the publish path dates the contract from its artifact version"
-    assert rows["openapi"]["stale"] is False
-    with engine.begin() as c:
-        c.execute(text("UPDATE artifact_versions SET created_at = :t WHERE id = :v"),
-                  {"t": datetime.now(UTC) - timedelta(days=5), "v": version})
-    engine.dispose()
-    engine = create_engine(migrated_url)
-    with engine.connect() as c:
-        items, source_created = _declared_inputs(c, world["project_id"], world["asset_id"], world["scope_id"],
-                                                 world["artifact_version_id"])
-    engine.dispose()
-    contract_row = {row["kind"]: row for row in declared_section(items, source_created)["items"]}["openapi"]
-    assert contract_row["stale"] is True and contract_row["stale_note"] == DECLARED_STALE_NOTE
+    assert {item.kind for item in items} == {"openapi", "observation"}, "both contracts and the observation reach it"
+    rows = {row["label"]: row for row in declared_section(items, source_created)["items"]}
+    assert rows["api-old.yaml"]["captured_at"] is not None, "the publish path dates a contract by its artifact version"
+    assert rows["api-old.yaml"]["stale"] is True and rows["api-old.yaml"]["stale_note"] == DECLARED_STALE_NOTE
+    assert rows["api-new.yaml"]["stale"] is False and rows["api-new.yaml"]["stale_note"] is None
+    assert rows["aws-inventory"]["environment"] == "production" and rows["aws-inventory"]["stale"] is True
+
+
+def _contract(c, world, label, digest, created_at):  # noqa: ANN001, ANN202
+    """A contract the owner uploaded, as its artifact version. The table is append-only, so it is dated on insert."""
+    artifact = c.execute(
+        text("INSERT INTO artifacts(project_id,asset_id,kind,label) VALUES (:p,:a,'openapi',:l) RETURNING id"),
+        {"p": world["project_id"], "a": world["asset_id"], "l": label},
+    ).scalar_one()
+    values = {"p": world["project_id"], "a": artifact, "d": digest}
+    if created_at is None:
+        return c.execute(
+            text("INSERT INTO artifact_versions(project_id,artifact_id,object_key,object_version,digest,size_bytes) "
+                 "VALUES (:p,:a,:k,'v1',:d,10) RETURNING id"),
+            {**values, "k": label},
+        ).scalar_one()
+    return c.execute(
+        text("INSERT INTO artifact_versions(project_id,artifact_id,object_key,object_version,digest,size_bytes,"
+             "created_at) VALUES (:p,:a,:k,'v1',:d,10,:t) RETURNING id"),
+        {**values, "k": label, "t": created_at},
+    ).scalar_one()
