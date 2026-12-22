@@ -1,10 +1,10 @@
 import { AlertTriangle } from "lucide-react";
 import { Badge } from "../../../shared/ui/data-display/badge";
 import { formatDate } from "../../../shared/utilities/date";
-import type { TracexReport } from "./api";
-import { readProvisionalSections, type ProvisionalDeclaredKind } from "./provisional-declared-observed";
+import type { ReportDeclaredItem, TracexReport } from "./api";
+import { readDeclaredSections } from "./declared-observed";
 
-const KIND_LABELS: Record<ProvisionalDeclaredKind, string> = {
+const KIND_LABELS: Record<ReportDeclaredItem["kind"], string> = {
   openapi: "OpenAPI contract",
   observation: "Imported observation",
   policy: "Internal policy",
@@ -13,36 +13,38 @@ const KIND_LABELS: Record<ProvisionalDeclaredKind, string> = {
 /**
  * E1.4: the two sections a report now carries, declared and observed.
  *
- * PROVISIONAL. The body's fields are read through `provisional-declared-observed.ts`, which says why and where the real
- * shape comes from.
+ * WHO SAYS A REPORT PREDATES THE SECTIONS: the server, not this screen. A stored report-3 body is served with no
+ * `declared` key and with the sentence appended to `limitations`, which the summary above already renders. So a body
+ * with no section renders NOTHING here. Two copies of that sentence on one screen would be a defect, and the screen is
+ * the one that must stay out of the way. `declared-observed.ts` records which shapes can actually reach this component.
  *
- * Nothing here decides whether an input is stale. Every flag and every note is rendered as the body supplies it, and a
- * body that supplies no note gets no sentence in its place: staleness is a claim about which source version the review
- * actually read, which the server knows and this screen does not.
+ * Nothing here decides staleness. Every flag and every note is rendered as the body supplies it, and a body that
+ * supplies no note gets no sentence in its place: staleness is the producer's comparison against the source version the
+ * review read, and a screen that recomputed it would be inventing policy.
  *
- * The absent case is the one that has to be right. A report published before these sections existed says that it
- * predates them, in those words. It does not render an empty Declared section, because an empty section reads as
- * "nothing was declared" and that is a different claim from "this report never recorded what was declared" (blueprint
- * 05: a body written before a field existed prints what it has and says so).
+ * The one sentence this component owns is the unreadable case, because no server path produces it and no body can
+ * describe a state its own shape cannot express.
  */
 export function ReportDeclaredObserved({ report }: { report: TracexReport }) {
-  const sections = readProvisionalSections(report);
+  const sections = readDeclaredSections(report);
 
-  if (sections.kind === "absent") {
-    // The wording of the legacy state is the owner's, not this screen's, and it is one sentence with no heading and no
-    // second paragraph: a report that never recorded what was declared says exactly that and claims nothing more. The
-    // malformed case is worded separately, because a body this screen cannot read is not a body that predates anything.
+  if (sections.kind === "unreadable") {
     return (
       <p className="tx-panel mt-5 p-4 text-xs text-fg-muted">
-        {sections.why === "not_recorded"
-          ? "This report predates the declared and observed sections, so it lists no declared inputs."
-          : "This report has a declared section that couldn't be displayed."}
+        This report has a declared section that couldn't be displayed.
       </p>
     );
   }
 
-  const artifacts = sections.declared.filter((item) => item.artifact_version_id !== undefined);
-  const scopes = sections.observed?.scope_ids ?? [];
+  // No section at all, or one the contract allows to be null. The body's own limitations line already says the report
+  // predates the sections, so this renders nothing rather than saying it a second time.
+  if (sections.kind === "absent") return null;
+
+  const items = sections.kind === "items" ? sections.declared : [];
+  const staleNote = sections.kind === "items" ? sections.staleNote : null;
+  const observed = sections.kind === "items" ? sections.observed : undefined;
+  const artifacts = items.filter((item) => typeof item.artifact_version_id === "string");
+  const described = items.filter((item) => typeof item.digest === "string" || typeof item.source === "string" || typeof item.environment === "string");
 
   return (
     <>
@@ -52,42 +54,53 @@ export function ReportDeclaredObserved({ report }: { report: TracexReport }) {
           What was supplied to this review. It is read as data, and nothing in it is executed or interpreted.
         </p>
 
-        {sections.note !== null && (
+        {staleNote !== null && (
           <div role="note" className="mt-3 flex gap-2 rounded-lg border border-warn/40 bg-warn-soft p-3 text-xs text-warn">
             <AlertTriangle size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
-            <p>{sections.note}</p>
+            <p>{staleNote}</p>
           </div>
         )}
 
-        {sections.declared.length === 0 ? (
+        {items.length === 0 ? (
           <p className="mt-3 text-xs text-fg-muted">No inputs were declared for this review.</p>
         ) : (
           <ul aria-label="Declared for this review" className="mt-3 grid gap-2">
-            {sections.declared.map((item) => (
+            {items.map((item) => (
               <li key={`${item.kind}:${item.label}`} className="rounded-lg bg-surface-raised px-3 py-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs text-fg-subtle">{KIND_LABELS[item.kind]}</span>
                   {item.stale && <Badge tone="warn">Stale</Badge>}
                 </div>
                 <p className="mt-1 break-all text-sm text-fg">{item.label}</p>
-                {item.captured_at !== undefined && (
+                {typeof item.captured_at === "string" && (
                   <p className="mt-1 text-xs text-fg-muted">Captured {formatDate(item.captured_at)}</p>
                 )}
-                {item.note !== null && <p className="mt-1 text-xs text-warn">{item.note}</p>}
+                {/* The producer uses one sentence for the section and for each stale item, so printing both would put the same
+                    words on the screen twice. The section note says it once; an item only speaks when it has something
+                    different to say. */}
+                {typeof item.stale_note === "string" && item.stale_note !== staleNote && (
+                  <p className="mt-1 text-xs text-warn">{item.stale_note}</p>
+                )}
               </li>
             ))}
           </ul>
         )}
 
-        {/* Identifiers belong in provenance, not in prose, so the versions these inputs were pinned as are one step away. */}
-        {artifacts.length > 0 && (
+        {/* Identifiers and digests belong in provenance, not in prose, so the versions these inputs were pinned as are one
+            step away, together with where an observation came from and what it describes. */}
+        {(artifacts.length > 0 || described.length > 0) && (
           <details className="mt-3 text-xs text-fg-subtle">
             <summary className="min-h-6 cursor-pointer pt-1 text-fg-muted">Input provenance</summary>
-            <dl className="mt-2 grid gap-1 pb-2">
-              {artifacts.map((item) => (
-                <div key={item.label} className="flex flex-wrap gap-2">
-                  <dt className="font-mono break-all">{item.label}</dt>
-                  <dd className="font-mono break-all">{item.artifact_version_id}</dd>
+            <dl className="mt-2 grid gap-2 pb-2">
+              {items.map((item) => (
+                <div key={`p:${item.kind}:${item.label}`} className="grid gap-0.5">
+                  <dt className="text-fg-muted">{item.label}</dt>
+                  {typeof item.artifact_version_id === "string" && (
+                    <dd className="font-mono break-all">version {item.artifact_version_id}</dd>
+                  )}
+                  {typeof item.digest === "string" && <dd className="font-mono break-all">sha256 {item.digest}</dd>}
+                  {typeof item.source === "string" && <dd className="break-all">source {item.source}</dd>}
+                  {typeof item.environment === "string" && <dd className="break-all">environment {item.environment}</dd>}
                 </div>
               ))}
             </dl>
@@ -95,21 +108,20 @@ export function ReportDeclaredObserved({ report }: { report: TracexReport }) {
         )}
       </section>
 
-      {sections.observed !== undefined && (
+      {observed !== undefined && (
         <section aria-labelledby="observed-h" className="tx-panel mt-5 p-5">
           <h2 id="observed-h" className="text-base font-semibold">Observed</h2>
           <p className="mt-1 text-xs text-fg-subtle">What this review saw in the tree, as opposed to what it was told.</p>
-          <p className="mt-3 text-xs text-fg-muted">
-            This review recorded {sections.observed.findings}{" "}
-            {sections.observed.findings === 1 ? "finding" : "findings"} across {scopes.length}{" "}
-            {scopes.length === 1 ? "scope" : "scopes"}. The findings themselves are listed below rather than repeated
-            here.
+          <p className="mt-3 text-xs text-fg-muted">{observed.note}</p>
+          <p className="mt-1 text-xs text-fg-muted">
+            {observed.finding_count} {observed.finding_count === 1 ? "finding" : "findings"} across{" "}
+            {observed.scope_ids.length} {observed.scope_ids.length === 1 ? "scope" : "scopes"}.
           </p>
-          {scopes.length > 0 && (
+          {observed.scope_ids.length > 0 && (
             <details className="mt-2 text-xs text-fg-subtle">
               <summary className="min-h-6 cursor-pointer pt-1 text-fg-muted">Scopes read</summary>
               <ul className="mt-2 grid gap-1 pb-2">
-                {scopes.map((scope) => (
+                {observed.scope_ids.map((scope) => (
                   <li key={scope} className="font-mono break-all">{scope}</li>
                 ))}
               </ul>
