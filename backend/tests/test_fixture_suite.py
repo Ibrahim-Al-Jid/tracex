@@ -25,7 +25,7 @@ import pytest
 from alembic import command
 from sqlalchemy import create_engine, text
 from tests.conftest import TOOL_ROOT, _swap_db, alembic_config, run_attempt
-from tests.helpers import make_world
+from tests.helpers import make_world, relabel_ids, scope_labels
 from tests.tool_requirements import tool_reason
 
 from tracex.core.limits import repo_root
@@ -222,7 +222,9 @@ def parity_projection(payload: dict) -> dict:
     database with a freshly inserted project row and asset row, so the two bodies name different rows by construction.
     Those two ids are replaced with a placeholder rather than dropped, so the block still has to be there and a body
     that is missing it still fails: what is normalised is the value, not the structure. What has to match is the review
-    of the files.
+    of the files. The scope ids are the third kind, and they are replaced by position rather than by one placeholder,
+    because the rollup reports a count against each of them and the counts have to stay attached to the scope they
+    belong to.
     """
     out = dict(payload)
     for k in ("run_id", "scan_id", "scopes", "generated_at", "artifact_version_id"):
@@ -234,7 +236,7 @@ def parity_projection(payload: dict) -> dict:
     for f in out["findings"]:
         f.pop("occurrence_id", None)
         f["evidence"] = [{k: v for k, v in e.items() if k != "id"} for e in f["evidence"]]
-    return out
+    return relabel_ids(out, scope_labels(payload))
 
 
 TRIVY_NOTE = ("trivy: the tool reported no verdict for 12 registered checks and does not claim exhaustive reporting, "

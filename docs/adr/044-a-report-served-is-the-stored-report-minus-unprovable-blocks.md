@@ -19,7 +19,7 @@ may be a secret. Serving the report without the block, and saying so, keeps the 
   without that field, or with an older one, is replaced in the served body by `snippet: null` and
   `snippet_status: "redaction_unverified"`, and one limitation line is appended saying older code blocks were withheld
   and a new review will show them. The stored row is untouched, and the digest it is checked against is unchanged.
-- **Both digests, always.** The export document is `tracex-export-4` and carries `report_digest`, the stored row's digest,
+- **Both digests, always.** The export document is `tracex-export-5` (it was `tracex-export-4`; see the amendment to ADR-029 dated 21 December 2026) and carries `report_digest`, the stored row's digest,
   the one the integrity check verified, and `report_projection_digest`, the digest of the body actually served. They are
   equal unless a block was withheld. A consumer that verifies a document against its bytes uses the second; a consumer
   that wants to name the stored row uses the first.
@@ -38,3 +38,10 @@ may be a secret. Serving the report without the block, and saying so, keeps the 
   disagree with each other, which was ADR-029's point.
 - A scan whose snippets were all written under the current masking serves its stored body byte for byte, and pays one
   `json.loads` per request for the check.
+
+## Amendment 2026-12-21: the served body can now differ from the stored one for a second reason
+
+A body published before report-4 carries neither `declared` nor `observed`, and the served copy says so in one derived
+limitation. That is the same rule as the withheld snippet: the row is what was published, the served bytes are that
+minus what cannot be shown, and the export names both digests. `EXPORT_FORMAT` moves to `tracex-export-5` for it, and the
+consumers that assert the format moved in the same commit.

@@ -29,11 +29,14 @@ from tracex.infrastructure.storage.objects import ObjectStore, ObjectStoreError,
 from tracex.modules.reviews.snippets import SNIPPET_REDACTION_VERSION
 from tracex.security import audit
 
-EXPORT_FORMAT = "tracex-export-4"
+EXPORT_FORMAT = "tracex-export-5"
 _PREFIX = "inline:"
 _SEVERITIES = ("critical", "high", "medium", "low", "info", "none")
 _SEVERITY_ORDER = {severity: rank for rank, severity in enumerate(_SEVERITIES)}
 _LEGACY_SNIPPET_NOTICE = "Older code blocks were withheld because their redaction cannot be verified. Run a new review to view code."
+#: What a served copy of a body published before report-4 says. Derived at read time and never written into the stored
+#: row: the row is the document that was published, and its digest covers it (decided 21 December 2026).
+_NO_DECLARED_NOTICE = ("This report predates the declared and observed sections, so it lists no declared inputs.")
 
 
 def json_bytes(document: dict[str, Any]) -> bytes:
@@ -88,7 +91,13 @@ def _not_available(public_state: str) -> Conflict:
 
 
 def _public_body(body: str) -> str:
-    """Project legacy snippets out of the already verified report without rewriting the stored row."""
+    """Project what a served copy says differently out of the already verified report, without rewriting the stored row.
+
+    Two things are derived here and never written back: a legacy snippet is withheld because its redaction cannot be
+    verified, and a body published before report-4 says that it predates the declared and observed sections. Both change
+    only the served bytes, and the export names the served body's digest beside the stored row's, so the difference is
+    visible rather than silent (ADR-044).
+    """
     stored = json.loads(body)
     withheld = False
     for finding in stored.get("findings") or []:
@@ -100,9 +109,15 @@ def _public_body(body: str) -> str:
         finding["snippet"] = None
         finding["snippet_status"] = "redaction_unverified"
         withheld = True
-    if not withheld:
+    predates = "declared" not in stored and "observed" not in stored
+    if not withheld and not predates:
         return body
-    stored["limitations"] = [*(stored.get("limitations") or []), _LEGACY_SNIPPET_NOTICE]
+    limitations = list(stored.get("limitations") or [])
+    if withheld:
+        limitations.append(_LEGACY_SNIPPET_NOTICE)
+    if predates:
+        limitations.append(_NO_DECLARED_NOTICE)
+    stored["limitations"] = limitations
     return json.dumps(stored, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 

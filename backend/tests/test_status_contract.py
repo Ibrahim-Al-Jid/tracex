@@ -185,7 +185,7 @@ def test_completed_run_report_coverage_and_export_agree(env):  # noqa: F811
     assert by["specialist_analysis"]["state"] == "skipped" and by["specialist_analysis"]["reason_code"] == "model_not_configured"
     assert st["agents"] == [] and st["report_available"] and st["partial"] is False
     report = a.get(f"/v1/projects/{pid}/scans/{sid}/report").json()
-    assert report["schema_version"] == "report-3" and report["status"] == "completed"
+    assert report["schema_version"] == "report-4" and report["status"] == "completed"
     assert st["coverage"] == report["coverage"] and report["coverage"]["records"]
     f = report["findings"][0]
     assert f["evidence"] and f["suggested_resolution"] and f["needs_review"] == (f["validation_state"] == "needs_review")
@@ -199,7 +199,7 @@ def test_completed_run_report_coverage_and_export_agree(env):  # noqa: F811
         exp = a.get(f"/v1/projects/{pid}/scans/{sid}/export")
     finally:
         event.remove(eng, "before_cursor_execute", listener)
-    assert exp.status_code == 200 and exp.json()["format"] == "tracex-export-4" and exp.json()["report"] == report
+    assert exp.status_code == 200 and exp.json()["format"] == "tracex-export-5" and exp.json()["report"] == report
     live = ("finding_occurrences", "coverage_records", "evidence", "findings", "risk_assessments")
     assert not [s for s in seen if any(f" {t} " in s.lower() or f" {t}\n" in s.lower() for t in live)]
     # Changing live rows afterwards does not change the export.
@@ -282,7 +282,7 @@ def test_export_is_a_pure_function_of_the_stored_report():
         "coverage": {"counts": {"executed": 2, "skipped": 1}}, "limitations": ["One check was skipped."],
     }
     document = build_export(json.dumps(stored), "d" * 64)
-    assert document["format"] == "tracex-export-4" and document["report_digest"] == "d" * 64
+    assert document["format"] == "tracex-export-5" and document["report_digest"] == "d" * 64
     assert document["report"] == stored
     assert document["scan"]["id"] == "s1" and document["scan"]["partial"] is True
     assert document["summary"] == {"total_findings": 2, "by_severity": {"high": 1, "medium": 1},

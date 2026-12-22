@@ -189,6 +189,72 @@ class ReportModelOut(BaseModel):
     stopped: bool
 
 
+class ReportDeclaredItemOut(BaseModel):
+    """One thing the owner declared: a contract, an imported observation, or an internal policy.
+
+    ``captured_at`` is when the declared thing entered the system, and it is what ``stale`` is measured from. For an
+    imported observation that is the time the exporting system captured it; for a contract or a policy it is the time
+    its artifact version was created, which is the same fact about a file the owner uploaded. A declaration that entered
+    before the source version this review read may describe code that has since changed, so it is stale and
+    ``stale_note`` says so. An item with no time at all is not stale: nothing says it is old, and the flag is false and
+    the note is null rather than a guess.
+    """
+
+    kind: Literal["openapi", "observation", "policy"]
+    label: str
+    artifact_version_id: str | None = None
+    digest: str | None = Field(default=None, description="sha256 of the declared bytes, when they were stored.")
+    source: str | None = Field(default=None, description="Where an imported observation came from.")
+    captured_at: str | None = Field(default=None, description="ISO 8601 UTC, as the exporting system recorded it.")
+    environment: str | None = Field(default=None, description="The environment an observation describes.")
+    stale: bool = Field(description="Captured before the source version this review read.")
+    stale_note: str | None = Field(default=None, description="The sentence to show when `stale` is true.")
+
+
+class ReportDeclaredOut(BaseModel):
+    """The `declared` section: what the owner says, kept apart from what the review observed."""
+
+    items: list[ReportDeclaredItemOut]
+    stale: bool = Field(description="True when any item is stale.")
+    stale_note: str | None = None
+
+
+class ReportObservedOut(BaseModel):
+    """The `observed` section: where the findings were observed, and where their entries are.
+
+    The entries stay in `findings`; this section names the scopes and the count and says where to read them.
+    """
+
+    scope_ids: list[str]
+    finding_count: int
+    note: str
+
+
+class ReportScopeCountOut(BaseModel):
+    """One scope and how many findings it holds."""
+
+    scope_id: str
+    finding_count: int
+
+
+class ReportScopeRollupOut(BaseModel):
+    """The per-scope counts. `unassigned` is a finding whose scope is not one of the report's, counted once and not
+    folded into a scope it does not belong to."""
+
+    counts: list[ReportScopeCountOut]
+    unassigned: int
+
+
+class ReportScopeComparisonOut(BaseModel):
+    """Whether the report compares its scopes to each other. It never does: a comparison is between two rounds of one
+    asset, and two scopes are listed side by side instead."""
+
+    compared: bool
+    reason: str
+    scope_ids: list[str]
+    note: str
+
+
 class TracexReport(BaseModel):
     """The body ``GET /v1/projects/{project_id}/scans/{scan_id}/report`` serves: the stored report, unchanged.
 
@@ -197,12 +263,12 @@ class TracexReport(BaseModel):
     added after the first reports were published are optional, because an older stored body does not carry them and the
     route answers what was stored rather than filling anything in.
 
-    This describes the body the projection writes today (``report-3``). A report published under an earlier schema is
+    This describes the body the projection writes today (``report-4``). A report published under an earlier schema is
     served exactly as it was stored, so it may carry fewer fields than this schema names, and nothing here validates a
     served report on the way out (ADR-050).
     """
 
-    schema_version: str = Field(description="The report schema, e.g. `report-3` (ADR-050).")
+    schema_version: str = Field(description="The report schema, e.g. `report-4` (ADR-050).")
     run_id: str
     scan_id: str
     status: str
@@ -230,3 +296,11 @@ class TracexReport(BaseModel):
         default=None, description="Absent from reports published before the field existed; an empty list is a review "
                                   "that ran as configured.")
     model: ReportModelOut | None = Field(default=None, description="Present when a model connection was pinned.")
+    scope_rollup: ReportScopeRollupOut | None = Field(
+        default=None, description="Absent from reports published before the field existed (report-4).")
+    scope_comparison: ReportScopeComparisonOut | None = Field(
+        default=None, description="Absent from reports published before the field existed (report-4).")
+    declared: ReportDeclaredOut | None = Field(
+        default=None, description="Absent from reports published before the section existed (report-4).")
+    observed: ReportObservedOut | None = Field(
+        default=None, description="Absent from reports published before the section existed (report-4).")

@@ -6,21 +6,34 @@ every digest and breaks the served-report integrity check. So the projection is 
 that are already decided - no database handle, no clock, no filesystem - and it is tested on its own
 (:mod:`tests.test_report_projection`) as well as through the pipeline.
 
-``schema_version`` stays ``report-3`` (ADR-050). Nothing here decides what a report says; the pipeline
-decides that and hands the decisions in.
+``schema_version`` is ``report-4`` (ADR-050, and E1.4 of the delivery chapter is the decision that changes it): the
+body carries the two sections phase 3 adds, ``declared`` and ``observed``, and a body published before them is served as
+it was stored. Nothing here decides what a report says; the
+pipeline decides that and hands the decisions in.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-# The report schema this builder writes. Fixed at report-3: the body is a versioned document for R1 and a
-# new shape needs a versioned decision and historical compatibility (ADR-050), not a silent change here.
-REPORT_SCHEMA = "report-3"
+# The report schema this builder writes. Fixed at report-4: the body is a versioned document and a new shape needs a
+# versioned decision and historical compatibility (ADR-050), not a silent change here. report-4 adds the ``declared`` and
+# ``observed`` sections; a report-3 body is still served exactly as it was stored, and the served copy says so.
+REPORT_SCHEMA = "report-4"
+
+#: What a stale declaration says, once, wherever it is shown. Fixed text rather than a sentence assembled per item, so
+#: the report, the export and a screen cannot say three different things about the same flag.
+DECLARED_STALE_NOTE = "Captured before the source version this review read, so it may describe an earlier state."
+
+#: Where the observed findings are, said once in the ``observed`` section. The entries stay in ``findings``: moving them
+#: would break the export, the PDF and every reader in the same release that introduces the section, and duplicating them
+#: would double the body and its digest. A move is a decision for report-5, not a side effect of this one.
+OBSERVED_NOTE = "Every finding in this report was observed in the reviewed tree; the entries are in `findings`."
 
 
 def schema_number(schema: str | None = None) -> int:
@@ -35,6 +48,44 @@ def schema_number(schema: str | None = None) -> int:
         return int(schema.rsplit("-", 1)[1])
     except (IndexError, ValueError) as exc:
         raise ValueError(f"report schema {schema!r} carries no version number") from exc
+
+
+@dataclass(frozen=True)
+class DeclaredItem:
+    """One thing the owner declared, as the report shows it.
+
+    ``captured_at`` is when the declared thing entered the system, and it is what staleness is measured from. For an
+    imported observation that is the time the exporting system captured it; for a contract or a policy it is the time
+    its artifact version was created here, which is the same fact stated about a file the owner uploaded. A declaration
+    that entered before the source version this review read may describe code that has since changed, so it is stale
+    and the body says so. An item with no time at all is not stale: nothing says it is old, and the flag is false and
+    the note is null rather than a guess (decided 22 December 2026).
+    """
+
+    kind: str
+    label: str
+    artifact_version_id: str | None = None
+    digest: str | None = None
+    source: str | None = None
+    captured_at: datetime | None = None
+    environment: str | None = None
+
+
+def declared_from_artifact(row: Any) -> DeclaredItem:
+    """One contract or policy, from the row that names its artifact version.
+
+    The fields are assigned on one line each so every line of this function is a statement a test can be seen to run:
+    a call spread over several lines reports only its first line as executed, which is what a coverage gate reads.
+    """
+    fields = dict(label=row.label, artifact_version_id=str(row.av_id), digest=row.digest, captured_at=row.created_at)
+    return DeclaredItem(kind=row.kind, **fields)
+
+
+def declared_from_observation(row: Any) -> DeclaredItem:
+    """One imported observation, from its row: its name, where it came from, and when the exporter captured it."""
+    fields = dict(label=row.source, source=row.source, digest=row.content_digest, captured_at=row.captured_at)
+    fields["environment"] = row.environment
+    return DeclaredItem(kind="observation", **fields)
 
 
 @dataclass(frozen=True)
@@ -68,6 +119,13 @@ class ReportInputs:
     manifest: dict[str, Any] | None
     fallbacks: list[dict[str, Any]]
     model: dict[str, Any]
+    #: What the owner declared, and when the source version this review read was created: the two values staleness is
+    #: computed from. Both are optional so a caller that has nothing to declare still builds a report-4 body.
+    declared: list[DeclaredItem] = field(default_factory=list)
+    source_created_at: datetime | None = None
+    #: Every scope the review read. Empty means the one scope the single-scope fields already name, which is what every
+    #: run today has; a review that reads more than one says so here and the body keeps them apart (P6.4).
+    scopes: Sequence[dict[str, Any]] = ()
 
 
 def build_payload(inputs: ReportInputs) -> dict[str, Any]:
@@ -86,7 +144,8 @@ def build_payload(inputs: ReportInputs) -> dict[str, Any]:
         # uploads can normalize to the same digest. It is written here, from the version this attempt opened,
         # rather than derived from the asset later, where a newer upload would silently repoint it.
         "artifact_version_id": inputs.artifact_version_id,
-        "scopes": [{"scope_id": inputs.scope_id, "asset_id": inputs.asset_id, "perspective": "source"}],
+        "scopes": list(inputs.scopes) or [{"scope_id": inputs.scope_id, "asset_id": inputs.asset_id,
+                                           "perspective": "source"}],
         "findings": sorted(inputs.occurrences, key=lambda o: (o["weakness_id"], o["locator"]["path"],
                                                               o["locator"].get("start_line", 0), o["fingerprint"])),
         "coverage": {"counts": dict(sorted(inputs.counts.items())),
@@ -100,7 +159,80 @@ def build_payload(inputs: ReportInputs) -> dict[str, Any]:
         # marked degraded, with the fixed safe message and the model accounting of the failed request.
         "fallbacks": sorted(inputs.fallbacks, key=lambda f: f["unit"]),
         "model": inputs.model,
+        # The two sections phase 3 adds (E1.4): what the owner declared, and where the observed findings are. Both are
+        # present on every report-4 body, even when nothing was declared, so a reader never has to tell "none" from
+        # "published before the section existed".
+        "declared": declared_section(inputs.declared, inputs.source_created_at),
+        # P6.4: the scopes stay separate. A review compares rounds of one asset; two scopes in one report are listed
+        # beside each other and are never compared to each other, and each finding is counted in the scope it was
+        # observed in and nowhere else.
+        "scope_rollup": scope_rollup(list(inputs.scopes) or [{"scope_id": inputs.scope_id}], inputs.occurrences),
+        "scope_comparison": scope_comparison(list(inputs.scopes) or [{"scope_id": inputs.scope_id}]),
+        "observed": {"scope_ids": [inputs.scope_id], "finding_count": len(inputs.occurrences),
+                     "note": OBSERVED_NOTE},
     }
+
+
+def declared_section(items: Sequence[DeclaredItem], source_created_at: datetime | None) -> dict[str, Any]:
+    """The ``declared`` section: one row per declared thing, and the stale flag computed once per row.
+
+    An item is stale when it was captured before the source version this review read. That is a comparison between two
+    timestamps the body already carries, so a reader can recompute it from the document, and it needs no configured
+    window. An item with no capture time is not stale: nothing says it is old, and calling it stale would be a guess.
+    """
+    rows: list[dict[str, Any]] = []
+    for item in sorted(items, key=lambda i: (i.kind, i.label)):
+        stale = (item.captured_at is not None and source_created_at is not None
+                 and item.captured_at < source_created_at)
+        rows.append({
+            "kind": item.kind, "label": item.label,
+            "artifact_version_id": item.artifact_version_id, "digest": item.digest,
+            "source": item.source,
+            "captured_at": item.captured_at.isoformat() if item.captured_at is not None else None,
+            "environment": item.environment,
+            "stale": stale,
+            "stale_note": DECLARED_STALE_NOTE if stale else None,
+        })
+    any_stale = any(row["stale"] for row in rows)
+    return {"items": rows, "stale": any_stale, "stale_note": DECLARED_STALE_NOTE if any_stale else None}
+
+
+def scope_rollup(scopes: Sequence[dict[str, Any]], occurrences: Sequence[dict[str, Any]]) -> dict[str, Any]:
+    """How many findings each scope holds, and the count that could not be placed in one.
+
+    Every finding is counted once, in the scope it carries. A finding whose scope is not one of the report's is counted
+    in ``unassigned`` rather than folded into a scope it does not belong to, so ``sum(counts) + unassigned`` is the number
+    of findings and never more: nothing is counted twice across scopes.
+    """
+    known = [str(scope.get("scope_id")) for scope in scopes]
+    counts = {scope_id: 0 for scope_id in known}
+    unassigned = 0
+    for occurrence in occurrences:
+        scope_id = occurrence.get("scope_id")
+        if scope_id is not None and str(scope_id) in counts:
+            counts[str(scope_id)] += 1
+        elif len(known) == 1:
+            counts[known[0]] += 1
+        else:
+            unassigned += 1
+    return {"counts": [{"scope_id": scope_id, "finding_count": counts[scope_id]} for scope_id in known],
+            "unassigned": unassigned}
+
+
+def scope_comparison(scopes: Sequence[dict[str, Any]]) -> dict[str, Any]:
+    """Whether this report compares its scopes with each other, and why not.
+
+    It never does. A comparison in this product is between two rounds of the same asset (C1); a review that read two
+    scopes lists both and says plainly that they were not compared, rather than producing a difference between two
+    things that are not the same thing.
+    """
+    ids = [str(scope.get("scope_id")) for scope in scopes]
+    if len(ids) < 2:
+        return {"compared": False, "reason": "one_scope", "scope_ids": ids,
+                "note": "This review read one scope, so there is nothing to compare across scopes."}
+    return {"compared": False, "reason": "scopes_are_not_compared", "scope_ids": ids,
+            "note": "This review read more than one scope. They are listed separately and are not compared to each "
+                    "other; a comparison is between two rounds of the same asset."}
 
 
 def build_body(inputs: ReportInputs) -> str:

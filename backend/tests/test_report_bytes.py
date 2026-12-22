@@ -33,7 +33,11 @@ def published(flow, key, payload):  # noqa: ANN001, ANN201
 
 
 def test_the_route_serves_the_stored_bytes_and_the_digest_of_those_bytes(env):  # noqa: ANN001, F811
-    payload = {"schema_version": "report-1", "scan_id": "s", "summary": "caf\u00e9: a report with an accent", "findings": []}
+    # A current body, so nothing is projected into the served copy: this test is about the bytes, and the note an older
+    # body earns is the subject of the next one.
+    payload = {"schema_version": "report-4", "scan_id": "s", "summary": "caf\u00e9: a report with an accent",
+               "findings": [], "declared": {"inputs": []}, "observed": {"scope_ids": [], "finding_count": 0,
+                                                                        "note": "Every finding was observed."}}
     client, headers, project_id, scan_id, digest = published(env, "bytes", payload)
     response = client.get(f"/v1/projects/{project_id}/scans/{scan_id}/report", headers=headers)
     assert response.status_code == 200, response.text
@@ -42,6 +46,18 @@ def test_the_route_serves_the_stored_bytes_and_the_digest_of_those_bytes(env):  
     # The stored body escapes non-ASCII text; a parsed and re-serialised answer would carry the characters themselves.
     assert b"\\u00e9" in response.content
     assert REGENERATED not in response.headers
+
+
+def test_a_body_published_before_the_sections_says_that_it_predates_them(env):  # noqa: ANN001, F811
+    """ADR-044: the difference between the stored row and the served body is disclosed, never silent."""
+    payload = {"schema_version": "report-3", "scan_id": "s", "summary": "an older body", "findings": []}
+    client, headers, project_id, scan_id, stored = published(env, "predates", payload)
+    response = client.get(f"/v1/projects/{project_id}/scans/{scan_id}/report", headers=headers)
+    assert response.status_code == 200, response.text
+    served = hashlib.sha256(response.content).hexdigest()
+    assert response.headers[DIGEST] == f"sha-256:{served}" and served != stored
+    assert response.headers[REGENERATED] == "true"
+    assert "predates the declared and observed sections" in response.text
 
 
 def test_a_rebuilt_legacy_report_is_disclosed_and_its_digest_describes_what_was_served(env):  # noqa: ANN001, F811

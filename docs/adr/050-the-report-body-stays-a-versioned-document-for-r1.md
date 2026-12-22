@@ -11,7 +11,7 @@ client therefore hand-writes five shapes in `frontend/src/modules/assessments/re
 generated types when a schema exists.
 
 The report is not an undesigned document. `report.py` builds it once in the publish transaction, it carries
-`schema_version` and `EXPORT_FORMAT` (`tracex-export-4`), the report and export routes verify the stored body and its
+`schema_version` and `EXPORT_FORMAT` (`tracex-export-5` since 21 December 2026), the report and export routes verify the stored body and its
 digests before serving it, and ADR-044 governs what a served report is: the stored report minus the blocks it cannot
 prove. What is missing is a declared type, not a shape.
 

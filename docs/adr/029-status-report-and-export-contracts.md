@@ -122,3 +122,9 @@ hashes to the recorded digest, or whose masking predates whole-file masking), an
 `report_digest`, the stored row's, and `report_projection_digest`, the served body's. They are equal unless a block was
 withheld. The report route, the JSON export and the PDF serve the same projection, so the property this ADR was written
 for still holds: a report and its export cannot disagree.
+
+## Amendment 2026-12-21: the export document is `tracex-export-5`
+
+The stored report body gained the two sections E1.4 asks for (`declared` and `observed`), and `EXPORT_FORMAT` moved to
+`tracex-export-5` with it. The number changes when what it wraps changes, which is what the 2026-12-08 amendment to this
+record established; nothing about the wrapper itself changed, and both digests are still named.

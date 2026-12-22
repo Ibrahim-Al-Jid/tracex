@@ -1993,6 +1993,141 @@
         "title": "ReportCoverageRecordOut",
         "type": "object"
       },
+      "ReportDeclaredItemOut": {
+        "description": "One thing the owner declared: a contract, an imported observation, or an internal policy.\n\n``captured_at`` is when the declared thing entered the system, and it is what ``stale`` is measured from. For an\nimported observation that is the time the exporting system captured it; for a contract or a policy it is the time\nits artifact version was created, which is the same fact about a file the owner uploaded. A declaration that entered\nbefore the source version this review read may describe code that has since changed, so it is stale and\n``stale_note`` says so. An item with no time at all is not stale: nothing says it is old, and the flag is false and\nthe note is null rather than a guess.",
+        "properties": {
+          "artifact_version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Artifact Version Id"
+          },
+          "captured_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISO 8601 UTC, as the exporting system recorded it.",
+            "title": "Captured At"
+          },
+          "digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "sha256 of the declared bytes, when they were stored.",
+            "title": "Digest"
+          },
+          "environment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The environment an observation describes.",
+            "title": "Environment"
+          },
+          "kind": {
+            "enum": [
+              "openapi",
+              "observation",
+              "policy"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where an imported observation came from.",
+            "title": "Source"
+          },
+          "stale": {
+            "description": "Captured before the source version this review read.",
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "stale_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sentence to show when `stale` is true.",
+            "title": "Stale Note"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "stale"
+        ],
+        "title": "ReportDeclaredItemOut",
+        "type": "object"
+      },
+      "ReportDeclaredOut": {
+        "description": "The `declared` section: what the owner says, kept apart from what the review observed.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReportDeclaredItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "stale": {
+            "description": "True when any item is stale.",
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "stale_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stale Note"
+          }
+        },
+        "required": [
+          "items",
+          "stale"
+        ],
+        "title": "ReportDeclaredOut",
+        "type": "object"
+      },
       "ReportEvidenceOut": {
         "description": "One evidence row a finding carries: where it is and the digest of the bytes it was read from.",
         "properties": {
@@ -2435,6 +2570,33 @@
         "title": "ReportNotObservedFindingOut",
         "type": "object"
       },
+      "ReportObservedOut": {
+        "description": "The `observed` section: where the findings were observed, and where their entries are.\n\nThe entries stay in `findings`; this section names the scopes and the count and says where to read them.",
+        "properties": {
+          "finding_count": {
+            "title": "Finding Count",
+            "type": "integer"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "scope_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scope Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "scope_ids",
+          "finding_count",
+          "note"
+        ],
+        "title": "ReportObservedOut",
+        "type": "object"
+      },
       "ReportProjectOut": {
         "description": "The names the review was scanned under, recorded at publish so a later rename cannot rewrite a report.",
         "properties": {
@@ -2461,6 +2623,57 @@
         "title": "ReportProjectOut",
         "type": "object"
       },
+      "ReportScopeComparisonOut": {
+        "description": "Whether the report compares its scopes to each other. It never does: a comparison is between two rounds of one\nasset, and two scopes are listed side by side instead.",
+        "properties": {
+          "compared": {
+            "title": "Compared",
+            "type": "boolean"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "scope_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scope Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "compared",
+          "reason",
+          "scope_ids",
+          "note"
+        ],
+        "title": "ReportScopeComparisonOut",
+        "type": "object"
+      },
+      "ReportScopeCountOut": {
+        "description": "One scope and how many findings it holds.",
+        "properties": {
+          "finding_count": {
+            "title": "Finding Count",
+            "type": "integer"
+          },
+          "scope_id": {
+            "title": "Scope Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope_id",
+          "finding_count"
+        ],
+        "title": "ReportScopeCountOut",
+        "type": "object"
+      },
       "ReportScopeOut": {
         "properties": {
           "asset_id": {
@@ -2482,6 +2695,28 @@
           "perspective"
         ],
         "title": "ReportScopeOut",
+        "type": "object"
+      },
+      "ReportScopeRollupOut": {
+        "description": "The per-scope counts. `unassigned` is a finding whose scope is not one of the report's, counted once and not\nfolded into a scope it does not belong to.",
+        "properties": {
+          "counts": {
+            "items": {
+              "$ref": "#/components/schemas/ReportScopeCountOut"
+            },
+            "title": "Counts",
+            "type": "array"
+          },
+          "unassigned": {
+            "title": "Unassigned",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "counts",
+          "unassigned"
+        ],
+        "title": "ReportScopeRollupOut",
         "type": "object"
       },
       "ReportSnippetLineOut": {
@@ -3096,7 +3331,7 @@
         "type": "object"
       },
       "TracexReport": {
-        "description": "The body ``GET /v1/projects/{project_id}/scans/{scan_id}/report`` serves: the stored report, unchanged.\n\nThe keys are the projection's, in the projection's names: ``build_payload`` records them when the report is\npublished, so a rename of a project or an asset does not rewrite a document already reviewed. Fields the projection\nadded after the first reports were published are optional, because an older stored body does not carry them and the\nroute answers what was stored rather than filling anything in.\n\nThis describes the body the projection writes today (``report-3``). A report published under an earlier schema is\nserved exactly as it was stored, so it may carry fewer fields than this schema names, and nothing here validates a\nserved report on the way out (ADR-050).",
+        "description": "The body ``GET /v1/projects/{project_id}/scans/{scan_id}/report`` serves: the stored report, unchanged.\n\nThe keys are the projection's, in the projection's names: ``build_payload`` records them when the report is\npublished, so a rename of a project or an asset does not rewrite a document already reviewed. Fields the projection\nadded after the first reports were published are optional, because an older stored body does not carry them and the\nroute answers what was stored rather than filling anything in.\n\nThis describes the body the projection writes today (``report-4``). A report published under an earlier schema is\nserved exactly as it was stored, so it may carry fewer fields than this schema names, and nothing here validates a\nserved report on the way out (ADR-050).",
         "properties": {
           "artifact_version_id": {
             "anyOf": [
@@ -3131,6 +3366,17 @@
           },
           "coverage": {
             "$ref": "#/components/schemas/ReportCoverageOut"
+          },
+          "declared": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportDeclaredOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Absent from reports published before the section existed (report-4)."
           },
           "exclusions": {
             "items": {
@@ -3201,6 +3447,17 @@
             "title": "Not Applicable",
             "type": "array"
           },
+          "observed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportObservedOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Absent from reports published before the section existed (report-4)."
+          },
           "partial": {
             "title": "Partial",
             "type": "boolean"
@@ -3225,9 +3482,31 @@
             "type": "string"
           },
           "schema_version": {
-            "description": "The report schema, e.g. `report-3` (ADR-050).",
+            "description": "The report schema, e.g. `report-4` (ADR-050).",
             "title": "Schema Version",
             "type": "string"
+          },
+          "scope_comparison": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportScopeComparisonOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Absent from reports published before the field existed (report-4)."
+          },
+          "scope_rollup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportScopeRollupOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Absent from reports published before the field existed (report-4)."
           },
           "scopes": {
             "items": {

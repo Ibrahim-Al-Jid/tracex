@@ -1667,6 +1667,73 @@ export interface components {
             state: "executed" | "skipped" | "unsupported" | "not_applicable" | "failed" | "budget_limited" | "unclaimed";
         };
         /**
+         * ReportDeclaredItemOut
+         * @description One thing the owner declared: a contract, an imported observation, or an internal policy.
+         *
+         *     ``captured_at`` is when the declared thing entered the system, and it is what ``stale`` is measured from. For an
+         *     imported observation that is the time the exporting system captured it; for a contract or a policy it is the time
+         *     its artifact version was created, which is the same fact about a file the owner uploaded. A declaration that entered
+         *     before the source version this review read may describe code that has since changed, so it is stale and
+         *     ``stale_note`` says so. An item with no time at all is not stale: nothing says it is old, and the flag is false and
+         *     the note is null rather than a guess.
+         */
+        ReportDeclaredItemOut: {
+            /** Artifact Version Id */
+            artifact_version_id?: string | null;
+            /**
+             * Captured At
+             * @description ISO 8601 UTC, as the exporting system recorded it.
+             */
+            captured_at?: string | null;
+            /**
+             * Digest
+             * @description sha256 of the declared bytes, when they were stored.
+             */
+            digest?: string | null;
+            /**
+             * Environment
+             * @description The environment an observation describes.
+             */
+            environment?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "openapi" | "observation" | "policy";
+            /** Label */
+            label: string;
+            /**
+             * Source
+             * @description Where an imported observation came from.
+             */
+            source?: string | null;
+            /**
+             * Stale
+             * @description Captured before the source version this review read.
+             */
+            stale: boolean;
+            /**
+             * Stale Note
+             * @description The sentence to show when `stale` is true.
+             */
+            stale_note?: string | null;
+        };
+        /**
+         * ReportDeclaredOut
+         * @description The `declared` section: what the owner says, kept apart from what the review observed.
+         */
+        ReportDeclaredOut: {
+            /** Items */
+            items: components["schemas"]["ReportDeclaredItemOut"][];
+            /**
+             * Stale
+             * @description True when any item is stale.
+             */
+            stale: boolean;
+            /** Stale Note */
+            stale_note?: string | null;
+        };
+        /**
          * ReportEvidenceOut
          * @description One evidence row a finding carries: where it is and the digest of the bytes it was read from.
          */
@@ -1863,6 +1930,20 @@ export interface components {
             weakness_id: string;
         };
         /**
+         * ReportObservedOut
+         * @description The `observed` section: where the findings were observed, and where their entries are.
+         *
+         *     The entries stay in `findings`; this section names the scopes and the count and says where to read them.
+         */
+        ReportObservedOut: {
+            /** Finding Count */
+            finding_count: number;
+            /** Note */
+            note: string;
+            /** Scope Ids */
+            scope_ids: string[];
+        };
+        /**
          * ReportProjectOut
          * @description The names the review was scanned under, recorded at publish so a later rename cannot rewrite a report.
          */
@@ -1875,6 +1956,31 @@ export interface components {
              */
             name?: string | null;
         };
+        /**
+         * ReportScopeComparisonOut
+         * @description Whether the report compares its scopes to each other. It never does: a comparison is between two rounds of one
+         *     asset, and two scopes are listed side by side instead.
+         */
+        ReportScopeComparisonOut: {
+            /** Compared */
+            compared: boolean;
+            /** Note */
+            note: string;
+            /** Reason */
+            reason: string;
+            /** Scope Ids */
+            scope_ids: string[];
+        };
+        /**
+         * ReportScopeCountOut
+         * @description One scope and how many findings it holds.
+         */
+        ReportScopeCountOut: {
+            /** Finding Count */
+            finding_count: number;
+            /** Scope Id */
+            scope_id: string;
+        };
         /** ReportScopeOut */
         ReportScopeOut: {
             /** Asset Id */
@@ -1883,6 +1989,17 @@ export interface components {
             perspective: string;
             /** Scope Id */
             scope_id: string;
+        };
+        /**
+         * ReportScopeRollupOut
+         * @description The per-scope counts. `unassigned` is a finding whose scope is not one of the report's, counted once and not
+         *     folded into a scope it does not belong to.
+         */
+        ReportScopeRollupOut: {
+            /** Counts */
+            counts: components["schemas"]["ReportScopeCountOut"][];
+            /** Unassigned */
+            unassigned: number;
         };
         /** ReportSnippetLineOut */
         ReportSnippetLineOut: {
@@ -2101,7 +2218,7 @@ export interface components {
          *     added after the first reports were published are optional, because an older stored body does not carry them and the
          *     route answers what was stored rather than filling anything in.
          *
-         *     This describes the body the projection writes today (``report-3``). A report published under an earlier schema is
+         *     This describes the body the projection writes today (``report-4``). A report published under an earlier schema is
          *     served exactly as it was stored, so it may carry fewer fields than this schema names, and nothing here validates a
          *     served report on the way out (ADR-050).
          */
@@ -2119,6 +2236,8 @@ export interface components {
             };
             comparison: components["schemas"]["ReportComparisonOut"];
             coverage: components["schemas"]["ReportCoverageOut"];
+            /** @description Absent from reports published before the section existed (report-4). */
+            declared?: components["schemas"]["ReportDeclaredOut"] | null;
             /** Exclusions */
             exclusions: components["schemas"]["ReportExclusionOut"][];
             /**
@@ -2138,6 +2257,8 @@ export interface components {
             model?: components["schemas"]["ReportModelOut"] | null;
             /** Not Applicable */
             not_applicable: components["schemas"]["ReportInapplicableOut"][];
+            /** @description Absent from reports published before the section existed (report-4). */
+            observed?: components["schemas"]["ReportObservedOut"] | null;
             /** Partial */
             partial: boolean;
             /** @description Absent from reports published before the field existed. */
@@ -2148,9 +2269,13 @@ export interface components {
             scan_id: string;
             /**
              * Schema Version
-             * @description The report schema, e.g. `report-3` (ADR-050).
+             * @description The report schema, e.g. `report-4` (ADR-050).
              */
             schema_version: string;
+            /** @description Absent from reports published before the field existed (report-4). */
+            scope_comparison?: components["schemas"]["ReportScopeComparisonOut"] | null;
+            /** @description Absent from reports published before the field existed (report-4). */
+            scope_rollup?: components["schemas"]["ReportScopeRollupOut"] | null;
             /** Scopes */
             scopes: components["schemas"]["ReportScopeOut"][];
             /** Snapshot Digest */
