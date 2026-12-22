@@ -24,8 +24,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from tests.test_fixture_suite import _database, run_fixture  # noqa: E402
 from corpus_near_miss import admin_database  # noqa: E402
+from tests.test_fixture_suite import _database, run_fixture  # noqa: E402
 
 from tracex.core.limits import repo_root  # noqa: E402
 from tracex.deterministic.catalog import load_registry  # noqa: E402

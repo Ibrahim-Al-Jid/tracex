@@ -1,13 +1,11 @@
 """The validation ceiling: which capabilities can reach `validated` today (docs/records/validation-ceiling.md).
 
-`validated` needs evidence level E3, and E3 needs every capability behind the candidate to be `supported`. Five have
-been promoted: CAP-WK-001-express-session on 6 December 2026, so a rule-backed WK-001 candidate now reaches E3 and is
-published `validated`, CAP-WK-002-pypi-lockfile on 7 December 2026, on the pinned PyPI snapshot,
-CAP-WK-025-aws-access-token on 7 December 2026, on its own rule, CAP-WK-017-npm-non-registry-dependency on
-7 December 2026, on its own check, and CAP-WK-016-cors-any-origin-credentials on 7 December 2026, on its own rule.
-The detection catalogue added fifteen more on recorded scan evidence. Every remaining capability is still
-`implemented`. This test pins the exact promoted set so a further promotion cannot happen silently: it fails, and whoever
-promotes a capability updates the record with it.
+`validated` needs evidence level E3, and E3 needs every capability behind the candidate to be `supported`. Forty-seven
+are: five promoted on 6 and 7 December 2026 (CAP-WK-001-express-session, CAP-WK-002-pypi-lockfile,
+CAP-WK-025-aws-access-token, CAP-WK-017-npm-non-registry-dependency, CAP-WK-016-cors-any-origin-credentials), fifteen
+more on the recorded scans of 10 December 2026, and twenty-seven on the E3.3 scans of 22 December 2026. The remaining
+thirty-one capabilities are still `implemented`. This test pins the exact promoted set so a further promotion cannot
+happen silently: it fails, and whoever promotes a capability updates the record with it.
 """
 from __future__ import annotations
 
