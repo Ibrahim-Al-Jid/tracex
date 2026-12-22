@@ -27,7 +27,9 @@
   "rules": {},
   "fixtures": {
     "positive": "fixtures/positive",
-    "clean": "fixtures/clean"
+    "clean": "fixtures/clean",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
   },
   "limitations": [
     "Only a url, resolved or tarball field is read.",

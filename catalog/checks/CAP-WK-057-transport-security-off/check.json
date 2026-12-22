@@ -22,7 +22,7 @@
       "settings/**/*.py"
     ]
   },
-  "support_state": "implemented",
+  "support_state": "supported",
   "evidence_requirements": [
     "file_and_line_locator"
   ],
@@ -36,5 +36,6 @@
     "The rule reads each file on its own. SECURE_HSTS_SECONDS = 0 and SECURE_SSL_REDIRECT = False are reported where they are written, and the include chain is not resolved, so a base module that sets 0 and a later module that turns the value back on is reported at the base module. The pair in positive/settings/override_back_on_base.py with positive/settings/override_back_on_production.py is a known false positive, recorded here and nowhere else: this check is implemented, so it carries no proof_scan record, and this limitation and that labelled fixture pair are the only record of it.",
     "A value computed at runtime, a value read from the environment, and a value assembled in a module the scan does not see are not evaluated. A commented-out assignment is not read, and neither is a value set through a dictionary update.",
     "Dev and test settings modules that set SECURE_HSTS_SECONDS = 0 on purpose, so that a local browser is not pinned to HSTS, are reported like any other module. The rule cannot tell a local settings module from a deployed one, and the finding says which file it read."
-  ]
+  ],
+  "proof_scan": "docs/records/live-runs/2026-12-22-phase3-e33-promotion-scans.md"
 }
