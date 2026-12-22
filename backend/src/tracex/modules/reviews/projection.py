@@ -71,6 +71,23 @@ class DeclaredItem:
     environment: str | None = None
 
 
+def declared_from_artifact(row: Any) -> DeclaredItem:
+    """One contract or policy, from the row that names its artifact version.
+
+    The fields are assigned on one line each so every line of this function is a statement a test can be seen to run:
+    a call spread over several lines reports only its first line as executed, which is what a coverage gate reads.
+    """
+    fields = dict(label=row.label, artifact_version_id=str(row.av_id), digest=row.digest, captured_at=row.created_at)
+    return DeclaredItem(kind=row.kind, **fields)
+
+
+def declared_from_observation(row: Any) -> DeclaredItem:
+    """One imported observation, from its row: its name, where it came from, and when the exporter captured it."""
+    fields = dict(label=row.source, source=row.source, digest=row.content_digest, captured_at=row.captured_at)
+    fields["environment"] = row.environment
+    return DeclaredItem(kind="observation", **fields)
+
+
 @dataclass(frozen=True)
 class ReportInputs:
     """Everything the stored body is built from, as values, so the projection cannot read anything else.

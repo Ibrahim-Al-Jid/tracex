@@ -87,15 +87,12 @@ def _declared_inputs(c: Connection, project_id: Any, asset_id: Any, scope_id: An
         "JOIN artifacts a ON a.id = av.artifact_id "
         "WHERE sa.scope_id = :s AND a.kind IN ('openapi', 'policy') ORDER BY a.kind, label"
     ), {"s": scope_id}):
-        items.append(projection.DeclaredItem(kind=row.kind, label=row.label, artifact_version_id=str(row.av_id),
-                                             digest=row.digest, captured_at=row.created_at))
+        items.append(projection.declared_from_artifact(row))
     for row in c.execute(text(
         "SELECT id, source, captured_at, environment, content_digest FROM imported_observations "
         "WHERE project_id = :p AND asset_id = :a ORDER BY captured_at DESC, id"
     ), {"p": project_id, "a": asset_id}):
-        items.append(projection.DeclaredItem(kind="observation", label=row.source, source=row.source,
-                                             digest=row.content_digest, captured_at=row.captured_at,
-                                             environment=row.environment))
+        items.append(projection.declared_from_observation(row))
     created = c.execute(text("SELECT created_at FROM artifact_versions WHERE id = :v"),
                         {"v": source_artifact_version_id}).scalar_one_or_none()
     return items, created
