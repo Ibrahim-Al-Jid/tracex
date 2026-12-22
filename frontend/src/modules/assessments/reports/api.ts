@@ -17,6 +17,12 @@ export type ReportProject = Schemas["ReportProjectOut"];
 export type ReportAsset = Schemas["ReportAssetOut"];
 /** The run manifest the report was produced with: schema, classifier, versions, budgets and the limits digest. */
 export type ReportManifest = Schemas["ReportManifestOut"];
+/** One thing the owner declared: a contract, an imported observation or an internal policy (E1.4). */
+export type ReportDeclaredItem = Schemas["ReportDeclaredItemOut"];
+/** The `declared` section: what the owner says, kept apart from what the review observed. */
+export type ReportDeclared = Schemas["ReportDeclaredOut"];
+/** The `observed` section: where the findings were observed, and where their entries are. */
+export type ReportObserved = Schemas["ReportObservedOut"];
 /**
  * A static answer that stood in for model judgment (D4): the unit whose model was unreachable, the public reason code,
  * the fixed message a reader is shown, and what the failed request cost. `degraded` is true on every one the engine
