@@ -1,0 +1,8 @@
+{
+  "name": "fixture-unpinned-fixed",
+  "version": "1.0.0",
+  "dependencies": {
+    "express": "4.21.2",
+    "left-pad": "1.3.0"
+  }
+}

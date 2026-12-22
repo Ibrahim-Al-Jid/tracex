@@ -163,22 +163,22 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 50 concepts, 78 capabilities, 20 supported capabilities.
+- 50 concepts, 78 capabilities, 47 supported capabilities.
 - 78 checks over 50 weaknesses, using 7 tools.
-- Support states: implemented 58, supported 20.
+- Support states: implemented 31, supported 47.
 - Languages: any 8, dockerfile 5, javascript 7, json 7, python 31, terraform 5, text 8, toml 3, typescript 7, yaml 6.
 - Ecosystems: cargo 1, go 1, maven 1, npm 6, pnpm 1, pypi 6, yarn 1, and 61 not tied to one ecosystem.
 - Tools: dockerfile-checks 2, flow-checks 15, gitleaks 8, internal-checks 10, osv-scanner 8, semgrep 23, trivy 12.
-- Re-proved against a scan record, with a positive, a clean, a fixed and a near-miss fixture: CAP-WK-001-express-session, CAP-WK-002-pypi-lockfile, CAP-WK-014-django-cookie-httponly, CAP-WK-014-flask-cookie-httponly, CAP-WK-015-django-debug, CAP-WK-015-flask-debug, CAP-WK-016-cors-any-origin-credentials, CAP-WK-017-npm-non-registry-dependency, CAP-WK-025-aws-access-token, CAP-WK-027-kubernetes-use-specific-tags, CAP-WK-033-kubernetes-no-mounted-hostpath, CAP-WK-033-kubernetes-no-privileged-containers, CAP-WK-034-kubernetes-no-auto-mount-service-token, CAP-WK-035-gcp-api-key, CAP-WK-036-github-fine-grained-pat, CAP-WK-036-github-pat, CAP-WK-036-gitlab-pat, CAP-WK-037-private-key, CAP-WK-038-connection-uri-password, CAP-WK-039-aws-s3-block-public-acls.
+- Re-proved against a scan record, with a positive, a clean, a fixed and a near-miss fixture: CAP-WK-001-django-cookie-secure, CAP-WK-001-express-session, CAP-WK-001-flask-cookie-secure, CAP-WK-002-pypi-lockfile, CAP-WK-014-django-cookie-httponly, CAP-WK-014-flask-cookie-httponly, CAP-WK-015-django-debug, CAP-WK-015-flask-debug, CAP-WK-016-cors-any-origin-credentials, CAP-WK-017-npm-non-registry-dependency, CAP-WK-025-aws-access-token, CAP-WK-027-kubernetes-use-specific-tags, CAP-WK-028-dockerfile-remote-add, CAP-WK-029-dockerfile-download-execute, CAP-WK-033-kubernetes-no-mounted-hostpath, CAP-WK-033-kubernetes-no-privileged-containers, CAP-WK-034-kubernetes-no-auto-mount-service-token, CAP-WK-035-gcp-api-key, CAP-WK-036-github-fine-grained-pat, CAP-WK-036-github-pat, CAP-WK-036-gitlab-pat, CAP-WK-037-private-key, CAP-WK-038-connection-uri-password, CAP-WK-039-aws-s3-block-public-acls, CAP-WK-041-shell-command-built-string, CAP-WK-042-code-evaluated-from-value, CAP-WK-043-sql-statement-built-strings, CAP-WK-044-html-response-unencoded, CAP-WK-045-archive-extract-entry-paths, CAP-WK-046-upload-served-scriptable-ext, CAP-WK-047-exception-detail-to-client, CAP-WK-048-failure-path-fails-open, CAP-WK-049-request-path-built-filename, CAP-WK-050-unsafe-object-loader-untrusted, CAP-WK-051-authz-from-client-role, CAP-WK-052-request-url-outbound, CAP-WK-053-csrf-exempt-route, CAP-WK-054-session-cookie-samesite-none, CAP-WK-055-django-secret-key-literal, CAP-WK-056-allowed-hosts-wildcard, CAP-WK-057-transport-security-off, CAP-WK-058-password-hasher-md5-or-sha1, CAP-WK-059-password-validation-off, CAP-WK-060-drf-view-drops-authentication, CAP-WK-061-authentication-middleware-missing, CAP-WK-085-route-without-auth-guard, CAP-WK-086-route-without-authz-check.
 - Taxonomies, read from catalog/taxonomies/: 44 CWEs named, 17 of 50 concepts in the CWE Top 25 2025, plus the OWASP Top 10:2025, the OWASP API Security Top 10:2023 and ASVS 5.0.0 at category and chapter level.
 
 ### Checks
 
 | Check | Weakness | CWE | Languages | Frameworks | Tool | Support state | Can validate | Evidence required |
 |---|---|---|---|---|---|---|---|---|
-| CAP-WK-001-django-cookie-secure | WK-001 | CWE-614 | python | django | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-001-django-cookie-secure | WK-001 | CWE-614 | python | django | semgrep 1.187.0 | supported | yes | file_and_line_locator |
 | CAP-WK-001-express-session | WK-001 | CWE-614 | javascript, typescript | express | semgrep 1.187.0 | supported | yes | file_and_line_locator |
-| CAP-WK-001-flask-cookie-secure | WK-001 | CWE-614 | python | flask | semgrep 1.187.0 | implemented | no | file_and_line_locator |
+| CAP-WK-001-flask-cookie-secure | WK-001 | CWE-614 | python | flask | semgrep 1.187.0 | supported | yes | file_and_line_locator |
 | CAP-WK-002-cargo-lockfile | WK-002 | CWE-1395 | toml | cargo | osv-scanner 2.7.1 | implemented | no | lockfile_path_package_version_advisory_id |
 | CAP-WK-002-go-mod | WK-002 | CWE-1395 | text | go | osv-scanner 2.7.1 | implemented | no | lockfile_path_package_version_advisory_id |
 | CAP-WK-002-maven-pom | WK-002 | CWE-1395 | text | maven | osv-scanner 2.7.1 | implemented | no | lockfile_path_package_version_advisory_id |
@@ -214,8 +214,8 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-026-dockerfile-root-user | WK-026 | CWE-250 | dockerfile | docker | trivy 0.77.0 | implemented | no | file_and_line_locator |
 | CAP-WK-027-dockerfile-use-specific-tags | WK-027 | CWE-1104 | dockerfile | docker | trivy 0.77.0 | implemented | no | file_and_line_locator |
 | CAP-WK-027-kubernetes-use-specific-tags | WK-027 | CWE-1104 | yaml | kubernetes | trivy 0.77.0 | supported | yes | file_and_line_locator |
-| CAP-WK-028-dockerfile-remote-add | WK-028 | CWE-829 | dockerfile | docker | dockerfile-checks 1 | implemented | no | file_and_line_locator |
-| CAP-WK-029-dockerfile-download-execute | WK-029 | CWE-494 | dockerfile | docker | dockerfile-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-028-dockerfile-remote-add | WK-028 | CWE-829 | dockerfile | docker | dockerfile-checks 1 | supported | yes | file_and_line_locator |
+| CAP-WK-029-dockerfile-download-execute | WK-029 | CWE-494 | dockerfile | docker | dockerfile-checks 1 | supported | yes | file_and_line_locator |
 | CAP-WK-030-aws-ecs-no-plaintext-secrets | WK-030 | CWE-798 | terraform | terraform | trivy 0.77.0 | implemented | no | file_and_line_locator |
 | CAP-WK-030-dockerfile-do-not-pass-secrets | WK-030 | CWE-798 | dockerfile | docker | trivy 0.77.0 | implemented | no | file_and_line_locator |
 | CAP-WK-031-aws-ec2-no-public-ingress-acl | WK-031 | CWE-284 (#19) | terraform | terraform | trivy 0.77.0 | implemented | no | file_and_line_locator |
@@ -231,29 +231,29 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 | CAP-WK-038-connection-uri-password | WK-038 | CWE-798 | any | any | gitleaks 8.30.1 | supported | yes | secret_path_rule_and_line_never_the_value |
 | CAP-WK-039-aws-s3-block-public-acls | WK-039 | CWE-732 | terraform | terraform | trivy 0.77.0 | supported | yes | file_and_line_locator |
 | CAP-WK-039-aws-s3-no-public-access-with-acl | WK-039 | CWE-732 | terraform | terraform | trivy 0.77.0 | implemented | no | file_and_line_locator |
-| CAP-WK-041-shell-command-built-string | WK-041 | CWE-78 (#9) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
-| CAP-WK-042-code-evaluated-from-value | WK-042 | CWE-95 | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
-| CAP-WK-043-sql-statement-built-strings | WK-043 | CWE-89 (#2) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
-| CAP-WK-044-html-response-unencoded | WK-044 | CWE-79 (#1) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
-| CAP-WK-045-archive-extract-entry-paths | WK-045 | CWE-22 (#6) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
-| CAP-WK-046-upload-served-scriptable-ext | WK-046 | CWE-434 (#12) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
-| CAP-WK-047-exception-detail-to-client | WK-047 | CWE-209 | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
-| CAP-WK-048-failure-path-fails-open | WK-048 | CWE-636 | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
-| CAP-WK-049-request-path-built-filename | WK-049 | CWE-22 (#6) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
-| CAP-WK-050-unsafe-object-loader-untrusted | WK-050 | CWE-502 (#15) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
-| CAP-WK-051-authz-from-client-role | WK-051 | CWE-863 (#17) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
-| CAP-WK-052-request-url-outbound | WK-052 | CWE-918 (#22) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
-| CAP-WK-053-csrf-exempt-route | WK-053 | CWE-352 (#3) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
-| CAP-WK-054-session-cookie-samesite-none | WK-054 | CWE-352 (#3) | python | django, flask | semgrep 1.187.0 | implemented | no | file_and_line_locator |
-| CAP-WK-055-django-secret-key-literal | WK-055 | CWE-321 | python | django | semgrep 1.187.0 | implemented | no | file_and_line_locator |
-| CAP-WK-056-allowed-hosts-wildcard | WK-056 | CWE-20 (#18) | python | django | semgrep 1.187.0 | implemented | no | file_and_line_locator |
-| CAP-WK-057-transport-security-off | WK-057 | CWE-319 | python | django | semgrep 1.187.0 | implemented | no | file_and_line_locator |
-| CAP-WK-058-password-hasher-md5-or-sha1 | WK-058 | CWE-522 | python | django | semgrep 1.187.0 | implemented | no | file_and_line_locator |
-| CAP-WK-059-password-validation-off | WK-059 | CWE-522 | python | django | semgrep 1.187.0 | implemented | no | file_and_line_locator |
-| CAP-WK-060-drf-view-drops-authentication | WK-060 | CWE-306 (#21) | python | django, django-rest-framework | semgrep 1.187.0 | implemented | no | file_and_line_locator |
-| CAP-WK-061-authentication-middleware-missing | WK-061 | CWE-306 (#21) | python | django | semgrep 1.187.0 | implemented | no | file_and_line_locator |
-| CAP-WK-085-route-without-auth-guard | WK-085 | CWE-306 (#21) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
-| CAP-WK-086-route-without-authz-check | WK-086 | CWE-862 (#4) | python | - | flow-checks 1 | implemented | no | file_and_line_locator |
+| CAP-WK-041-shell-command-built-string | WK-041 | CWE-78 (#9) | python | - | flow-checks 1 | supported | yes | file_and_line_locator |
+| CAP-WK-042-code-evaluated-from-value | WK-042 | CWE-95 | python | - | flow-checks 1 | supported | yes | file_and_line_locator |
+| CAP-WK-043-sql-statement-built-strings | WK-043 | CWE-89 (#2) | python | - | flow-checks 1 | supported | yes | file_and_line_locator |
+| CAP-WK-044-html-response-unencoded | WK-044 | CWE-79 (#1) | python | - | flow-checks 1 | supported | yes | file_and_line_locator |
+| CAP-WK-045-archive-extract-entry-paths | WK-045 | CWE-22 (#6) | python | - | flow-checks 1 | supported | yes | file_and_line_locator |
+| CAP-WK-046-upload-served-scriptable-ext | WK-046 | CWE-434 (#12) | python | - | flow-checks 1 | supported | yes | file_and_line_locator |
+| CAP-WK-047-exception-detail-to-client | WK-047 | CWE-209 | python | - | flow-checks 1 | supported | yes | file_and_line_locator |
+| CAP-WK-048-failure-path-fails-open | WK-048 | CWE-636 | python | - | flow-checks 1 | supported | yes | file_and_line_locator |
+| CAP-WK-049-request-path-built-filename | WK-049 | CWE-22 (#6) | python | - | flow-checks 1 | supported | yes | file_and_line_locator |
+| CAP-WK-050-unsafe-object-loader-untrusted | WK-050 | CWE-502 (#15) | python | - | flow-checks 1 | supported | yes | file_and_line_locator |
+| CAP-WK-051-authz-from-client-role | WK-051 | CWE-863 (#17) | python | - | flow-checks 1 | supported | yes | file_and_line_locator |
+| CAP-WK-052-request-url-outbound | WK-052 | CWE-918 (#22) | python | - | flow-checks 1 | supported | yes | file_and_line_locator |
+| CAP-WK-053-csrf-exempt-route | WK-053 | CWE-352 (#3) | python | - | flow-checks 1 | supported | yes | file_and_line_locator |
+| CAP-WK-054-session-cookie-samesite-none | WK-054 | CWE-352 (#3) | python | django, flask | semgrep 1.187.0 | supported | yes | file_and_line_locator |
+| CAP-WK-055-django-secret-key-literal | WK-055 | CWE-321 | python | django | semgrep 1.187.0 | supported | yes | file_and_line_locator |
+| CAP-WK-056-allowed-hosts-wildcard | WK-056 | CWE-20 (#18) | python | django | semgrep 1.187.0 | supported | yes | file_and_line_locator |
+| CAP-WK-057-transport-security-off | WK-057 | CWE-319 | python | django | semgrep 1.187.0 | supported | yes | file_and_line_locator |
+| CAP-WK-058-password-hasher-md5-or-sha1 | WK-058 | CWE-522 | python | django | semgrep 1.187.0 | supported | yes | file_and_line_locator |
+| CAP-WK-059-password-validation-off | WK-059 | CWE-522 | python | django | semgrep 1.187.0 | supported | yes | file_and_line_locator |
+| CAP-WK-060-drf-view-drops-authentication | WK-060 | CWE-306 (#21) | python | django, django-rest-framework | semgrep 1.187.0 | supported | yes | file_and_line_locator |
+| CAP-WK-061-authentication-middleware-missing | WK-061 | CWE-306 (#21) | python | django | semgrep 1.187.0 | supported | yes | file_and_line_locator |
+| CAP-WK-085-route-without-auth-guard | WK-085 | CWE-306 (#21) | python | - | flow-checks 1 | supported | yes | file_and_line_locator |
+| CAP-WK-086-route-without-authz-check | WK-086 | CWE-862 (#4) | python | - | flow-checks 1 | supported | yes | file_and_line_locator |
 
 ### Limitations
 
@@ -292,7 +292,9 @@ One entry per check, as its record states it. A limitation is what the check can
 
 #### CAP-WK-002-npm-lockfile
 
-- No limitation is recorded for this check.
+- Only the versions package-lock.json, npm-shrinkwrap.json, yarn.lock or pnpm-lock.yaml resolve are read, so a range in package.json is not this check's question.
+- The advisory match is offline against the pinned OSV npm snapshot, so an advisory or a version the snapshot does not carry produces no finding rather than a network lookup.
+- A dependency resolved from a git URL, a tarball or a local path carries no registry version, so no advisory is matched for it; the non-registry dependency check is the one that reports it.
 
 #### CAP-WK-002-pnpm-lockfile
 
@@ -319,11 +321,15 @@ One entry per check, as its record states it. A limitation is what the check can
 
 #### CAP-WK-003-npm-lifecycle-script
 
-- No limitation is recorded for this check.
+- Only the three install-time script names are read: preinstall, install and postinstall. prepare, prepack, postpack and every other script name are not reported, and an empty string under one of the three still counts.
+- The record points at the line of the script key, not at the command it runs, so a harmless and a destructive install hook read the same.
+- Only package.json files in the uploaded tree are read, with node_modules and .git skipped, so a dependency's own install hook is not seen unless that package is vendored into the tree.
 
 #### CAP-WK-003-npm-unpinned-range
 
-- No limitation is recorded for this check.
+- Only the four literal values are read: "*", "latest", "x" and an empty string. A caret, tilde or inequality range (^1.2.3, ~1.2, >=1.0.0) has a floor and is not reported, and neither is a wildcard inside a range such as 1.x.
+- The four dependency sections are read (dependencies, devDependencies, optionalDependencies, peerDependencies); a range written anywhere else in the file is not.
+- A workspace: or npm: alias value is skipped because its version is resolved elsewhere, and a git, URL, file or link source is the non-registry dependency check's question rather than this one's.
 
 #### CAP-WK-014-django-cookie-httponly
 
@@ -1509,7 +1515,9 @@ the run is reported as partial rather than complete.
   "fixtures": {
     "positive": "fixtures/positive",
     "clean": "fixtures/clean",
-    "unmapped": "fixtures/unmapped"
+    "unmapped": "fixtures/unmapped",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
   },
   "limitations": [
     "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW Dockerfile misconfiguration never reaches the normaliser and is not counted.",

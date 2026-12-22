@@ -1,0 +1,9 @@
+{
+  "name": "fixture-lifecycle-near-miss",
+  "version": "1.0.0",
+  "scripts": {
+    "prepack": "node pack.js",
+    "prepublishOnly": "npm test",
+    "posttest": "echo done"
+  }
+}

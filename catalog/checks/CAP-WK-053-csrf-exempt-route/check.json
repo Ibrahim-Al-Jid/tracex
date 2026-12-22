@@ -15,7 +15,7 @@
     ],
     "not_applicable_reason": "no Python source in the snapshot"
   },
-  "support_state": "implemented",
+  "support_state": "supported",
   "evidence_requirements": [
     "file_and_line_locator"
   ],
@@ -36,5 +36,6 @@
     "A route is recognised by its route decorator (route, get, post, put, patch, delete, add_url_rule, api_route), or by carrying the exemption itself, which is the only marker a Django view has. A view registered by a router object, a URL table or a DRF @api_view is not read, so an exemption on one is not reported.",
     "A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.",
     "The fixtures, one at a time: positive/app.py switches the protection on with csrf = CSRFProtect(app) and exempts a POST route through that handle, and reports; fixed/app.py is the same module with the exemption decorator removed and nothing else changed, and reports nothing; clean/app.py never switches the protection on and exempts nothing, and reports nothing; near_miss/read_only.py exempts a route that accepts no state-changing method, and reports nothing; near_miss/disabled_globally.py exempts a state-changing route in a file that switches the protection off, and reports nothing; near_miss/split_configuration.py exempts a state-changing route in a file that never mentions the protection, which is the split-configuration false negative stated above, and reports nothing."
-  ]
+  ],
+  "proof_scan": "docs/records/live-runs/2026-12-22-phase3-e33-promotion-scans.md"
 }

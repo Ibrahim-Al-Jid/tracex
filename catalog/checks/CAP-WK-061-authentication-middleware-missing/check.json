@@ -22,7 +22,7 @@
       "settings/**/*.py"
     ]
   },
-  "support_state": "implemented",
+  "support_state": "supported",
   "evidence_requirements": [
     "file_and_line_locator"
   ],
@@ -37,5 +37,6 @@
     "A subclass of AuthenticationMiddleware is recognised by its name, so a project that lists accounts.middleware.CustomAuthenticationMiddleware is not reported, which is the near-miss tree. A subclass whose own name does not end in AuthenticationMiddleware is reported as missing, because the rule reads the dotted strings and cannot follow the class.",
     "A project that lists no session middleware at all is not reported and is the clean tree: without the session middleware the concept does not apply.",
     "Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so."
-  ]
+  ],
+  "proof_scan": "docs/records/live-runs/2026-12-22-phase3-e33-promotion-scans.md"
 }

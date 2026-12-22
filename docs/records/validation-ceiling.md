@@ -27,6 +27,18 @@ Fifteen more capabilities now publish `validated` findings, bringing the total t
 [run record](../records/live-runs/2026-12-10-phase5-promotion-scans.md) lists all fifteen and links the exact fixture
 and corpus proof for each. The original five and their earlier evidence are recorded below.
 
+## 22 December 2026: the E3.3 pass
+
+The thirty-four checks that already carried four fixture trees before this lane were measured with
+`backend/scripts/corpus_promotion_evidence.py`. Twenty-seven satisfied the gate and now publish `validated` findings,
+bringing the total to forty-seven. The [run record](../records/live-runs/2026-12-22-phase3-e33-promotion-scans.md) lists
+all twenty-seven and names the seven that did not move.
+
+The seven that stayed `implemented` did not stay for a judgement about severity. Six of them are Trivy and Gitleaks
+checks, and those tools report what they found rather than which files they read, so every tree records a reviewed count
+of zero and the gate's positive-count requirement cannot be met. The seventh, `CAP-WK-030-dockerfile-do-not-pass-secrets`,
+is held on that and on its near-miss tree reporting its own weakness.
+
 ## What moved
 
 `CAP-WK-001-express-session` went from `implemented` to `supported` (`catalog/checks/CAP-WK-001-express-session/check.json`).
