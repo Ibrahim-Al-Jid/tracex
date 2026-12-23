@@ -6,8 +6,16 @@ import { AppProviders, createQueryClient } from "../../../app/providers/provider
 import { createTestRouter } from "../../../app/router/router.eager";
 import { json } from "../../../testing/http";
 
+// Saving is the one step of a download a browser has to do, so it is recorded here instead: the assertions are about
+// what the screen hands the browser to save, and jsdom has no object URLs to hand it to.
+const saved = vi.hoisted(() => vi.fn());
+vi.mock("../../../shared/api/download", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../shared/api/download")>();
+  return { ...actual, saveDocument: (blob: Blob, filename: string) => saved(blob, filename) };
+});
 
-function setup(path: string, handlers: Record<string, Response>) {
+
+function setup(path: string, handlers: Record<string, Response | Promise<Response>>) {
   const f = vi.fn(async (url: string, init: RequestInit) => {
     // A document read (an export) sends no method, which is a GET.
     const key = `${init.method ?? "GET"} ${url}`;
@@ -17,7 +25,8 @@ function setup(path: string, handlers: Record<string, Response>) {
     if (h === undefined && /^GET .*\/findings$/.test(key)) return json(200, { items: [], next_cursor: null, scan_state: "completed" });
     if (h === undefined && /^GET .*\/tools$/.test(key)) return json(200, { items: [] });
     if (h === undefined) throw new Error(`unexpected request ${key}`);
-    return h.clone();
+    // A promise is a read the test holds open, so the state between asking and answering can be read.
+    return h instanceof Promise ? await h : h.clone();
   });
   render(
     <AppProviders client={createApiClient(f as unknown as typeof fetch)} queryClient={createQueryClient()}>
@@ -418,5 +427,105 @@ describe("an export the server refuses", () => {
     });
     await userEvent.click(await screen.findByRole("button", { name: /Export JSON/ }));
     expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+});
+
+describe("the SARIF export", () => {
+  const sarifBody = '{"version":"2.1.0","runs":[]}';
+  const sarif = (headers: Record<string, string> = {}) =>
+    new Response(sarifBody, { status: 200, headers: { "Content-Type": "application/sarif+json", ...headers } });
+
+  beforeEach(() => {
+    saved.mockClear();
+  });
+
+  it("downloads the file under the name the server gave, beside the JSON and PDF exports", async () => {
+    setup("/projects/p1/reviews/s1", {
+      "GET /v1/projects/p1/scans/s1/report": json(200, report),
+      "GET /v1/projects/p1/scans/s1/report.sarif": sarif({ "Content-Disposition": 'attachment; filename="tracex-r-42.sarif"' }),
+    });
+
+    await userEvent.click(await screen.findByRole("button", { name: /Export SARIF/ }));
+
+    await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
+    const [blob, filename] = saved.mock.calls[0]!;
+    expect(filename).toBe("tracex-r-42.sarif");
+    // The bytes as served: the control saves them, it does not re-encode or read them.
+    expect(await (blob as Blob).text()).toBe(sarifBody);
+    // The exports that were already there are untouched.
+    expect(screen.getByRole("button", { name: /Export JSON/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Export PDF/ })).toBeInTheDocument();
+  });
+
+  it("says the export is running while it is, and comes back to idle", async () => {
+    let release!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => { release = resolve; });
+    setup("/projects/p1/reviews/s1", {
+      "GET /v1/projects/p1/scans/s1/report": json(200, report),
+      "GET /v1/projects/p1/scans/s1/report.sarif": pending,
+    });
+
+    await userEvent.click(await screen.findByRole("button", { name: /Export SARIF/ }));
+    const busy = await screen.findByRole("button", { name: /Exporting SARIF/ });
+    expect(busy).toBeDisabled();
+
+    release(sarif());
+    await waitFor(() => expect(screen.getByRole("button", { name: /Export SARIF/ })).toBeEnabled());
+    expect(saved).toHaveBeenCalledTimes(1);
+  });
+
+  it("says a review with no report yet has no SARIF file, as a state rather than a failure", async () => {
+    setup("/projects/p1/reviews/s1", {
+      "GET /v1/projects/p1/scans/s1/report": json(200, report),
+      "GET /v1/projects/p1/scans/s1/report.sarif": json(409, {
+        code: "report_not_ready", message: "The report is not ready yet.", request_id: "req-4",
+      }),
+    });
+
+    await userEvent.click(await screen.findByRole("button", { name: /Export SARIF/ }));
+
+    const line = await screen.findByText(/There is no SARIF file to download/);
+    // Announced as a status, not an alert: nothing failed, and there is nothing to try again.
+    expect(line).toHaveAttribute("role", "status");
+    expect(line).toHaveTextContent("This review is still running");
+    expect(line).toHaveTextContent("(ref req-4)");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("does not read a prototype key as the no-report state", async () => {
+    setup("/projects/p1/reviews/s1", {
+      "GET /v1/projects/p1/scans/s1/report": json(200, report),
+      // `constructor` is a key every object answers to, and it is not one of the two codes that mean "no report".
+      "GET /v1/projects/p1/scans/s1/report.sarif": json(409, {
+        code: "constructor", message: "The export was refused.", request_id: "req-8",
+      }),
+    });
+
+    await userEvent.click(await screen.findByRole("button", { name: /Export SARIF/ }));
+
+    const line = await screen.findByText(/The export was refused/);
+    // A failure, in the failure branch: the server's message and ref, not the review's "no report yet" sentence.
+    expect(line).toHaveAttribute("role", "alert");
+    expect(line).toHaveTextContent("The SARIF export could not be downloaded.");
+    expect(screen.queryByText(/There is no SARIF file to download/)).toBeNull();
+  });
+
+  it("shows the server's own reason when the file cannot be produced", async () => {
+    setup("/projects/p1/reviews/s1", {
+      "GET /v1/projects/p1/scans/s1/report": json(200, report),
+      // 404 is not in the operation's declared responses; the screen reads what the server sent, not the list.
+      "GET /v1/projects/p1/scans/s1/report.sarif": json(404, {
+        code: "not_found", message: "No such review.", request_id: "req-7",
+      }),
+    });
+
+    await userEvent.click(await screen.findByRole("button", { name: /Export SARIF/ }));
+
+    const line = await screen.findByText(/No such review/);
+    expect(line).toHaveTextContent("The SARIF export could not be downloaded.");
+    expect(line).toHaveTextContent("(ref req-7)");
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(saved).not.toHaveBeenCalled();
   });
 });
