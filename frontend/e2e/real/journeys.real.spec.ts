@@ -104,6 +104,26 @@ test("uploads an archive, runs the review and reads the report it produced", asy
   expect(pdf.suggestedFilename()).toMatch(/^tracex-[0-9a-f-]+\.pdf$/);
   expect(readFileSync(await pdf.path()).subarray(0, 5).toString("ascii")).toBe("%PDF-");
 
+  // The SARIF export, against the same real review: the route that landed in #381, the bytes it served, and the name it
+  // chose. It is asserted here rather than in a spec of its own because this journey already has a real report open, and
+  // a second scan would spend minutes of the job to reach the same state. The row the route records in `exports` is not
+  // asserted: no route lists those rows, so the browser cannot see one, and claiming otherwise would be a claim about a
+  // table this suite cannot read.
+  const reviewId = /\/reviews\/([0-9a-f-]+)$/.exec(page.url())?.[1];
+  expect(reviewId, "the review address names the review being exported").toBeTruthy();
+  const sarifDownload = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export SARIF" }).click();
+  const sarif = await sarifDownload;
+  // The route names the file after the review it came from, so the name is evidence that this file is this review's.
+  expect(sarif.suggestedFilename()).toBe(`tracex-${reviewId}.sarif`);
+  const document = JSON.parse(readFileSync(await sarif.path(), "utf8")) as {
+    version?: string; runs?: { tool?: { driver?: { name?: string } }; invocations?: { properties?: { scanId?: string } }[] }[];
+  };
+  expect(document.version).toBe("2.1.0");
+  expect(document.runs?.[0]?.tool?.driver?.name).toBe("TraceX");
+  // The document says which review it is, in its own words: the same id the address and the file name carry.
+  expect(document.runs?.[0]?.invocations?.[0]?.properties?.scanId).toBe(reviewId);
+
   // Reload parity: the same stored report comes back.
   await page.reload();
   await expect(page.getByRole("heading", { name: "Review results" })).toBeVisible();
