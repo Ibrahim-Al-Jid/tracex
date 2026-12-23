@@ -65,7 +65,7 @@ def _link(engine: Engine, world: dict[str, Any], left: str, right: str, *, state
     with engine.begin() as c:
         c.execute(
             text("INSERT INTO artifact_links(project_id,left_artifact_version_id,right_artifact_version_id,left_digest,"
-                 "right_digest,state,reason) VALUES (:p,:l,:r,:ld,:rd,:st,:re)"),
+                 "right_digest,state,relation,reason) VALUES (:p,:l,:r,:ld,:rd,:st,'references',:re)"),
             {"p": world["project_id"], "l": left, "r": right, "ld": "b" * 64, "rd": "c" * 64, "st": state, "re": reason})
 
 
