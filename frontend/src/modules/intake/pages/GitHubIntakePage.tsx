@@ -46,7 +46,7 @@ export function GitHubIntakePage() {
           </Link>
         ))}
       </nav>
-      {github ? <GitHubRepositoryPanel projectId={projectId} /> : <SourceCodePanel projectId={projectId} />}
+      {github ? <GitHubRepositoryPanel key={projectId} projectId={projectId} /> : <SourceCodePanel projectId={projectId} />}
     </section>
   );
 }
@@ -56,7 +56,7 @@ function SourceCodePanel({ projectId }: { projectId: string }) {
   const sources = (assets.data?.items ?? []).filter((asset) => asset.kind === "source");
   return (
     <div className="mt-5 max-w-2xl space-y-4">
-      <UploadPanel projectId={projectId} />
+      <UploadPanel key={projectId} projectId={projectId} />
       {assets.isSuccess && (sources.length > 0 ? (
         <ul aria-label="Source inputs" className="tx-panel divide-y divide-border">
           {sources.map((asset) => <li key={asset.id} className="break-all px-4 py-3 text-sm">{asset.identifier}</li>)}
