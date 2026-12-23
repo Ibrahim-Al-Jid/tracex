@@ -88,4 +88,3 @@ def test_the_refusal_carries_sizes_and_no_document_content() -> None:
 
     assert MARKER.decode() not in str(refused.value)
     assert str(len(body)) in str(refused.value)
-
