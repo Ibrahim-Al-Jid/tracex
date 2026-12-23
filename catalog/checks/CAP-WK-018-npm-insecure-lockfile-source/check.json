@@ -27,7 +27,9 @@
   ],
   "fixtures": {
     "positive": "fixtures/positive",
-    "clean": "fixtures/clean"
+    "clean": "fixtures/clean",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
   },
   "limitations": [
     "Reads resolved and tarball fields line by line; it does not parse the lockfile, so a source URL built another way is not seen."

@@ -21,7 +21,7 @@
     ],
     "not_applicable_reason": "no Python source in the snapshot"
   },
-  "support_state": "implemented",
+  "support_state": "supported",
   "evidence_requirements": [
     "file_and_line_locator"
   ],
@@ -36,5 +36,6 @@
     "A view that inherits the attribute from a project base class is not reported, because that base is not read; the clean tree holds a plain class with the same attribute to show the rule does not fire outside a view class.",
     "A list emptied at runtime, an empty list handed in through a mixin or a base class, and a subclass that overrides the attribute in another module are not evaluated.",
     "permission_classes = [AllowAny] with the default authentication in place is a different concept and is the near-miss tree; it is not reported here."
-  ]
+  ],
+  "proof_scan": "docs/records/live-runs/2026-12-22-phase3-e33-promotion-scans.md"
 }

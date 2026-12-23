@@ -27,7 +27,9 @@
   "fixtures": {
     "positive": "fixtures/positive",
     "clean": "fixtures/clean",
-    "unmapped": "fixtures/unmapped"
+    "unmapped": "fixtures/unmapped",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
   },
   "limitations": [
     "The scan reports HIGH and CRITICAL findings only, so a MEDIUM or LOW Dockerfile misconfiguration never reaches the normaliser and is not counted.",

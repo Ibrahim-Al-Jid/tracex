@@ -1,0 +1,2 @@
+# vendored from git+https://github.com/example/lib.git, installed from the index below
+flask==3.1.3

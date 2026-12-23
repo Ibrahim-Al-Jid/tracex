@@ -41,7 +41,7 @@
         "wk-001-django-cookie-secure.yml": "5b6f10c22b4f1e203a8c7e6135966283666a1925dc188906042662e6138f363a"
       },
       "rule_id": "tracex.wk-001.django-cookie-secure",
-      "support_state": "implemented",
+      "support_state": "supported",
       "tool_id": "semgrep",
       "tool_version": "1.187.0",
       "version": "1",
@@ -143,7 +143,7 @@
         "wk-001-flask-cookie-secure.yml": "446f90612745c45fcadfe70b5135352cd0931411941df786be2abab999ecd43c"
       },
       "rule_id": "tracex.wk-001.flask-cookie-secure",
-      "support_state": "implemented",
+      "support_state": "supported",
       "tool_id": "semgrep",
       "tool_version": "1.187.0",
       "version": "1",
@@ -166,6 +166,14 @@
         "clean": {
           "Cargo.lock": "8c123ad7d909a4db044f4e6a3b372d26f05f7618bf9fb6e31ba35cbf6e7d3c8b",
           "Cargo.toml": "fc17ca3122ad666880d7c91e4fede7ebf2eae6a4c5533b35609d21c0acfa82e6"
+        },
+        "fixed": {
+          "Cargo.lock": "41f91313b315e9829532472c2d0ef37b9d59a03405366a6ea6267f4f4caffadb",
+          "Cargo.toml": "14b6dba8cd98800eddcaff180192fdc4405483ec0c8317f02351d4569f8b2521"
+        },
+        "near_miss": {
+          "Cargo.lock": "41f91313b315e9829532472c2d0ef37b9d59a03405366a6ea6267f4f4caffadb",
+          "Cargo.toml": "a66947b7fae8293714f871d1470e4924123370538bfdbb4261112d992aa6a57e"
         },
         "no_lockfile": {
           "Cargo.toml": "76a0bf1f824e14883dbdb6dbf2c0a2980709cd117e386b343418d82dde0de6ae"
@@ -213,6 +221,14 @@
           "go.mod": "b0cdc6b2e406887bdfc9abf24cd7136721e6a5bce0c5ae5fea89c3b09a1df1d7",
           "go.sum": "9bc55208633c3d72ae3654b270e42bf0ca0a771cdc223b09cc93531adce3a217"
         },
+        "fixed": {
+          "go.mod": "40926456375c375b4304f3b94d043573bf545811b4dc0780debdceff6c9a94ee",
+          "go.sum": "12fc5ce867c682f62b51f5d78f9a4fad7abaef105d8c4517cef1fa7856e7c051"
+        },
+        "near_miss": {
+          "go.mod": "ae5640fef10ca6f6d3550a28fff17515d3aeebb643f00ca52936e25697ed3214",
+          "go.sum": "3c112bab20383223d5155de95c0b652a4fad271d6fe4b5fcd774fd295bbf1ed3"
+        },
         "no_lockfile": {
           "go.mod": "02d6e3c88e3a39f0ee2f15f440330a7dc3895be5c1d1812549aecbfebed81623"
         },
@@ -257,6 +273,12 @@
       "fixtures": {
         "clean": {
           "pom.xml": "93301a18bdc9eeb5326f3fe39199023909c5ef089ee6fc8b72707e6087c21624"
+        },
+        "fixed": {
+          "pom.xml": "e6ed889a9ad35f6c87b498e5e005bd2a2e06e44e73e323e2c0d6057ad728558a"
+        },
+        "near_miss": {
+          "pom.xml": "d69162d6e9dbd35639462d702b5b6dbe1abf8119d74a8f7e67ddfb8ec7dd5ebc"
         },
         "no_lockfile": {
           "pom.xml": "6427943fe5459e493e48b917ae0626a25c677430d979fb49f12c268b69d1c978"
@@ -306,6 +328,14 @@
           "package-lock.json": "6f0e5bc1bc7a589e87ed3d0582e98a74c07e3e200ad2a7c45d02a83ecf480f55",
           "package.json": "c70d5274dd66b6d2c912cb289fc03b0a5f1996e73dced5d5e776fa0e17dc1a56"
         },
+        "fixed": {
+          "package-lock.json": "0badd8ac42f279bd25ab340c1a622e41626d68c7ba8edb0b092913c022accb35",
+          "package.json": "61a8b65e557a3b9e94bd64a668b81b4b9231e8ff63536f092f7063656c589a43"
+        },
+        "near_miss": {
+          "package-lock.json": "76d64bd2c0bb2787300e87d4e8d1517fd785755fc69e18ccd797c8e64137969b",
+          "package.json": "80eb71d7cc6787a14760b14bac9fd26c682869e539a12b4d01cc2b736965f3a7"
+        },
         "no_lockfile": {
           "package.json": "f06e0018fd1f06418ce866bd0ff83e5f6fe87dfe813f9def5b7842e4a53ded03"
         },
@@ -321,7 +351,11 @@
       "languages": [
         "json"
       ],
-      "limitations": null,
+      "limitations": [
+        "Only the versions package-lock.json, npm-shrinkwrap.json, yarn.lock or pnpm-lock.yaml resolve are read, so a range in package.json is not this check's question.",
+        "The advisory match is offline against the pinned OSV npm snapshot, so an advisory or a version the snapshot does not carry produces no finding rather than a network lookup.",
+        "A dependency resolved from a git URL, a tarball or a local path carries no registry version, so no advisory is matched for it; the non-registry dependency check is the one that reports it."
+      ],
       "rule_files": {},
       "rule_id": "osv.npm.advisory-match",
       "support_state": "implemented",
@@ -347,6 +381,14 @@
         "clean": {
           "package.json": "bcf27e0d16b60779716eea93559df79e776d7ac3a852424da55126638ffa09c7",
           "pnpm-lock.yaml": "f9a855a79bf2b361fce51e533af6d33a5bc4c06a8b26d990b15dadba54b9f7ef"
+        },
+        "fixed": {
+          "package.json": "79bfa5017092f72c7917e7a4c65cd84e5bfa88e85159e61de017b9aa2c6f8820",
+          "pnpm-lock.yaml": "f9a855a79bf2b361fce51e533af6d33a5bc4c06a8b26d990b15dadba54b9f7ef"
+        },
+        "near_miss": {
+          "package.json": "80eb71d7cc6787a14760b14bac9fd26c682869e539a12b4d01cc2b736965f3a7",
+          "pnpm-lock.yaml": "01303af80ce090cbd0c41cdbb2bb2ffa20cedcb14c1e7d2fa7cb94e432c3d6f9"
         },
         "no_lockfile": {
           "package.json": "1f375f0394bb202279586e4c1ad9862542a6832e4e65c6d6b0276ad53e2e252e"
@@ -392,6 +434,12 @@
       "fixtures": {
         "clean": {
           "poetry.lock": "e6583614b1df3db49e88934444b3458e0fa05dfa09847563864c89a3ec2d6565"
+        },
+        "fixed": {
+          "poetry.lock": "3c60ad84abad4633566c7ef10eb7cfbefbcc1813823bbbdaf70b24a576980aaa"
+        },
+        "near_miss": {
+          "poetry.lock": "1c43034531a90d6b2429ce5b4ceea9ee850ed2f94a63c9c75758452d1c197092"
         },
         "no_lockfile": {
           "pyproject.toml": "1875e48a7129a0d963628ac88f3faee1d643c5b42036dde1430829d2ba51937b"
@@ -485,6 +533,14 @@
           "package.json": "bcf27e0d16b60779716eea93559df79e776d7ac3a852424da55126638ffa09c7",
           "yarn.lock": "8b438a54604d02ae71a4b519de16e828ff661d8f555fe0e335c1155a0971a6f1"
         },
+        "fixed": {
+          "package.json": "79bfa5017092f72c7917e7a4c65cd84e5bfa88e85159e61de017b9aa2c6f8820",
+          "yarn.lock": "8b438a54604d02ae71a4b519de16e828ff661d8f555fe0e335c1155a0971a6f1"
+        },
+        "near_miss": {
+          "package.json": "80eb71d7cc6787a14760b14bac9fd26c682869e539a12b4d01cc2b736965f3a7",
+          "yarn.lock": "97940ad44b27d692ce66f44a6e23ffadae374c4adbc04644cd5e07b24d81a4c7"
+        },
         "no_lockfile": {
           "package.json": "1f375f0394bb202279586e4c1ad9862542a6832e4e65c6d6b0276ad53e2e252e"
         },
@@ -527,6 +583,12 @@
         "clean": {
           "package.json": "7d5bb12dccc12ddfa09a7c4f9610d5596401cf33063826ac0043379288505c50"
         },
+        "fixed": {
+          "package.json": "7ccd4a329c8050a20dc6e34639bb5e5690606567a468fb8954f68fe0a785da0e"
+        },
+        "near_miss": {
+          "package.json": "2d27a2c2400fdd6d16176aca349c0e8652ca2416318649d99dbed49a5e5cdc5a"
+        },
         "positive": {
           "package.json": "c5b9b65ccdb6b003303f88dbc6ad1935f9cec4a47cc45906742f67c1dc4b6125"
         }
@@ -538,7 +600,11 @@
       "languages": [
         "json"
       ],
-      "limitations": null,
+      "limitations": [
+        "Only the three install-time script names are read: preinstall, install and postinstall. prepare, prepack, postpack and every other script name are not reported, and an empty string under one of the three still counts.",
+        "The record points at the line of the script key, not at the command it runs, so a harmless and a destructive install hook read the same.",
+        "Only package.json files in the uploaded tree are read, with node_modules and .git skipped, so a dependency's own install hook is not seen unless that package is vendored into the tree."
+      ],
       "rule_files": {},
       "rule_id": "ic.npm.lifecycle-script",
       "support_state": "implemented",
@@ -561,6 +627,12 @@
         "clean": {
           "package.json": "7d5bb12dccc12ddfa09a7c4f9610d5596401cf33063826ac0043379288505c50"
         },
+        "fixed": {
+          "package.json": "80ae05ea3309e5d84e4cdd1e8717daf895996d1123703855f4b559794ebf1697"
+        },
+        "near_miss": {
+          "package.json": "1bf28d064292c147c2ee7a9fe22689a1f8d7839900d65f82e9ec399a7e563cb0"
+        },
         "positive": {
           "package.json": "e548f2ec60e2964a4d0d278ec60f9a07780f528c0751f0e63873dd877bb0908f"
         }
@@ -572,7 +644,11 @@
       "languages": [
         "json"
       ],
-      "limitations": null,
+      "limitations": [
+        "Only the four literal values are read: \"*\", \"latest\", \"x\" and an empty string. A caret, tilde or inequality range (^1.2.3, ~1.2, >=1.0.0) has a floor and is not reported, and neither is a wildcard inside a range such as 1.x.",
+        "The four dependency sections are read (dependencies, devDependencies, optionalDependencies, peerDependencies); a range written anywhere else in the file is not.",
+        "A workspace: or npm: alias value is skipped because its version is resolved elsewhere, and a git, URL, file or link source is the non-registry dependency check's question rather than this one's."
+      ],
       "rule_files": {},
       "rule_id": "ic.npm.unpinned-dependency-range",
       "support_state": "implemented",
@@ -653,6 +729,15 @@
         "clean": {
           "app.js": "9e6b5a75c1e58bd3c8891ca56c849d07a907ebc3bcdaa754ed643d939a89282e",
           "variable.js": "563ee3d0b99f585f6bfe27f9d4518085e94ac24469e837594fc333a1b53632d1"
+        },
+        "fixed": {
+          "app.js": "1b9d6ed45e6413fd70b9e84f6aa85709a866a5d8b323dbb91dc6453c2fdfa40d",
+          "server.ts": "588bb27f1eebab6b5e45b4996a05b072f62425dbd0f710a6a25bacc12ef3f710",
+          "variable.js": "2e1e148fea7ae6621457939c9f992c5f249dadc1888ddf02117def0fa2b8c59a"
+        },
+        "near_miss": {
+          "function.js": "944d4d0ff830478f77145f7a5e6185d84610e1b6eb3548f52dc2a0a15241bd1f",
+          "unused.js": "96de2ceac8103602a50709d55d1639d62bad373447b0a2c61326a1a47c1b5d37"
         },
         "positive": {
           "app.js": "051510d5958a21060d25b1ff9525186ed19109be00a4b2ca318f431c917d7347",
@@ -796,6 +881,15 @@
         "clean": {
           "app.js": "8a18593a7e5e2c24797d39638cd21380a3435a3d3bf2a3f4282fe7a39aad5808",
           "namespace.ts": "e293e254c1b86e117bc4adb5d0a1b14304c6be9f6230c4e5edd99ed2de891806"
+        },
+        "fixed": {
+          "app.js": "8a18593a7e5e2c24797d39638cd21380a3435a3d3bf2a3f4282fe7a39aad5808",
+          "namespace.ts": "e293e254c1b86e117bc4adb5d0a1b14304c6be9f6230c4e5edd99ed2de891806",
+          "server.ts": "6239f0162dc0e231699906c2fb8e51ebeeaaf0349c6c8466809b52921249265e"
+        },
+        "near_miss": {
+          "inline.js": "a26d938c0a8ac3453c855f1b97e7073fffd43f051794a53ee8b7810389433c1c",
+          "variable.js": "fb739861667f9b27f57898ce0e96541a16b4e3da1af9d81eb8290f468ddad97e"
         },
         "positive": {
           "app.js": "2ab9a2a2a3c1b11b7f085cdc2b60a8ebb2432156a2a1ca34486e571adf1c6e17",
@@ -942,6 +1036,12 @@
         "clean": {
           "settings.py": "25a182c8ba538396cf958f7504dd35d0baa631f94ac61dd348d2b4a0d659c581"
         },
+        "fixed": {
+          "settings.py": "25a182c8ba538396cf958f7504dd35d0baa631f94ac61dd348d2b4a0d659c581"
+        },
+        "near_miss": {
+          "settings.py": "e2af3e0149ce1bcbfc1cdc1f023f422ca5202a4399cfa7d61e1bde1e4ca9b837"
+        },
         "positive": {
           "settings.py": "11b8a6dd59a48278adc1e4d85d9ff54b4516863c99d7a78f9534fba4ba556209"
         }
@@ -979,6 +1079,12 @@
       "fixtures": {
         "clean": {
           "app.ts": "317942a98fd3c26ee9e6e0fea957eedf65527d9e194859845eb3509698aacd40"
+        },
+        "fixed": {
+          "app.ts": "317942a98fd3c26ee9e6e0fea957eedf65527d9e194859845eb3509698aacd40"
+        },
+        "near_miss": {
+          "app.ts": "aa9411709c656e9a5facaafbd0476a048e952c93c5c880f4952c414f818b31f0"
         },
         "positive": {
           "app.ts": "5bc353308ecb4ad2d1d39f0da107d54635b4dd0fd7feed4720b73df902401983"
@@ -1018,6 +1124,12 @@
         "clean": {
           "app.py": "95e5c1540ff028fb0a25f547184992e970d0c3a98ae52cd1e8156ebf6319d693"
         },
+        "fixed": {
+          "app.py": "95e5c1540ff028fb0a25f547184992e970d0c3a98ae52cd1e8156ebf6319d693"
+        },
+        "near_miss": {
+          "app.py": "c9e8591bba3d3b9bac54b68921e3d86bb091021a0b16dc7a7d26789fdad7470a"
+        },
         "positive": {
           "app.py": "b3c1caf53b25a57bb4846d4b017c486210b1c3eda3085d68008b7e0814d9dd9a"
         }
@@ -1054,6 +1166,12 @@
       "fixtures": {
         "clean": {
           "app.ts": "efb652ef89c9e35d46937aa2b916dfe022ce52bde71fdec144a548fa5128ced3"
+        },
+        "fixed": {
+          "app.ts": "efb652ef89c9e35d46937aa2b916dfe022ce52bde71fdec144a548fa5128ced3"
+        },
+        "near_miss": {
+          "app.ts": "ef1f1e0e3a88f2ec73ecb95cc3587b9d038583e2aaf7357b14d02bb135e5a9e2"
         },
         "positive": {
           "app.ts": "98a3c57003dcc91c4906c41d9f750ec7d080e59615d8bf31057360f07f419d7d"
@@ -1092,6 +1210,12 @@
       "fixtures": {
         "clean": {
           "app.ts": "7af84270d3f8b21f4de87ad24aa744ddaa6012e98de28c1720f82a68de4a57de"
+        },
+        "fixed": {
+          "app.ts": "7af84270d3f8b21f4de87ad24aa744ddaa6012e98de28c1720f82a68de4a57de"
+        },
+        "near_miss": {
+          "app.ts": "3c80471adb4dfa02df52ac5c4ce1debe80111463f644e9684735b37d7c5af808"
         },
         "positive": {
           "app.ts": "8e3e9ad8c72f631e5d9a7b79188e5e27bd41b7f7263b40ddd4c75d1f45e7b60d"
@@ -1177,6 +1301,12 @@
         "clean": {
           "package-lock.json": "02878c8c90ff0f95c4d4ad22ca6ce3f428fcfcb93f214def00f2940e9726a0c0"
         },
+        "fixed": {
+          "package-lock.json": "7f33cb24f31bbfae956d7f8c9fd621dd2d6338fd39fac4e1f4da8c9325655beb"
+        },
+        "near_miss": {
+          "package-lock.json": "b7d73d137dff11bb747fef3c942ea1523cbb457673e56009bc0b585d7f18e504"
+        },
         "positive": {
           "package-lock.json": "2982430792550860e28d0d769ef96b58c8ca7da3e6ed8fc195a6b727fa92922d"
         }
@@ -1216,6 +1346,12 @@
         "clean": {
           "poetry.lock": "83eb772b6b1fb58cc561eb392b665cf97470dfe4d75e284325d3d2b0a8f17e0d"
         },
+        "fixed": {
+          "poetry.lock": "83eb772b6b1fb58cc561eb392b665cf97470dfe4d75e284325d3d2b0a8f17e0d"
+        },
+        "near_miss": {
+          "poetry.lock": "5ade7aae2c67b18afe7a0b9fc589c66643afa5abf09923cf76d38499935f9ed1"
+        },
         "positive": {
           "poetry.lock": "e6ab829010933f2f48c354b41bf2a372b7594dfbc47d456c8c33867a0a2b5f86"
         }
@@ -1252,6 +1388,12 @@
       "fixtures": {
         "clean": {
           ".npmrc": "41c4abde37e6825ea1b055e4b82856fadb569116e3bb8162992d461f01bff7f1"
+        },
+        "fixed": {
+          ".npmrc": "9148774a5be36d5c8628e3fe6cc9c3f81ccec55ae30f0cf9581b4030452ae9ce"
+        },
+        "near_miss": {
+          ".npmrc": "60a43cc1c748329d3abb13f99d6e554cb5c6a36dcff0971ec48aadb570b1c791"
         },
         "positive": {
           ".npmrc": "6ca4ae61746a24fd0cdd59f830073e702a7d50df7666ca7f24cc767defd14922"
@@ -1291,6 +1433,12 @@
         "clean": {
           "pip.conf": "fcb22606a1bca2a7cec07c29ca1e6c50a0b274176e707ea2c5b2a92a0726ac50"
         },
+        "fixed": {
+          "pip.conf": "fcb22606a1bca2a7cec07c29ca1e6c50a0b274176e707ea2c5b2a92a0726ac50"
+        },
+        "near_miss": {
+          "pip.conf": "ca1198414a1c3c061ad6576877739478da2a25011eda1c88aa69b3746218a201"
+        },
         "positive": {
           "pip.conf": "84eb8a400ad854045fab05f5d55c6b57cbe62ebf8a9098096cfad330687061a1"
         }
@@ -1327,6 +1475,12 @@
       "fixtures": {
         "clean": {
           "setup.py": "2b4a8d84fc98421269d2b2f0eb64889a74ce65b98e6f6f1586a2d87d5de3a0f2"
+        },
+        "fixed": {
+          "setup.py": "2b4a8d84fc98421269d2b2f0eb64889a74ce65b98e6f6f1586a2d87d5de3a0f2"
+        },
+        "near_miss": {
+          "setup.py": "d0fdf2e09460786392739e5a104cd64f70a1ef7a74e7940df6a7091a8c3fd4c0"
         },
         "positive": {
           "setup.py": "95bda1d5e5a3288f14b27f79395cd1a263d1f6857308623452bcf513f075b197"
@@ -1365,6 +1519,12 @@
         "clean": {
           "requirements.txt": "978d726dfa2651aeaf7f7ce67671ecfae75b239c65b75a3be2a92eacb094498c"
         },
+        "fixed": {
+          "requirements.txt": "978d726dfa2651aeaf7f7ce67671ecfae75b239c65b75a3be2a92eacb094498c"
+        },
+        "near_miss": {
+          "requirements.txt": "800d9b5d0ff0872f54af6fc7e35c491489d7f1c0a9f65d5db9d51e6dc76536bf"
+        },
         "positive": {
           "requirements.txt": "f2861d351d7677b2b80da8bd3d2d6fb5e954a76d1bb81940cd6c26e03167ed64"
         }
@@ -1402,6 +1562,12 @@
       "fixtures": {
         "clean": {
           "requirements.txt": "86f2b91362bf2502543d7bdd1d777027cace1da8d18a2815cfec57fedbef7363"
+        },
+        "fixed": {
+          "requirements.txt": "978d726dfa2651aeaf7f7ce67671ecfae75b239c65b75a3be2a92eacb094498c"
+        },
+        "near_miss": {
+          "requirements.txt": "e65962639a5a4f01727cc12c4ee731dc544467ebce81ab2b5f705fcfc34b528e"
         },
         "positive": {
           "requirements.txt": "70a2eb4fd6963bcd1bf26fe556845ff7d04c7e5d411e6d9138301510b84cdaa6"
@@ -1540,6 +1706,16 @@
           "app.py": "cc42155088fca5730758db72b2a5bca33112a941dfaa2d43098ec422ce4ea213",
           "package-lock.json": "a1ee6052b853cb97797fb6258f89a853d384490609d2e96a800965563bd3bdb1",
           "package.json": "65739876167034e9f89909ba522b3235a3b9716c86200730062b7893711ea9c1"
+        },
+        "fixed": {
+          "Dockerfile": "e7a20c00ef28ea4b2e56968dd67a988c1d305e0127d6d607fb209ee58fb24b09",
+          "app.py": "cc42155088fca5730758db72b2a5bca33112a941dfaa2d43098ec422ce4ea213",
+          "package-lock.json": "a1ee6052b853cb97797fb6258f89a853d384490609d2e96a800965563bd3bdb1",
+          "package.json": "65739876167034e9f89909ba522b3235a3b9716c86200730062b7893711ea9c1"
+        },
+        "near_miss": {
+          "Dockerfile": "8d1d149a123422ab17df014560fa05926845141ce4a3d012df39f4b440551b01",
+          "app.py": "cc42155088fca5730758db72b2a5bca33112a941dfaa2d43098ec422ce4ea213"
         },
         "positive": {
           "Dockerfile": "e61e20baee0554e466548b656285b566af88e6593376a7e805491c948564a05f",
@@ -1701,7 +1877,7 @@
       ],
       "rule_files": {},
       "rule_id": "df.dockerfile.remote-add",
-      "support_state": "implemented",
+      "support_state": "supported",
       "tool_id": "dockerfile-checks",
       "tool_version": "1",
       "version": "1",
@@ -1752,7 +1928,7 @@
       ],
       "rule_files": {},
       "rule_id": "df.dockerfile.fetch-and-execute",
-      "support_state": "implemented",
+      "support_state": "supported",
       "tool_id": "dockerfile-checks",
       "tool_version": "1",
       "version": "1",
@@ -2516,7 +2692,7 @@
       ],
       "rule_files": {},
       "rule_id": "fc.python.shell-command-built-string",
-      "support_state": "implemented",
+      "support_state": "supported",
       "tool_id": "flow-checks",
       "tool_version": "1",
       "version": "1",
@@ -2561,7 +2737,7 @@
       ],
       "rule_files": {},
       "rule_id": "fc.python.code-evaluated-from-value",
-      "support_state": "implemented",
+      "support_state": "supported",
       "tool_id": "flow-checks",
       "tool_version": "1",
       "version": "1",
@@ -2606,7 +2782,7 @@
       ],
       "rule_files": {},
       "rule_id": "fc.python.sql-statement-built-strings",
-      "support_state": "implemented",
+      "support_state": "supported",
       "tool_id": "flow-checks",
       "tool_version": "1",
       "version": "1",
@@ -2652,7 +2828,7 @@
       ],
       "rule_files": {},
       "rule_id": "fc.python.html-response-unencoded",
-      "support_state": "implemented",
+      "support_state": "supported",
       "tool_id": "flow-checks",
       "tool_version": "1",
       "version": "1",
@@ -2700,7 +2876,7 @@
       ],
       "rule_files": {},
       "rule_id": "fc.python.archive-extract-entry-paths",
-      "support_state": "implemented",
+      "support_state": "supported",
       "tool_id": "flow-checks",
       "tool_version": "1",
       "version": "1",
@@ -2747,7 +2923,7 @@
       ],
       "rule_files": {},
       "rule_id": "fc.python.upload-served-scriptable-ext",
-      "support_state": "implemented",
+      "support_state": "supported",
       "tool_id": "flow-checks",
       "tool_version": "1",
       "version": "1",
@@ -2793,7 +2969,7 @@
       ],
       "rule_files": {},
       "rule_id": "fc.python.exception-detail-to-client",
-      "support_state": "implemented",
+      "support_state": "supported",
       "tool_id": "flow-checks",
       "tool_version": "1",
       "version": "1",
@@ -2840,7 +3016,7 @@
       ],
       "rule_files": {},
       "rule_id": "fc.python.failure-path-fails-open",
-      "support_state": "implemented",
+      "support_state": "supported",
       "tool_id": "flow-checks",
       "tool_version": "1",
       "version": "1",
@@ -2887,7 +3063,7 @@
       ],
       "rule_files": {},
       "rule_id": "fc.python.request-path-built-filename",
-      "support_state": "implemented",
+      "support_state": "supported",
       "tool_id": "flow-checks",
       "tool_version": "1",
       "version": "1",
@@ -2933,7 +3109,7 @@
       ],
       "rule_files": {},
       "rule_id": "fc.python.unsafe-object-loader-untrusted",
-      "support_state": "implemented",
+      "support_state": "supported",
       "tool_id": "flow-checks",
       "tool_version": "1",
       "version": "1",
@@ -2981,7 +3157,7 @@
       ],
       "rule_files": {},
       "rule_id": "fc.python.authz-from-client-role",
-      "support_state": "implemented",
+      "support_state": "supported",
       "tool_id": "flow-checks",
       "tool_version": "1",
       "version": "1",
@@ -3031,7 +3207,7 @@
       ],
       "rule_files": {},
       "rule_id": "fc.python.request-url-outbound",
-      "support_state": "implemented",
+      "support_state": "supported",
       "tool_id": "flow-checks",
       "tool_version": "1",
       "version": "1",
@@ -3081,7 +3257,7 @@
       ],
       "rule_files": {},
       "rule_id": "fc.python.csrf-exempt-route",
-      "support_state": "implemented",
+      "support_state": "supported",
       "tool_id": "flow-checks",
       "tool_version": "1",
       "version": "1",
@@ -3133,7 +3309,7 @@
         "wk-054-session-cookie-samesite-none.yml": "a2690d75ea381b5915f23fe3b0399380481a12ee5116df8b3ea3165ba30ff8e6"
       },
       "rule_id": "tracex.wk-054.session-cookie-samesite-none",
-      "support_state": "implemented",
+      "support_state": "supported",
       "tool_id": "semgrep",
       "tool_version": "1.187.0",
       "version": "1",
@@ -3186,7 +3362,7 @@
         "wk-055-django-secret-key-literal.yml": "72b6010b1de12ad56f536a104cbc8d5ae2b54d579a3cb044f74aa27b9417a30e"
       },
       "rule_id": "tracex.wk-055.django-secret-key-literal",
-      "support_state": "implemented",
+      "support_state": "supported",
       "tool_id": "semgrep",
       "tool_version": "1.187.0",
       "version": "1",
@@ -3238,7 +3414,7 @@
         "wk-056-allowed-hosts-wildcard.yml": "55cfc6904906480de024aa37c9e86ef8ce9daf346f01d72f557ef90c1df4918c"
       },
       "rule_id": "tracex.wk-056.allowed-hosts-wildcard",
-      "support_state": "implemented",
+      "support_state": "supported",
       "tool_id": "semgrep",
       "tool_version": "1.187.0",
       "version": "1",
@@ -3292,7 +3468,7 @@
         "wk-057-transport-security-off.yml": "9be2bfa9b302d78b842d6f6afd1564894eb04c44c077abe63fa9459122cf47b6"
       },
       "rule_id": "tracex.wk-057.transport-security-off",
-      "support_state": "implemented",
+      "support_state": "supported",
       "tool_id": "semgrep",
       "tool_version": "1.187.0",
       "version": "1",
@@ -3343,7 +3519,7 @@
         "wk-058-password-hasher-md5-or-sha1.yml": "a3cc49092e5b709f680c9d80b0c24dac4f219e9f05962b92842e60c9111dc608"
       },
       "rule_id": "tracex.wk-058.password-hasher-md5-or-sha1",
-      "support_state": "implemented",
+      "support_state": "supported",
       "tool_id": "semgrep",
       "tool_version": "1.187.0",
       "version": "1",
@@ -3391,7 +3567,7 @@
         "wk-059-password-validation-off.yml": "49ce9dbd6c3ceb407ca001472cebbb85258d457d8cc2946d8e628006e1b4a7bb"
       },
       "rule_id": "tracex.wk-059.password-validation-off",
-      "support_state": "implemented",
+      "support_state": "supported",
       "tool_id": "semgrep",
       "tool_version": "1.187.0",
       "version": "1",
@@ -3441,7 +3617,7 @@
         "wk-060-drf-view-drops-authentication.yml": "2c2acc024c217cbf25ab55ad965e6aa041eb341ac2e380b3e04cc74279d1b03c"
       },
       "rule_id": "tracex.wk-060.drf-view-drops-authentication",
-      "support_state": "implemented",
+      "support_state": "supported",
       "tool_id": "semgrep",
       "tool_version": "1.187.0",
       "version": "1",
@@ -3490,7 +3666,7 @@
         "wk-061-authentication-middleware-missing.yml": "cc893397289b16016680081db7a5696b33e874b75448279af8b5601b02dffcf2"
       },
       "rule_id": "tracex.wk-061.authentication-middleware-missing",
-      "support_state": "implemented",
+      "support_state": "supported",
       "tool_id": "semgrep",
       "tool_version": "1.187.0",
       "version": "1",
@@ -3537,7 +3713,7 @@
       ],
       "rule_files": {},
       "rule_id": "fc.python.route-without-auth-guard",
-      "support_state": "implemented",
+      "support_state": "supported",
       "tool_id": "flow-checks",
       "tool_version": "1",
       "version": "1",
@@ -3585,7 +3761,7 @@
       ],
       "rule_files": {},
       "rule_id": "fc.python.route-without-authz-check",
-      "support_state": "implemented",
+      "support_state": "supported",
       "tool_id": "flow-checks",
       "tool_version": "1",
       "version": "1",

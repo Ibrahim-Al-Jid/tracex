@@ -13,8 +13,10 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import Connection
 
 from tracex.api.deps import Deps
+from tracex.infrastructure.render import sarif
 from tracex.modules.reviews import report
 from tracex.modules.reviews.service import find_scan
+from tracex.security import audit
 from tracex.security.authorization import Principal
 
 
@@ -69,3 +71,27 @@ def register(app: FastAPI, d: Deps) -> None:
                               review_id=v.review_id, actor_id=p.account_id, audit_denied=audit_denied, store=d.store)
         return Response(content=document.content, media_type="application/pdf",
                         headers={"Content-Disposition": _disposition(document)})
+
+    @app.get("/v1/projects/{project_id}/scans/{scan_id}/report.sarif", response_class=Response, responses={
+        200: {"description": "The stored report as a SARIF 2.1.0 document, named `tracex-<review id>.sarif`: the review id, so a saved file can be matched to the review it came from.",
+              "content": {"application/sarif+json": {"schema": {"type": "object", "additionalProperties": True}}},
+              "headers": {"Content-Disposition": {
+                  "description": "`attachment; filename=tracex-<review id>.sarif`: the review id, so a saved file can be matched to the review it came from.",
+                  "schema": {"type": "string"}}}},
+    })
+    def export_sarif(project_id: str, scan_id: str, p: Principal = Depends(principal_dep),
+                     conn: Connection = Depends(conn_dep, scope="function")) -> Response:
+        proj = project_for(conn, p, project_id)
+        v = find_scan(conn, proj.id, scan_id)
+        # The stored body and nothing else: the renderer takes the body string, so no findings row is reachable here.
+        body, _digest = report.load_report(conn, project_id=proj.id, run_id=v.run_id, public_state=v.state,
+                                          audit_denied=audit_denied, actor_id=p.account_id,
+                                          target=str(v.review_id))
+        content = sarif.render_body(body)
+        audit.record(conn, event_type="scan.export_sarif", outcome="allowed", actor_id=p.account_id,
+                     project_id=proj.id, target_id=str(v.review_id))
+        report.record_export(conn, project_id=proj.id, run_id=v.run_id, fmt="sarif", actor_id=p.account_id,
+                             document=content)
+        filename = f"tracex-{v.review_id}.sarif"
+        return Response(content=content, media_type="application/sarif+json",
+                        headers={"Content-Disposition": f'attachment; filename="{filename}"'})

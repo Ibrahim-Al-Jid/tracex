@@ -28,7 +28,9 @@
   "fixtures": {
     "positive": "fixtures/positive",
     "clean": "fixtures/clean",
-    "no_lockfile": "fixtures/no_lockfile"
+    "no_lockfile": "fixtures/no_lockfile",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
   },
   "limitations": [
     "Only the versions Cargo.lock resolves are read, so a requirement in Cargo.toml is not this check's question.",

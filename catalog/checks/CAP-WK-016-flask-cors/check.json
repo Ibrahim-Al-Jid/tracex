@@ -25,7 +25,9 @@
   ],
   "fixtures": {
     "positive": "fixtures/positive",
-    "clean": "fixtures/clean"
+    "clean": "fixtures/clean",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
   },
   "limitations": [
     "Flask-CORS allows all origins with credentialed requests in a direct CORS configuration. Dynamic options are outside this check."

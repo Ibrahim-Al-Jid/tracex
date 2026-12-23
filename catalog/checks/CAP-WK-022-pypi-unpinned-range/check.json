@@ -25,7 +25,9 @@
   "rules": {},
   "fixtures": {
     "positive": "fixtures/positive",
-    "clean": "fixtures/clean"
+    "clean": "fixtures/clean",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
   },
   "limitations": [
     "A range such as '>=2' or '~=2.0' is not flagged; only a requirement with no version specifier at all.",
