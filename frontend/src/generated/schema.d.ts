@@ -1681,7 +1681,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "executed" | "skipped" | "unsupported" | "not_applicable" | "failed" | "budget_limited" | "unclaimed";
+            state: "executed" | "skipped" | "unsupported" | "not_applicable" | "failed" | "budget_limited" | "unclaimed" | "unverified";
         };
         /**
          * ReportDeclaredItemOut

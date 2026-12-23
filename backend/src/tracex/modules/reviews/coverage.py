@@ -23,11 +23,12 @@ from tracex.deterministic.plan import file_matches
 
 
 class CoverageState(StrEnum):
-    """The seven states a coverage row may carry, which are the seven the table's CHECK allows.
+    """The eight states a coverage row may carry, which are the eight the table's CHECK allows.
 
     This is the run's answer about a check. It is not the status a tool run carries (``ToolStatus``), and one is never
     substituted for the other: :func:`coverage_state_for` is the one documented mapping from a tool outcome to the state
-    a failed check is recorded in (ERR-20, IMP-19).
+    a failed check is recorded in (ERR-20, IMP-19). ``unverified`` is the one state no check ever carries: it is the row
+    for a stored artifact link the run could not confirm (ADR-057).
     """
 
     EXECUTED = "executed"
@@ -37,6 +38,33 @@ class CoverageState(StrEnum):
     FAILED = "failed"
     BUDGET_LIMITED = "budget_limited"
     UNCLAIMED = "unclaimed"
+    UNVERIFIED = "unverified"
+
+
+#: The prefix a link's coverage row carries in ``check_id``. A link is not a check, so the row says so in the one column
+#: every reader keys on: the run's check counts and the limitations leave it out (:func:`is_link_row`), and the row stays
+#: in the report's coverage records where the reason it could not be confirmed is read.
+LINK_CHECK_PREFIX = "artifact-link:"
+
+
+def link_check_id(left_artifact_version_id: Any, right_artifact_version_id: Any) -> str:
+    """The ``check_id`` of a link's coverage row: the prefix and the ordered pair the link names."""
+    return f"{LINK_CHECK_PREFIX}{left_artifact_version_id}:{right_artifact_version_id}"
+
+
+def is_link_row(check_id: str) -> bool:
+    """Whether a coverage row is a link's rather than a check's. Every counter asks this before it counts."""
+    return str(check_id).startswith(LINK_CHECK_PREFIX)
+
+
+def link_coverage_record(left_artifact_version_id: Any, right_artifact_version_id: Any, *, reason: str) -> CoverageRecord:
+    """The record a run writes for a stored link it could not confirm: ``unverified``, with the reason it gives.
+
+    The row exists because the owner's declaration exists (ADR-057). It is not a failure of the run and not a check it
+    skipped, so the reason is the link's own, and neither count is moved: no file was eligible and none was read.
+    """
+    return CoverageRecord(check_id=link_check_id(left_artifact_version_id, right_artifact_version_id),
+                          state=CoverageState.UNVERIFIED, reason=reason, eligible=0, reviewed=0)
 
 
 #: A tool outcome and the coverage state it puts the check in. Every status a tool run can carry is here, including the
@@ -323,7 +351,7 @@ def coverage_rows(capabilities: dict[str, dict[str, Any]], files: list[SnapshotF
     open, with the state ``skipped`` and a reason naming it, instead of leaving an absence that reads as clean. When it
     read every target, the single row against the snapshot says the same thing with fewer rows.
 
-    Nothing here invents a state. The row carries the state the record computed, from COVERAGE_STATES - seven values,
+    Nothing here invents a state. The row carries the state the record computed, from COVERAGE_STATES - eight values,
     the same ones the table's CHECK allows - and only the unread target narrows it.
     """
     tools = tools or {}
