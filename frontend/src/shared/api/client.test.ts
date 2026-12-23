@@ -223,6 +223,16 @@ describe("ApiClient", () => {
     });
   });
 
+  it("carries the download header's name back with the bytes, and null when the route sends none", async () => {
+    const f = vi.fn()
+      .mockResolvedValueOnce(new Response("x", { status: 200, headers: { "Content-Disposition": 'attachment; filename="tracex-r-42.sarif"' } }))
+      .mockResolvedValueOnce(new Response("x", { status: 200 }));
+    const c = createApiClient(f);
+    await expect(c.getDocumentWithName("/v1/projects/p/scans/s/report.sarif")).resolves.toMatchObject({ filename: "tracex-r-42.sarif" });
+    // The header is optional in the contract: a route that sends none is a document with no name, not a failure.
+    await expect(c.getDocumentWithName("/v1/projects/p/scans/s/report.sarif")).resolves.toMatchObject({ filename: null });
+  });
+
   it("falls back to the export copy when the failure body is not the error shape", async () => {
     const f = vi.fn().mockResolvedValue(new Response("not json", { status: 500 }));
     const c = createApiClient(f);
