@@ -1978,7 +1978,8 @@
               "not_applicable",
               "failed",
               "budget_limited",
-              "unclaimed"
+              "unclaimed",
+              "unverified"
             ],
             "title": "State",
             "type": "string"

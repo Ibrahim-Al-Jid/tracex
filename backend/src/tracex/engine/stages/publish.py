@@ -38,6 +38,7 @@ from tracex.modules.reviews.coverage import (
     IncompleteReporting,
     compute_coverage,
     coverage_rows,
+    is_link_row,
     mark_unreported,
     measured_gaps,
     penalise_unreported,
@@ -53,6 +54,20 @@ REPORT_SCHEMA = projection.REPORT_SCHEMA  # the body itself is built in projecti
 StageMove = Callable[[Connection, leases.ClaimedJob, str, str, datetime, str | None], None]
 RunState = Callable[..., None]
 
+def check_state_counts(coverage_records: list[dict[str, Any]]) -> dict[str, int]:
+    """How many coverage rows each state holds, counted over the rows that are checks.
+
+    A link's row is not a check (ADR-057, H-2): it stays in the records the report carries, where its reason is read,
+    and it is left out here so ``checks_by_state`` never counts a link as a check that did not run.
+    """
+    counts: dict[str, int] = {}
+    for rec in coverage_records:
+        if is_link_row(rec["check_id"]):
+            continue
+        counts[rec["state"]] = counts.get(rec["state"], 0) + 1
+    return counts
+
+
 def _unnamed_coverage(coverage_records: list[dict[str, Any]], limitations: list[str]) -> list[str]:
     """Lines for every coverage record this run wrote that is not `executed` and that no limitation names yet.
 
@@ -67,7 +82,10 @@ def _unnamed_coverage(coverage_records: list[dict[str, Any]], limitations: list[
              if any(names_a_run_check(line, (rec["check_id"],)) for line in limitations)}
     return [f"check {rec['check_id']} was not reviewed: {rec['reason'] or rec['state']}"
             for rec in sorted(coverage_records, key=lambda x: x["check_id"])
-            if rec["state"] not in ("executed", "not_applicable") and rec["check_id"] not in named]
+            # A link's row is not a check, so it is not a check that was not reviewed: its reason belongs to the link
+            # the report already names, and a line here would call a link a check (ADR-057, H-2).
+            if not is_link_row(rec["check_id"])
+            and rec["state"] not in ("executed", "not_applicable") and rec["check_id"] not in named]
 
 
 def _declared_inputs(c: Connection, project_id: Any, asset_id: Any, scope_id: Any,
@@ -434,9 +452,7 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
         unresolved = sum(1 for e in index.edges if e.state == "unresolved")
         if unresolved:
             limitations.append(f"code index: {unresolved} import, route or handler links could not be resolved inside the snapshot")
-        counts: dict[str, int] = {}
-        for rec_ in coverage_records:
-            counts[rec_["state"]] = counts.get(rec_["state"], 0) + 1
+        counts = check_state_counts(coverage_records)
         scan_id = runs.scan_id(c, r)
         # nothing had anything to run on: every registered check was not applicable, or declared its own skip (no
         # lockfile). An `unsupported` framework record (ADR-017) is not a check that could have run, so it does not turn
