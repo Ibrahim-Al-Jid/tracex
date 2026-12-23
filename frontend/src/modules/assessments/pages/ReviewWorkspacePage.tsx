@@ -36,9 +36,15 @@ const NO_REPORT = {
   no_report: "This review finished without a stored report, so there are no results to read.",
 } as const;
 
-/** A 409 that says only this: there is no report to read or to export, which is a state of the review. */
+/**
+ * A 409 that says only this: there is no report to read or to export, which is a state of the review.
+ *
+ * The code has to be an own key of the map. `in` would answer true for `constructor`, `toString` or `valueOf`, which
+ * every object inherits, so a failure carrying one of those would be shown as "no report yet" instead of as the
+ * failure it is.
+ */
 function isNoReport(error: unknown): error is ApiError & { code: keyof typeof NO_REPORT } {
-  return error instanceof ApiError && error.status === 409 && error.code in NO_REPORT;
+  return error instanceof ApiError && error.status === 409 && Object.hasOwn(NO_REPORT, error.code);
 }
 
 export function ReviewWorkspacePage() {

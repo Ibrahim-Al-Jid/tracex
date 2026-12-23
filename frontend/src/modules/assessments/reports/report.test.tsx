@@ -493,6 +493,24 @@ describe("the SARIF export", () => {
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
+  it("does not read a prototype key as the no-report state", async () => {
+    setup("/projects/p1/reviews/s1", {
+      "GET /v1/projects/p1/scans/s1/report": json(200, report),
+      // `constructor` is a key every object answers to, and it is not one of the two codes that mean "no report".
+      "GET /v1/projects/p1/scans/s1/report.sarif": json(409, {
+        code: "constructor", message: "The export was refused.", request_id: "req-8",
+      }),
+    });
+
+    await userEvent.click(await screen.findByRole("button", { name: /Export SARIF/ }));
+
+    const line = await screen.findByText(/The export was refused/);
+    // A failure, in the failure branch: the server's message and ref, not the review's "no report yet" sentence.
+    expect(line).toHaveAttribute("role", "alert");
+    expect(line).toHaveTextContent("The SARIF export could not be downloaded.");
+    expect(screen.queryByText(/There is no SARIF file to download/)).toBeNull();
+  });
+
   it("shows the server's own reason when the file cannot be produced", async () => {
     setup("/projects/p1/reviews/s1", {
       "GET /v1/projects/p1/scans/s1/report": json(200, report),
