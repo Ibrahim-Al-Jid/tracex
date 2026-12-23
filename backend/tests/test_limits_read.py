@@ -17,7 +17,7 @@ import pytest
 from tracex.core.limits import Limits, load_limits
 
 ROOT = Path(__file__).resolve().parents[2]
-REMOVED = ("openapi_or_policy_bytes", "observations_max_bytes", "observations_max_records")
+REMOVED = ("observations_max_bytes", "observations_max_records")
 
 
 @pytest.mark.parametrize("name", REMOVED)
@@ -41,6 +41,8 @@ def test_the_note_names_what_is_still_unenforced() -> None:
     config = json.loads((ROOT / "configs" / "limits.json").read_text(encoding="utf-8"))
     note = config["_unenforced"]
 
-    assert "nothing" in note.lower()
     for name in REMOVED:
         assert name in note, "the removal is recorded where a reader looks for the unenforced values"
+    # The note used to say "nothing" was unenforced. It cannot while two keys are still waiting for their
+    # code, so it names them instead - and it names what is read, so a reader can tell the two apart.
+    assert "openapi_or_policy_bytes" in note
