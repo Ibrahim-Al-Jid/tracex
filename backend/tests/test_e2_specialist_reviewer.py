@@ -92,3 +92,19 @@ def test_a_lockfile_tree_makes_agt002_execute_and_agt003_review_the_candidate(en
     with eng.connect() as c:
         decisions = c.execute(text("SELECT method, status FROM validation_decisions")).all()
     assert ("conditional_reviewer", "needs_review") in [(d.method, d.status) for d in decisions]
+    # The decision has to belong to the claim that was published. A reviewer that answered a different candidate
+    # would satisfy everything above and none of what follows, which is the point of asking for it here.
+    with eng.connect() as c:
+        agent_candidates = c.execute(text("SELECT id, weakness_id FROM candidates WHERE origin = 'agent'")).all()
+        reviewer_rows = c.execute(text("SELECT candidate_id, status FROM validation_decisions "
+                                      "WHERE method = 'conditional_reviewer'")).all()
+    assert len(agent_candidates) == 1, agent_candidates
+    assert len(reviewer_rows) == 1, reviewer_rows
+    assert reviewer_rows[0].candidate_id == agent_candidates[0].id
+    assert (reviewer_rows[0].status, agent_candidates[0].weakness_id) == ("needs_review", "WK-001")
+    # The fixture's own contribution, stated rather than left to the seam: the two files it carries are positives for
+    # the checks they come from, so the rule path raises findings on them with no model in the loop.
+    with eng.connect() as c:
+        rule_weaknesses = {w for (w,) in c.execute(text("SELECT DISTINCT weakness_id FROM candidates "
+                                                        "WHERE origin = 'rule'"))}
+    assert {"WK-001", "WK-002"} <= rule_weaknesses, rule_weaknesses
