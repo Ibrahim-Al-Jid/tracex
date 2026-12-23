@@ -7,11 +7,19 @@ asks for.
 """
 from __future__ import annotations
 
+import copy
 import json
+from pathlib import Path
 
+import jsonschema
+import pytest
 from sqlalchemy import text
 from tests.test_api_flow import env, fixture_zip  # noqa: F401
 from tests.test_sarif_route import _published
+
+#: The vendored OASIS schema, byte for byte, with its NOTICE beside it. Validation is offline: every ``$ref`` in the
+#: document is internal, so nothing is fetched at test time.
+SCHEMA = json.loads((Path(__file__).resolve().parent / "fixtures" / "sarif" / "sarif-schema-2.1.0.json").read_text())
 
 #: The level a severity maps to, as the renderer documents it.
 LEVEL_OF = {"critical": "error", "high": "error", "medium": "warning", "low": "note", "none": "note",
@@ -107,3 +115,30 @@ def test_the_sarif_does_not_come_from_the_live_rows(env):  # noqa: F811
     assert document_after["runs"][0]["results"] == document["runs"][0]["results"]
     # The rows now say WK-999, so a renderer that read them would have had to emit it. It does not appear anywhere.
     assert b"WK-999" not in after
+
+
+def test_the_export_validates_against_the_vendored_sarif_schema(env):  # noqa: F811
+    """Full schema validation, not a structural check: the document is passed to a validator with the OASIS schema."""
+    eng, a, ha, pid, sid, _aid = _published(env, "key-s13-schema-0001")
+    _raw, document = _document(a, pid, sid)
+    jsonschema.validate(instance=document, schema=SCHEMA)
+    assert document["version"] == "2.1.0"
+
+
+def test_a_document_missing_a_required_field_fails_the_schema(env):  # noqa: F811
+    """The other half: the validator has to reject a document this renderer would never produce."""
+    eng, a, ha, pid, sid, _aid = _published(env, "key-s13-schema-0002")
+    _raw, document = _document(a, pid, sid)
+    broken = copy.deepcopy(document)
+    del broken["runs"]
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(instance=broken, schema=SCHEMA)
+    # And two more required fields, one on the run and one on the result, each of which the schema does require.
+    broken = copy.deepcopy(document)
+    broken["runs"][0].pop("tool", None)
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(instance=broken, schema=SCHEMA)
+    broken = copy.deepcopy(document)
+    broken["runs"][0]["results"][0].pop("message", None)
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(instance=broken, schema=SCHEMA)
