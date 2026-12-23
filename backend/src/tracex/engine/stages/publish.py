@@ -36,6 +36,7 @@ from tracex.modules.reviews import projection, report, runs
 from tracex.modules.reviews import stages as stage_rows
 from tracex.modules.reviews.coverage import (
     IncompleteReporting,
+    UnverifiedLink,
     compute_coverage,
     coverage_rows,
     is_link_row,
@@ -66,6 +67,84 @@ def check_state_counts(coverage_records: list[dict[str, Any]]) -> dict[str, int]
             continue
         counts[rec["state"]] = counts.get(rec["state"], 0) + 1
     return counts
+
+
+#: The reason a stored link's coverage row carries, by the state its last verification left it in (ADR-057).
+#: `unverified` is a link nobody has confirmed and `mismatch` is one that was checked and did not hold. A state this map
+#: does not name raises instead of taking a default: a default would tell a reader the link was never checked when the
+#: row says it was checked and disagreed, or the reverse, and both are worse than a publish that fails loudly. The other
+#: two codes in the vocabulary, `target_missing` and `target_superseded`, are refusals of a request (422, ADR-057) and
+#: never a state a stored link holds, so they have no entry here.
+LINK_STATE_REASONS: dict[str, str] = {
+    "unverified": "link.declared_unchecked",
+    "mismatch": "link.digest_mismatch",
+}
+
+
+def link_reason(state: str) -> str:
+    """The coverage reason a stored link's state maps to. An unmapped state is a bug, never a default."""
+    try:
+        return LINK_STATE_REASONS[state]
+    except KeyError:
+        raise ValueError(f"artifact_links.state {state!r} has no coverage reason") from None
+
+
+def _unverified_links(c: Connection, project_id: Any, scope_id: Any) -> list[UnverifiedLink]:
+    """The links this run's scope holds and could not confirm: one read, taken as the run's snapshot.
+
+    `scope_artifacts` is the membership source, and it is read without a role: a version is in this scope when the scope
+    recorded it, whatever it was recorded as, so a declared contract version and the source it describes are both
+    members. Both ends have to be in this scope, which is the attachment dependency and not a defect - a link with a
+    side the run did not analyse is a statement about artifacts outside this review, so there is nothing for this run
+    to have failed to confirm (ADR-057). A link stored in another project is not read at all.
+
+    The read happens inside the transaction that writes the rows, before the coverage records are computed, so the rows
+    and the report body are one answer: a verdict that changes after this point belongs to the next run, not to half of
+    this one.
+    """
+    rows = c.execute(text(
+        "SELECT al.left_artifact_version_id, al.right_artifact_version_id, al.state "
+        "FROM artifact_links al "
+        "WHERE al.project_id = :p AND al.state <> 'verified' "
+        "AND al.left_artifact_version_id IN (SELECT artifact_version_id FROM scope_artifacts WHERE scope_id = :s) "
+        "AND al.right_artifact_version_id IN (SELECT artifact_version_id FROM scope_artifacts WHERE scope_id = :s) "
+        "ORDER BY al.left_artifact_version_id, al.right_artifact_version_id"), {"p": project_id, "s": scope_id})
+    return [UnverifiedLink(left, right, link_reason(state)) for left, right, state in rows]
+
+
+def check_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The rows that are a check's: what the plain insert writes, and nothing else."""
+    return [row for row in rows if not is_link_row(row["check_id"])]
+
+
+def link_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The rows that are a link's: what the link statement writes, and nothing else.
+
+    Splitting the two here rather than inside one loop is what keeps a link one row: the check loop cannot see a link's
+    row, so it cannot write one, and the link statement cannot see a check's.
+    """
+    return [row for row in rows if is_link_row(row["check_id"])]
+
+
+#: The one write a link's coverage row gets. Its identity is the run, the scope, the pair and the snapshot, so a second
+#: verdict for the same pair lands on the row the first one wrote and carries the later reason; the plain insert the
+#: check loop runs would raise on the unique key instead, which is the wrong answer for a re-verification inside one run
+#: (ADR-057, H-2).
+_LINK_ROW = text(
+    "INSERT INTO coverage_records(project_id,run_id,scope_id,check_id,target,state,reason,eligible_count,"
+    "reviewed_count,config_path) VALUES (:p,:r,:s,:k,:t,:st,:re,:e,:rv,:cp) "
+    "ON CONFLICT (run_id,scope_id,check_id,target) DO UPDATE SET state=EXCLUDED.state, reason=EXCLUDED.reason, "
+    "eligible_count=EXCLUDED.eligible_count, reviewed_count=EXCLUDED.reviewed_count, "
+    "config_path=EXCLUDED.config_path")
+
+
+def _write_link_rows(c: Connection, project_id: Any, run_id: Any, scope_id: Any,
+                     rows: list[dict[str, Any]]) -> None:
+    """Write the links' coverage rows: one statement per row, each one replacing the row it names."""
+    for row in rows:
+        c.execute(_LINK_ROW, {"p": project_id, "r": run_id, "s": scope_id, "k": row["check_id"],
+                              "t": row["target"], "st": row["state"], "re": row["reason"],
+                              "e": row["eligible_count"], "rv": row["reviewed_count"], "cp": row["config_path"]})
 
 
 def _unnamed_coverage(coverage_records: list[dict[str, Any]], limitations: list[str]) -> list[str]:
@@ -322,10 +401,14 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
                                 "evidence": sorted(ev_entries, key=lambda e: (json.dumps(e["locator"], sort_keys=True), e["id"])),
                                 "suggested_resolution": (reg.weaknesses.get(wk) or {}).get("remediation")})
         coverage_states: list[tuple[str, str | None]] = []
+        # The stored links this run's scope holds and could not confirm, read once, here, before the coverage records
+        # are computed: the read is the run's snapshot of what the owner declared, so the rows this transaction writes
+        # and the report body it stores are one answer (ADR-057, H-2).
+        unverified_links = _unverified_links(c, p, scope)
         records = compute_coverage(reg.capabilities, snap.files, scanned, plan,
                                    {str(m["specifier"]) for m in index.external_modules},
                                    tool_scanned=tool_scanned, tool_failures=tool_failures,
-                                   tool_configs=tool_configs)
+                                   tool_configs=tool_configs, unverified_links=unverified_links)
         # A check the tool never mentioned is one it gave no verdict for. That is not evidence it ran and not
         # evidence it did not, so it is omitted below rather than recorded either way (ERR-14).
         records = mark_unreported(records, unreported, reg.capabilities)
@@ -342,8 +425,11 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
                                     and not rec.declared else None))
         # One row per check per target, in the record's own six-state vocabulary: the target is what the check was
         # pointed at, so a lockfile reader that read two of three lockfiles writes three rows and says which
-        # (detection catalogue, step 0.3). The report itself reads the records above, one per check.
-        for row in coverage_rows(reg.capabilities, snap.files, records, tool_scanned, reg.tools):
+        # (detection catalogue, step 0.3). The report itself reads the records above, one per check. A link's row comes
+        # out of the same list and is written by the statement below instead: it is not a check, and its identity is
+        # what makes a second verdict replace the first rather than collide with it.
+        coverage_row_list = coverage_rows(reg.capabilities, snap.files, records, tool_scanned, reg.tools)
+        for row in check_rows(coverage_row_list):
             c.execute(
                 text("INSERT INTO coverage_records(project_id,run_id,scope_id,check_id,target,state,reason,"
                      "eligible_count,reviewed_count,config_path) VALUES (:p,:r,:s,:k,:t,:st,:re,:e,:rv,:cp)"),
@@ -380,6 +466,11 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
                      "VALUES (:p,:r,:s,:k,:st,:re,:e,:rv)"),
                 {"p": p, "r": r, "s": scope, "k": rec_ag["check_id"], "st": rec_ag["state"], "re": rec_ag["reason"],
                  "e": rec_ag["eligible_count"], "rv": rec_ag["reviewed_count"]})
+        # The links' rows, in their own statement: re-verification inside the same run replaces the verdict the earlier
+        # read wrote, while a check keeps the plain insert above, which raises when one run records the same check
+        # twice. The two are separate statements rather than one statement with a condition on the check id, so what a
+        # row is decides how it is written and neither writer can reach the other's rows.
+        _write_link_rows(c, p, r, scope, link_rows(coverage_row_list))
         executed_weaknesses = {reg.capabilities[rec.check_id]["weakness_id"] for rec in records
                                if rec.state == "executed" and rec.check_id in reg.capabilities}
         missing = lifecycle.record_missing(c, p, r, scope, history, {o["fingerprint"] for o in occurrences}, scanned,
