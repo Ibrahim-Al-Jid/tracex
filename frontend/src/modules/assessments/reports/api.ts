@@ -68,3 +68,24 @@ export async function exportReportPdf(client: ApiClient, projectId: string, scan
   }
   saveDocument(blob, `tracex-${scanId.replace(/[^a-zA-Z0-9_-]/g, "_")}.pdf`);
 }
+
+/** The media type the SARIF route declares for the document it serves. */
+const SARIF = "application/sarif+json";
+
+/**
+ * Download this review's SARIF document. The route serves the stored report rendered as SARIF 2.1.0 and names the file
+ * after the review it came from, so that name is used when the header carries it, and the review the screen is on names
+ * the file when it does not. The body is bytes to save: nothing here parses it, so a document this build has never seen
+ * still downloads whole.
+ */
+export async function exportReportSarif(client: ApiClient, projectId: string, scanId: string): Promise<void> {
+  const { blob, filename } = await client.getDocumentWithName(
+    `/v1/projects/${encodeURIComponent(projectId)}/scans/${encodeURIComponent(scanId)}/report.sarif`,
+    SARIF,
+  );
+  if (blob.type.split(";", 1)[0] !== SARIF) {
+    // Said as a sentence, because the screen prints an Error's own message rather than a generic line.
+    throw new SafeDisplayError("The server answered with something that is not a SARIF document.");
+  }
+  saveDocument(blob, filename ?? `tracex-${scanId.replace(/[^a-zA-Z0-9_-]/g, "_")}.sarif`);
+}
