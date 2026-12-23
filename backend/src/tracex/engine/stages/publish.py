@@ -109,7 +109,7 @@ def _unverified_links(c: Connection, project_id: Any, scope_id: Any) -> list[Unv
         "AND al.left_artifact_version_id IN (SELECT artifact_version_id FROM scope_artifacts WHERE scope_id = :s) "
         "AND al.right_artifact_version_id IN (SELECT artifact_version_id FROM scope_artifacts WHERE scope_id = :s) "
         "ORDER BY al.left_artifact_version_id, al.right_artifact_version_id"), {"p": project_id, "s": scope_id})
-    return [UnverifiedLink(left, right, link_reason(state)) for left, right, state in rows]
+    return [UnverifiedLink(left, right, link_reason(link_state)) for left, right, link_state in rows]
 
 
 def check_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
