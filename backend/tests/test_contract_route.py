@@ -1,9 +1,10 @@
 """The contract route: a document arrives as a stream and leaves as an artifact version (E1.2).
 
-Four idempotency behaviours are asserted separately, because they are four different answers and a client author
-guessing at them is how a retry becomes a duplicate: same key and same body replays, same key and a different body is a
-409 through the shared `Conflict`, a new key with identical bytes is a new version and not a conflict, and duplicate
-bytes alone are never a conflict.
+Five idempotency behaviours are asserted separately, because they are five different answers and a client author
+guessing at them is how a retry becomes a duplicate: same key and same body replays, same key with only the `label`
+changed is a 409 because the label is part of the fingerprint, same key and a different body is a 409 through the shared
+`Conflict`, a new key with identical bytes is a new version and not a conflict, and duplicate bytes alone are never a
+conflict.
 """
 
 from __future__ import annotations
@@ -26,8 +27,8 @@ def _asset(cl, h, pid: str, kind: str = "url") -> str:  # noqa: ANN001
     return made.json()["id"]
 
 
-def _post(cl, h, pid: str, asset: str, body: bytes, key: str):  # noqa: ANN001, ANN202
-    return cl.post(f"/v1/projects/{pid}/assets/{asset}/contracts", params={"label": "acme-api"},
+def _post(cl, h, pid: str, asset: str, body: bytes, key: str, label: str = "acme-api"):  # noqa: ANN001, ANN202
+    return cl.post(f"/v1/projects/{pid}/assets/{asset}/contracts", params={"label": label},
                    content=body, headers={**h, "Idempotency-Key": key, "Content-Type": "application/json"})
 
 
@@ -72,6 +73,26 @@ def test_the_same_key_with_a_different_body_is_a_conflict(env) -> None:  # noqa:
 
     assert other.status_code == 409, other.text
     assert other.json()["code"] == "conflict"
+
+
+def test_the_same_key_with_only_the_label_changed_is_a_conflict(env) -> None:  # noqa: F811
+    """``label`` is part of the fingerprint: the same bytes under a new name is a different request, not a replay.
+
+    The alternative is answering the first name back to a caller who asked for the second, which is the one wrong answer
+    here - it looks like a successful rename and is not one.
+    """
+    _eng, _store, login = env
+    cl, h = login("contract-label-conflict")
+    pid, _a, _c, _d = setup_project(cl, h, zip_bytes({"a.js": b"1"}))
+    asset = _asset(cl, h, pid)
+
+    first = _post(cl, h, pid, asset, CONTRACT, "contract-key-0006")
+    renamed = _post(cl, h, pid, asset, CONTRACT, "contract-key-0006", label="acme-api-v2")
+
+    assert first.status_code == 201, first.text
+    assert renamed.status_code == 409, renamed.text
+    assert renamed.json()["code"] == "conflict"
+    assert REPLAYED_HEADER not in renamed.headers
 
 
 def test_a_new_key_with_identical_bytes_creates_a_version_and_is_not_a_conflict(env) -> None:  # noqa: F811

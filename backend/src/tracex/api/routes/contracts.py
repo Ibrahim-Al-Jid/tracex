@@ -45,6 +45,16 @@ def register(app: FastAPI, d: Deps) -> None:
 
     @app.post("/v1/projects/{project_id}/assets/{asset_id}/contracts", status_code=201,
               response_model=ContractOut,
+              # The two answers this route gives that the generator has no rule for. `api/contract.py` declares 500, 413,
+              # 403, 429, 401 and 503 from its own lists and leaves 404 and 409 to the route, because whether a route has
+              # an object in its path or an idempotency key is something only the route knows. Declaring them here is
+              # what puts them in the published document, and `_bind_error_body` gives them the one error envelope; every
+              # other operation in the API still omits them, which is a repo-wide question rather than this batch's.
+              responses={
+                  404: {"description": "The project or the asset is not the caller's: the same answer an id that never "
+                                       "existed gets, so nothing is enumerated."},
+                  409: {"description": "The same `Idempotency-Key` with a different request."},
+              },
               # The body is the document, and the contract says so: an operation that declares no body cannot say what
               # it accepts or that it refuses one over the cap, and this route does both. `application/json` rather
               # than a byte-stream type because a contract is a JSON document; the bytes are read unparsed from the
@@ -72,6 +82,11 @@ def register(app: FastAPI, d: Deps) -> None:
         The authorization and the asset read are one short transaction that commits before the first chunk arrives, so
         no connection sits idle inside a transaction for as long as the client takes to send. The write is a second
         transaction, opened after the last chunk.
+
+        The idempotency fingerprint covers the asset, the digest of the bytes, their size and ``label``. Repeating the
+        identical request with the same ``Idempotency-Key`` replays the first answer, marked with
+        ``Idempotency-Replayed: true``; the same key with any of those four changed, ``label`` included, is a 409
+        conflict and writes nothing.
         """
 
         def prepare() -> Any:
@@ -102,8 +117,9 @@ def register(app: FastAPI, d: Deps) -> None:
             with engine.begin() as c:
                 done = idempotency.begin(c, secret=secret, account_id=p.account_id, action="contract.create",
                                          key=idempotency_key, project_id=project,
-                                         payload={"asset_id": str(asset.asset_id), "digest": accepted.digest,
-                                                  "size": accepted.size_bytes})
+                                         payload=documents.intake_fingerprint(
+                                             asset_id=str(asset.asset_id), digest=accepted.digest,
+                                             size=accepted.size_bytes, label=label))
                 if (stored := done.stored()) is not None:
                     return done.replay(stored)
                 written = contract_service.store(c, store=store, project_id=project, asset_id=str(asset.asset_id),
