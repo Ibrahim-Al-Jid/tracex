@@ -1459,6 +1459,10 @@
       "license": "Apache-2.0",
       "version": "2.34.2"
     },
+    "rfc8785": {
+      "license": "Apache Software License",
+      "version": "0.1.4"
+    },
     "ruff": {
       "license": "MIT",
       "version": "0.17.6"
