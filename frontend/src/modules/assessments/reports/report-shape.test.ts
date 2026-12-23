@@ -51,12 +51,12 @@ import type {
  *  array of strings would have accepted either change silently and gone on testing a contract that had moved. */
 const COVERAGE_STATES = {
   executed: true, skipped: true, unsupported: true, not_applicable: true, failed: true, budget_limited: true,
-  unclaimed: true,
+  unclaimed: true, unverified: true,
 } satisfies Record<CoverageRecord["state"], true>;
 type CoverageState = CoverageRecord["state"];
 
 /** The fixture is JSON, so TypeScript widens its strings to `string` and `satisfies` cannot see the union. This narrows
- *  the one field the union applies to, and it throws rather than casting: a state outside the seven is a fixture that
+ *  the one field the union applies to, and it throws rather than casting: a state outside the eight is a fixture that
  *  disagrees with the contract, which is what this file exists to catch. */
 function coverageState(value: string): CoverageState {
   const found = (Object.keys(COVERAGE_STATES) as CoverageState[]).find((state) => state === value);

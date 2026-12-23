@@ -98,8 +98,11 @@ class ReportFindingOut(BaseModel):
 
 
 #: The coverage states a record can carry, from the schema's own vocabulary: the CHECK on ``coverage_records.state`` is
-#: built from this tuple, so the database, the code and this contract name the same seven words (ERR-20, IMP-19).
-CoverageState = Literal["executed", "skipped", "unsupported", "not_applicable", "failed", "budget_limited", "unclaimed"]
+#: built from this tuple, so the database, the code and this contract name the same eight words (ERR-20, IMP-19).
+#: ``unverified`` is the row a run writes for a stored artifact link it could not confirm (ADR-057); it is in the records
+#: and not in the counts, because a link is not a check.
+CoverageState = Literal["executed", "skipped", "unsupported", "not_applicable", "failed", "budget_limited", "unclaimed",
+                        "unverified"]
 
 
 class ReportCoverageRecordOut(BaseModel):
