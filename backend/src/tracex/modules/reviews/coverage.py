@@ -67,6 +67,36 @@ def link_coverage_record(left_artifact_version_id: Any, right_artifact_version_i
                           state=CoverageState.UNVERIFIED, reason=reason, eligible=0, reviewed=0)
 
 
+@dataclass(frozen=True)
+class UnverifiedLink:
+    """A stored link the run looked at and could not confirm: the ordered pair, and the reason it gives.
+
+    ``artifact_links`` holds the owner's declaration (ADR-057); a run does not re-decide it, it says what it could not
+    confirm about it. The pair is handed over rather than a built record so the row's shape, its state and its check id
+    stay in this module, and a caller supplies only what it read.
+    """
+
+    left_artifact_version_id: Any
+    right_artifact_version_id: Any
+    reason: str
+
+
+def link_records(links: Sequence[UnverifiedLink]) -> list[CoverageRecord]:
+    """One record per ordered pair, carrying the last verdict taken (ADR-057).
+
+    A pair is one statement, so a caller that hands the same pair twice - the declaration, and then a re-verification
+    that still could not confirm it - gets one record, and it carries the later reason. The identity that makes it one
+    row is the one the table's unique key holds under the run and the scope: the check id is the pair
+    (:func:`link_check_id`) and the target is the snapshot, so a second verdict lands on the row the first one wrote
+    instead of beside it.
+    """
+    by_check: dict[str, CoverageRecord] = {}
+    for link in links:
+        record = link_coverage_record(link.left_artifact_version_id, link.right_artifact_version_id, reason=link.reason)
+        by_check[record.check_id] = record  # the later verdict wins and keeps the first one's place
+    return [by_check[check_id] for check_id in sorted(by_check)]
+
+
 #: A tool outcome and the coverage state it puts the check in. Every status a tool run can carry is here, including the
 #: ones that are not the tool's fault: a timeout, a sandbox that would not start and a runner that refused the request
 #: all leave the check not executed, which the table records as ``failed`` with the tool's own reason beside it.
@@ -156,14 +186,21 @@ def compute_coverage(capabilities: dict[str, dict[str, Any]], files: list[Snapsh
                      plan: Any = None, modules: set[str] | None = None, *,
                      tool_scanned: dict[str, list[str] | None] | None = None,
                      tool_failures: dict[str, str] | None = None,
-                     tool_configs: dict[str, str] | None = None) -> list[CoverageRecord]:
-    """One record per capability, plus one `unsupported` record per other framework found in `modules` (ADR-017).
+                     tool_configs: dict[str, str] | None = None,
+                     unverified_links: Sequence[UnverifiedLink] = ()) -> list[CoverageRecord]:
+    """One record per capability, plus one `unsupported` record per other framework found in `modules` (ADR-017),
+    plus one `unverified` record per stored link the run could not confirm (ADR-057).
     With a scan plan (R1.2 C6), eligibility and the not_applicable reason come from the plan, so framework applicability,
     excluded dependency directories and minified bundles are honoured; without one, language alone decides, as in the
     foundation spike.
 
     ``tool_configs`` is keyed by check id, not by tool: a check that reads a config file ships its own copy and the run
     invokes the tool once per distinct copy, so the file named for a check is the one that check ran under.
+
+    ``unverified_links`` is what the run read out of ``artifact_links`` and could not confirm. It belongs here rather
+    than at the writer because a record is what every reader of this run sees: the rows the publish stage writes, the
+    report body built from the same records, and the status view folded back from those rows. A row written without its
+    record would be a coverage answer one reader has and another does not.
     """
     records = []
     # A ``None`` value is a tool that does not report which files it read, and it is carried as that rather than
@@ -228,6 +265,10 @@ def compute_coverage(capabilities: dict[str, dict[str, Any]], files: list[Snapsh
         records = [replace(rec, config_path=tool_configs[rec.check_id])
                    if rec.check_id in tool_configs else rec for rec in records]
     records.extend(framework_records(capabilities, modules or set()))
+    # A stored link the run could not confirm is a record in the scope it read (ADR-057): the declaration exists, so the
+    # run says it looked and could not confirm it. It is one record per pair and it carries no file counts, because no
+    # file was eligible for it and none was read.
+    records.extend(link_records(unverified_links))
     return records
 
 @dataclass(frozen=True)
@@ -353,6 +394,9 @@ def coverage_rows(capabilities: dict[str, dict[str, Any]], files: list[SnapshotF
 
     Nothing here invents a state. The row carries the state the record computed, from COVERAGE_STATES - eight values,
     the same ones the table's CHECK allows - and only the unread target narrows it.
+
+    A link's record is one row and never splits: it is not a check, so there is no target to leave unread, and the row
+    carries the record's own verdict and reason against the snapshot (:func:`link_records`).
     """
     tools = tools or {}
     scanned_by_tool = {tool: set(paths) for tool, paths in (tool_scanned or {}).items() if paths is not None}
@@ -414,6 +458,8 @@ def coverage_from_rows(rows: Sequence[Any]) -> dict[str, Any]:
         records.append(record)
     counts: dict[str, int] = {}
     for record in records:
+        if is_link_row(record["check_id"]):
+            continue  # a link's row is not a check, so it is not in the counts the status view reports (ADR-057)
         counts[record["state"]] = counts.get(record["state"], 0) + 1
     return {"counts": dict(sorted(counts.items())), "records": records}
 
