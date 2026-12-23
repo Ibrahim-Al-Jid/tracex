@@ -29,11 +29,12 @@ def test_an_asset_is_created_with_the_kind_the_caller_asked_for(env) -> None:  #
     _eng, _store, login = env
     cl, h = login("kinds")
     pid, _aid, _, _ = setup_project(cl, h, zip_bytes({"a.js": b"1"}))
-    created = cl.post(f"/v1/projects/{pid}/assets", json={"identifier": "openapi-spec", "kind": "url"}, headers=h)
+    address = "https://api.example.com/openapi.json"
+    created = cl.post(f"/v1/projects/{pid}/assets", json={"identifier": address, "kind": "url"}, headers=h)
     assert created.status_code == 201, created.text
     assert created.json()["kind"] == "url"
     listed = cl.get(f"/v1/projects/{pid}/assets", headers=h).json()["items"]
-    assert ("openapi-spec", "url") in [(a["identifier"], a["kind"]) for a in listed]
+    assert (address, "url") in [(a["identifier"], a["kind"]) for a in listed]
 
 
 def test_an_asset_with_no_kind_is_a_source(env) -> None:  # noqa: F811
@@ -66,20 +67,21 @@ def test_the_service_refuses_a_kind_outside_the_vocabulary_on_its_own(engine) ->
 def test_uniqueness_is_per_identifier_and_kind(env) -> None:  # noqa: F811
     """BE-15/API-12's third proof: the same identifier may exist once per kind, and only once.
 
-    The unique constraint is ``(project_id, kind, identifier)``, so a url and a source may share a name - they are
-    different assets - while a second url under the same name is a conflict.
+    The unique constraint is ``(project_id, kind, identifier)``, so a source and an openapi document may share a name -
+    they are different assets - while a second source under the same name is a conflict. A ``url`` cannot be part of this
+    comparison any more: its identifier is an address, so it shares no name space with the kinds that are names.
     """
     _eng, _store, login = env
     cl, h = login("kinds-unique")
     pid, _aid, _, _ = setup_project(cl, h, zip_bytes({"a.js": b"1"}))
-    url = {"identifier": "shared-name", "kind": "url"}
-    assert cl.post(f"/v1/projects/{pid}/assets", json=url, headers=h).status_code == 201
-    assert cl.post(f"/v1/projects/{pid}/assets", json=url, headers=h).status_code == 409
     source = {"identifier": "shared-name", "kind": "source"}
     assert cl.post(f"/v1/projects/{pid}/assets", json=source, headers=h).status_code == 201
+    assert cl.post(f"/v1/projects/{pid}/assets", json=source, headers=h).status_code == 409
+    openapi = {"identifier": "shared-name", "kind": "openapi"}
+    assert cl.post(f"/v1/projects/{pid}/assets", json=openapi, headers=h).status_code == 201
     kinds = sorted(a["kind"] for a in cl.get(f"/v1/projects/{pid}/assets", headers=h).json()["items"]
                    if a["identifier"] == "shared-name")
-    assert kinds == ["source", "url"]
+    assert kinds == ["openapi", "source"]
 
 
 def test_a_kind_outside_the_vocabulary_is_refused_before_anything_is_written(env) -> None:  # noqa: F811
