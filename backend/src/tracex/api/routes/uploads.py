@@ -50,7 +50,8 @@ class AssetIn(BaseModel):
     #: declaration order, and a rule that depends on another field has to come after it.
     kind: Literal["source", "url", "openapi"] = Field(
         default="source", description="What this asset is. A repository tree is `source`, the only kind the pipeline "
-                                      "reads today; `url` and `openapi` are declared for intake that is not built.")
+                                      "reads as code; `url` is an address kept as data; `openapi` is what a contract "
+                                      "is stored against.")
     identifier: str = Field(
         min_length=1, max_length=200, pattern=r"^(?:[A-Za-z0-9._ /-]+|https?://[^\s]+)$",
         description="A name for a `source` or `openapi` asset; an http or https URL for a `url` asset. "

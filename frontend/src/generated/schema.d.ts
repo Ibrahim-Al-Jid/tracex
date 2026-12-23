@@ -653,6 +653,11 @@ export interface paths {
          *     The authorization and the asset read are one short transaction that commits before the first chunk arrives, so
          *     no connection sits idle inside a transaction for as long as the client takes to send. The write is a second
          *     transaction, opened after the last chunk.
+         *
+         *     The idempotency fingerprint covers the asset, the digest of the bytes, their size and ``label``. Repeating the
+         *     identical request with the same ``Idempotency-Key`` replays the first answer, marked with
+         *     ``Idempotency-Replayed: true``; the same key with any of those four changed, ``label`` included, is a 409
+         *     conflict and writes nothing.
          */
         post: operations["store_contract_v1_projects__project_id__assets__asset_id__contracts_post"];
         delete?: never;
@@ -1165,7 +1170,7 @@ export interface components {
             identifier: string;
             /**
              * Kind
-             * @description What this asset is. A repository tree is `source`, the only kind the pipeline reads today; `url` and `openapi` are declared for intake that is not built.
+             * @description What this asset is. A repository tree is `source`, the only kind the pipeline reads as code; `url` is an address kept as data; `openapi` is what a contract is stored against.
              * @default source
              * @enum {string}
              */
@@ -5786,6 +5791,32 @@ export interface operations {
             };
             /** @description The Origin or the CSRF token was refused. */
             403: {
+                headers: {
+                    /** @description `true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026). */
+                    "Idempotency-Replayed"?: string;
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The project or the asset is not the caller's: the same answer an id that never existed gets, so nothing is enumerated. */
+            404: {
+                headers: {
+                    /** @description `true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026). */
+                    "Idempotency-Replayed"?: string;
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The same `Idempotency-Key` with a different request. */
+            409: {
                 headers: {
                     /** @description `true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026). */
                     "Idempotency-Replayed"?: string;

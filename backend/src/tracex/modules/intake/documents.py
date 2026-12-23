@@ -32,6 +32,21 @@ REFERENCE_KEYS = ("$ref", "$dynamicRef", "$recursiveRef")
 MAX_DEPTH = 100
 
 
+#: The request fields an intake route fingerprints its `Idempotency-Key` against, spelled once.
+#:
+#: A route that stores a document answers 409 when the same key arrives with a different request, so what counts as
+#: "different" is a published rule and not an implementation detail. It is asset, digest, size **and label**: `label` is
+#: part of the request and it changes the answer, so a retry that changed only the label is a conflict rather than a
+#: replay that hands back a name the caller did not send. Two routes read this one function - the contract route and the
+#: policy route - so the rule cannot drift into two copies of itself.
+INTAKE_FINGERPRINT_FIELDS = ("asset_id", "digest", "size", "label")
+
+
+def intake_fingerprint(*, asset_id: str, digest: str, size: int, label: str) -> dict[str, Any]:
+    """The idempotency payload for a document intake: the four request fields that decide replay versus conflict."""
+    return {"asset_id": asset_id, "digest": digest, "size": size, "label": label}
+
+
 def sha256_digest(body: bytes) -> str:
     """The digest a document version is pinned by: the SHA-256 of the bytes as they arrived."""
     return hashlib.sha256(body).hexdigest()
