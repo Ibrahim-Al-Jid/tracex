@@ -81,12 +81,12 @@ LINK_STATE_REASONS: dict[str, str] = {
 }
 
 
-def link_reason(state: str) -> str:
+def link_reason(link_state: str) -> str:
     """The coverage reason a stored link's state maps to. An unmapped state is a bug, never a default."""
     try:
-        return LINK_STATE_REASONS[state]
+        return LINK_STATE_REASONS[link_state]
     except KeyError:
-        raise ValueError(f"artifact_links.state {state!r} has no coverage reason") from None
+        raise ValueError(f"artifact_links.state {link_state!r} has no coverage reason") from None
 
 
 def _unverified_links(c: Connection, project_id: Any, scope_id: Any) -> list[UnverifiedLink]:
@@ -171,11 +171,10 @@ def _declared_inputs(c: Connection, project_id: Any, asset_id: Any, scope_id: An
                      source_artifact_version_id: Any) -> tuple[list[projection.DeclaredItem], Any]:
     """What the owner declared for this scope, and when the source version it was compared with was created.
 
-    Two reads and no decision: the contracts and policies recorded on the scope, and the imported observations recorded
-    for the asset. The declarations are recorded when the review is created (``runs.attach_declared``); nothing writes
-    an imported observation yet, so that half comes back empty and the report carries the section with nothing in it,
-    which is a different statement from a report that predates the section. The source version's creation time is what
-    ``stale`` is measured against.
+    Two reads and no decision: the contracts and policies attached to the scope, and the imported observations recorded
+    for the asset. Today nothing writes either, so both come back empty and the report carries the two sections with
+    nothing in them, which is a different statement from a report that predates the sections. The source version's
+    creation time is what ``stale`` is measured against.
     """
     items: list[projection.DeclaredItem] = []
     for row in c.execute(text(
