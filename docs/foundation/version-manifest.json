@@ -1251,6 +1251,10 @@
       "license": "MIT",
       "version": "0.13.1"
     },
+    "attrs": {
+      "license": "MIT",
+      "version": "26.1.0"
+    },
     "boto3": {
       "license": "Apache-2.0",
       "version": "1.44.17"
@@ -1346,6 +1350,14 @@
     "jmespath": {
       "license": "MIT",
       "version": "1.1.0"
+    },
+    "jsonschema": {
+      "license": "MIT",
+      "version": "4.26.0"
+    },
+    "jsonschema-specifications": {
+      "license": "MIT",
+      "version": "2025.9.1"
     },
     "librt": {
       "license": "MIT",
@@ -1455,6 +1467,10 @@
       "license": "MIT",
       "version": "6.0.4"
     },
+    "referencing": {
+      "license": "MIT",
+      "version": "0.37.0"
+    },
     "requests": {
       "license": "Apache-2.0",
       "version": "2.34.2"
@@ -1462,6 +1478,10 @@
     "rfc8785": {
       "license": "Apache Software License",
       "version": "0.1.4"
+    },
+    "rpds-py": {
+      "license": "MIT",
+      "version": "2026.9.1"
     },
     "ruff": {
       "license": "MIT",
