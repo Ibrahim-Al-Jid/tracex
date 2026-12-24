@@ -40,6 +40,48 @@ BODY_TOO_LARGE = "tracex.body_too_large"
 #: keeps its proxy limit for it as well.
 UPLOAD_PATH_SUFFIX = "/content"
 
+#: Routes that bound their own body, and the limit each one bounds it with. The envelope must not preempt one of these
+#: with `max_json_body_bytes`: when it did, the smaller of the two bounds was the operative one, and a route's own
+#: configured cap could never apply above it. The contract upload is the case that found this - a 5 MiB cap behind a
+#: 1 MiB envelope bound refused every document between the two, and named neither.
+#:
+#: A table of route templates rather than one more suffix on `UPLOAD_PATH_SUFFIX`, because a suffix covers only the
+#: routes someone remembered to end that way, and adding a streamed route should not mean remembering.
+STREAMED_BODY_ROUTES: Final[tuple[tuple[str, str, str], ...]] = (
+    ("POST", "/v1/projects/{project_id}/assets/{asset_id}/contracts", "openapi_or_policy_bytes"),
+)
+
+
+def _matches(template: str, path: str) -> bool:
+    """Whether a route template matches a path, treating a braced segment as one path segment."""
+    wanted, given = template.strip("/").split("/"), path.strip("/").split("/")
+    if len(wanted) != len(given):
+        return False
+    return all(w.startswith("{") and w.endswith("}") or w == g for w, g in zip(wanted, given, strict=True))
+
+
+def self_bounded_limit(method: str, path: str, limits: Limits) -> int | None:
+    """The limit a route applies to its own body, or None when the envelope's JSON bound is the one that applies.
+
+    The method is part of the key, not just the path: one route's cap is not another method's licence on the same path.
+    The upload path answers None as well: it is bounded by the size its intent declared, which the envelope cannot know.
+    """
+    if path.endswith(UPLOAD_PATH_SUFFIX):
+        return None
+    for route_method, template, limit_name in STREAMED_BODY_ROUTES:
+        if route_method == method.upper() and _matches(template, path):
+            return int(getattr(limits, limit_name))
+    return None
+
+
+def bounds_own_body(method: str, path: str, limits: Limits) -> bool:
+    """Whether this path's route bounds its own body, so the envelope's JSON bound is not the one that applies.
+
+    Two ways to be one of these: the upload path, bounded by the size its intent declared, and a route in
+    `STREAMED_BODY_ROUTES`, bounded by the limit named there.
+    """
+    return path.endswith(UPLOAD_PATH_SUFFIX) or self_bounded_limit(method, path, limits) is not None
+
 #: Added to every answer. A page this API serves is data, never a document: nothing here may be framed, sniffed,
 #: cached or read as another type.
 SECURITY_HEADERS: tuple[tuple[str, str], ...] = (
@@ -72,13 +114,17 @@ class BodyLimitMiddleware:
     while the route reads the body, so a body nothing reads costs nothing.
     """
 
-    def __init__(self, app: ASGIApp, *, max_bytes: int, exempt_suffix: str = UPLOAD_PATH_SUFFIX) -> None:
+    def __init__(self, app: ASGIApp, *, max_bytes: int,
+                 self_bounded: Callable[[str, str], bool] | None = None) -> None:
         self.app = app
         self.max_bytes = max_bytes
-        self.exempt_suffix = exempt_suffix
+        # A route that bounds its own body is not counted here: its cap is the one that applies, and counting it
+        # against this bound would make the smaller of the two the operative one. The upload path keeps its own bound
+        # by default, so a caller that says nothing still exempts it.
+        self.self_bounded = self_bounded or (lambda method, path: path.endswith(UPLOAD_PATH_SUFFIX))
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or scope["path"].endswith(self.exempt_suffix):
+        if scope["type"] != "http" or self.self_bounded(scope["method"], scope["path"]):
             await self.app(scope, receive, send)
             return
         received = 0
@@ -109,7 +155,8 @@ def _err(status: int, code: str, message: str, retryable: bool = False,
 async def _answer(request: Request, call_next: Callable[[Request], Awaitable[Any]], limits: Limits) -> Any:
     """The route's answer, or the envelope's answer for a request that never reached one."""
     length = request.headers.get("content-length")
-    if length and length.isdigit() and int(length) > limits.max_json_body_bytes and not request.url.path.endswith(UPLOAD_PATH_SUFFIX):
+    if (length and length.isdigit() and int(length) > limits.max_json_body_bytes
+            and not bounds_own_body(request.method, request.url.path, limits)):
         return _err(413, "limit_exceeded", "Request body is too large.")
     try:
         return await call_next(request)
@@ -131,7 +178,8 @@ async def _answer(request: Request, call_next: Callable[[Request], Awaitable[Any
 def install(app: FastAPI, *, engine: Engine, limits: Limits) -> None:
     """Put the envelope around every route, and the error mapping behind it."""
     # Added before the envelope, so the envelope is the outer one and sees what the bound raises.
-    app.add_middleware(BodyLimitMiddleware, max_bytes=limits.max_json_body_bytes)
+    app.add_middleware(BodyLimitMiddleware, max_bytes=limits.max_json_body_bytes,
+                       self_bounded=lambda method, path: bounds_own_body(method, path, limits))
 
     @app.middleware("http")
     async def envelope(request: Request, call_next: Callable[[Request], Awaitable[Any]]) -> Any:
