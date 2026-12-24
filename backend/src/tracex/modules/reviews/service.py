@@ -183,6 +183,10 @@ def create(conn: Connection, *, account_id: Any, project_id: Any, asset_id: Any,
         text("INSERT INTO scope_artifacts(project_id,run_id,scope_id,artifact_version_id,role) "
              "VALUES (:p,:r,:s,:v,'source')"),
         {"p": project_id, "r": run, "s": scope, "v": version})
+    # The contracts and policies the owner declared for the project, recorded on the same scope so the report can
+    # carry them. Written here, with the pin, so they describe the review that was asked for and not whatever is
+    # uploaded by the time a worker claims it (TRX-10).
+    runs.attach_declared(conn, project_id=project_id, run_id=run, scope_id=scope)
     stage_rows.queue(conn, project_id, run)  # every stage is visible as queued from the moment the scan exists
     # The id of the request that created the job, so the worker's log can name it (the default "-" means no request).
     origin = request_id_var.get()

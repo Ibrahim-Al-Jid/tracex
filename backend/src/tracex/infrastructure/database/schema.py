@@ -42,8 +42,11 @@ RUN_STATES = ("queued", "preparing", "running", "validating", "publishing", "com
 RUN_TERMINAL = ("completed", "partial", "failed", "cancelled")
 JOB_STATES = ("queued", "leased", "succeeded", "failed", "cancelled")
 STAGE_STATES = ("queued", "running", "completed", "skipped", "failed", "cancelled")
+#: `unverified` is the eighth, and the only one a check never carries: it belongs to the coverage row a run writes for a
+#: stored artifact link it could not confirm (ADR-057, H-2). The row's `check_id` carries the link prefix, so a reader that
+#: counts checks skips it; the row is in the report's coverage records and not in its check counts.
 COVERAGE_STATES = ("executed", "skipped", "unsupported", "not_applicable", "failed", "budget_limited",
-                   "unclaimed")
+                   "unclaimed", "unverified")
 VALIDATION_STATES = ("validated", "needs_review", "rejected")
 CANDIDATE_DISPOSITIONS = ("open", "validated", "needs_review", "rejected")
 UPLOAD_STATES = ("pending", "finalized", "expired", "rejected")

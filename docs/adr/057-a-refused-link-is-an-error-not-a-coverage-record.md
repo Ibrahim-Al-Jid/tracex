@@ -34,6 +34,11 @@ Re-verification replaces the row's state rather than appending a second row, so 
 verdict is the last one taken. The actor of a check is in `audit_events`, which is where this project records who did a
 thing.
 
+The row says it is not a check in the column every reader keys on: its `check_id` is `artifact-link:<left artifact version
+id>:<right artifact version id>`, and the run's check counts and its limitations leave any `check_id` with that prefix out,
+while the report's coverage records still carry the row with its reason (`coverage.LINK_CHECK_PREFIX`, `is_link_row`).
+`unverified` is therefore the one coverage state no check carries.
+
 ## Consequences
 
 - The deviation from the blueprint text is recorded here rather than absorbed into code. The product owner ordered the

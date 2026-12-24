@@ -2,8 +2,8 @@
 
 The engine drives a review but does not own the row that describes it. ``review_runs`` is read and written by the API
 process too (creation, the status view, the owner's cancel), so the statements live here, with the feature, and the
-engine calls them. The same goes for the two rows a run pins its input to: ``run_scopes`` (which artifact version this
-run reads) and the snapshot it published against.
+engine calls them. The same goes for the rows a run pins its input to: ``run_scopes`` (which artifact version this run
+reads), the declarations recorded on that scope, and the snapshot it published against.
 
 Two rules this module keeps:
 
@@ -149,6 +149,37 @@ def pinned_scope(conn: Connection, run_id: Any) -> Any:
              "WHERE s.run_id=:r AND sa.role='source'"),
         {"r": run_id},
     ).one()
+
+
+#: The role a declared input's row carries on the scope. ``source`` marks the version the review reads; every other
+#: row on a scope is something the owner declared about it, and publication reads those by the artifact's kind, never by
+#: this column, so the two roles cannot be confused for one another.
+DECLARED = "declared"
+
+
+def attach_declared(conn: Connection, *, project_id: Any, run_id: Any, scope_id: Any) -> None:
+    """Record the owner's declarations on the scope, so the report can say what the code was judged against.
+
+    A policy or a contract is not the thing a review reads, so its row is not the pin: ``pinned_scope`` filters on
+    ``role='source'`` and stays one row. These rows are what ``_declared_inputs`` reads at publish, by the artifact's
+    kind, and until this call nothing wrote one, so a stored policy could never reach a report (TRX-10).
+
+    A declaration is recorded on every scope of the project, not only on the scope of the asset it hangs off: a policy
+    is declared for the project and lives on its own asset, which no review ever scans, so a per-asset rule would leave
+    it unreachable. The newest version of each artifact is recorded, once per scope, by the same rule the pin uses -
+    ``created_at`` then ``seq``, because two versions written in one transaction share a timestamp - so a declaration
+    uploaded after the request is not in this review, which is the same promise the pin makes.
+    """
+    conn.execute(
+        text("INSERT INTO scope_artifacts(project_id,run_id,scope_id,artifact_version_id,role) "
+             "SELECT :p, :r, :s, newest.version_id, :role FROM ("
+             "SELECT DISTINCT ON (a.id) av.id AS version_id FROM artifacts a "
+             "JOIN artifact_versions av ON av.artifact_id=a.id AND av.project_id=a.project_id "
+             "WHERE a.project_id=:p AND a.kind IN ('openapi', 'policy') "
+             "ORDER BY a.id, av.created_at DESC, av.seq DESC) newest "
+             "ON CONFLICT (scope_id, artifact_version_id) DO NOTHING"),
+        {"p": project_id, "r": run_id, "s": scope_id, "role": DECLARED},
+    )
 
 
 def attach_snapshot(conn: Connection, project_id: Any, run_id: Any, scope_id: Any, snapshot_id: Any) -> None:
