@@ -1542,6 +1542,113 @@
         "title": "InventoryOut",
         "type": "object"
       },
+      "LinkIn": {
+        "description": "The pair and what the caller declares each side's digest to be.",
+        "properties": {
+          "left_artifact_version_id": {
+            "description": "The version that does the referring.",
+            "title": "Left Artifact Version Id",
+            "type": "string"
+          },
+          "left_digest": {
+            "description": "SHA-256 of the left version, as the caller believes it to be.",
+            "title": "Left Digest",
+            "type": "string"
+          },
+          "relation": {
+            "default": "references",
+            "description": "What the link means. Only `references` is defined today.",
+            "title": "Relation",
+            "type": "string"
+          },
+          "right_artifact_version_id": {
+            "description": "The version it refers to.",
+            "title": "Right Artifact Version Id",
+            "type": "string"
+          },
+          "right_digest": {
+            "description": "SHA-256 of the right version, as the caller believes it to be.",
+            "title": "Right Digest",
+            "type": "string"
+          }
+        },
+        "required": [
+          "left_artifact_version_id",
+          "right_artifact_version_id",
+          "left_digest",
+          "right_digest"
+        ],
+        "title": "LinkIn",
+        "type": "object"
+      },
+      "LinkOut": {
+        "description": "A stored link, as a caller sees it.",
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "left_artifact_version_id": {
+            "title": "Left Artifact Version Id",
+            "type": "string"
+          },
+          "left_digest": {
+            "title": "Left Digest",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the link is not verified. Absent on a verified link.",
+            "title": "Reason"
+          },
+          "relation": {
+            "title": "Relation",
+            "type": "string"
+          },
+          "right_artifact_version_id": {
+            "title": "Right Artifact Version Id",
+            "type": "string"
+          },
+          "right_digest": {
+            "title": "Right Digest",
+            "type": "string"
+          },
+          "state": {
+            "description": "`verified` when both digests matched the stored versions, `mismatch` otherwise.",
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "left_artifact_version_id",
+          "right_artifact_version_id",
+          "left_digest",
+          "right_digest",
+          "state",
+          "relation"
+        ],
+        "title": "LinkOut",
+        "type": "object"
+      },
       "LoginIn": {
         "properties": {
           "email": {
@@ -8599,6 +8706,204 @@
           }
         ],
         "summary": "Rename Project"
+      }
+    },
+    "/v1/projects/{project_id}/artifact-links": {
+      "post": {
+        "description": "Record that one artifact version refers to another, with the verdict the digests support.\n\n201 when the pair is new, 200 when an existing row's verdict was replaced: the pair is the row, so a second\nstatement about it updates that row rather than growing a history. A verified link carries no reason; anything\nelse carries the one that says which side disagreed.",
+        "operationId": "create_link_v1_projects__project_id__artifact_links_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkOut"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No valid session: sign in and retry.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The Origin or the CSRF token was refused.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The project is not the caller's: the same answer an id that never existed gets, so nothing is enumerated.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The request body is over the size bound.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The request was refused: a field is missing, malformed or out of range, or the request body is not JSON.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Too many attempts; the caller is over its budget for now.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An unexpected failure. Nothing about the request is wrong that the caller can fix.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The service is busy; the request may be retried shortly.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrfToken": [],
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Create Link"
       }
     },
     "/v1/projects/{project_id}/artifacts": {

@@ -539,6 +539,30 @@ export interface paths {
         patch: operations["rename_project_v1_projects__project_id__patch"];
         trace?: never;
     };
+    "/v1/projects/{project_id}/artifact-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Link
+         * @description Record that one artifact version refers to another, with the verdict the digests support.
+         *
+         *     201 when the pair is new, 200 when an existing row's verdict was replaced: the pair is the row, so a second
+         *     statement about it updates that row rather than growing a history. A verified link carries no reason; anything
+         *     else carries the one that says which side disagreed.
+         */
+        post: operations["create_link_v1_projects__project_id__artifact_links_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project_id}/artifacts": {
         parameters: {
             query?: never;
@@ -1577,6 +1601,68 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
             snapshot: components["schemas"]["SnapshotOut"] | null;
+        };
+        /**
+         * LinkIn
+         * @description The pair and what the caller declares each side's digest to be.
+         */
+        LinkIn: {
+            /**
+             * Left Artifact Version Id
+             * @description The version that does the referring.
+             */
+            left_artifact_version_id: string;
+            /**
+             * Left Digest
+             * @description SHA-256 of the left version, as the caller believes it to be.
+             */
+            left_digest: string;
+            /**
+             * Relation
+             * @description What the link means. Only `references` is defined today.
+             * @default references
+             */
+            relation: string;
+            /**
+             * Right Artifact Version Id
+             * @description The version it refers to.
+             */
+            right_artifact_version_id: string;
+            /**
+             * Right Digest
+             * @description SHA-256 of the right version, as the caller believes it to be.
+             */
+            right_digest: string;
+        };
+        /**
+         * LinkOut
+         * @description A stored link, as a caller sees it.
+         */
+        LinkOut: {
+            /** Created At */
+            created_at?: string | null;
+            /** Id */
+            id: string;
+            /** Left Artifact Version Id */
+            left_artifact_version_id: string;
+            /** Left Digest */
+            left_digest: string;
+            /**
+             * Reason
+             * @description Why the link is not verified. Absent on a verified link.
+             */
+            reason?: string | null;
+            /** Relation */
+            relation: string;
+            /** Right Artifact Version Id */
+            right_artifact_version_id: string;
+            /** Right Digest */
+            right_digest: string;
+            /**
+             * State
+             * @description `verified` when both digests matched the stored versions, `mismatch` otherwise.
+             */
+            state: string;
         };
         /** LoginIn */
         LoginIn: {
@@ -5160,6 +5246,122 @@ export interface operations {
                 headers: {
                     /** @description `true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026). */
                     "Idempotency-Replayed"?: string;
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    create_link_v1_projects__project_id__artifact_links_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkOut"];
+                };
+            };
+            /** @description No valid session: sign in and retry. */
+            401: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The Origin or the CSRF token was refused. */
+            403: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The project is not the caller's: the same answer an id that never existed gets, so nothing is enumerated. */
+            404: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The request body is over the size bound. */
+            413: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The request was refused: a field is missing, malformed or out of range, or the request body is not JSON. */
+            422: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many attempts; the caller is over its budget for now. */
+            429: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An unexpected failure. Nothing about the request is wrong that the caller can fix. */
+            500: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The service is busy; the request may be retried shortly. */
+            503: {
+                headers: {
                     /** @description The id of this request, the same one a failure body carries and the log line records. */
                     "X-Request-Id"?: string;
                     [name: string]: unknown;
