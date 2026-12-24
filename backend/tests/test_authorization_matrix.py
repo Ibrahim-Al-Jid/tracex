@@ -269,6 +269,8 @@ def _body(world: World, policy: RoutePolicy) -> dict[str, Any] | None:
         ("POST", "/v1/projects/{project_id}/upload-intents"): {"asset_id": i["asset"], "expected_size": 7, "expected_digest": "a" * 64},
         ("POST", "/v1/projects/{project_id}/artifacts/finalize"): {"intent_id": i["intent"]},
         ("POST", "/v1/projects/{project_id}/scans"): {"asset_id": i["asset"]},
+        ("POST", "/v1/projects/{project_id}/assets/{asset_id}/contracts"):
+            {"openapi": "3.0.3", "info": {"title": "matrix", "version": "1"}, "paths": {}},
         ("PUT", "/v1/projects/{project_id}/findings/{finding_id}/override"): {"priority": "P3", "reason": "matrix override"},
         ("PUT", "/v1/projects/{project_id}/findings/{finding_id}/disposition"):
             {"state": "accepted_risk", "reason": "matrix disposition", "expires_at": "2027-01-01T00:00:00+00:00"},
@@ -282,6 +284,18 @@ def _body(world: World, policy: RoutePolicy) -> dict[str, Any] | None:
         ("POST", "/v1/model-connections/{connection_id}/rotate"): {"api_key": "matrix-key-rotated-0001"},
     }
     return bodies.get((policy.method, policy.path))
+
+
+def _query(policy: RoutePolicy) -> dict[str, str]:
+    """The query parameters a row's request needs, by row. Empty for every row that takes none.
+
+    A table rather than a branch, so the next row with a required query parameter declares it here instead of the
+    helper growing a special case. ``label`` on the contract route is the only required query parameter the API has.
+    """
+    queries: dict[tuple[str, str], dict[str, str]] = {
+        ("POST", "/v1/projects/{project_id}/assets/{asset_id}/contracts"): {"label": "matrix contract"},
+    }
+    return queries.get((policy.method, policy.path), {})
 
 
 def _extra_headers(policy: RoutePolicy) -> dict[str, str]:
@@ -308,6 +322,9 @@ def call(world: World, policy: RoutePolicy, variant: str = "own") -> tuple[str, 
         kwargs["json"] = body
     if (policy.method, policy.path) == ("PUT", "/v1/projects/{project_id}/upload-intents/{intent_id}/content"):
         kwargs["content"] = b"payload"
+    params = _query(policy)
+    if params:
+        kwargs["params"] = params
     extra = _extra_headers(policy)
     if extra:
         kwargs["headers"] = extra
@@ -315,8 +332,11 @@ def call(world: World, policy: RoutePolicy, variant: str = "own") -> tuple[str, 
 
 
 def _request(world: World, policy: RoutePolicy, who: str | None = None, *, variant: str = "own",
-             origin: str | None = ORIGIN, csrf: str = "valid") -> Any:
+             origin: str | None = ORIGIN, csrf: str = "valid",
+             params: dict[str, str] | None = None) -> Any:
     url, kwargs = call(world, policy, variant)
+    if params:
+        kwargs["params"] = {**kwargs.get("params", {}), **params}
     headers = dict(kwargs.pop("headers", {}))
     if who is None:
         if origin is not None:

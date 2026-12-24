@@ -1,6 +1,6 @@
 {
   "_comment": "Starting values, decided in ADR-016 with reasoning. They are not measured on production workloads. Change a value only with an ADR update.",
-  "_unenforced": "Declared but NOT enforced yet: nothing. Three values were removed on 2026-12-20 rather than left looking enforced: openapi_or_policy_bytes, observations_max_bytes and observations_max_records (IMP-17). The intake that would read them is E1 work and not built, so the keys come back with the code that enforces them, and docs/gaps.md and ADR-016 record the gap in the meantime. raw_diagnostic_ttl_seconds is read: the maintenance pass deletes tool output past the window through maintenance.expire_raw_diagnostics (backend/tests/test_raw_diagnostics.py). audit_retention_days is read: the pass drops the whole month partitions of audit_events that end outside the window (maintenance.expire_audit_events), and drops nothing below the 30-day floor. The two retention values were set on 2026-12-05 by Ibrahim Hamdy: audit_retention_days 365 and raw_diagnostic_ttl_seconds 30 days. They are starting values chosen that day, not measured, and changing one is an ADR update.",
+  "_unenforced": "Declared but NOT enforced yet: observations_max_bytes and observations_max_records. The intake that would read them is E1.3 and is not built, so they stay declared and unread; they return with the code that enforces them. openapi_or_policy_bytes is read and enforced: the contract route bounds its own stream with it, and the envelope's JSON bound does not preempt that route, so a document up to the configured cap is accepted and one past it is refused 413 naming this key (backend/tests/test_contract_route.py).",
   "version": "2026-12-04.starting-5",
   "zip_max_compressed_bytes": 52428800,
   "zip_max_expanded_bytes": 262144000,
@@ -31,5 +31,6 @@
   "max_json_body_bytes": 1048576,
   "dead_session_grace_seconds": 604800,
   "export_retention_days": 30,
-  "verification_history_per_connection": 20
+  "verification_history_per_connection": 20,
+  "openapi_or_policy_bytes": 5242880
 }
