@@ -41,7 +41,7 @@ We kept the Blueprint's initial values. No data justifies a different number, an
 | --- | --- |
 | zip_*, active_reviews_per_account, analyzer_* (time, memory, processes, output, scratch), lease_seconds, page_size_*, max_json_body_bytes, temp_upload_ttl_seconds, code_index_max_file_bytes, project_purge_grace_seconds | Enforced in code, and covered by tests. |
 | model_eligible_file_bytes | Enforced by the D5 model context builder (a larger file is left out of the model context with an omission reason, ADR-031) and where a model request is built (`agents/models/scope.py`, ADR-033, tested at and one byte over the cap). No running code builds a request yet, so neither path runs outside tests. |
-| openapi_or_policy_bytes | **Declared, not enforced.** Nothing reads it yet. |
+| openapi_or_policy_bytes | Enforced since 24 Dec 2026 (#391): the contract route bounds its own stream with this value (`backend/src/tracex/api/routes/contracts.py`), so a document up to the cap is accepted and one past it is refused 413 naming the key (`backend/tests/test_contract_route.py`). |
 | observations_max_bytes | **Declared, not enforced.** Nothing reads it yet. |
 | observations_max_records | **Declared, not enforced.** Nothing reads it yet. |
 | analyzer_tasks_per_review | Enforced by the pipeline since 5 Dec 2026: `process_job` clamps the parallelism it is given to this value (`pipeline.tool_parallelism`), so a caller may ask for fewer tools at once and never more. Tested in `backend/tests/test_enforced_limits.py` (a run asking for the limit plus seven runs at the limit). The value is still 2 and no run has been measured against the memory ceiling at two at once. |
@@ -55,15 +55,15 @@ We kept the Blueprint's initial values. No data justifies a different number, an
 
 ## Work that belongs to a later phase (recorded 5 December 2026)
 
-Every value below is loaded and validated and nothing reads it, or it is read and cannot be enforced yet. Each line says
-why it is not enforced today, what will enforce it, and the phase that carries that work: the intake sizes in Phase 2,
-the retention job. Three values changed on 5 December 2026, when Ibrahim Hamdy set the
-retention numbers, and the three model rows are enforced by a live run now; the rest stand until the work named in the
-last column exists.
+Every value below is loaded and validated and nothing reads it, or it is read and cannot be enforced yet, or it is
+closed and says what closed it. Each line says why it is not enforced today, what will enforce it, and the phase that
+carries that work: the remaining intake sizes in Phase 2, the retention job. Three values changed on 5 December 2026,
+when Ibrahim Hamdy set the retention numbers, and the three model rows are enforced by a live run now; the rest stand
+until the work named in the last column exists.
 
 | Limit | Value | Why it is not enforced yet (5 Dec 2026) | What would enforce it | Phase |
 | --- | --- | --- | --- | --- |
-| openapi_or_policy_bytes | 5 MiB | Nothing reads it. There is no intake that accepts an OpenAPI or policy file; the only upload is the source ZIP. | The file intake, which is where a size check belongs. | Phase 2 |
+| openapi_or_policy_bytes | 5 MiB | Nothing read it on 5 Dec 2026. Enforced since 24 Dec 2026 by the contract intake, which bounds the document stream with it and refuses a document past the cap 413 naming the key (`backend/tests/test_contract_route.py`); the state table above says what enforces it. | Done. | Closed 24 Dec 2026 |
 | observations_max_bytes | 10 MiB | Nothing reads it. Observations are written by the analyzers as they are produced, so there is no point where a caller's size could be refused. | The observation intake, and a bound on the assembled result set handed to review. | Phase 2 |
 | observations_max_records | 10,000 | Same as above: nothing reads it. | The same intake, counting records rather than bytes. | Phase 2 |
 | raw_diagnostic_ttl_seconds | 30 days | Nothing read it on 5 Dec 2026. Enforced since 12 Dec 2026 by the maintenance pass (`maintenance.expire_raw_diagnostics`, `backend/tests/test_raw_diagnostics.py`); the state table above says what enforces it. | Done. | Closed 12 Dec 2026 |
