@@ -19,7 +19,6 @@ from collections import Counter
 from pathlib import Path
 
 import pytest
-
 from sqlalchemy import text
 from tests.test_api_flow import env, zip_bytes  # noqa: F401
 from tests.test_d6_recovery import NEEDS_OSV_TOOLS
