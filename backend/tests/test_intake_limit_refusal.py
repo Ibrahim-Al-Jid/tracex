@@ -15,7 +15,9 @@ from typing import Any
 
 import pytest
 
-from tracex.core.errors import PayloadTooLarge
+from tracex.api import middleware
+from tracex.core.errors import PayloadTooLarge, Unprocessable
+from tracex.core.limits import load_limits
 from tracex.modules.intake import contracts, documents
 
 CONTRACT = b'{"openapi": "3.1.0", "paths": {"/v1/thing": {"get": {"responses": {"200": {"description": "ok"}}}}}}'
@@ -88,3 +90,42 @@ def test_the_refusal_carries_sizes_and_no_document_content() -> None:
 
     assert MARKER.decode() not in str(refused.value)
     assert str(len(body)) in str(refused.value)
+
+
+def test_the_upload_path_answers_none_because_its_intent_declares_its_own_size() -> None:
+    """The envelope cannot know an upload intent's size, so the named limits must not claim that path.
+
+    Asserted directly on the function rather than through a request: the decision is a routing rule about which bound
+    applies, and a client that happened to send a small body would pass either way.
+    """
+    assert middleware.self_bounded_limit(
+        "PUT", "/v1/projects/p/upload-intents/i/content", load_limits()) is None
+
+
+def test_a_body_that_is_not_utf8_is_refused_for_its_encoding_and_not_for_its_size() -> None:
+    with pytest.raises(Unprocessable, match="UTF-8"):
+        documents.decode(b"\xff\xfe{\"a\": 1}", max_bytes=1024)
+
+
+def test_a_body_that_is_utf8_but_not_json_is_refused_naming_the_position() -> None:
+    with pytest.raises(Unprocessable, match="must be JSON"):
+        documents.decode(b"openapi: 3.1.0", max_bytes=1024)
+
+
+def test_a_document_nested_past_the_walk_bound_is_refused_rather_than_walked() -> None:
+    deep: Any = {"leaf": 1}
+    for _ in range(documents.MAX_DEPTH + 2):
+        deep = {"down": deep}
+    with pytest.raises(Unprocessable, match="nested too deeply"):
+        documents.references(deep)
+
+
+def test_a_reference_key_holding_something_other_than_a_string_is_refused() -> None:
+    with pytest.raises(Unprocessable, match="must be a string"):
+        documents.references({"paths": {"/x": {"$ref": 7}}})
+
+
+def test_a_reference_inside_a_list_is_read_in_order() -> None:
+    """The list branch is a success path, not a refusal: references inside arrays are read, not skipped."""
+    document = {"allOf": [{"$ref": "#/components/schemas/A"}, {"$ref": "#/components/schemas/B"}]}
+    assert documents.references(document) == ["#/components/schemas/A", "#/components/schemas/B"]
