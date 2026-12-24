@@ -4,7 +4,7 @@
 // ours). Nothing is refused before the request: the size bound and the identifier rules are the server's, and neither
 // is published in a form this screen could check against without inventing a second copy of it.
 import { FileJson, FileWarning, Loader2, Upload } from "lucide-react";
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import { ApiError } from "../../../shared/api/errors";
 import { EmptyState } from "../../../shared/ui/feedback/empty-state";
@@ -19,20 +19,28 @@ import { formatBytes } from "../validation/upload-validation";
 import { useAsset, useStoreContract } from "./hooks";
 
 /**
- * What a refusal is, in the contract's own words for that status, before the server's sentence about this document.
- * The lead names the kind of refusal without repeating a number the contract does not publish: the byte bound is the
- * server's, and the screen has none of its own to quote.
+ * The kind of refusal, as a label above the server's own sentence rather than a sentence of ours in front of it: the
+ * server already says what happened, and repeating it in our words made the banner stutter at the moment a reader
+ * wanted clarity. The label names the kind and nothing more - no byte number, because the bound is the server's and the
+ * contract publishes none for this screen to quote.
  */
-const REFUSAL_LEAD: Record<number, string> = {
-  409: "The server refused this request as a conflict with one it already answered.",
-  413: "The server refused this document as larger than it accepts.",
-  422: "The server refused this request as malformed or incomplete.",
+const REFUSAL_LABEL: Record<number, string> = {
+  409: "Conflicting request",
+  413: "Document too large",
+  422: "Malformed request",
 };
 
-function refusalText(error: unknown): string {
+function refusalMessage(error: unknown): ReactNode {
+  // The server's message stays verbatim, with the reference that finds it in the log.
   const said = describeDisplayError(error);
-  const lead = error instanceof ApiError ? REFUSAL_LEAD[error.status] : undefined;
-  return lead === undefined ? said : `${lead} ${said}`;
+  const label = error instanceof ApiError ? REFUSAL_LABEL[error.status] : undefined;
+  if (label === undefined) return said;
+  return (
+    <>
+      <span className="block text-xs font-semibold uppercase tracking-wide">{label}</span>
+      <span className="mt-1 block">{said}</span>
+    </>
+  );
 }
 
 export function ContractUploadPanel({ projectId, assetId }: { projectId: string; assetId: string }) {
@@ -140,7 +148,7 @@ export function ContractUploadPanel({ projectId, assetId }: { projectId: string;
             </p>
           )}
 
-          {store.isError && <ErrorNotice variant="banner" className="mt-3 text-sm" message={refusalText(store.error)} />}
+          {store.isError && <ErrorNotice variant="banner" className="mt-3 text-sm" message={refusalMessage(store.error)} />}
 
           <form className="mt-4 space-y-3" onSubmit={submit} aria-busy={busy}>
             <div>

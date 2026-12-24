@@ -114,11 +114,11 @@ describe("the OpenAPI contract screen, its three states", () => {
 
   it("keeps the server's own words for a conflict, a refused size and a malformed request", async () => {
     const cases = [
-      { status: 409, said: "This Idempotency-Key was used for a different request." },
-      { status: 413, said: "The document is larger than this server accepts." },
-      { status: 422, said: "The body is not a JSON document." },
+      { status: 409, label: "Conflicting request", said: "This Idempotency-Key was used for a different request." },
+      { status: 413, label: "Document too large", said: "The document is larger than this server accepts." },
+      { status: 422, label: "Malformed request", said: "The body is not a JSON document." },
     ];
-    for (const { status, said } of cases) {
+    for (const { status, label, said } of cases) {
       const { unmount } = render(
         <AppProviders client={createApiClient((async (url: string, init: RequestInit) => {
           if (`${init.method} ${url}` === postKey()) return json(status, { code: "refused", message: said, request_id: `req-${status}`, retryable: false });
@@ -136,8 +136,11 @@ describe("the OpenAPI contract screen, its three states", () => {
       await choose(document());
       await submit("v1");
       const alert = await screen.findByRole("alert");
-      // The server's sentence is on the screen, with the reference that finds it in the log.
+      // The kind of refusal is a label; the server's sentence is on the screen once, with the reference that finds it
+      // in the log. Two statements of the same thing in a row was the stutter this replaced.
+      expect(alert).toHaveTextContent(label);
       expect(alert).toHaveTextContent(`${said} (ref req-${status})`);
+      expect((alert.textContent ?? "").split(said)).toHaveLength(2);
       unmount();
     }
   });
