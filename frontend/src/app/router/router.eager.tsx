@@ -6,6 +6,7 @@ import { EvidencePage } from "../../modules/assessments/pages/EvidencePage";
 import { FindingDetailPage } from "../../modules/assessments/pages/FindingDetailPage";
 import { FindingsRedirectPage } from "./compatibility/FindingsRedirectPage";
 import { GitHubIntakePage } from "../../modules/intake/pages/GitHubIntakePage";
+import { ContractPage } from "../../modules/intake/pages/ContractPage";
 import { HomePage } from "../../modules/landing/pages/HomePage";
 import { LoginPage } from "../../modules/authentication/pages/LoginPage";
 import { NotFoundPage } from "../../modules/landing/pages/NotFoundPage";
@@ -43,6 +44,7 @@ export const testPages: Pages = {
   projectOverview: ProjectOverviewPage,
   projectSettings: ProjectSettingsPage,
   intake: GitHubIntakePage,
+  contract: ContractPage,
   reviews: ReviewsPage,
   reviewWorkspace: ReviewWorkspacePage,
   findingsRedirect: FindingsRedirectPage,
