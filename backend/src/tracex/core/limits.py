@@ -53,6 +53,7 @@ class Limits(BaseModel):
     page_size_default: int = Field(gt=0)
     page_size_max: int = Field(gt=0)
     max_json_body_bytes: int = Field(gt=0)
+    openapi_or_policy_bytes: int = Field(gt=0)
 
 
 def repo_root() -> Path:
