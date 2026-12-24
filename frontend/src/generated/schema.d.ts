@@ -550,11 +550,7 @@ export interface paths {
         put?: never;
         /**
          * Create Link
-         * @description Record that one artifact version refers to another, with the verdict the digests support.
-         *
-         *     201 when the pair is new, 200 when an existing row's verdict was replaced: the pair is the row, so a second
-         *     statement about it updates that row rather than growing a history. A verified link carries no reason; anything
-         *     else carries the one that says which side disagreed.
+         * @description Record that one artifact version refers to another, and answer the verdict the stored digests give. A new pair is 201; the same ordered pair again is a fresh revalidation and answers 200 on the same row and the same id with the verdict this request produced, writing a new audit event each time - it is never a cached replay of an earlier response, which is why the route takes no Idempotency-Key.
          */
         post: operations["create_link_v1_projects__project_id__artifact_links_post"];
         delete?: never;
