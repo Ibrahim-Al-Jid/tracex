@@ -22,6 +22,7 @@ export type PageName =
   | "projectOverview"
   | "projectSettings"
   | "intake"
+  | "contract"
   | "reviews"
   | "reviewWorkspace"
   | "findingsRedirect"
@@ -114,6 +115,7 @@ export function buildRoutes(pages: Pages, workspace: Pick<RouteObject, "element"
                 { path: "/projects/:projectId/intake", element: page(pages.intake, { transition: true }) },
                 { path: "/projects/:projectId/intake/source", element: page(pages.intake, { transition: true }) },
                 { path: "/projects/:projectId/input", element: <LegacyIntake /> },
+                { path: "/projects/:projectId/assets/:assetId/contract", element: page(pages.contract, { transition: true }) },
                 { path: "/projects/:projectId/reviews", element: page(pages.reviews, { transition: true }) },
                 { path: "/projects/:projectId/reviews/:scanId", element: page(pages.reviewWorkspace, { transition: true }) },
                 { path: "/projects/:projectId/findings", element: page(pages.findingsRedirect, { transition: true }) },
