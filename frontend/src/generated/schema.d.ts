@@ -637,6 +637,35 @@ export interface paths {
         patch: operations["declare_asset_v1_projects__project_id__assets__asset_id__patch"];
         trace?: never;
     };
+    "/v1/projects/{project_id}/assets/{asset_id}/contracts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Store Contract
+         * @description Store the OpenAPI document in the body as an artifact version of kind ``openapi``.
+         *
+         *     The authorization and the asset read are one short transaction that commits before the first chunk arrives, so
+         *     no connection sits idle inside a transaction for as long as the client takes to send. The write is a second
+         *     transaction, opened after the last chunk.
+         *
+         *     The idempotency fingerprint covers the asset, the digest of the bytes, their size and ``label``. Repeating the
+         *     identical request with the same ``Idempotency-Key`` replays the first answer, marked with
+         *     ``Idempotency-Replayed: true``; the same key with any of those four changed, ``label`` included, is a 409
+         *     conflict and writes nothing.
+         */
+        post: operations["store_contract_v1_projects__project_id__assets__asset_id__contracts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project_id}/findings/{finding_id}/disposition": {
         parameters: {
             query?: never;
@@ -1141,7 +1170,7 @@ export interface components {
             identifier: string;
             /**
              * Kind
-             * @description What this asset is. A repository tree is `source`, the only kind the pipeline reads today; `url` and `openapi` are declared for intake that is not built.
+             * @description What this asset is. A repository tree is `source`, the only kind the pipeline reads as code; `url` is an address kept as data; `openapi` is what a contract is stored against.
              * @default source
              * @enum {string}
              */
@@ -1281,6 +1310,30 @@ export interface components {
              * Format: date-time
              */
             verified_at: string;
+        };
+        /**
+         * ContractOut
+         * @description What a stored contract is, as a caller sees it. The bytes are not in the answer; the digest identifies them.
+         */
+        ContractOut: {
+            /** Artifact Id */
+            artifact_id: string;
+            /** Created At */
+            created_at?: string | null;
+            /**
+             * Digest
+             * @description SHA-256 of the accepted bytes, hex.
+             */
+            digest: string;
+            /**
+             * Id
+             * @description The artifact version that holds the document.
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Size Bytes */
+            size_bytes: number;
         };
         /** CoverageOut */
         CoverageOut: {
@@ -5609,6 +5662,163 @@ export interface operations {
             };
             /** @description The Origin or the CSRF token was refused. */
             403: {
+                headers: {
+                    /** @description `true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026). */
+                    "Idempotency-Replayed"?: string;
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The request body is over the size bound. */
+            413: {
+                headers: {
+                    /** @description `true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026). */
+                    "Idempotency-Replayed"?: string;
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The request was refused: a field is missing, malformed or out of range, or the request body is not JSON. */
+            422: {
+                headers: {
+                    /** @description `true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026). */
+                    "Idempotency-Replayed"?: string;
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many attempts; the caller is over its budget for now. */
+            429: {
+                headers: {
+                    /** @description `true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026). */
+                    "Idempotency-Replayed"?: string;
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An unexpected failure. Nothing about the request is wrong that the caller can fix. */
+            500: {
+                headers: {
+                    /** @description `true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026). */
+                    "Idempotency-Replayed"?: string;
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The service is busy; the request may be retried shortly. */
+            503: {
+                headers: {
+                    /** @description `true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026). */
+                    "Idempotency-Replayed"?: string;
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    store_contract_v1_projects__project_id__assets__asset_id__contracts_post: {
+        parameters: {
+            query: {
+                /** @description What this contract version is called. */
+                label: string;
+            };
+            header: {
+                /** @description Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                project_id: string;
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description The document itself, not a field of an envelope. Streamed and refused with 413 above `openapi_or_policy_bytes`. */
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    /** @description `true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026). */
+                    "Idempotency-Replayed"?: string;
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractOut"];
+                };
+            };
+            /** @description No valid session: sign in and retry. */
+            401: {
+                headers: {
+                    /** @description `true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026). */
+                    "Idempotency-Replayed"?: string;
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The Origin or the CSRF token was refused. */
+            403: {
+                headers: {
+                    /** @description `true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026). */
+                    "Idempotency-Replayed"?: string;
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The project or the asset is not the caller's: the same answer an id that never existed gets, so nothing is enumerated. */
+            404: {
+                headers: {
+                    /** @description `true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026). */
+                    "Idempotency-Replayed"?: string;
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The same `Idempotency-Key` with a different request. */
+            409: {
                 headers: {
                     /** @description `true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026). */
                     "Idempotency-Replayed"?: string;

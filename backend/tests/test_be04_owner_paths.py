@@ -49,6 +49,10 @@ from tracex.security.rate_limit import DEFAULT_RULES, RateLimiter
 
 PAYLOAD = zip_bytes({"walk/app.js": b"x = 1;\n"})
 
+#: The smallest document the contract route accepts: JSON, and every reference inside it. The walk stores it against a
+#: `url` asset, which is what a contract describes, and reads back a 201.
+CONTRACT = b'{"openapi": "3.0.3", "info": {"title": "walk", "version": "1"}, "paths": {}}'
+
 #: What each walked route answers the account that owns it. Every value here was read off a run of this module
 #: against the tree it was committed on; none of them is a guess, and a route whose answer changes fails this table.
 EXPECTED: dict[tuple[str, str], int] = {
@@ -81,6 +85,7 @@ EXPECTED: dict[tuple[str, str], int] = {
     # Assets, uploads and artifacts
     ("POST", "/v1/projects/{project_id}/assets"): 201,
     ("PATCH", "/v1/projects/{project_id}/assets/{asset_id}"): 200,
+    ("POST", "/v1/projects/{project_id}/assets/{asset_id}/contracts"): 201,
     ("GET", "/v1/projects/{project_id}/assets"): 200,
     ("GET", "/v1/projects/{project_id}/artifacts"): 200,
     ("GET", "/v1/projects/{project_id}/artifacts/{artifact_version_id}/inventory"): 200,
@@ -184,6 +189,7 @@ def _run_walk(w: World) -> dict[tuple[str, str], int]:
 
     def send(client: TestClient, method: str, template: str, *, who: str | None = "a",
              body: dict[str, Any] | None = None, content: bytes | None = None,
+             params: dict[str, str] | None = None,
              overrides: dict[str, str] | None = None) -> Any:
         url = template.format(**{**fmt, **(overrides or {})})
         headers: dict[str, str] = w.headers(who) if who is not None else {"Origin": ORIGIN}
@@ -194,6 +200,8 @@ def _run_walk(w: World) -> dict[tuple[str, str], int]:
             kwargs["json"] = body
         if content is not None:
             kwargs["content"] = content
+        if params is not None:
+            kwargs["params"] = params
         response = client.request(method, url, **kwargs)
         recorded[(method, template)] = response.status_code
         return response
@@ -242,6 +250,12 @@ def _run_walk(w: World) -> dict[tuple[str, str], int]:
                         overrides={"project_id": project}), "id")
     send(owner, "PATCH", "/v1/projects/{project_id}/assets/{asset_id}", body={"exposure": "internet"},
          overrides={"project_id": project, "asset_id": asset})
+    # A contract describes an API, so the walk declares a `url` asset for it and stores the document against that one.
+    api_asset = _field(send(owner, "POST", "/v1/projects/{project_id}/assets",
+                            body={"kind": "url", "identifier": "https://api.walk.test/openapi.json"},
+                            overrides={"project_id": project}), "id")
+    send(owner, "POST", "/v1/projects/{project_id}/assets/{asset_id}/contracts", content=CONTRACT,
+         params={"label": "walk contract"}, overrides={"project_id": project, "asset_id": api_asset})
     intent = _field(send(owner, "POST", "/v1/projects/{project_id}/upload-intents",
                          body={"asset_id": asset, "expected_size": len(PAYLOAD),
                                "expected_digest": hashlib.sha256(PAYLOAD).hexdigest()},

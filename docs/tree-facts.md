@@ -22,9 +22,9 @@ findings anyone has seen, and the test tree's size says nothing about what the t
 
 ### The contract
 
-- 61 operations in `contracts/openapi/tracex.openapi.json`.
-- 46 name a response schema with `$ref`; 5 declare one inline; 10 answer with no JSON schema at all.
-- 27 mutating operations (`POST`, `PUT`, `PATCH`, `DELETE`), of which 17 declare `Idempotency-Key`.
+- 62 operations in `contracts/openapi/tracex.openapi.json`.
+- 47 name a response schema with `$ref`; 5 declare one inline; 10 answer with no JSON schema at all.
+- 28 mutating operations (`POST`, `PUT`, `PATCH`, `DELETE`), of which 18 declare `Idempotency-Key`.
 
 The operations whose 2xx answer names no schema, which is the set a client cannot type from the contract:
 
@@ -66,8 +66,8 @@ The operations whose 2xx answer names no schema, which is the set a client canno
 
 ### The test tree
 
-- 336 test modules and 2489 test functions under `backend/tests/`.
-- Modules imported from `tests.*`, and how many test modules import each: `conftest` 70, `test_api_flow` 69,
+- 339 test modules and 2520 test functions under `backend/tests/`.
+- Modules imported from `tests.*`, and how many test modules import each: `test_api_flow` 71, `conftest` 70,
   `helpers` 60, `test_foundation_units` 42, `test_pipeline_e2e` 22, `tool_requirements` 22, `test_status_contract` 9,
   `test_d5_specialists` 8, `test_d5_units` 7, `test_d6_recovery` 7, `rule_integrity_tree` 6, `test_model_gateway` 5,
   `test_dependency_scan` 4, `test_pagination` 4, `test_model_usage` 3, `test_r15_closeout` 3, `test_r15_resume` 3,
