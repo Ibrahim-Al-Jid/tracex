@@ -79,6 +79,9 @@ def verify(conn: Connection, *, project_id: Any, left_artifact_version_id: str, 
 
     ``True`` means the pair is new and the caller should answer 201; ``False`` means an existing row's verdict was
     replaced and the caller should answer 200. Nothing is written until every refusal has been passed.
+
+    Every accepted call re-reads both stored digests, so a repeat is a revalidation of the bytes as they are now and
+    not a replay of the earlier answer, and every accepted call records its own audit event.
     """
     if relation not in LINK_RELATIONS:
         raise Unprocessable(f"relation must be one of {', '.join(LINK_RELATIONS)}")

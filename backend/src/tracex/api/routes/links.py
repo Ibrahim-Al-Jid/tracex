@@ -7,6 +7,11 @@ off different assets.
 Nothing here decides whether the statement holds. The route resolves the project, hands the pair to
 ``modules/intake/links.py``, and answers what came back: 201 when the pair is new, 200 when an existing row's verdict was
 replaced. Every refusal is that module's, and a refusal writes nothing - neither a row nor a coverage record.
+
+Repeating the same ordered pair is a fresh revalidation, not a cached replay: the two declared digests are compared
+with the versions' stored digests as they stand at that moment, the row keeps its id and takes the verdict this request
+produced, and the request writes its own audit event. The route therefore carries no Idempotency-Key, and a caller
+repeating a request is asking for the verification again.
 """
 
 from __future__ import annotations
@@ -52,6 +57,11 @@ def register(app: FastAPI, d: Deps) -> None:
     project_for, principal_dep, conn_dep = d.project_for, d.principal_dep, d.conn_dep
 
     @app.post("/v1/projects/{project_id}/artifact-links", status_code=201, response_model=LinkOut,
+              description="Record that one artifact version refers to another, and answer the verdict the stored "
+                          "digests give. A new pair is 201; the same ordered pair again is a fresh revalidation and "
+                          "answers 200 on the same row and the same id with the verdict this request produced, "
+                          "writing a new audit event each time - it is never a cached replay of an earlier response, "
+                          "which is why the route takes no Idempotency-Key.",
               responses={
                   404: {"description": "The project is not the caller's: the same answer an id that never existed gets, "
                                        "so nothing is enumerated."},
