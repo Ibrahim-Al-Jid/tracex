@@ -268,6 +268,11 @@ def _body(world: World, policy: RoutePolicy) -> dict[str, Any] | None:
         ("PATCH", "/v1/projects/{project_id}/assets/{asset_id}"): {"exposure": "internet"},
         ("POST", "/v1/projects/{project_id}/upload-intents"): {"asset_id": i["asset"], "expected_size": 7, "expected_digest": "a" * 64},
         ("POST", "/v1/projects/{project_id}/artifacts/finalize"): {"intent_id": i["intent"]},
+        # The same version twice, so the row answers 422 once the gate has passed: the matrix is proving the gate,
+        # not the verdict, and a body that names one version twice cannot write anything in any variant.
+        ("POST", "/v1/projects/{project_id}/artifact-links"): {
+            "left_artifact_version_id": i["artifact_version"], "right_artifact_version_id": i["artifact_version"],
+            "left_digest": "a" * 64, "right_digest": "a" * 64},
         ("POST", "/v1/projects/{project_id}/scans"): {"asset_id": i["asset"]},
         ("POST", "/v1/projects/{project_id}/assets/{asset_id}/contracts"):
             {"openapi": "3.0.3", "info": {"title": "matrix", "version": "1"}, "paths": {}},
