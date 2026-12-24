@@ -9789,7 +9789,8 @@
           "content": {
             "application/json": {
               "schema": {
-                "description": "The OpenAPI document, as the JSON bytes that are stored. Nothing is re-serialised: the digest in the answer covers exactly these bytes.",
+                "additionalProperties": true,
+                "description": "The OpenAPI document itself, sent as JSON bytes and stored as the bytes that arrived. The digest in the answer is taken over exactly those bytes: nothing is re-encoded, re-serialised or normalised on the way in or out.",
                 "type": "object"
               }
             }

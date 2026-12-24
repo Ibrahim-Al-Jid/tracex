@@ -65,9 +65,15 @@ def register(app: FastAPI, d: Deps) -> None:
               openapi_extra={"requestBody": {
                   "required": True,
                   "content": {"application/json": {
-                      "schema": {"type": "object",
-                                 "description": "The OpenAPI document, as the JSON bytes that are stored. Nothing is "
-                                                "re-serialised: the digest in the answer covers exactly these bytes."},
+                      # `additionalProperties: true` is what makes this an open document rather than an empty
+                      # object: without it a schema with no `properties` generates `Record<string, never>` in the
+                      # TypeScript types, which says a contract has no members at all. Nothing here constrains what
+                      # the document contains, because nothing parses it beyond JSON and its references.
+                      "schema": {"type": "object", "additionalProperties": True,
+                                 "description": "The OpenAPI document itself, sent as JSON bytes and stored as the "
+                                                "bytes that arrived. The digest in the answer is taken over exactly "
+                                                "those bytes: nothing is re-encoded, re-serialised or normalised on the "
+                                                "way in or out."},
                   }},
                   "description": "The document itself, not a field of an envelope. Streamed and refused with 413 "
                                  "above `openapi_or_policy_bytes`.",
