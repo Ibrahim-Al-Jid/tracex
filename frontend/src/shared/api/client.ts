@@ -1,5 +1,6 @@
 import { ApiError } from "./errors";
 import { assertSameOrigin } from "./origin";
+import { filenameFromDisposition } from "./download";
 import { putUpload } from "./upload";
 
 const SAFE = new Set(["GET", "HEAD", "OPTIONS"]);
@@ -81,7 +82,11 @@ export class ApiClient {
     return this.request<T>("GET", path, undefined, {}, false, signal);
   }
 
-  async getDocument(path: string, accept = "application/json"): Promise<Blob> {
+  /**
+   * A document read, with the name the route asked the browser to save it under. The download header is optional in the
+   * contract, so a route that sends none is not a failure: the name is null and the caller names the file itself.
+   */
+  async getDocumentWithName(path: string, accept = "application/json"): Promise<{ blob: Blob; filename: string | null }> {
     assertSameOrigin(path);
     const signal = this.sessionSignal;
     const res = await this.fetchImpl(path, { credentials: "same-origin", redirect: "error", headers: { Accept: accept }, signal });
@@ -102,7 +107,11 @@ export class ApiClient {
     }
     const blob = await res.blob();
     signal.throwIfAborted();
-    return blob;
+    return { blob, filename: filenameFromDisposition(res.headers.get("Content-Disposition")) };
+  }
+
+  async getDocument(path: string, accept = "application/json"): Promise<Blob> {
+    return (await this.getDocumentWithName(path, accept)).blob;
   }
 
   /** `anonymous` requests (sign in, register, reset) have no session and so no CSRF token; the browser sends Origin. */

@@ -351,11 +351,13 @@
         "type": "object"
       },
       "AssetIn": {
+        "description": "The body that registers an asset.\n\nThe identifier is checked per kind, not once for all of them: a `url` asset is an http or https address, and every\nother kind is a name. The pattern the contract publishes is the union of the two shapes, because one JSON Schema\npattern cannot say \"this shape for that kind\"; the kind rule itself is enforced here and stated in the field's\ndescription, and a value that breaks it is a 422 naming the field, exactly as a broken pattern was before.\n\nThe URL is kept as data. Nothing normalises it - not a trailing slash, not the case of the host - so the same\nstring twice is the same asset and a conflict, while two strings that differ are two assets.",
         "properties": {
           "identifier": {
+            "description": "A name for a `source` or `openapi` asset; an http or https URL for a `url` asset. Stored exactly as given: no normalisation is applied.",
             "maxLength": 200,
             "minLength": 1,
-            "pattern": "^[A-Za-z0-9._ /-]+$",
+            "pattern": "^(?:[A-Za-z0-9._ /-]+|https?://[^\\s]+)$",
             "title": "Identifier",
             "type": "string"
           },
@@ -1978,7 +1980,8 @@
               "not_applicable",
               "failed",
               "budget_limited",
-              "unclaimed"
+              "unclaimed",
+              "unverified"
             ],
             "title": "State",
             "type": "string"

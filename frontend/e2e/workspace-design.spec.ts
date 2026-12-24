@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
 
 const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-12-01T09:14:00Z" };
 const secondProject = { ...project, id: "p2", name: "Beta", created_at: "2026-12-02T09:14:00Z" };
@@ -11,6 +12,8 @@ const report = {
   partial: false, limitations: [], exclusions: [], not_applicable: [],
 };
 const list = (items: object[] = []) => ({ items, next_cursor: null });
+// A SARIF document the way the route serves one: bytes to save, named after the review they came from.
+const sarif = JSON.stringify({ version: "2.1.0", runs: [{ tool: { driver: { name: "tracex" } }, results: [] }] }, null, 2);
 
 async function workspace(page: Page, expireOnPdf = false) {
   let cancellations = 0;
@@ -35,6 +38,18 @@ async function workspace(page: Page, expireOnPdf = false) {
         return;
       }
       await route.fulfill({ contentType: "application/pdf", body: "%PDF-1.4\n% synthetic report\n%%EOF" });
+      return;
+    }
+    if (path === "/v1/projects/p1/scans/s1/report.sarif") {
+      expect(route.request().headers().accept).toBe("application/sarif+json");
+      await route.fulfill({
+        status: 200,
+        headers: {
+          "Content-Type": "application/sarif+json",
+          "Content-Disposition": 'attachment; filename="tracex-r-42.sarif"',
+        },
+        body: sarif,
+      });
       return;
     }
     const payload: Record<string, unknown> = {
@@ -122,4 +137,17 @@ test("dismissing scan cancellation leaves the worker alone", async ({ page }) =>
   await expect(popup).toHaveCount(0);
   await expect(cancel).toHaveCount(0);
   expect(cancellations()).toBe(1);
+});
+
+test("the SARIF export saves the file the server names, with the bytes it sent", async ({ page }) => {
+  await workspace(page);
+  await page.goto("/projects/p1/reviews/s1");
+
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export SARIF" }).click();
+  const file = await downloading;
+
+  // The name the header asked for, not one the screen made up, and the document as served rather than a re-encoding.
+  expect(file.suggestedFilename()).toBe("tracex-r-42.sarif");
+  expect(JSON.parse(readFileSync(await file.path(), "utf8"))).toEqual(JSON.parse(sarif));
 });
