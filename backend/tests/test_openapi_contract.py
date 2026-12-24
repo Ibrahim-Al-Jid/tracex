@@ -40,6 +40,9 @@ UNKEYED = {
         "the identifier is the natural key: a second create is a 409, never a second row",
     ("post", "/v1/model-connections/{connection_id}/verify"):
         "an attempt, appended to the verification history rather than a state a retry would duplicate",
+    ("post", "/v1/projects/{project_id}/artifact-links"):
+        "the pair is the natural key, in order: a retry lands on the same row and re-verifies it, so a replay "
+        "replaces a verdict instead of writing a second link",
 }
 
 #: The lists that carry no cursor, and why (ADR-022's later decision, TX-078). `VerificationHistoryOut` grows with the
