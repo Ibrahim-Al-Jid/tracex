@@ -8,10 +8,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, Query, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 from sqlalchemy import Connection
 
 from tracex.api import idempotency
@@ -25,11 +26,46 @@ from tracex.security.authorization import Principal
 log = logging.getLogger("tracex.api")
 
 
+#: What an identifier may be for the kinds that are a name: a repository, a contract, a policy.
+NAME_IDENTIFIER = re.compile(r"[A-Za-z0-9._ /-]+")
+
+#: What a ``url`` asset's identifier is: an http or https address and nothing else. No other scheme - a `file:` or a
+#: `javascript:` value is not an address this product reads, and `data:` would be a payload wearing a URL.
+URL_IDENTIFIER = re.compile(r"https?://[^\s]+")
+
+
 class AssetIn(BaseModel):
-    identifier: str = Field(min_length=1, max_length=200, pattern=r"^[A-Za-z0-9._ /-]+$")
+    """The body that registers an asset.
+
+    The identifier is checked per kind, not once for all of them: a `url` asset is an http or https address, and every
+    other kind is a name. The pattern the contract publishes is the union of the two shapes, because one JSON Schema
+    pattern cannot say "this shape for that kind"; the kind rule itself is enforced here and stated in the field's
+    description, and a value that breaks it is a 422 naming the field, exactly as a broken pattern was before.
+
+    The URL is kept as data. Nothing normalises it - not a trailing slash, not the case of the host - so the same
+    string twice is the same asset and a conflict, while two strings that differ are two assets.
+    """
+
+    #: ``kind`` is declared before ``identifier`` so the field validator below can read it: pydantic validates in
+    #: declaration order, and a rule that depends on another field has to come after it.
     kind: Literal["source", "url", "openapi"] = Field(
         default="source", description="What this asset is. A repository tree is `source`, the only kind the pipeline "
                                       "reads today; `url` and `openapi` are declared for intake that is not built.")
+    identifier: str = Field(
+        min_length=1, max_length=200, pattern=r"^(?:[A-Za-z0-9._ /-]+|https?://[^\s]+)$",
+        description="A name for a `source` or `openapi` asset; an http or https URL for a `url` asset. "
+                    "Stored exactly as given: no normalisation is applied.")
+
+    @field_validator("identifier")
+    @classmethod
+    def _identifier_matches_its_kind(cls, value: str, info: ValidationInfo) -> str:
+        """The rule one JSON Schema pattern cannot state: which shape this kind's identifier has to be."""
+        kind = info.data.get("kind", "source")
+        shape = URL_IDENTIFIER if kind == "url" else NAME_IDENTIFIER
+        if shape.fullmatch(value) is None:
+            wanted = "an http or https URL" if kind == "url" else "letters, digits, spaces and . _ / -"
+            raise ValueError(f"must be {wanted} for a {kind} asset")
+        return value
 
 
 class FinalizeIn(BaseModel):

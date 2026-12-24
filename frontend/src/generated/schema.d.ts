@@ -1121,9 +1121,23 @@ export interface components {
             /** Exposure */
             exposure?: string | null;
         };
-        /** AssetIn */
+        /**
+         * AssetIn
+         * @description The body that registers an asset.
+         *
+         *     The identifier is checked per kind, not once for all of them: a `url` asset is an http or https address, and every
+         *     other kind is a name. The pattern the contract publishes is the union of the two shapes, because one JSON Schema
+         *     pattern cannot say "this shape for that kind"; the kind rule itself is enforced here and stated in the field's
+         *     description, and a value that breaks it is a 422 naming the field, exactly as a broken pattern was before.
+         *
+         *     The URL is kept as data. Nothing normalises it - not a trailing slash, not the case of the host - so the same
+         *     string twice is the same asset and a conflict, while two strings that differ are two assets.
+         */
         AssetIn: {
-            /** Identifier */
+            /**
+             * Identifier
+             * @description A name for a `source` or `openapi` asset; an http or https URL for a `url` asset. Stored exactly as given: no normalisation is applied.
+             */
             identifier: string;
             /**
              * Kind
