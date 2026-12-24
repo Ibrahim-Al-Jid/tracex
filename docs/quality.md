@@ -76,6 +76,20 @@ the analyzer binaries that some modules want, is in the [README](../README.md).
   does is make a skip reason name which of the four things was missing - the tool root, a binary in it, bubblewrap, or a
   credential - instead of blaming bubblewrap for a missing tool root.
 
+### What proves REQ-029
+
+REQ-029 is proved by the SARIF export agreeing with the JSON export of the same review, and the evidence has to be a
+hosted run at the head that carries the claim, not a local one. `backend/tests/test_s1_3_sarif_parity.py` compares the
+two exports field by field, validates the document against the vendored OASIS SARIF 2.1.0 schema, and requires the
+document to be byte-identical after the live findings and occurrence rows are changed, so the document is invariant to
+the rows a row-reading renderer would have consulted; `backend/tests/test_sarif_route.py` holds the route's access
+answers. `backend-tests` runs both, and `traceability` and `docs-paths` hold the row and the links that point at them.
+What it does not prove: that the screen's button is reached in a browser, which is `web-e2e`'s, and nothing about a
+document rendered from a body other than the one the review stored. One consequence worth stating, because it is how a
+claim can end up unsupported: the job list is chosen from the paths a change touches, and a change that touches only
+`docs/` schedules no backend job at all, so a row that claims this proof has to sit on a head whose own run executed
+these tests.
+
 ## Grouping the test suite by domain: the plan, with the moves held
 
 The restructure's plan asks for the test files grouped by domain. This batch does not move them: BE-03 is adding files
