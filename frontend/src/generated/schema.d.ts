@@ -5759,7 +5759,9 @@ export interface operations {
         /** @description The document itself, not a field of an envelope. Streamed and refused with 413 above `openapi_or_policy_bytes`. */
         requestBody: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
