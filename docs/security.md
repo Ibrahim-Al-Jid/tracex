@@ -80,6 +80,7 @@ tests assert for a caller with no session and for a signed-in caller naming anot
 | DELETE | `/v1/projects/{project_id}` | Signed-in account | Project belongs to the caller and is active | Required | 401 | 404 | Mark a project for deletion |
 | GET | `/v1/projects/{project_id}` | Signed-in account | Project belongs to the caller and is active | - | 401 | 404 | Read one project |
 | PATCH | `/v1/projects/{project_id}` | Signed-in account | Project belongs to the caller and is active | Required | 401 | 404 | Rename a project |
+| POST | `/v1/projects/{project_id}/artifact-links` | Signed-in account | Project belongs to the caller and both artifact versions belong to that project (404 for the project, 422 for a side that is absent, superseded or the same version twice) | Required | 401 | 404 | Record that one artifact version refers to another, verified against both stored digests |
 | GET | `/v1/projects/{project_id}/artifacts` | Signed-in account | Project belongs to the caller and is active | - | 401 | 404 | List artifact versions |
 | POST | `/v1/projects/{project_id}/artifacts/finalize` | Signed-in account | Project belongs to the caller and is active | Required | 401 | 404 | Validate and record the artifact |
 | GET | `/v1/projects/{project_id}/artifacts/{artifact_version_id}/inventory` | Signed-in account | Project belongs to the caller and the artifact version belongs to that project (404 otherwise) | - | 401 | 404 | Read the file inventory a scan stored for one artifact version |

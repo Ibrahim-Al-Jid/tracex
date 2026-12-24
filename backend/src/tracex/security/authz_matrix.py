@@ -125,6 +125,10 @@ POLICY: tuple[RoutePolicy, ...] = (
     RoutePolicy("POST", "/v1/projects/{project_id}/assets/{asset_id}/contracts", ACCOUNT, PROJECT_SCOPE,
                 "Store an OpenAPI document as an artifact version of kind openapi",
                 ownership="Project belongs to the caller and the asset belongs to that project (404 otherwise)"),
+    RoutePolicy("POST", "/v1/projects/{project_id}/artifact-links", ACCOUNT, PROJECT_SCOPE,
+                "Record that one artifact version refers to another, verified against both stored digests",
+                ownership="Project belongs to the caller and both artifact versions belong to that project (404 for the "
+                          "project, 422 for a side that is absent, superseded or the same version twice)"),
     RoutePolicy("GET", "/v1/projects/{project_id}/assets", ACCOUNT, PROJECT_SCOPE, "List assets"),
     RoutePolicy("GET", "/v1/projects/{project_id}/artifacts", ACCOUNT, PROJECT_SCOPE, "List artifact versions"),
     RoutePolicy("GET", "/v1/projects/{project_id}/artifacts/{artifact_version_id}/inventory", ACCOUNT,

@@ -51,6 +51,7 @@ FAMILIES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Session and account", ("/v1/session", "/v1/account", "/v1/logout")),
     ("Projects", ("/v1/projects/{project_id}/restore",)),
     ("Assets, uploads and artifacts", ("/v1/projects/{project_id}/assets", "/v1/projects/{project_id}/artifacts",
+                                       "/v1/projects/{project_id}/artifact-links",
                                        "/v1/projects/{project_id}/upload-intents")),
     ("Scans", ("/v1/projects/{project_id}/scans",)),
     ("Findings and evidence", ("/v1/projects/{project_id}/scans/{scan_id}/findings",
