@@ -9,12 +9,14 @@ enforces it (H-3).
 from __future__ import annotations
 
 import hashlib
+import uuid
 
 import pytest
 from sqlalchemy import Engine, text
 from tests.test_api_flow import env  # noqa: F401  the API world, for its object store
 
 from tracex.core.errors import PayloadTooLarge, Unprocessable
+from tracex.core.ids import parse_id
 from tracex.modules.intake import contracts
 
 #: Deliberately not canonical: unsorted keys, four-space indentation, a blank line, a trailing newline.
@@ -58,6 +60,37 @@ def test_a_remote_reference_is_refused_before_anything_is_stored(env) -> None:  
     with eng.begin() as c:
         assert c.execute(text("SELECT count(*) FROM artifacts WHERE project_id=:p"),
                          {"p": project}).scalar_one() == 0
+
+
+def test_a_label_that_is_only_whitespace_is_refused_before_anything_is_written(env) -> None:  # noqa: F811
+    """A name the owner cannot read back is not a name: the label is trimmed, and an empty result is refused."""
+    eng, store, login = env
+    cl, h = login("contract-blank-label")
+    project = cl.post("/v1/projects", json={"name": "p"}, headers=h).json()["id"]
+    accepted = contracts.accept(CONTRACT, max_bytes=5 * 1024 * 1024)
+    with eng.begin() as c:
+        asset = _asset(eng, project, "url")
+        with pytest.raises(Unprocessable) as refused:
+            contracts.store(c, store=store, project_id=project, asset_id=asset, label="   ",
+                            accepted=accepted, actor_id=None)
+    assert "needs a label" in str(refused.value)
+    with eng.begin() as c:
+        assert c.execute(text("SELECT count(*) FROM artifacts WHERE project_id=:p"),
+                         {"p": project}).scalar_one() == 0
+
+
+def test_a_well_formed_asset_id_that_is_not_in_the_project_is_refused(env) -> None:  # noqa: F811
+    """The id parses, so the refusal is the missing row rather than a malformed id."""
+    eng, store, login = env
+    cl, h = login("contract-missing-asset")
+    project = cl.post("/v1/projects", json={"name": "p"}, headers=h).json()["id"]
+    accepted = contracts.accept(CONTRACT, max_bytes=5 * 1024 * 1024)
+    absent = str(uuid.uuid4())
+    assert parse_id(absent) is not None
+    with eng.begin() as c, pytest.raises(Unprocessable) as refused:
+        contracts.store(c, store=store, project_id=project, asset_id=absent, label="acme-api",
+                        accepted=accepted, actor_id=None)
+    assert "does not exist in this project" in str(refused.value)
 
 
 def test_a_document_over_the_limit_is_refused_on_its_bytes(env) -> None:  # noqa: F811
