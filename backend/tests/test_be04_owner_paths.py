@@ -92,6 +92,8 @@ EXPECTED: dict[tuple[str, str], int] = {
     ("POST", "/v1/projects/{project_id}/upload-intents"): 201,
     ("PUT", "/v1/projects/{project_id}/upload-intents/{intent_id}/content"): 204,
     ("POST", "/v1/projects/{project_id}/artifacts/finalize"): 201,
+    # 201 on a first record; the same pair re-verified answers 200 (tests/test_artifact_link_route.py).
+    ("POST", "/v1/projects/{project_id}/artifact-links"): 201,
     # Scans
     ("POST", "/v1/projects/{project_id}/scans"): 202,
     ("GET", "/v1/projects/{project_id}/scans"): 200,
@@ -254,8 +256,20 @@ def _run_walk(w: World) -> dict[tuple[str, str], int]:
     api_asset = _field(send(owner, "POST", "/v1/projects/{project_id}/assets",
                             body={"kind": "url", "identifier": "https://api.walk.test/openapi.json"},
                             overrides={"project_id": project}), "id")
-    send(owner, "POST", "/v1/projects/{project_id}/assets/{asset_id}/contracts", content=CONTRACT,
-         params={"label": "walk contract"}, overrides={"project_id": project, "asset_id": api_asset})
+    left_contract = send(owner, "POST", "/v1/projects/{project_id}/assets/{asset_id}/contracts", content=CONTRACT,
+                         params={"label": "walk contract"}, overrides={"project_id": project, "asset_id": api_asset})
+    # A second API asset, so the link below has two stored versions in one project to name.
+    second_api = _field(send(owner, "POST", "/v1/projects/{project_id}/assets",
+                             body={"kind": "url", "identifier": "https://api2.walk.test/openapi.json"},
+                             overrides={"project_id": project}), "id")
+    right_contract = send(owner, "POST", "/v1/projects/{project_id}/assets/{asset_id}/contracts", content=CONTRACT,
+                          params={"label": "walk contract two"},
+                          overrides={"project_id": project, "asset_id": second_api})
+    send(owner, "POST", "/v1/projects/{project_id}/artifact-links",
+         body={"left_artifact_version_id": _field(left_contract, "id"),
+               "right_artifact_version_id": _field(right_contract, "id"),
+               "left_digest": left_contract.json()["digest"], "right_digest": right_contract.json()["digest"]},
+         overrides={"project_id": project})
     intent = _field(send(owner, "POST", "/v1/projects/{project_id}/upload-intents",
                          body={"asset_id": asset, "expected_size": len(PAYLOAD),
                                "expected_digest": hashlib.sha256(PAYLOAD).hexdigest()},
