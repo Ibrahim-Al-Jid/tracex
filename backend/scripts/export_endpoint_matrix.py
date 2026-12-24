@@ -334,7 +334,7 @@ B_ROWS: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
      "refuted: the policy is written in this tree at `docs/blueprint/04-detection.md` lines 23 and 39 (deterministic "
      "only for the tools with no specialist, optional AI for the rest), and the planner assigns only observations whose "
      "tool has a specialist owner",
-     ("tests/test_d5_specialists.py::test_three_profiles_load_and_each_tool_has_one_owner",
+     ("tests/test_d5_specialists.py::test_four_profiles_load_and_each_tool_has_one_owner",
       "tests/test_authorization_matrix.py::test_matrix_covers_every_registered_route")),
     ("B20", "Isolation checks and limits are described but never proved on a deployment host",
      "confirmed as unproven here: no rootless sandbox, no real tool binaries and no deployment host exist in this "

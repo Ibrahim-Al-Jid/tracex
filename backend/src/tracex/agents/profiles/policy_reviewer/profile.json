@@ -1,0 +1,43 @@
+{
+  "phase": "Phase 3",
+  "owner": "AI and specialists",
+  "input_schema": "agent-input-1",
+  "scope": "source_snapshot",
+  "prompt_file": "prompt.md",
+  "id": "AGT-004",
+  "key": "policy_reviewer",
+  "display_name": "Access policy specialist",
+  "version": "1",
+  "role": "reviewer",
+  "objective": "Assess one declared policy statement or one declared artifact link against the evidence shown, or abstain.",
+  "output_schema": "reviewer-output-1",
+  "owns_tools": [],
+  "allowed_reads": [
+    "evidence_lookup"
+  ],
+  "model": {
+    "structured_output": true,
+    "max_context_tokens": 6000,
+    "max_output_tokens": 768
+  },
+  "activation": {
+    "needs": "assigned_observations",
+    "min_observations": 1
+  },
+  "limits": {
+    "may_propose_candidates": false,
+    "max_candidates": 0,
+    "max_interpretations": 0,
+    "context_lines": 12,
+    "max_repair_attempts": 1
+  },
+  "stopping": [
+    "completion",
+    "insufficient_evidence",
+    "deadline",
+    "cancellation",
+    "budget_exhausted"
+  ],
+  "fallback": "no verdict: the statement stays undecided and the deterministic result stands",
+  "prompt_sha256": "75d3de9bd9b6295571320352836b4ffd95fda583cfb1ab2e74b23d7071f36191"
+}
