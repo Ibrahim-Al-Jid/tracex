@@ -1,6 +1,6 @@
 // Owner 2, M5: the owner says how each asset is reached and how important it is (ADR-036). Both answers feed the
 // scoring of every finding on that asset, so the screen says what the choice does rather than only storing it.
-import { Package } from "lucide-react";
+import { FileJson, Package } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { Button } from "../../../shared/ui/forms/button";
@@ -122,6 +122,15 @@ export function AssetDeclarations({ projectId, embedded = false }: { projectId: 
                   {CRITICALITY.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>
               </div>
+              {/* Only an openapi asset holds a contract, so only that row offers the way to it: the contract screen is
+                  per asset, and a link from a row that cannot have one would be a link to a screen that refuses it. */}
+              {asset.kind === "openapi" && (
+                <Button variant="outline" size="sm" asChild>
+                  <Link to={`/projects/${projectId}/assets/${asset.id}/contract`}>
+                    <FileJson size={14} aria-hidden="true" /> OpenAPI contract
+                  </Link>
+                </Button>
+              )}
               {(["exposure", "criticality"] as Field[]).map((field) =>
                 failed[key(asset.id, field)] === undefined ? null : (
                   <ErrorNotice key={field} className="w-full text-xs" message={String(failed[key(asset.id, field)])} />
