@@ -31,6 +31,11 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
+      # How old the pinned exports are, printed before the rebuild so it measures the data this checkout carries
+      # rather than the data the run is about to build. Informational: it reads, it prints, it exits 0 even when a
+      # snapshot cannot be read, and it needs no permission beyond the checkout this job already does.
+      - name: Report the age of the pinned advisory exports
+        run: python3 scripts/advisory_age.py --as-of "$(date -u +%F)" --summary "$GITHUB_STEP_SUMMARY"
       - name: Refresh and verify both ecosystems
         run: |
           python scripts/advisory_snapshot.py build

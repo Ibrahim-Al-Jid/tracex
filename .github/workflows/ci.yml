@@ -1178,10 +1178,6 @@ jobs:
       - uses: actions/setup-python@v7
         with: {python-version: "3.12"}
       - run: python scripts/generate_tree_facts.py --check
-      # How old the pinned advisory exports are, against a threshold that is a proposal for review rather than policy.
-      # It reads the exports and prints a table: it never fails the job, changes nothing and needs no permission.
-      - name: Report the age of the pinned advisory exports
-        run: python3 scripts/advisory_age.py --as-of "$(date -u +%F)" --summary "$GITHUB_STEP_SUMMARY"
   # A pull request that adds far more files or bytes than a normal change fails here, before anything else reads it
   # (scripts/check_change_size.py). Deleting files never counts. A change that is large on purpose gets the
   # `large-change` label.

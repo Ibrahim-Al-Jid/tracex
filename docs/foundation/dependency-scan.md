@@ -95,9 +95,10 @@ cannot say what the refresh changed.
 
 The pin records its own date: every `catalog/advisories/osv-snapshot/SNAPSHOT*.json` carries `export_last_modified`, the
 `Last-Modified` of the OSV export it was built from, and [tree-facts](../tree-facts.md) prints it for each export. The
-`tree-facts` CI job also reports the age of each export in its run summary against a 30-day threshold that is written in
-`scripts/advisory_age.py` as a proposal for review, not as policy: it reads and prints, it fails nothing, and it changes
-nothing. At the pin this page was written on, the five exports are 15 to 18 days old against a weekly cadence, so no
+refresh workflow itself also prints the age of each export into its run summary, in a step that runs before the rebuild
+so it measures the data the checkout carries. It compares the ages with a 30-day figure written in
+`scripts/advisory_age.py` as a proposal for review and not as policy: it reads and prints, it fails nothing, and it
+changes nothing. Nothing about the age is gated - no required check reports it. At the pin this page was written on, the five exports are 15 to 18 days old against a weekly cadence, so no
 refresh is outstanding by that proposal; the data itself has not been refreshed since those dates.
 
 ## Found while doing this

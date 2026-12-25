@@ -43,11 +43,13 @@ def ages(as_of: dt.date) -> tuple[list[tuple[str, str, str, int]], list[Unreadab
     for path in sorted(SNAPSHOT_DIR.glob("SNAPSHOT*.json")):
         try:
             data = json.loads(path.read_text())
+            if not isinstance(data, dict):
+                raise TypeError(f"the file holds a {type(data).__name__}, not an object with export_last_modified")
             recorded = data.get("export_last_modified", "")
             if not recorded:
                 raise ValueError("no export_last_modified")
             taken = parsedate_to_datetime(recorded).date()
-        except (OSError, ValueError, TypeError) as exc:
+        except (OSError, ValueError, TypeError, AttributeError) as exc:
             unreadable.append(Unreadable(path.name, f"{type(exc).__name__}: {exc}"))
             continue
         rows.append((path.name, data.get("ecosystem", "?"), recorded, (as_of - taken).days))
