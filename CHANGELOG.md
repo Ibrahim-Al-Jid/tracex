@@ -1,6 +1,23 @@
 <!-- docs-paths: historical — a changelog records what happened; the paths in it are the ones that existed then. -->
 # Changelog
 
+## 20 to 25 December 2026: phase 3 lands its intake, its exports and its fourth specialist
+
+Phase 3 stops being a plan on paper. The intake routes are registered: an OpenAPI contract is accepted and stored as the
+bytes it was accepted as (E1.2), a sanitized observation set is imported and validated before anything is written (E1.3),
+an internal policy version and a verified link between two artifact versions can be declared (P6.1, P6.2), and migration
+0046 adds `imported_observations` and `artifact_links` for them. The observation import measures the canonical content
+bytes and counts the records, so `observations_max_bytes` and `observations_max_records` are read and enforced, with a
+raw entry cap of their own at the envelope (`observations_max_request_bytes`).
+
+The report gains a SARIF export beside the JSON export and the PDF (S1), and the access-policy specialist lands as
+AGT-004, dispatched by the declared kinds on an allocation of its own (`docs/records/p63-policy-specialist.md`). The
+two-agent run is recorded from a live review (`docs/records/live-runs/2026-12-25-e2-2-two-agents.md`, E2.2), and the
+contract route bounds its own stream with `openapi_or_policy_bytes` (#391).
+
+What this entry does not claim: the app has no screen for importing observations, declaring a policy or declaring a
+link, so those are API-only in the inspected path, and no assistive-technology pass has been made.
+
 ## Unreleased: the project runs locally, and the design has four phases
 
 TraceX runs on the owner's machine through the compose stack, and that is the only way it runs: hosting, publishing and
@@ -13,8 +30,7 @@ about a deployment this project does not have: artifacts encrypted at rest, back
 from CVSS v4. Each is gone from the chapter that made it (`06-platform-security`, `03-data-and-contracts`,
 `05-evidence-and-risk`) and from the divergence table in `07-delivery`, so nothing is left promising a property the code
 does not have. `configs/limits.json` loses `backup_retention_days` and `core/limits.py` loses the field: nothing takes or
-expires a backup, and no work would read the value. The three intake sizes stay, unread, because the E1 intake that will
-read them is still planned.
+expires a backup, and no work would read the value. The three intake sizes stay, and the E1 intake that reads them has since landed (see the entry above).
 
 The S3 object store adapter (`infrastructure/storage/s3.py`) and its contract test are deleted. It was unreachable: the
 application constructs the local store and only the local store, there was no setting that selected another, and the

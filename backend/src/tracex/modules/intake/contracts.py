@@ -9,13 +9,13 @@ to mean the same thing.
 That is why this module does not canonicalise: the JCS rule belongs to imported observations, whose record is a jsonb
 value. A contract's record is its own bytes, so the digest is the digest of those bytes and nothing else.
 
-The size limit is a parameter rather than a config read: `openapi_or_policy_bytes` is not in `configs/limits.json` until
-the code that reads it lands (H-3), and this service is that code's first half. A caller passes the limit it is enforcing,
-which is also what lets a test prove the refusal at a boundary it chose. The refusal quotes that identifier, so the day a
-configured value arrives here is a day nothing a caller reads changes.
+The size limit is a parameter rather than a config read here: `openapi_or_policy_bytes` is read from `configs/limits.json`
+by the route and by the request envelope, which pass the value in, and taking it as an argument is also what lets a test
+prove the refusal at a boundary it chose. The refusal quotes that identifier, so the message a caller sees does not change
+with the configured value.
 
-Nothing here is wired to a route. The streamed non-archive upload intent that would deliver a 5 MiB document is E1.2's
-other half and is route-shaped; this is the storage and validation beneath it.
+The contract route (`api/routes/contracts.py`) is the caller; this is the storage and validation beneath it, and the
+streamed non-archive upload intent that delivers a document is E1.2's other half.
 """
 
 from __future__ import annotations
