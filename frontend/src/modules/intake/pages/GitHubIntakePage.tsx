@@ -13,6 +13,7 @@ import { ArtifactLinks } from "../links/ArtifactLinks";
 import { ObservationsPanel } from "../observations/ObservationsPanel";
 import { PoliciesPanel } from "../policies/PoliciesPanel";
 import { NewAssetPanel } from "../assets/NewAssetPanel";
+import { CreateContractAsset } from "../contracts/CreateContractAsset";
 import { useAssets } from "../assets/hooks";
 import { GitHubAccountsPanel } from "../github/GitHubAccountsPanel";
 import { GitHubRepositoryForm } from "../github/GitHubRepositoryForm";
@@ -20,13 +21,15 @@ import { useGitHubIntake } from "../github/useGitHubIntake";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
 /**
- * The five input tabs, in one table rather than a boolean: the tab is the address, and every tab is a link that says
+ * The six input tabs, in one table rather than a boolean: the tab is the address, and every tab is a link that says
  * which one is current. `/intake` stays the GitHub tab, because existing links and the project tabs' Input entry both
- * point there.
+ * point there. Contract sits between the two importers and the three statements because it is the third way content
+ * arrives: an OpenAPI document, with the asset it belongs to created as part of storing it.
  */
 const INPUT_TABS = [
   { key: "source", label: "Source code", path: "intake/source" },
   { key: "github", label: "GitHub repositories", path: "intake" },
+  { key: "contract", label: "Contract", path: "intake/contract" },
   { key: "observations", label: "Observations", path: "intake/observations" },
   { key: "policies", label: "Policies", path: "intake/policies" },
   { key: "links", label: "Artifact links", path: "intake/links" },
@@ -73,6 +76,9 @@ export function GitHubIntakePage() {
       </nav>
       {active === "github" && <GitHubRepositoryPanel key={projectId} projectId={projectId} />}
       {active === "source" && <SourceCodePanel projectId={projectId} />}
+      {active === "contract" && (
+        <div className="mt-5 max-w-2xl"><ContractTab key={projectId} projectId={projectId} /></div>
+      )}
       {active === "observations" && (
         <div className="mt-5 max-w-2xl"><ObservationsPanel key={projectId} projectId={projectId} /></div>
       )}
@@ -82,6 +88,27 @@ export function GitHubIntakePage() {
       {active === "links" && (
         <div className="mt-5 max-w-2xl"><ArtifactLinks key={projectId} projectId={projectId} /></div>
       )}
+    </section>
+  );
+}
+
+/**
+ * 3-F01: the way in a reader takes to store a contract. The asset is created here, of the kind the document needs, and
+ * the flow continues to that new asset's contract address, where the upload lives.
+ *
+ * It renders `CreateContractAsset` rather than a second form: the upload screen keeps the same component for the one
+ * other case it is needed - an address naming an asset that does not exist - and one create-and-navigate path cannot
+ * drift from itself.
+ */
+function ContractTab({ projectId }: { projectId: string }) {
+  return (
+    <section aria-labelledby="contract-tab-h" className="tx-panel p-5">
+      <h2 id="contract-tab-h" className="text-base font-semibold">Store an OpenAPI contract</h2>
+      <p className="mt-1 text-sm text-fg-muted">
+        The document is stored against an asset of kind openapi, and naming it here creates that asset and opens its
+        contract address.
+      </p>
+      <CreateContractAsset projectId={projectId} />
     </section>
   );
 }

@@ -114,8 +114,10 @@ export function buildRoutes(pages: Pages, workspace: Pick<RouteObject, "element"
                 { path: "/projects/:projectId/settings", element: page(pages.projectSettings, { transition: true }) },
                 { path: "/projects/:projectId/intake", element: page(pages.intake, { transition: true }) },
                 { path: "/projects/:projectId/intake/source", element: page(pages.intake, { transition: true }) },
-                // The three intake statements, each its own tab beside the source uploader and the GitHub importer.
-                // Same page component: the tab is chosen from the address, so no second page entry is needed.
+                // The contract importer and the three intake statements, each its own tab beside the source uploader and
+                // the GitHub importer. Same page component: the tab is chosen from the address, so no second page
+                // entry is needed.
+                { path: "/projects/:projectId/intake/contract", element: page(pages.intake, { transition: true }) },
                 { path: "/projects/:projectId/intake/observations", element: page(pages.intake, { transition: true }) },
                 { path: "/projects/:projectId/intake/policies", element: page(pages.intake, { transition: true }) },
                 { path: "/projects/:projectId/intake/links", element: page(pages.intake, { transition: true }) },
