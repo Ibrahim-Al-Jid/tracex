@@ -24,9 +24,12 @@ class EvidenceItem:
     """One static observation as a specialist is allowed to see it: no source text, only where and what."""
 
     ref: str
-    kind: str  # rule_match | dependency_advisory
+    kind: str  # rule_match | dependency_advisory | declared_policy | declared_link
     rule_id: str
-    weakness_id: str
+    #: The weakness this evidence is about, or ``None`` when it is a declaration: a policy version or a link between two
+    #: artifact versions is something the owner stated, not a finding about a weakness, and giving it an id would put a
+    #: value in a field whose meaning is "which weakness this is". Its own reference carries it instead.
+    weakness_id: str | None
     capability_id: str | None
     locator: Mapping[str, Any]
     payload: Mapping[str, Any]
@@ -49,7 +52,12 @@ class AgentTask:
 
     @property
     def weaknesses(self) -> frozenset[str]:
-        return frozenset(i.weakness_id for i in self.items)
+        """The real weaknesses this task carries: a declaration contributes none, so the set never holds ``None``.
+
+        Everything that reads this set asks a registry about its members, so a declaration in it would be a lookup for a
+        weakness that does not exist. A task of declarations alone has an empty set, which is the truth about it.
+        """
+        return frozenset(i.weakness_id for i in self.items if i.weakness_id is not None)
 
     @property
     def refs(self) -> tuple[str, ...]:
