@@ -35,6 +35,12 @@ changed).
 | `corpus-owasp-python`, `corpus-near-miss`, `coverage-patch`, `dependency-audit` | the two corpora score what they scored before; a patch's coverage is measured; the dependency audit reports what it finds |
 | `skip-report` | nothing: it prints every skip with its class, says how many shard and tool lists it read, and exits zero |
 
+Two coverage thresholds exist, and they measure different things. `scripts/patch_coverage.py` requires 90% of the
+executable lines a change adds in `backend/src/` and `scripts/` to be covered by the tests that change adds, which is
+the `coverage-patch` job and says nothing about the backend as a whole. The frontend has a suite-wide threshold in
+`frontend/vite.config.ts` (87% statements, 81% branches, 87% functions, 90% lines over `src/**`). There is no
+whole-backend coverage baseline, and nothing here claims one.
+
 The shard split is by test id, not by file. `backend/tests/conftest.py` sorts the collected ids and keeps every n-th one,
 and each shard writes the ids it ran to a file that the aggregate compares with its own full collection. A file can
 therefore be split across shards, and renaming or moving one changes which shard a test lands in without changing what
