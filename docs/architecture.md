@@ -116,7 +116,7 @@ are a starting point to argue with; the useful output is the shape of the curve 
 1. The status endpoint reads the coverage rows, not the report body. The route asks `coverage_records` for the
    run's rows and builds coverage from them; it reads and parses the stored body only when a run has no coverage rows,
    which is the case for a report published before those rows were written. The poll's own cost is measured in
-   [status-poll-cost.md](operations.md): 6 statements per poll at every size when measured, 8 now that the route also
+   [the status poll's cost](operations.md): 6 statements per poll at every size when measured, 8 now that the route also
    reads agents and activity (still flat across sizes, under the cap of 10). The body's parse cost, 0.07 ms at 24 KB,
    1.02 ms at 346 KB and 4.08 ms at 1.38 MB, is paid only on that fallback, so a large report does not tax every poll;
    if the fallback ever matters, `reports` gains a `coverage` column written beside the digest and it disappears.
@@ -129,7 +129,7 @@ are a starting point to argue with; the useful output is the shape of the curve 
 3. The rate limiter and the idempotency records are already shared, so a second API process neither doubles a bucket
    nor replays a mutation: buckets are `rate_limit_buckets` spent with one atomic statement per check (migration 0006),
    and keys are `idempotency_records` under a transaction-scoped advisory lock. What they cost is measured in
-   [scale-budget.md](operations.md): one statement and 0.147 ms per check, and a second connection held while the
+   [the per-check budget](operations.md): one statement and 0.147 ms per check, and a second connection held while the
    request's own is open.
 4. The findings list reads evidence per occurrence on the page; on a page of 200 findings that is 200 extra queries.
    Same fix as #40, applied to the list.
@@ -150,7 +150,7 @@ The four moves this list used to carry are done, and section 1 records each of t
 (finding 2a), the errors split, the response models, and the findings service. What is left:
 
 1. Run the load test against whatever the budget settles at. The harness is in [`loadtest/`](../loadtest/README.md)
-   and the status poll's own cost is measured ([status-poll-cost.md](operations.md)); the run is what
+   and the status poll's own cost is measured ([the status poll's cost](operations.md)); the run is what
    turns it into a latency number.
 
 ## Agents and orchestration
