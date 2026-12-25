@@ -54,6 +54,13 @@ class Limits(BaseModel):
     page_size_max: int = Field(gt=0)
     max_json_body_bytes: int = Field(gt=0)
     openapi_or_policy_bytes: int = Field(gt=0)
+    # The policy review's own budget (P6.3): a per-declaration share and a per-review ceiling, separate from the
+    # specialist pool and the reviewer's third. Nothing here defaults them: a review that cannot read a value it
+    # plans against has a configuration fault, not a smaller budget.
+    policy_review_calls_per_declaration: int = Field(gt=0)
+    policy_review_tokens_per_declaration: int = Field(gt=0)
+    policy_review_calls_per_review: int = Field(gt=0)
+    policy_review_tokens_per_review: int = Field(gt=0)
 
 
 def repo_root() -> Path:
