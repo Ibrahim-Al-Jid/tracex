@@ -31,6 +31,9 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
+          # A test can hand this block a file list instead of a diff, so what a given change selects is executed rather
+          # than read. Nothing sets it on a real run: the diff or the push branch decides, as below.
+          AREA_FILES: ""
         run: |
           set -e
           python3 - <<'PYAREAS'
@@ -39,7 +42,10 @@ jobs:
 
           event = os.environ.get("EVENT", "")
           base = os.environ.get("BASE_REF", "")
-          if event == "pull_request" and base:
+          given = [f for f in os.environ.get("AREA_FILES", "").splitlines() if f]
+          if given:
+              files = given
+          elif event == "pull_request" and base:
               out = subprocess.run(["git", "diff", "--name-only", f"origin/{base}...HEAD"],
                                    capture_output=True, text=True, check=True).stdout
               files = [f for f in out.splitlines() if f]
@@ -56,15 +62,19 @@ jobs:
           # frontend-only diff skipped every backend job.
           NPM = ("frontend/package.json", "frontend/package-lock.json",
                  "docs/foundation/version-manifest.json", "configs/licence-policy.json")
-          # The promotion evidence a backend test reads. A change here changes numbers that
-          # backend/tests/test_catalog_promotion.py checks, so it schedules the backend jobs; without this the edit is a
-          # docs-only change whose own run never executes the test that guards it.
-          EVIDENCE = ("docs/records/corpus/phase5-promotion-evidence.json",)
+          # The corpus records the pipeline reads, as a directory and not a list of files. Three are read today:
+          # phase5-promotion-evidence.json by backend/tests/test_catalog_promotion.py, and near-miss-baseline.json and
+          # owasp-python-baseline.json by the same test and by the two corpus jobs, which compare their measured numbers
+          # against those files. All three are under docs/, so without this entry every edit to one is a docs-only change:
+          # the backend test never runs and corpus-near-miss and corpus-owasp-python are skipped, and the file under test
+          # is the one thing the skipped job would have read. A list of filenames would be stale the first time a record
+          # is added, so the directory is the unit: every record in it, and every record added later, is backend.
+          EVIDENCE = ("docs/records/corpus/",)
 
           def area(name: str) -> str:
               if name.startswith(WHOLE_PIPELINE):
                   return "everything"
-              if name in EVIDENCE:
+              if name.startswith(EVIDENCE):
                   return "backend"
               if name.startswith(BACKEND):
                   return "backend"
