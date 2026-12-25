@@ -168,8 +168,8 @@ def test_a_declared_task_the_budget_has_nothing_left_for_is_recorded_as_failed(m
 
     assert calls == [], "no model call is made for a declared task the budget has nothing left for"
     record = stage.agents[0]
-    assert (record.state, record.reason) == ("failed", R_BUDGET), (
-        "the aggregated record says the declaration was not assessed, with the budget as its reason")
+    assert (record.state, record.reason, record.coverage) == ("failed", R_BUDGET, "budget_limited"), (
+        "no call was attempted, so the record reads the way any starved task reads, with the budget as its reason")
     assert (record.eligible, record.reviewed) == (1, 0), "a task that never ran assessed nothing"
     assert stage.partial is True
     assert [line for line in stage.limitations if DECLARED_REVIEWER_ID in line and R_BUDGET in line], stage.limitations

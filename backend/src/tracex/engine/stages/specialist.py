@@ -134,7 +134,15 @@ def _declared_record(agent_id: str, outcomes: Sequence[TaskOutcome], attempted: 
     coverage_reason = failed[0].reason if failed else (R_PARTIAL_SOURCE if assessed and len(assessed) < attempted else None)
     omissions = [m for o in outcomes for m in o.omissions]
     fallback = next((o.fallback for o in outcomes if o.fallback is not None), None)
-    return AgentRecord(agent_id, state, reason, "executed" if assessed else "failed",
+    # A run whose declarations the budget stopped before any call reads the way a starved specialist task reads,
+    # ``budget_limited``; a genuine failure stays a failure, and a mixed run keeps the failure's own reason.
+    if assessed:
+        coverage = "executed"
+    elif failed and all(o.coverage == "budget_limited" for o in failed):
+        coverage = "budget_limited"
+    else:
+        coverage = "failed"
+    return AgentRecord(agent_id, state, reason, coverage,
                        sum(o.model_calls for o in outcomes), sum(o.charged_tokens for o in outcomes), attempted,
                        len(assessed), omissions, coverage_reason, fallback)
 
