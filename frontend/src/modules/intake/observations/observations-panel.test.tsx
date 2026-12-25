@@ -1,7 +1,7 @@
 // 3-F06: the panel's states, and the one thing it must not do - send a record whose content is not JSON, or send anything
 // before an asset is chosen. The capture instant is asserted through the shared date helper, because that is where the
 // reader's zone and the day-only spelling come from.
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -37,6 +37,18 @@ function shown(client: unknown) {
   return render(<QueryClientProvider client={qc}><ObservationsPanel projectId="p1" /></QueryClientProvider>);
 }
 
+/**
+ * The asset select, once the project's assets have arrived.
+ *
+ * The select exists before its options do, so selecting straight after finding it raced the assets query and failed with
+ * "Value \"a1\" not found in options" on whichever runner saw the empty list first.
+ */
+async function theAssetSelect() {
+  const select = await screen.findByRole("combobox");
+  await waitFor(() => expect(within(select).getByRole("option", { name: /express-app\.zip/ })).toBeInTheDocument());
+  return select;
+}
+
 describe("ObservationsPanel", () => {
   it("asks for an asset before anything else", async () => {
     shown(api());
@@ -50,7 +62,7 @@ describe("ObservationsPanel", () => {
                                           next_cursor: null } });
     shown(client);
     const user = userEvent.setup();
-    await user.selectOptions(await screen.findByRole("combobox"), "a1");
+    await user.selectOptions(await theAssetSelect(), "a1");
     expect(await screen.findByText("acme")).toBeInTheDocument();
     expect(screen.getByText("2 record(s)")).toBeInTheDocument();
     expect(screen.getByText(/captured 20 Dec 2026/)).toBeInTheDocument();
@@ -60,7 +72,7 @@ describe("ObservationsPanel", () => {
     const client = api();
     shown(client);
     const user = userEvent.setup();
-    await user.selectOptions(await screen.findByRole("combobox"), "a1");
+    await user.selectOptions(await theAssetSelect(), "a1");
     await user.type(screen.getByLabelText("Where it came from"), "acme");
     await user.type(screen.getByLabelText("When the source captured it"), "2026-12-20T09:00");
     await user.type(screen.getByLabelText("The record itself, as JSON"), "{not json");

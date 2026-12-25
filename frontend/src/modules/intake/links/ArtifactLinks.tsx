@@ -34,10 +34,15 @@ export function ArtifactLinks({ projectId }: { projectId: string }) {
     if (value.length === 0 || !name.endsWith("_digest")) return null;
     return DIGEST.test(value) ? null : "A digest is 64 lowercase hexadecimal characters.";
   };
+  // One predicate for the field's message, its aria-invalid and the submit button: a field that says its value is not a
+  // digest must not sit beside a button that offers to send it. A digest that is well formed and simply wrong is not
+  // this check's business - that is the server's verdict, and it comes back as a mismatch on the stored row.
+  const refused = FIELDS.some((field) => digestProblem(field.name) !== null);
+  const ready = filled && !refused;
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!filled) return;
+    if (!ready) return;
     create.mutate(values as unknown as LinkBody, { onSuccess: () => setValues({}) });
   }
 
@@ -70,7 +75,7 @@ export function ArtifactLinks({ projectId }: { projectId: string }) {
           </label>
         ))}
         <div className="flex items-center gap-2">
-          <Button type="submit" size="sm" disabled={!filled || create.isPending}>Record the link</Button>
+          <Button type="submit" size="sm" disabled={!ready || create.isPending}>Record the link</Button>
           {!filled && <span className="text-xs text-fg-subtle">Both versions and both digests are needed.</span>}
         </div>
         {create.isError && <ErrorNotice className="text-xs" message={describeDisplayError(create.error)} />}

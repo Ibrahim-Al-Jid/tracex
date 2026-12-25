@@ -32,7 +32,10 @@ function client(get: Call, post: Call = vi.fn()) {
 function shown(ui: (props: { projectId: string }) => React.ReactElement, api: unknown) {
   clientRef.current = api;
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={qc}>{ui({ projectId: "p1" })}</QueryClientProvider>);
+  // Rendered as an element, not called as a function: calling it ran the panel's hooks outside a render, and the first
+  // hook that needed React's dispatcher found none.
+  const Panel = ui;
+  return render(<QueryClientProvider client={qc}><Panel projectId="p1" /></QueryClientProvider>);
 }
 
 describe("ArtifactLinks", () => {
@@ -66,9 +69,16 @@ describe("ArtifactLinks", () => {
     const api = client(() => Promise.resolve({ items: [], next_cursor: null }), request);
     shown(ArtifactLinks, api);
     const user = userEvent.setup();
+    // All four fields are filled, so the button's state is the digest check's answer and not the form's completeness:
+    // an earlier version of this test filled two fields and passed because the form was incomplete, which proved
+    // nothing about the digest it was named for.
     await user.type(screen.getByLabelText("The version that does the referring"), LEFT);
     await user.type(screen.getByLabelText("The referring version's SHA-256, as you believe it to be"), "nope");
+    await user.type(screen.getByLabelText("The version it refers to"), RIGHT);
+    await user.type(screen.getByLabelText("The referred version's SHA-256, as you believe it to be"), DIGEST);
+
     expect(screen.getByText("A digest is 64 lowercase hexadecimal characters.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Record the link" })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "Record the link" }));
     await waitFor(() => expect(request).not.toHaveBeenCalled());
   });
