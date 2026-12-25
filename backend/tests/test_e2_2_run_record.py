@@ -209,3 +209,16 @@ def test_a_record_with_no_agents_is_refused_by_field_name_rather_than_crashing(t
     page.with_suffix(".json").write_text(json.dumps(one), encoding="utf-8")
     checked = record.check(page)
     assert any(f.startswith("Agents:") for f in checked), checked
+
+
+def test_the_landed_e2_2_record_pair_reads_clean() -> None:
+    """The record this work landed in docs/records/live-runs/ is one the reader accepts, page and document both.
+
+    A format proved only by a fixture under backend/tests/ is a format proved by a file the reader was written beside.
+    This reads the pair that was actually committed: if the page and the document have drifted since it was written, or
+    if a field the format requires was never filled in, the reader names the field and this fails.
+    """
+    landed = REPO / "docs" / "records" / "live-runs" / "2026-12-25-e2-2-two-agents.md"
+    assert landed.is_file(), f"{landed} is not in the tree"
+    assert landed.with_suffix(".json").is_file(), f"{landed.with_suffix('.json')} is not in the tree"
+    assert record.check(landed) == [], record.check(landed)

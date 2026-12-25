@@ -64,7 +64,12 @@ describe("capturedAt", () => {
     // 00:30 UTC on 21 December is 16:30 on 20 December in Los Angeles, so the reader's day is the day before the served
     // one. The zone is pinned so the rollover happens on every runner, and the expected string is worked out by hand:
     // a two-source rendering would show 21 Dec beside a Pacific clock, which is the bug this asserts is gone.
-    expect(capturedAt("2026-12-21T00:30:00+00:00", "America/Los_Angeles")).toBe("20 Dec 2026 16:30 PST");
+    // The prefix is asserted, not the zone-name suffix: en-GB renders it as "GMT-8" and the spelling is ICU data, so a
+    // test that pinned it would fail for a locale reason rather than because the day and the clock disagreed.
+    expect(capturedAt("2026-12-21T00:30:00+00:00", "America/Los_Angeles")).toMatch(/^20 Dec 2026 16:30\b/);
+    // A second instant, rolling over both a day and a month: 23:30 on 30 June at -07:00 is 06:30 UTC on 1 July, and the
+    // reader sees the last day of June. Pinned twice so the agreement is not a one-example coincidence.
+    expect(capturedAt("2026-06-30T23:30:00-07:00", "America/Los_Angeles")).toMatch(/^30 Jun 2026 23:30\b/);
   });
 
   it("says so when the served value is not an instant at all", () => {
