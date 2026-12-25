@@ -34,6 +34,7 @@ Rules that hold for every table:
 | Budget | `review_budgets`, `model_requests` | the ceilings are enforced by the statement that spends a call; the duplicate guard is unique per run, attempt and request id |
 | Analysis | `observations`, `evidence`, `evidence_links`, `candidates`, `candidate_evidence`, `validation_decisions`, `coverage_records` | an evidence locator resolves in the snapshot it names; a validation decision is append-only; a coverage row is per check and per target |
 | Findings | `findings`, `finding_occurrences`, `finding_evidence`, `risk_assessments`, `finding_overrides`, `finding_dispositions` | a finding is identified by a fingerprint stable across runs; an occurrence pins one run and one scope; a disposition is append-only and the newest row is in force |
+| Intake | `imported_observations`, `artifact_links` | an imported observation is its own record, never a run observation with a flag (ADR-056); a link names two artifact versions and is verified against both stored digests (ADR-057) |
 | Reports | `reports`, `exports` | a report body is immutable and versioned; an export records what was produced and its digest |
 | Platform | `audit_events`, `idempotency_records`, `rate_limit_buckets`, `model_connections`, `model_connection_verification_history` | audit is append-only and partitioned by month; an idempotency key is unique per actor and action; a rate-limit bucket is shared across API processes |
 

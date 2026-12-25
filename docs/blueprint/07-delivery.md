@@ -12,7 +12,7 @@ be built; each item says whether it exists.
 |---|---|---|
 | 1 | The review product: one actor's project, a pinned source, a review that runs and a report that cites its evidence | delivered |
 | 2 | The engine: the catalogue, the tools and the sandbox, evidence adjudication, coverage, the model layer and its specialists | delivered |
-| 3 | Evidence beyond the source tree, the engine's proof work, and the SARIF export | specified, not built |
+| 3 | Evidence beyond the source tree, the engine's proof work, and the SARIF export | partly built: five of the seven items below exist, as API or as a record, and E3 and E4 are in progress or partly; the item rows say which |
 | 4 | The finding lifecycle and action: comparison, Ask TraceX, patch preview, an approved GitHub draft PR, the recheck | specified, not built |
 
 A phase is done when its items are implemented, integrated, covered by the tests its item names, and recorded. Done is a
@@ -41,7 +41,8 @@ phase of its own, and the reference slice is not proof of every phase 1 feature.
 **Done means** a person can register, create a project, add a ZIP or a GitHub revision, run a review, watch it, and read a
 report whose every finding points at a file, a line and a digest, with the coverage saying what was not read. It is proven
 by the real-backend journeys in `frontend/e2e/` and by the traceability rows for REQ-001 to REQ-010 and REQ-022 to
-REQ-028.
+REQ-028. Two of those rows are `partial` rather than `proved`, and the phase's acceptance carries that limit: REQ-001's
+component path is unproven for reduced motion, and REQ-027's restore has not been run against populated data.
 
 ## Phase 2 — the engine
 
@@ -64,20 +65,29 @@ how many are supported is the generated page in [security](../security.md), neve
 
 **Done means** the engine loads one catalogue and nothing else, a check that claims a state has the fixtures and the scan
 record that state requires, every run publishes a coverage row per check per target, and a model failure leaves the
-deterministic result intact. It is proven by the tests named above and by the generated coverage page in
+deterministic result intact. That bar is enforced at load by `backend/tests/test_catalog_promotion.py`, and it is not the
+same claim as proving that each check behaves as its state says: REQ-025 records that gap, and `docs/gaps.md` records two
+checks that report their own weakness on trees written to be clean for them. It is proven by the tests named above and by the generated coverage page in
 [security](../security.md).
 
 ## Phase 3 — evidence beyond the source tree, and the engine's proof work
 
+Sub-item labels used across the tree, defined here so a reader meets them once: **E1** API evidence, where E1.1 is the
+OpenAPI contract, E1.2 the non-archive document upload and E1.3 the sanitized observation import; **P6** policies and
+links, where P6.1 is the internal policy, P6.2 the verified cross-artifact link and P6.3 the access-policy specialist;
+**E2** the live specialist run, where E2.2 is the two-agent review recorded on 25 December 2026; **E3** promotion, where
+E3.3 is the recorded promotion scan and E3.5 the generator-backed CI inventory; **E4** the Semgrep measurement; **S1**
+the SARIF export.
+
 | Item | Design | State |
 |---|---|---|
-| E1 API evidence | a URL registers an asset and nothing more; an OpenAPI contract with local references only; a sanitized imported observation with its source, capture time and environment | not built |
-| The naming split | a run's observation and a customer's imported observation are two records with two names, never one table with a flag | not built; the design fixes the name before the table exists |
-| P6 Policies and links | an internal policy, verified cross-artifact links, an access-policy specialist | not built |
-| E2 The live specialist run | one recorded review in which the dependency specialist and the conditional reviewer both execute | not built |
-| E3 Promotion | each `implemented` check earns `supported` with its four fixtures, its limitation and a recorded scan | in progress; the bar is enforced, the promotions are not complete |
+| E1 API evidence | a URL registers an asset and nothing more; an OpenAPI contract with local references only; a sanitized imported observation with its source, capture time and environment | built as API: `api/routes/contracts.py` and `api/routes/observations.py` over `modules/intake/contracts.py` and `observations.py`, registered in `api/app.py`, with `backend/tests/test_contract_route.py`, `test_observation_import.py` and `test_observation_limits_http.py`. No app screen imports an observation yet |
+| The naming split | a run's observation and a customer's imported observation are two records with two names, never one table with a flag | built: migration 0046 creates `imported_observations` and `artifact_links`, and ADR-056 records the decision |
+| P6 Policies and links | an internal policy, verified cross-artifact links, an access-policy specialist | built as API: `api/routes/policies.py` and `api/routes/links.py` over `modules/intake/policies.py` and `links.py`, the artifact-link route in the generated authorization matrix, ADR-057, and AGT-004 in `agents/profiles/policy_reviewer/` dispatched by `agents/lead.py` (`docs/records/p63-policy-specialist.md`). No app screen declares a policy or a link yet |
+| E2 The live specialist run | one recorded review in which the dependency specialist and the conditional reviewer both execute | recorded: `docs/records/live-runs/2026-12-25-e2-2-two-agents.md` reads AGT-001, AGT-002 and AGT-003 executed on one review, with its JSON beside it and `backend/tests/test_e2_2_run_record.py` checking the pair |
+| E3 Promotion | each `implemented` check earns `supported` with its four fixtures, its limitation and a recorded scan | in progress; the bar is enforced, the promotions are not complete. A check may share its clean tree with a sibling, which `backend/src/tracex/deterministic/catalog.py` permits, so "its four fixtures" is four kinds of tree and not necessarily four directories |
 | E4 The Semgrep measurement | the pre-registered shard measurement finished and its condition applied | partly; the counts so far are in the CI-failure record |
-| S1 SARIF | an export of the stored report that a repository's code scanning can ingest | not built |
+| S1 SARIF | an export of the stored report that a repository's code scanning can ingest | built: `GET /v1/projects/{project_id}/scans/{scan_id}/report.sarif` in `api/routes/reports.py`, the renderer in `infrastructure/render/sarif/`, the path in the contract and in the authorization matrix, tested by `backend/tests/test_s1_3_sarif_parity.py` and `test_sarif_route.py`; REQ-029 records it as built and tested |
 
 **Done means** a project can attach a contract and observations and the report separates declared from observed and says
 which is stale; every check that claims `supported` has its evidence; E2 and E4 have their records; and a SARIF file

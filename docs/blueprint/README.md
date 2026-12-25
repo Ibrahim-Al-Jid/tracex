@@ -21,11 +21,11 @@ wherever the answer matters.
 |---|---|---|
 | 1 | The review product: one person's project, a pinned source, a review that runs, and a report that cites its evidence | delivered |
 | 2 | The engine: the detection catalogue, the tools, the evidence adjudication, the coverage, the model layer and its specialists | delivered |
-| 3 | Evidence beyond the source tree - API assets, contracts, imported observations, policies and verified links - and the engine's own proof work, plus the SARIF export | not built, except where an item says otherwise |
+| 3 | Evidence beyond the source tree - API assets, contracts, imported observations, policies and verified links - and the engine's own proof work, plus the SARIF export | partly built; [07-delivery](07-delivery.md) carries the item rows |
 | 4 | The finding lifecycle and action: comparison between reviews, Ask TraceX, patch preview, an approved GitHub draft PR and the comparable recheck | not built, except where an item says otherwise |
 
-Each chapter states, for every item it carries, which phase owns it and whether it exists. That is the one place a
-reader should have to look to answer "is this built".
+Only [07-delivery](07-delivery.md) carries an item-by-item state. This index gives the phase, and the chapter named
+here is the one place a reader has to look to answer "is this built".
 
 ## Reading order
 
