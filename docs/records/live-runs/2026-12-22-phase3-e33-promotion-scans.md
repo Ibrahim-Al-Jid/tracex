@@ -40,6 +40,16 @@ clean, fixed and near-miss trees report nothing.
 | `CAP-WK-085-route-without-auth-guard` | 1 | 0 / 0 / 0 |
 | `CAP-WK-086-route-without-authz-check` | 1 | 0 / 0 / 0 |
 
+## What the reviewed column is, and is not
+
+The `reviewed` column is the engine's own coverage figure for each tree - the `reviewed_count` the run writes to
+`coverage_records` and the evidence file carries - and not an independent count of the files a tool read. The gate
+requires it to be above zero (`backend/tests/test_catalog_promotion.py`), so a positive proves that the run recorded
+coverage above zero for that tree, which is weaker than "the tool read this input" and is the limit the seven held checks
+rest on. For gitleaks and trivy the figure is not a file count at all: those tools report what they found rather than
+which files they read, so their trees record zero and no positive can satisfy the count (UNC-02 in
+[docs/gaps.md](../../gaps.md)).
+
 ## Held, with the reason
 
 - `CAP-WK-025-generic-api-key` (gitleaks), `CAP-WK-027-dockerfile-use-specific-tags`,
