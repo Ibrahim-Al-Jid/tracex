@@ -70,11 +70,22 @@ jobs:
           # is the one thing the skipped job would have read. A list of filenames would be stale the first time a record
           # is added, so the directory is the unit: every record in it, and every record added later, is backend.
           EVIDENCE = ("docs/records/corpus/",)
+          # The coverage page, on its own. scripts/generate_coverage_matrix.py --check compares the committed block in
+          # docs/security.md against the registry, and the only job that runs it, coverage-matrix, gates on the backend
+          # area; docs/security.md is under docs/, so an edit to the page was a documentation change and the check that
+          # guards it was skipped - including a hand-edit of the generated block, which is the drift it exists to catch.
+          # One file, not the docs rule: every other page under docs/ stays a documentation change.
+          #
+          # The cost, accepted: this over-triggers. A prose edit to docs/security.md, not only an edit to its generated
+          # block, also schedules the backend jobs that share this filter (the suites, the corpus jobs, the coverage
+          # page check). That is the price of the targeted fix - the alternative was the coverage job losing its `if`
+          # and installing the backend on every documentation pull request.
+          COVERAGE_PAGE = ("docs/security.md",)
 
           def area(name: str) -> str:
               if name.startswith(WHOLE_PIPELINE):
                   return "everything"
-              if name.startswith(EVIDENCE):
+              if name.startswith(EVIDENCE) or name.startswith(COVERAGE_PAGE):
                   return "backend"
               if name.startswith(BACKEND):
                   return "backend"

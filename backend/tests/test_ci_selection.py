@@ -75,3 +75,16 @@ def test_a_documentation_page_on_its_own_still_selects_only_the_documentation() 
     """The corpus entry above is a directory, not the whole of docs: a page no job compares stays a docs change."""
     areas = selected("pull_request", ("docs/architecture.md",))
     assert areas["backend"] == "false" and areas["frontend"] == "false"
+
+
+def test_the_coverage_page_selects_the_check_that_compares_it() -> None:
+    """docs/security.md is backend, because the only job that runs generate_coverage_matrix.py --check gates on it.
+
+    The page carries a block generated from the registry, and coverage-matrix compares the committed block with the
+    registry. The page is under docs/, so classified by its own path an edit to it was a documentation change and the
+    job that compares it was skipped - including a hand-edit of the generated block, which is the drift the check exists
+    to catch. Asked of the shipped block, so this is the classifier answering rather than a copy of its rules.
+    """
+    areas = selected("pull_request", ("docs/security.md",))
+    assert areas["backend"] == "true", "docs/security.md does not schedule the coverage check that compares it"
+    assert areas["frontend"] == "false", "docs/security.md schedules the web jobs, which read no part of it"
