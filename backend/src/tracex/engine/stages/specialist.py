@@ -116,6 +116,28 @@ def _agent_record(agent_id: str, outcome: TaskOutcome) -> AgentRecord:
     return AgentRecord(agent_id, outcome.state, reason, coverage, outcome.model_calls, outcome.charged_tokens,
                        outcome.eligible, outcome.shown, list(outcome.omissions), cov_reason, outcome.fallback)
 
+def _declared_record(agent_id: str, outcomes: Sequence[TaskOutcome], attempted: int) -> AgentRecord:
+    """One coverage record for the policy review's whole run, the way every other agent has one (P6.3).
+
+    The policy specialist runs one task per declaration, but it is one agent in the run's coverage, so the tasks are
+    summarised here rather than each claiming a row. Only a task that finished with an answer counted as assessed: one
+    that failed, ran out of budget or was cancelled assessed nothing and is counted in neither number. ``eligible`` is
+    what the stage actually attempted, and a declaration the allocation had no room for is not attempted at all - it
+    stays out of this record and is named, with its reference, in the report's limitations instead.
+    """
+    assessed = [o for o in outcomes if o.state == "completed"]
+    failed = [o for o in outcomes if o.state == "failed"]
+    state = "completed" if assessed else ("cancelled" if any(o.state == "cancelled" for o in outcomes) else "failed")
+    reason = None if assessed else next((o.reason for o in outcomes if o.reason is not None), None)
+    # Why the record is not whole: a task that failed says so with its own reason, and otherwise a completed task whose
+    # context the builder could not fully show is the partial-source case every other agent already reports.
+    coverage_reason = failed[0].reason if failed else (R_PARTIAL_SOURCE if assessed and len(assessed) < attempted else None)
+    omissions = [m for o in outcomes for m in o.omissions]
+    fallback = next((o.fallback for o in outcomes if o.fallback is not None), None)
+    return AgentRecord(agent_id, state, reason, "executed" if assessed else "failed",
+                       sum(o.model_calls for o in outcomes), sum(o.charged_tokens for o in outcomes), attempted,
+                       len(assessed), omissions, coverage_reason, fallback)
+
 def per_call(budget: ReviewBudget) -> int:
     """What a call that died in flight is presumed to have charged on restore: one call's share of the review's tokens.
 
@@ -256,6 +278,8 @@ def run_specialists(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam
         # else's share and does not inherit their carry-over. The unit id carries the declaration's ordinal because a
         # unit is what a resumed attempt reloads, and one unit per agent would make the second declaration read the
         # first one's outcome.
+        declared_outcomes: list[TaskOutcome] = []
+        declared_attempted = 0
         for declared_task in lead.declared_tasks:
             if cancelled or (stop is not None and stop.stopped):
                 cancelled = True
@@ -286,11 +310,14 @@ def run_specialists(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam
                     cancelled = True
                     break
                 commit_outcome(engine, job, unit, declared_outcome, budget, now, rid)
-            agents.append(_agent_record(declared_task.agent_id, declared_outcome))
+            declared_attempted += 1
+            declared_outcomes.append(declared_outcome)
             if declared_outcome.state == "failed":
                 partial = True
                 limitations.append(f"{declared_task.agent_id} did not finish ({declared_outcome.reason}); the declared "
                                    "statement it was given is not assessed")
+        if declared_outcomes:
+            agents.append(_declared_record(DECLARED_REVIEWER_ID, declared_outcomes, declared_attempted))
     if lead.not_assessed:
         # One internal skip row, exactly as a skipped agent is recorded everywhere else: record_skip keys its row on
         # d5:skip:<agent>, so a run has one of them and this stays one call however many declarations the cap left over.
