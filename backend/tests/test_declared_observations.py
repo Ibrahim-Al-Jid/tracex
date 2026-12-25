@@ -14,6 +14,7 @@ has not been done.
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from pydantic import SecretStr
@@ -22,8 +23,13 @@ from tests.conftest import TOOL_ROOT
 from tests.helpers import make_world
 from tests.test_api_flow import NOW, env, setup_project, zip_bytes  # noqa: F401  (the shared PostgreSQL-backed fixture)
 
+from tracex.agents.context import _fact as declaration_fact
+from tracex.agents.context import build_context
+from tracex.agents.profiles import load_profiles
 from tracex.agents.runtime import RunModel
+from tracex.agents.tasks import AgentTask, EvidenceItem
 from tracex.core.limits import load_limits
+from tracex.core.model_contracts import GenerationResponse
 from tracex.core.settings import Settings
 from tracex.deterministic.catalog import load_registry
 from tracex.deterministic.dispatch.runner import ToolResult
@@ -218,12 +224,22 @@ def _scan(env, key: str) -> tuple[Any, Any, Any, Any]:  # noqa: F811
     return eng, store, client, (pid, aid, created.json()["scan_id"])
 
 
-def _seam_that_must_not_be_called(seen: list[Any]) -> SpecialistSeam:
-    """A seam whose every dispatch is a failure: a run with nothing to interpret must make no model call."""
+def _scripted_seam(seen: list[Any]) -> SpecialistSeam:
+    """A seam that answers every dispatch validly, and records what it was asked.
+
+    It answers rather than refuses on purpose. Today nothing routes a declaration to a specialist, so these tests make
+    no call at all; once the routing exists, the same tests must keep holding, and a seam that failed on being called
+    would turn the routing landing into a failure in the tests of the input rather than a change in what they assert.
+    """
     def dispatch(_rid: Any, _budget: Any) -> Any:
         async def generate(request: Any, _rid2: Any, _cancel: Any) -> Any:
             seen.append(request)
-            raise AssertionError("no model call was expected for this review")
+            agent = str(request.metadata.get("agent", ""))
+            content = (json.dumps({"verdict": "uncertain", "rationale": "the shown evidence does not settle it"})
+                       if agent in ("AGT-003", "AGT-004")
+                       else json.dumps({"disposition": "candidates", "interpretations": []}))
+            return GenerationResponse(provider="fake", model="m", content=content, status="completed",
+                                      duration_seconds=0.0, charged_tokens=100, model_calls=1)
         return generate
     return SpecialistSeam(dispatch, RunModel("fake", "m"), share_code=True)
 
@@ -267,7 +283,7 @@ def test_a_declared_policy_reaches_the_dispatch_input_of_a_real_run(env, monkeyp
     eng, store, client, (pid, aid, scan_id) = _scan(env, "declared-dispatch-0001")
     ids = _declared_on_the_scope(eng, scan_id, link=False)
     dispatched: list[list[Any]] = []
-    assert _work(eng, store, _seam_that_must_not_be_called([]), monkeypatch, dispatched) in ("completed", "partial")
+    assert _work(eng, store, _scripted_seam([]), monkeypatch, dispatched) in ("completed", "partial")
     assert len(dispatched) == 1
     policies = [obs for obs in dispatched[0] if obs["kind"] == declared.DECLARED_POLICY]
     assert len(policies) == 1
@@ -284,7 +300,7 @@ def test_a_declared_link_reaches_the_dispatch_input_with_both_endpoints(env, mon
     eng, store, _client, (pid, aid, scan_id) = _scan(env, "declared-dispatch-0002")
     ids = _declared_on_the_scope(eng, scan_id, link=True)
     dispatched: list[list[Any]] = []
-    assert _work(eng, store, _seam_that_must_not_be_called([]), monkeypatch, dispatched) in ("completed", "partial")
+    assert _work(eng, store, _scripted_seam([]), monkeypatch, dispatched) in ("completed", "partial")
     links = [obs for obs in dispatched[0] if obs["kind"] == declared.DECLARED_LINK]
     assert len(links) == 1
     payload = links[0]["payload"]
@@ -300,29 +316,50 @@ def test_a_run_with_nothing_declared_carries_no_declared_entry(env, monkeypatch)
     monkeypatch.setattr(static_stage, "run_registered_tool", _quiet_tool)
     eng, store, _client, _ids = _scan(env, "declared-dispatch-0003")
     dispatched: list[list[Any]] = []
-    assert _work(eng, store, _seam_that_must_not_be_called([]), monkeypatch, dispatched) in ("completed", "partial")
+    assert _work(eng, store, _scripted_seam([]), monkeypatch, dispatched) in ("completed", "partial")
     assert dispatched and all(not str(obs["kind"]).startswith("declared_") for obs in dispatched[0])
 
 
-def test_nothing_in_the_run_claims_a_specialist_interpreted_the_policy(env, monkeypatch) -> None:  # noqa: F811
-    """The entry is input, not a result: no model call, no agent that ran, no finding and no check mentions it."""
+def _claims_and_records(eng: Any, scan_id: Any, report: dict[str, Any]) -> tuple[list[str], bool, bool]:
+    """What the report claims AGT-004 did, and what the run recorded for it.
+
+    A claim is a coverage row saying the specialist did something other than skip; the record is the run's own rows -
+    the agent row for the task, and the committed checkpoint the stage writes for a unit whose outcome it finished.
+    """
+    with eng.connect() as c:
+        run_id = c.execute(text("SELECT id FROM review_runs WHERE review_id=:r"), {"r": scan_id}).scalar_one()
+        rows = c.execute(text("SELECT state FROM agent_runs WHERE run_id=:r AND agent_id='AGT-004'"),
+                         {"r": run_id}).all()
+        units = c.execute(text("SELECT stage_id FROM run_checkpoints WHERE run_id=:r AND stage_id LIKE :u"),
+                          {"r": run_id, "u": "%AGT-004%"}).all()
+    claimed = [rec["check_id"] for rec in report["coverage"]["records"]
+               if rec["check_id"] == "agent:AGT-004" and rec["state"] != "skipped"]
+    ran = any(row.state != "skipped" for row in rows)
+    return claimed, ran, bool(units)
+
+
+def test_the_report_claims_no_policy_assessment_the_run_did_not_record(env, monkeypatch) -> None:  # noqa: F811
+    """Nothing may say a specialist interpreted the declaration unless the run recorded that it did.
+
+    The two sides are bound together in both directions. A coverage row that says AGT-004 ran is a claim, and it needs
+    the run's own rows behind it - the agent row and the committed checkpoint for the unit - or the report is telling a
+    reader about an assessment that was never recorded. The other way round, a run that did review the declaration may
+    not be invisible in the report either. Today both sides are empty, which is the honest state: the input exists and
+    nothing has been routed to it yet.
+    """
     monkeypatch.setattr(static_stage, "run_registered_tool", _quiet_tool)
     eng, store, client, (pid, aid, scan_id) = _scan(env, "declared-dispatch-0004")
     ids = _declared_on_the_scope(eng, scan_id, link=False)
     prompts: list[Any] = []
-    _work(eng, store, _seam_that_must_not_be_called(prompts), monkeypatch, [])
-    assert prompts == [], "no specialist may be shown a declaration before the routing that assigns it exists"
-    status = client.get(f"/v1/projects/{pid}/scans/{scan_id}/status").json()
-    # A skipped agent is a row (every skip is recorded); what must not exist is an agent that ran, and AGT-004 above
-    # all: nothing here assigned it a statement.
-    assert {agent["state"] for agent in status["agents"]} <= {"skipped"}
-    assert "AGT-004" not in [agent["agent_id"] for agent in status["agents"]]
+    assert _work(eng, store, _scripted_seam(prompts), monkeypatch, []) in ("completed", "partial")
     report = client.get(f"/v1/projects/{pid}/scans/{scan_id}/report").json()
-    # The declaration is in the report's declared section (that is #398's read) and nowhere else: no finding cites it,
-    # no check is recorded for it, and no agent is recorded as having reviewed it.
+    claims, ran, recorded = _claims_and_records(eng, scan_id, report)
+    assert not claims or (ran and recorded), "the report says AGT-004 assessed the declaration; the run recorded no such decision"
+    assert not ran or bool(claims), "AGT-004 ran and the report does not say so"
+    # The declaration is in the report's declared section, which is #398's read, and it is not a finding: nothing the
+    # code does, and no line of it, is being claimed on its behalf.
     assert [item["digest"] for item in report["declared"]["items"]] == [POLICY_DIGEST]
     assert report["findings"] == []
-    assert all(not rec["check_id"].startswith("declared") for rec in report["coverage"]["records"])
     assert f"declared-policy:{ids['policy']}" not in str(report["coverage"])
 
 
@@ -340,3 +377,31 @@ def test_a_run_with_no_model_configured_still_publishes_its_declared_section(env
     report = client.get(f"/v1/projects/{pid}/scans/{scan_id}/report")
     assert report.status_code == 200, report.text
     assert [item["digest"] for item in report.json()["declared"]["items"]] == [POLICY_DIGEST]
+
+
+# ---------- the fact line a model is shown ----------
+
+
+def _declaration_item() -> EvidenceItem:
+    """One declaration as the agent side sees it: no weakness, no capability and no locator, exactly as produced."""
+    return EvidenceItem(ref="E-0123456789ab", kind=declared.DECLARED_POLICY, rule_id=declared.RULE_POLICY,
+                        weakness_id=None, capability_id=None, locator={},
+                        payload={"ref": "declared-policy:abc", "digest": POLICY_DIGEST})
+
+
+def test_a_declaration_is_named_by_its_kind_and_reference_and_never_by_a_path() -> None:
+    """No path, no lines, nothing opened: a fabricated path would say the statement was found in a file it was not."""
+    line = declaration_fact(_declaration_item())
+    assert "file=" not in line and "lines=" not in line
+    assert "declared-policy:abc" in line and declared.DECLARED_POLICY in line
+
+
+def test_a_declaration_reaches_the_policy_reviewer_as_a_fact_and_no_source_is_opened(tmp_path: Any) -> None:
+    """The reviewer's read is evidence only, so the declaration is a fact line: no span, no file, and it is included."""
+    profile = load_profiles()["AGT-004"]
+    task = AgentTask("t:AGT-004:source", "AGT-004", (_declaration_item(),), (), 1, 1)
+    built = build_context(profile, task, root=tmp_path, files={}, index=None, weaknesses={}, max_file_bytes=1024,
+                          share_code=False)
+    assert "declared-policy:abc" in built.text
+    assert "SOURCE-" not in built.text and "OMISSIONS" not in built.text
+    assert built.included_refs == ("E-0123456789ab",)

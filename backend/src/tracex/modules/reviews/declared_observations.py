@@ -65,9 +65,13 @@ class DeclaredObservation:
     """One declaration, in the shape the dispatch reads observations in.
 
     ``payload`` is the statement itself: for a policy its version, its digest and the label it was stored under; for a
-    link both endpoints with the digest declared for each, and the state the last check left the pair in. ``locator``
-    is empty on purpose - a declaration has no position in the snapshot, and inventing one would let a reader mistake a
-    declaration for a finding about a line of code.
+    link both endpoints with the digest declared for each, and the state the last check left the pair in. It also
+    carries the stable reference, because that is how a declaration is named in the fact line a model is shown: the
+    observation's own ``ref`` does not travel into an ``EvidenceItem`` (the agent side builds that from weakness, rule
+    and locator, and a declaration has none of those), and a declaration must be nameable without a path.
+
+    ``locator`` is empty on purpose - a declaration has no position in the snapshot, and inventing one would let a
+    reader mistake a declaration for a finding about a line of code.
     """
 
     kind: str
@@ -88,10 +92,12 @@ class DeclaredObservation:
 
 def _policy_observation(row: Any) -> DeclaredObservation:
     """A policy version's observation: the version, the digest it was stored with, and the label a person reads."""
-    payload = {"artifact_version_id": str(row.av_id), "artifact_id": str(row.artifact_id), "digest": str(row.digest),
-               "label": str(row.label), "kind": str(row.kind), "size_bytes": row.size_bytes,
+    ref = policy_ref(row.av_id)
+    payload = {"ref": ref, "artifact_version_id": str(row.av_id), "artifact_id": str(row.artifact_id),
+               "digest": str(row.digest), "label": str(row.label), "kind": str(row.kind),
+               "size_bytes": row.size_bytes,
                "captured_at": row.created_at.isoformat() if row.created_at is not None else None}
-    return DeclaredObservation(DECLARED_POLICY, RULE_POLICY, policy_ref(row.av_id), payload)
+    return DeclaredObservation(DECLARED_POLICY, RULE_POLICY, ref, payload)
 
 
 def _link_observation(row: Any) -> DeclaredObservation:
@@ -101,15 +107,16 @@ def _link_observation(row: Any) -> DeclaredObservation:
     link is a statement about. Whether those digests are the stored versions' own was settled when the link was verified
     (P6.2), and publication re-reads a policy's bytes for its own check; nothing here repeats either.
     """
+    ref = link_ref(row.left_artifact_version_id, row.right_artifact_version_id)
     payload = {
+        "ref": ref,
         "left": {"artifact_version_id": str(row.left_artifact_version_id), "digest": str(row.left_digest),
                  "label": str(row.left_label), "kind": str(row.left_kind)},
         "right": {"artifact_version_id": str(row.right_artifact_version_id), "digest": str(row.right_digest),
                   "label": str(row.right_label), "kind": str(row.right_kind)},
         "relation": str(row.relation), "state": str(row.state), "reason": row.reason,
     }
-    return DeclaredObservation(DECLARED_LINK, RULE_LINK, link_ref(row.left_artifact_version_id,
-                                                                  row.right_artifact_version_id), payload)
+    return DeclaredObservation(DECLARED_LINK, RULE_LINK, ref, payload)
 
 
 def declared_observations(conn: Connection, *, project_id: Any, scope_id: Any) -> list[DeclaredObservation]:
