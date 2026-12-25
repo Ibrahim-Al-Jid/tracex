@@ -84,9 +84,11 @@ port 8000.
    account has to have turned code sharing on.
 5. Watch it run. A review moves from queued through preparing, running, validating and publishing to completed or
    partial, and a partial run names what failed.
-6. Read the result at `/projects/<id>/findings`, `/evidence` and `/coverage`, then the report page at
-   `/projects/<id>/scans/<scan id>/report`, which exports the PDF that
-   `GET /v1/projects/<project id>/scans/<scan id>/report.pdf` returns.
+6. Read the result in the review workspace at `/projects/<id>/reviews/<scan id>`, which is where the evidence, the
+   coverage and the PDF export live. Older addresses still land somewhere true: `/projects/<id>/findings` and
+   `/projects/<id>/scans/<scan id>/report` both redirect to the review workspace, and `/projects/<id>/inventory`
+   redirects to `/projects/<id>/coverage`. The PDF itself is
+   `GET /v1/projects/<project id>/scans/<scan id>/report.pdf`.
 
 ## What it checks for
 

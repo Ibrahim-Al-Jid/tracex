@@ -82,9 +82,9 @@ until the work named in the last column exists.
 The two retention values were set by the product owner on 2026-12-05: raw diagnostics 30 days and audit 365 days. Both
 are honoured: the audit window is read by the partition drop and the raw-diagnostic window by the maintenance pass.
 
-Enforcing the ones still declared needs work that does not exist yet: row-level audit retention,
-which needs a decision about what may be deleted rather than another sweep, and the Phase 2 intake for the OpenAPI and
-observation sizes. The wall-clock, heartbeat and queue-age bounds are read now; see `backend/tests/test_enforced_limits.py`.
+Enforcing the one still open needs work that does not exist yet: row-level audit retention, which needs a decision about
+what may be deleted rather than another sweep. The intake sizes are read now: `openapi_or_policy_bytes` by the contract
+and policy routes, and `observations_max_bytes` and `observations_max_records` by the observation import (E1.3). The wall-clock, heartbeat and queue-age bounds are read now; see `backend/tests/test_enforced_limits.py`.
 See [model gateway](../foundation/model-gateway.md) for budget behavior and worker integration status.
 
 ## Rate limiter (2026-12-02)
