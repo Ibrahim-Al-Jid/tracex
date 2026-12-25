@@ -16,3 +16,6 @@ export * from "./links/hooks";
 export * from "./observations/ObservationsPanel";
 export * from "./observations/api";
 export * from "./observations/hooks";
+export * from "./policies/PoliciesPanel";
+export * from "./policies/api";
+export * from "./policies/hooks";
