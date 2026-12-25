@@ -49,6 +49,7 @@ UPLOAD_PATH_SUFFIX = "/content"
 #: routes someone remembered to end that way, and adding a streamed route should not mean remembering.
 STREAMED_BODY_ROUTES: Final[tuple[tuple[str, str, str], ...]] = (
     ("POST", "/v1/projects/{project_id}/assets/{asset_id}/contracts", "openapi_or_policy_bytes"),
+    ("POST", "/v1/projects/{project_id}/assets/{asset_id}/policies", "openapi_or_policy_bytes"),
 )
 
 

@@ -129,6 +129,9 @@ POLICY: tuple[RoutePolicy, ...] = (
                 "Record that one artifact version refers to another, verified against both stored digests",
                 ownership="Project belongs to the caller and both artifact versions belong to that project (404 for the "
                           "project, 422 for a side that is absent, superseded or the same version twice)"),
+    RoutePolicy("POST", "/v1/projects/{project_id}/assets/{asset_id}/policies", ACCOUNT, PROJECT_SCOPE,
+                "Store an internal policy as an artifact version of kind policy",
+                ownership="Project belongs to the caller and the asset belongs to that project (404 otherwise)"),
     RoutePolicy("GET", "/v1/projects/{project_id}/assets", ACCOUNT, PROJECT_SCOPE, "List assets"),
     RoutePolicy("GET", "/v1/projects/{project_id}/artifacts", ACCOUNT, PROJECT_SCOPE, "List artifact versions"),
     RoutePolicy("GET", "/v1/projects/{project_id}/artifacts/{artifact_version_id}/inventory", ACCOUNT,

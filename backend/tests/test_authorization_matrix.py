@@ -299,6 +299,7 @@ def _query(policy: RoutePolicy) -> dict[str, str]:
     """
     queries: dict[tuple[str, str], dict[str, str]] = {
         ("POST", "/v1/projects/{project_id}/assets/{asset_id}/contracts"): {"label": "matrix contract"},
+        ("POST", "/v1/projects/{project_id}/assets/{asset_id}/policies"): {"label": "matrix policy"},
     }
     return queries.get((policy.method, policy.path), {})
 
@@ -325,7 +326,9 @@ def call(world: World, policy: RoutePolicy, variant: str = "own") -> tuple[str, 
     body = _body(world, policy)
     if body is not None:
         kwargs["json"] = body
-    if (policy.method, policy.path) == ("PUT", "/v1/projects/{project_id}/upload-intents/{intent_id}/content"):
+    if (policy.method, policy.path) in (
+            ("PUT", "/v1/projects/{project_id}/upload-intents/{intent_id}/content"),
+            ("POST", "/v1/projects/{project_id}/assets/{asset_id}/policies")):
         kwargs["content"] = b"payload"
     params = _query(policy)
     if params:
