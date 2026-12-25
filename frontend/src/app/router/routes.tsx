@@ -116,6 +116,13 @@ export function buildRoutes(pages: Pages, workspace: Pick<RouteObject, "element"
                 { path: "/projects/:projectId/intake/source", element: page(pages.intake, { transition: true }) },
                 { path: "/projects/:projectId/input", element: <LegacyIntake /> },
                 { path: "/projects/:projectId/assets/:assetId/contract", element: page(pages.contract, { transition: true }) },
+                // Canonical result addresses: the review workspace at /reviews/:scanId holds the findings, the
+                // evidence, the coverage and the exports; /evidence, /coverage, /findings/:findingId and
+                // /scans/:scanId are pages in their own right.
+                //
+                // Compatibility addresses, each a redirect component in ./compatibility and kept only so an old link
+                // lands somewhere true: /findings and /results go to the newest review (or the review a link names),
+                // /scans/:scanId/report goes to the review workspace, and /inventory goes to /coverage.
                 { path: "/projects/:projectId/reviews", element: page(pages.reviews, { transition: true }) },
                 { path: "/projects/:projectId/reviews/:scanId", element: page(pages.reviewWorkspace, { transition: true }) },
                 { path: "/projects/:projectId/findings", element: page(pages.findingsRedirect, { transition: true }) },
