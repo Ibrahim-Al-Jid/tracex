@@ -75,7 +75,9 @@ describe("ObservationsPanel", () => {
     await user.selectOptions(await theAssetSelect(), "a1");
     await user.type(screen.getByLabelText("Where it came from"), "acme");
     await user.type(screen.getByLabelText("When the source captured it"), "2026-12-20T09:00");
-    await user.type(screen.getByLabelText("The record itself, as JSON"), "{not json");
+    // `{{` because user-event reads a single `{` as the start of a key descriptor, so the literal brace a reader types
+    // has to be doubled; without it the call throws on its own argument and never reaches the panel.
+    await user.type(screen.getByLabelText("The record itself, as JSON"), "{{not json");
     await user.click(screen.getByRole("button", { name: "Record it" }));
     expect(await screen.findByText(/has to be JSON/)).toBeInTheDocument();
     await waitFor(() => expect((client as { request: () => void }).request).not.toHaveBeenCalled());
