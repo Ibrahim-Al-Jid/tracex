@@ -292,7 +292,28 @@ def write_record(record: dict, out: Path, *, title: str) -> tuple[Path, list[str
     return out, check(out)
 
 
-def check(page: Path) -> list[str]:
+def _commit_exists(sha: str) -> bool:
+    """Whether this repository holds that commit. Asked only when the caller asks for objects to be verified."""
+    done = subprocess.run(["git", "cat-file", "-e", f"{sha}^{{commit}}"], capture_output=True, text=True)
+    return done.returncode == 0
+
+
+def _repo_path(recorded: str) -> Path:
+    """A recorded path, resolved from the repository root rather than from wherever the reader was run.
+
+    A record names its fixture relative to the tree (``backend/tests/fixtures/...``), and the reader is run from the
+    repository root in CI and from ``backend/`` by anyone following the test instructions. Resolving against the working
+    directory would make the same record answer differently in those two places.
+    """
+    path = Path(recorded)
+    if path.is_absolute():
+        return path
+    done = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    root = Path(done.stdout.strip()) if done.returncode == 0 and done.stdout.strip() else Path.cwd()
+    return root / path
+
+
+def check(page: Path, *, verify_objects: bool = False) -> list[str]:
     """The reader: parse the page, compare every field with the document beside it, then judge the record."""
     document = page.with_suffix(".json")
     if not page.is_file():
@@ -320,6 +341,23 @@ def check(page: Path) -> list[str]:
     extra = sorted(set(printed) - set(FIELDS))
     if extra:
         found.append(f"the page carries fields the format does not define: {', '.join(extra)}")
+    if verify_objects:
+        # The record says which commit it ran on and what its fixture hashed to. Without resolving those two, a record
+        # whose commit never existed and whose digest matches no bytes reads as valid. It is opt-in because a shallow
+        # clone or a machine without the fixture cannot answer, and a reader that cannot answer must not claim a record
+        # is wrong.
+        commit = record.get("commit") or {}
+        sha = str(commit.get("sha", ""))
+        if COMMIT.fullmatch(sha) and not _commit_exists(sha):
+            found.append(f"Commit: {sha} is not a commit in this repository")
+        fixture = record.get("fixture") or {}
+        recorded = str(fixture.get("path", ""))
+        if recorded:
+            path = _repo_path(recorded)
+            if not path.exists():
+                found.append(f"Fixture: {recorded} is not in this tree, so its digest cannot be recomputed")
+            elif digest(path) != str(fixture.get("sha256", "")):
+                found.append(f"Fixture: the recorded digest is not the digest of the bytes at {recorded}")
     return found
 
 
@@ -341,7 +379,7 @@ def _write(args: argparse.Namespace) -> int:
 def _check(args: argparse.Namespace) -> int:
     failed = False
     for name in args.pages:
-        found = check(Path(name))
+        found = check(Path(name), verify_objects=getattr(args, "verify_objects", False))
         if found:
             failed = True
             print("\n".join(found), file=sys.stderr)
@@ -368,6 +406,12 @@ def main(argv: list[str] | None = None) -> int:
     write.set_defaults(run=_write)
     check_parser = commands.add_parser("check", help="read a record page and its document")
     check_parser.add_argument("pages", nargs="+")
+    check_parser.add_argument("--verify-objects", action="store_true",
+                              help="also resolve the recorded commit in this repository and recompute the fixture "
+                                   "digest, so a record naming a commit that never existed or a digest that matches no "
+                                   "bytes is refused rather than read as valid. Off by default: a shallow clone or a "
+                                   "machine without the fixture cannot answer, and an unanswerable check must not "
+                                   "claim a record is wrong")
     check_parser.set_defaults(run=_check)
     args = parser.parse_args(argv)
     return args.run(args)

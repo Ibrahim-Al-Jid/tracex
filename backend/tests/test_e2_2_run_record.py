@@ -222,3 +222,43 @@ def test_the_landed_e2_2_record_pair_reads_clean() -> None:
     assert landed.is_file(), f"{landed} is not in the tree"
     assert landed.with_suffix(".json").is_file(), f"{landed.with_suffix('.json')} is not in the tree"
     assert record.check(landed) == [], record.check(landed)
+
+
+def _written(tmp_path: Path, record_dict: dict) -> Path:
+    """A page and its document, written where a check can read them, so the object checks run on a real pair."""
+    page = tmp_path / "sample-two-agents.md"
+    page.write_text(SAMPLE.with_suffix(".md").read_text(encoding="utf-8"), encoding="utf-8")
+    page.with_suffix(".json").write_text(json.dumps(record_dict), encoding="utf-8")
+    return page
+
+
+def test_a_record_naming_a_commit_this_repository_does_not_hold_is_refused(tmp_path: Path) -> None:
+    """Verifying objects means resolving the commit, not trusting forty hexadecimal characters.
+
+    Off by default, because a shallow clone cannot answer and an unanswerable check must not call a record wrong; with
+    the flag on, a commit that is not in this repository is named as the field that is wrong.
+    """
+    one = sample()
+    one["commit"]["sha"] = "0" * 40
+    page = _written(tmp_path, one)
+    plain = record.check(page)
+    assert not any("is not a commit in this repository" in f for f in plain), plain
+    found = record.check(page, verify_objects=True)
+    assert any(f.startswith("Commit:") and "is not a commit in this repository" in f for f in found), found
+
+
+def test_a_record_whose_fixture_digest_matches_no_bytes_is_refused(tmp_path: Path) -> None:
+    """The recorded digest is recomputed against the tree it names, so a digest nobody checked is caught."""
+    one = sample()
+    one["fixture"]["sha256"] = "f" * 64
+    page = _written(tmp_path, one)
+    found = record.check(page, verify_objects=True)
+    assert any(f.startswith("Fixture:") and "not the digest of the bytes" in f for f in found), found
+
+
+def test_a_fixture_that_is_not_in_the_tree_is_named_rather_than_passed(tmp_path: Path) -> None:
+    one = sample()
+    one["fixture"]["path"] = "a/tree/that/is/not/here"
+    page = _written(tmp_path, one)
+    found = record.check(page, verify_objects=True)
+    assert any("is not in this tree" in f for f in found), found

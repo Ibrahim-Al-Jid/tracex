@@ -1348,6 +1348,35 @@ jobs:
       - uses: actions/setup-python@v7
         with: {python-version: "3.12"}
       - run: python scripts/check_traceability.py
+      # Every landed run record, read with its objects verified (3-F18): the commit it names has to be a commit this
+      # repository holds, and the fixture digest it records has to be the digest of the bytes at that path. Without this
+      # a record whose commit never existed reads as valid, because nothing ever resolved it.
+      #
+      # The commit is retrieved on its own, by name, one object deep. The job's checkout stays as shallow as it is and no
+      # history is fetched: if the named commit cannot be brought back, this step fails and names it rather than widening
+      # what the job clones to make the check pass.
+      - name: Every landed run record resolves its commit and its fixture digest
+        run: |
+          set -e
+          found=0
+          for document in docs/records/live-runs/*.json; do
+            # Only the run records: this directory also holds raw artifact dumps, which carry no record fields.
+            grep -q '"record_version": "run-record-1"' "$document" || continue
+            page="${document%.json}.md"
+            test -f "$page" || { echo "$document has no page beside it"; exit 1; }
+            sha=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["commit"]["sha"])' "$document")
+            if ! git cat-file -e "$sha^{commit}" 2>/dev/null; then
+              git fetch --no-tags --depth 1 origin "$sha"
+            fi
+            if ! git cat-file -e "$sha^{commit}" 2>/dev/null; then
+              echo "$page names commit $sha, which this repository does not hold"
+              exit 1
+            fi
+            python scripts/run_record.py check --verify-objects "$page"
+            found=$((found + 1))
+          done
+          echo "verified $found landed record pair(s)"
+          test "$found" -ge 1
 
   # The single check branch protection asks for. Every other job feeds it, so a job added to this pipeline is covered
   # the day it exists instead of the day someone remembers to add its name to a settings page, and a job that a path
