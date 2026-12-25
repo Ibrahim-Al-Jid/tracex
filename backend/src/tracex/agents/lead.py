@@ -9,6 +9,10 @@ nothing here calls a model, a tool or the database.
   nothing assigned is skipped with a reason, never run on an empty list.
 * A specialist whose checks had nothing to run on, for example the dependency checks without a lockfile, is skipped with
   the reason the plan recorded for that check.
+* A declared policy or a declared link is not produced by a tool, so the tool-owner route above cannot reach it: it is
+  given to the policy specialist (AGT-004) by its kind, one task per declaration, on an allocation of its own that comes
+  from the limits and is taken from no one else's share (P6.3). The allocation has a cap for the whole review, and a
+  declaration the cap leaves no room for is counted as not assessed rather than scheduled in part.
 * The conditional reviewer is planned later, from validation's own result, and draws on the share set aside here.
 * Shares: a third of calls and tokens is reserved for the reviewer. The rest is split evenly over the planned specialist
   tasks, and whatever a finished task did not use is split over the tasks still to run, then over the reviewer. The
@@ -29,6 +33,14 @@ SKIP_NOTHING = "nothing_to_review"
 SKIP_NO_INPUT = "no_supported_input"
 SKIP_NO_MATCHES = "no_advisory_matches"
 
+#: The observation kinds the policy specialist assesses (P6.3): a declared policy version, and a declared link between two
+#: artifact versions. Neither is a finding, and neither is produced by a tool.
+DECLARED_KINDS = frozenset({"declared_policy", "declared_link"})
+
+#: The one agent that assesses a declaration. It owns no tool, so it is named here the way the specialist stage names the
+#: conditional reviewer, and the plan never reaches it by the tool-owner route.
+DECLARED_REVIEWER_ID = "AGT-004"
+
 
 @dataclass(frozen=True)
 class PlannedSkip:
@@ -43,6 +55,15 @@ class LeadPlan:
     skips: tuple[PlannedSkip, ...]
     reviewer_calls: int
     reviewer_tokens: int
+    #: The policy specialist's own work and its own allocation (P6.3). Kept apart from ``tasks`` on purpose: the shares
+    #: above are cut over the tool specialists alone, so a declaration can neither take a share from them nor inherit
+    #: their carry-over.
+    declared_tasks: tuple[AgentTask, ...] = ()
+    declared_calls: int = 0
+    declared_tokens: int = 0
+    #: The stable references of the declarations the review's policy allocation had no room for. Named so the report can
+    #: say exactly what was not relied on; they are never scheduled in part, and nothing else in the body names them.
+    not_assessed: tuple[str, ...] = ()
 
 
 def evidence_item(obs: Mapping[str, Any]) -> EvidenceItem:
@@ -52,6 +73,73 @@ def evidence_item(obs: Mapping[str, Any]) -> EvidenceItem:
         rule_id=str(obs["rule_id"]), weakness_id=str(obs["weakness_id"]), capability_id=cap.get("id"),
         locator=dict(obs["locator"]), payload=dict(obs.get("payload") or {}),
     )
+
+
+@dataclass(frozen=True)
+class PolicyBudget:
+    """What the policy specialist may spend, read from the review's limits and cut from nobody else's share (P6.3).
+
+    Two values are what one declaration costs - the answer, plus the one schema repair the profile allows - and two are
+    the cap for the whole review. The cap decides how many declarations are assessed: a declaration is scheduled whole
+    or not at all, so a review can never report a statement it only half looked at. The numbers are the limits' own;
+    nothing here picks a figure.
+    """
+
+    calls_per_declaration: int
+    tokens_per_declaration: int
+    calls_per_review: int
+    tokens_per_review: int
+
+    @classmethod
+    def from_limits(cls, limits: Any) -> PolicyBudget:  # noqa: ANN401 - the limits contract, read for four keys only
+        """The allocation as the review's limits state it."""
+        return cls(calls_per_declaration=limits.policy_review_calls_per_declaration,
+                   tokens_per_declaration=limits.policy_review_tokens_per_declaration,
+                   calls_per_review=limits.policy_review_calls_per_review,
+                   tokens_per_review=limits.policy_review_tokens_per_review)
+
+    def has_room_for(self, scheduled: int) -> bool:
+        """Whether one more declaration fits inside the review's cap, at the full cost of one declaration."""
+        return ((scheduled + 1) * self.calls_per_declaration <= self.calls_per_review
+                and (scheduled + 1) * self.tokens_per_declaration <= self.tokens_per_review)
+
+
+def declared_item(obs: Mapping[str, Any]) -> EvidenceItem:
+    """One declaration as the policy specialist sees it: its stable reference, no weakness, no capability, no locator.
+
+    The reference is the producer's own - ``declared-policy:<artifact version>`` or ``declared-link:<left>:<right>`` -
+    which is what a report can point back to the row it came from. It is also the item's ``ref``: the agent side builds
+    an ``E-`` reference out of weakness, rule and locator, and a declaration has none of those, so hashing an empty
+    triple would give every declaration the same handle. ``locator`` stays empty because a declaration has no position
+    in the snapshot: the context names it by kind and reference and opens nothing.
+    """
+    payload = dict(obs.get("payload") or {})
+    return EvidenceItem(ref=str(obs["ref"]), kind=str(obs.get("kind", "")), rule_id=str(obs["rule_id"]),
+                        weakness_id=None, capability_id=None, locator={}, payload=payload)
+
+
+def plan_declared(run_id: str, profiles: Mapping[str, AgentProfile], declared: Sequence[Mapping[str, Any]],
+                  policy: PolicyBudget | None) -> tuple[list[AgentTask], list[str]]:
+    """One task per declaration the allocation can pay for, and the references of those it cannot.
+
+    A review with nothing declared plans nothing here, and a tree without the policy profile does the same, so adding
+    this route changes no plan that had no declaration in it. The order is the declarations' own (kind, then reference),
+    so two runs of the same scope plan the same tasks and the same ordinal in every task id.
+    """
+    reviewer = dict(profiles).get(DECLARED_REVIEWER_ID)
+    if not declared or policy is None or reviewer is None or reviewer.role != "reviewer":
+        return [], []
+    tasks: list[AgentTask] = []
+    not_assessed: list[str] = []
+    for obs in sorted(declared, key=lambda o: (str(o.get("kind", "")), str(o.get("ref", "")))):
+        if not policy.has_room_for(len(tasks)):
+            not_assessed.append(str(obs["ref"]))
+            continue
+        ordinal = len(tasks) + 1
+        tasks.append(AgentTask(f"{run_id}:{DECLARED_REVIEWER_ID}:{ordinal}", DECLARED_REVIEWER_ID,
+                               (declared_item(obs),), (), policy.calls_per_declaration,
+                               policy.tokens_per_declaration))
+    return tasks, not_assessed
 
 
 def split_budget(total_calls: int, total_tokens: int, tasks: int) -> tuple[int, int, int, int]:
@@ -64,7 +152,7 @@ def split_budget(total_calls: int, total_tokens: int, tasks: int) -> tuple[int, 
 
 def plan_tasks(run_id: str, scope: str, profiles: Mapping[str, AgentProfile], observations: Sequence[Mapping[str, Any]],
                plan: ScanPlan | None, capabilities: Mapping[str, Mapping[str, Any]], *, total_calls: int,
-               total_tokens: int) -> LeadPlan:
+               total_tokens: int, policy: PolicyBudget | None = None) -> LeadPlan:
     """Assign observations to owning specialists and decide which tasks run."""
     by_agent: dict[str, list[EvidenceItem]] = {}
     for obs in observations:
@@ -100,7 +188,12 @@ def plan_tasks(run_id: str, scope: str, profiles: Mapping[str, AgentProfile], ob
             skips.append(PlannedSkip(p.id, SKIP_NO_INPUT, "; ".join(sorted({str(d.reason) for d in declared if d.reason}))))
         else:
             skips.append(PlannedSkip(p.id, SKIP_NOTHING, "no observation from this specialist's checks was assigned to it"))
-    return LeadPlan(tuple(tasks), tuple(skips), rev_calls, rev_tokens)
+    declared_tasks, not_assessed = plan_declared(run_id, profiles, [obs for obs in observations
+                                                                   if str(obs.get("kind", "")) in DECLARED_KINDS],
+                                                policy)
+    return LeadPlan(tuple(tasks), tuple(skips), rev_calls, rev_tokens, tuple(declared_tasks),
+                    sum(t.max_calls for t in declared_tasks), sum(t.max_tokens for t in declared_tasks),
+                    tuple(not_assessed))
 
 
 @dataclass

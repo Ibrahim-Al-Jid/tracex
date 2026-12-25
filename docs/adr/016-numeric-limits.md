@@ -29,6 +29,10 @@ We kept the Blueprint's initial values. No data justifies a different number, an
 | Page size | 50 default, 200 max | Keeps responses small. |
 | JSON body | 1 MiB | No JSON endpoint needs more. |
 | Code index file size | 1 MiB | A single JS/TS file above this is indexed as `unsupported` with a reason; minified bundles are excluded by name anyway. Added with the code index (ADR-023). |
+| Policy review calls per declaration | 2 | One generation for the statement, and one schema-repair attempt: the profile's own `max_repair_attempts` is 1, so two is the most one declaration can spend. |
+| Policy review tokens per declaration | 4,000 | Two calls at about 2,000 tokens each, the same per-call figure the review budget already assumes. |
+| Policy review calls per review | 16 | The policy review's own ceiling, held apart from the specialists' pool and the reviewer's third so no existing agent's share moves. The review's global ceiling grows by this fixed amount once, not by the number of declarations. |
+| Policy review tokens per review | 32,000 | The same ceiling in tokens: eight declarations at the per-declaration share. Also a fixed addition to the global ceiling, once. |
 
 ## Consequences
 - Memory, process, timeout and archive limits are exercised by tests. Token, model-call, wall-time and retention limits have no real-workload evidence yet.
@@ -53,6 +57,7 @@ We kept the Blueprint's initial values. No data justifies a different number, an
 | audit_retention_days | Read and enforced by the maintenance pass: `maintenance.drop_expired_partitions` drops the whole partitions of `audit_events` and `security_events` whose range ends before this window, and refuses to drop anything when the value is below the 30-day floor. Covered by `backend/tests/test_audit_partitions.py`. |
 | heartbeat_stale_seconds | Enforced by the worker: it renews its claim at a third of the shorter of this and `lease_seconds` (`leases.renewal_interval`), so a live worker's heartbeat never reaches this age and a stale one is reclaimed by the lease that expires with it. |
 | queue_age_alert_seconds | Enforced as an alert: the worker logs a warning carrying the job and its wait when a claimed job has been queued longer than this. The job still runs; the line is what makes a backlog visible, since nothing else reports queue depth. |
+| policy_review_calls_per_declaration, policy_review_tokens_per_declaration, policy_review_calls_per_review, policy_review_tokens_per_review | **Declared for the access-policy specialist (P6.3), read by the policy-review planning that lands in the same pull request** (`agents/lead.py`): a declaration's share is the per-declaration pair, and the per-review pair is the ceiling the review's global budget grows by, once and fixed, so nothing is taken from the specialist pool or the reviewer's share. The per-review pair is read by `engine/run.py::_budget_ceiling`, which adds it to the run's budget once and leaves the shares the other agents are planned against untouched (`backend/tests/test_declared_observations.py`), and the per-declaration pair by the policy-review planning in `agents/lead.py`, which clamps one statement to it. |
 
 ## Work that belongs to a later phase (recorded 5 December 2026)
 

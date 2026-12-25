@@ -65,7 +65,8 @@ def _run(engine: Engine, monkeypatch):
                   {"p": world["project_id"], "r": world["run_id"], "s": world["scope_id"]})
         job = leases.claim_next(c, "w1", NOW, 60)
 
-    lead = SimpleNamespace(tasks=tasks, skips=[], reviewer_calls=2, reviewer_tokens=2000)
+    lead = SimpleNamespace(tasks=tasks, skips=[], reviewer_calls=2, reviewer_tokens=2000,
+                            declared_tasks=(), not_assessed=())
     monkeypatch.setattr(analysis, "plan_tasks", lambda *a, **k: lead)
     monkeypatch.setattr(analysis, "build_context", lambda *a, **k: BuiltContext("CTX", (), (), (), False))
 
