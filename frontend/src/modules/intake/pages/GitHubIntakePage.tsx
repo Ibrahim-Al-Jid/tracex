@@ -9,6 +9,7 @@ import { describeDisplayError } from "../../../shared/utilities/errors";
 import { useProject } from "../../projects";
 import { ProjectTabs } from "../../projects";
 import { UploadPanel } from "../archive/UploadPanel";
+import { NewAssetPanel } from "../assets/NewAssetPanel";
 import { useAssets } from "../assets/hooks";
 import { GitHubAccountsPanel } from "../github/GitHubAccountsPanel";
 import { GitHubRepositoryForm } from "../github/GitHubRepositoryForm";
@@ -57,6 +58,7 @@ function SourceCodePanel({ projectId }: { projectId: string }) {
   return (
     <div className="mt-5 max-w-2xl space-y-4">
       <UploadPanel key={projectId} projectId={projectId} />
+      <div className="mt-5 max-w-2xl"><NewAssetPanel projectId={projectId} /></div>
       {assets.isSuccess && (sources.length > 0 ? (
         <ul aria-label="Source inputs" className="tx-panel divide-y divide-border">
           {sources.map((asset) => <li key={asset.id} className="break-all px-4 py-3 text-sm">{asset.identifier}</li>)}

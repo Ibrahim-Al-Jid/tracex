@@ -19,3 +19,4 @@ export * from "./observations/hooks";
 export * from "./policies/PoliciesPanel";
 export * from "./policies/api";
 export * from "./policies/hooks";
+export * from "./assets/NewAssetPanel";

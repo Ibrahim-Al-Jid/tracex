@@ -40,3 +40,7 @@ export async function createSourceAsset(client: ApiClient, projectId: string, id
     return existing;
   }
 }
+
+/** Create an asset of a kind the reader chose. The API own enum decides which kinds exist; this invents none. */
+export const createAssetOfKind = (c: ApiClient, projectId: string, identifier: string, kind: Asset["kind"]) =>
+  createAsset(c, projectId, identifier, kind);
