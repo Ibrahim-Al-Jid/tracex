@@ -52,7 +52,7 @@ from tracex.engine.stages.publish import Publication
 from tracex.engine.state import close_open_agents
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import ObjectStore
-from tracex.modules.reviews import runs
+from tracex.modules.reviews import declared_observations, runs
 from tracex.modules.reviews import stages as stage_rows
 from tracex.seam import SpecialistSeam, WallClockExceeded
 
@@ -269,6 +269,11 @@ def process_job(attempt: Attempt) -> str:
             # them or resumed from them: one input, so a resumed run analyses exactly what a fresh run would.
             with engine.connect() as c:
                 known_obs = checkpoints.publishable_observations(reg, plan, files, checkpoints.result_rows(c, job))
+                # The declarations the review was created with, read before the dispatch and not reconstructed after
+                # it: the Analysis Lead can only route what it is given, so a policy that is not in this list is a
+                # policy no agent can be assigned. Built only when there is a dispatch to carry it into.
+                declared = (declared_observations.dispatch_entries(c, project_id=job.project_id, scope_id=scope.scope_id)
+                            if specialists is not None else [])
             with engine.begin() as c:
                 leases.require_current(c, job)
                 runs.require_not_cancelled(c, job.run_id)
@@ -283,9 +288,11 @@ def process_job(attempt: Attempt) -> str:
             _require_within_wall_clock(deadline, clock)  # the model stages have budgets of their own; this is the envelope
             eligible = frozenset(pth for cp in plan.capabilities.values() for pth in cp.eligible)
             budget = _restored_budget(engine, job, limits) if specialists is not None else None
+            # The dispatch input is the static observations plus the declarations. Validation is given the static ones
+            # alone: a declaration has no position in the snapshot, so it is not a finding and nothing clusters it.
             spec = specialist.run_specialists(engine, job, specialists, budget, limits, reg=reg, plan=plan,
-                                              snap_root=snap.root, files=files, index=index, known_obs=known_obs,
-                                              now=clock(), stop=stop_signal)
+                                              snap_root=snap.root, files=files, index=index,
+                                              known_obs=[*declared, *known_obs], now=clock(), stop=stop_signal)
             if spec.cancelled:
                 raise RunCancelled()
             with engine.begin() as c:
