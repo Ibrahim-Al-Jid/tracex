@@ -1,0 +1,43 @@
+{
+  "agents": [
+    {
+      "id": "AGT-002",
+      "state": "executed"
+    },
+    {
+      "id": "AGT-003",
+      "state": "executed"
+    }
+  ],
+  "claims": [],
+  "commit": {
+    "sha": "bd2ffc3b7ae70fcbe5e34b79f810d833fa73e582",
+    "subject": "Merge #396 into main"
+  },
+  "connection": {
+    "name": "synthetic (no connection was used)"
+  },
+  "cost": {
+    "amount": "0",
+    "charged_tokens": 0,
+    "currency": "USD"
+  },
+  "fixture": {
+    "path": "backend/tests/fixtures/run-record/synthetic-tree",
+    "sha256": "427273c449d48127030fff933253beceb8c4e3ac9f3547a233aca70f326d7ea2"
+  },
+  "kind": "synthetic",
+  "model": {
+    "calls": 2,
+    "models": [
+      "synthetic/scripted-model"
+    ],
+    "provider": "synthetic"
+  },
+  "record_version": "run-record-1",
+  "run": {
+    "finished_at": "2026-12-25T00:00:00.000000+00:00",
+    "id": "00000000-0000-4000-8000-00000000e22a",
+    "status": "completed"
+  }
+}
