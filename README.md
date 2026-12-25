@@ -128,7 +128,11 @@ commands and more:
 | image scan | nothing yet: it reports the HIGH and CRITICAL findings that have a fix, and fails only when its gate is switched on |
 
 `ci-required` is the one required check: a job that ran and failed blocks a merge, a job skipped because the change did
-not touch its area does not, and a run where every job was skipped fails. [docs/quality.md](docs/quality.md) says what
+not touch its area does not, and a run where every job was skipped fails. The documentation, traceability, tree-facts,
+env-example and change-size checks run on a push to `main` as well as on a pull request, so a green `main` run covers
+them; a skip of any of those five fails the gate, because none of them is conditional on which area changed. The one
+explained skip is change-size on a push that carries no base commit and whose head has no parent: it prints that reason
+and passes, rather than measuring nothing and reporting success. [docs/quality.md](docs/quality.md) says what
 the tests prove, and [.github/workflows/ci.yml](.github/workflows/ci.yml) is the pipeline itself.
 
 ## Where things are

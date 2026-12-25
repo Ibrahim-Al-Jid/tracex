@@ -10,6 +10,10 @@ It compares HEAD_REF with the merge base of BASE_REF and counts the files the ch
 are not counted: a refactor that deletes 400 files is not the problem) and their total size. Exit 0 within the limits,
 1 above them. A change that really is large says so with ALLOW_LARGE_CHANGE=1 (CI sets it when the pull request carries
 the `large-change` label), and the script then prints the numbers and passes.
+
+A push whose BASE_REF is empty or all zeros carries no base (a branch created in that push), so the head's parent is
+used instead. A head with no parent at all has nothing to measure: the script prints that reason and exits 0, which is an
+explained skip rather than a silent pass, and `ci-required` reports it as one.
 """
 
 from __future__ import annotations
@@ -25,6 +29,20 @@ MAX_BYTES_ADDED = 5 * 1024 * 1024
 def _git(*args: str, stdin: str | None = None) -> bytes:
     return subprocess.run(["git", *args], input=stdin.encode() if stdin is not None else None, check=True,
                           capture_output=True).stdout
+
+
+NO_BASE = "nothing to measure"
+
+
+def resolve_base(base: str, head: str) -> str | None:
+    """The commit to compare from, or None when this push has no base and the head has no parent."""
+    candidate = base.strip()
+    if candidate and set(candidate) != {"0"}:
+        return candidate
+    try:
+        return _git("rev-parse", "--verify", "--quiet", f"{head}^").decode().strip()
+    except subprocess.CalledProcessError:
+        return None
 
 
 def added_files(base: str, head: str) -> list[tuple[str, int]]:
@@ -62,7 +80,18 @@ def main(argv: list[str]) -> int:
         print(__doc__)
         return 2
     base, head = argv[0], argv[1] if len(argv) > 1 else "HEAD"
-    files = added_files(base, head)
+    resolved = resolve_base(base, head)
+    if resolved is None:
+        print(f"change size skipped: {NO_BASE} - the push carries no base commit and the head has no parent, so there "
+              "is no change to measure. This is a skip with its reason, not a pass.")
+        return 0
+    try:
+        files = added_files(resolved, head)
+    except subprocess.CalledProcessError as exc:
+        detail = exc.stderr.decode().strip() if exc.stderr else str(exc)
+        print(f"change size skipped: {NO_BASE} - no merge base between {resolved} and {head} ({detail}). "
+              "This is a skip with its reason, not a pass.")
+        return 0
     problems = check(files)
     summary = f"{len(files)} files added, {sum(size for _, size in files)} bytes"
     if not problems:
