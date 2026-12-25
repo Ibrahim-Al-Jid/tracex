@@ -12,7 +12,6 @@ under 12 MiB carrying 11 MiB of content is refused for its content; a body over 
 
 from __future__ import annotations
 
-import pytest
 from tests.test_api_flow import env, setup_project, zip_bytes  # noqa: F401  the API world
 
 from tracex.core.limits import load_limits
