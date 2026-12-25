@@ -178,3 +178,34 @@ def test_the_fixture_digest_follows_the_fixture_contents(tmp_path: Path) -> None
     (tree / "app.js").write_text("two\n", encoding="utf-8")
     assert record.digest(tree) != before
     assert record.digest(tree) == record.digest(tree)
+
+
+def test_a_text_commit_is_refused_by_field_name_rather_than_crashing() -> None:
+    """A record written before the format can carry a string where an object belongs, and the reader names the field.
+
+    The Dec 6 intake record in `docs/records/live-runs/` does exactly this. Reading it as an object raised
+    AttributeError, so a maintainer running the reader got a traceback instead of the field the record is missing, and
+    the reader's whole purpose is to say which field a run forgot.
+    """
+    one = sample()
+    one["commit"] = "a text commit where the format wants the sha and the subject"
+    found = failures(one)
+    assert any(f.startswith("Commit: expected an object, found str") for f in found), found
+
+
+def test_a_record_with_no_agents_is_refused_by_field_name_rather_than_crashing(tmp_path: Path) -> None:
+    """A document that cannot be rendered is judged, not rendered: the reader answers the missing field.
+
+    The other pre-format record in `docs/records/live-runs/` has no `agents` at all. The page comparison called
+    `render()` first, which raised KeyError on the absent list before any field could be named.
+    """
+    one = sample()
+    del one["agents"]
+    found = failures(one)
+    assert any("is not in the record at all" in f for f in found), found
+
+    page = tmp_path / "2026-12-06-sample.md"
+    page.write_text(SAMPLE.with_suffix(".md").read_text(encoding="utf-8"), encoding="utf-8")
+    page.with_suffix(".json").write_text(json.dumps(one), encoding="utf-8")
+    checked = record.check(page)
+    assert any(f.startswith("Agents:") for f in checked), checked

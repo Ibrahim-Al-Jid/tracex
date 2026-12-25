@@ -25,6 +25,13 @@ Four facts are required, each rejected on its own rather than as part of a bundl
 | `fixture.path` and `fixture.sha256` | the tree or file the run scanned, and its digest | the path alone survives an edit; the digest does not |
 | `commit.sha` | the full 40-character commit the run was on | a branch or a short sha names a moving target |
 
+Two of the records here predate this format and are kept as they were written: `2026-12-06-live-run-specialist-completed`
+has no `agents` list, and `2026-12-06-github-intake-route` carries a text `commit` where the format wants the sha and
+its subject. The reader names the field each of them lacks and stops there, instead of failing on the first absent key:
+an old record and a broken one therefore read differently, the old one naming a field the format added later. A missing
+companion is not a parse failure either: 23 of the 26 run records have no JSON document beside them, because the
+document came with the format.
+
 The rest of the document:
 
 ```json
