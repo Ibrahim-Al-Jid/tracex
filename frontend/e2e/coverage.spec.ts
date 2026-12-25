@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import type { components } from "../../src/generated/schema";
+import { reportWithCoverage } from "../src/testing/report-fixtures";
 import { json } from "./support";
 
 const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-12-01T09:14:00Z" };
@@ -13,20 +13,7 @@ async function oneReview(page: Page) {
   await page.route("**/v1/projects/p1", (r) => r.fulfill(json(200, project)));
   await page.route("**/v1/projects/p1/scans", (r) => r.fulfill(json(200, { items: [scan], next_cursor: null })));
   await page.route("**/v1/projects/p1/scans/s1/report", (r) =>
-    // The contract's own report type, so this intercepted body cannot drift from what the API sends (1-F04).
-    r.fulfill(json(200, <components["schemas"]["TracexReport"]>{
-      schema_version: "1", run_id: "r1", scan_id: "s1", status: "completed", generated_at: "2026-12-02T10:00:00Z",
-      snapshot_digest: "a".repeat(64), artifact_version_id: "ver1", scopes: [], findings: [],
-      coverage: {
-        counts: { executed: 1, skipped: 1 },
-        records: [
-          { check_id: CAP, state: "executed", reason: null, eligible_count: 2, reviewed_count: 2 },
-          { check_id: "CAP-WK-001-express-session", state: "skipped", reason: "no matching file", eligible_count: 0, reviewed_count: 0 },
-        ],
-      },
-      not_applicable: [], exclusions: [],
-      comparison: { new: 0, persisting: 0, reopened: 0, not_observed: [], not_comparable: [] }, limitations: ["No model was used."], partial: false, code_index: {},
-    })),
+    r.fulfill(json(200, reportWithCoverage)),
   );
   // The version the report names. The snapshot list is not read at all, so this screen cannot offer another one.
   await page.route("**/v1/projects/p1/artifacts/ver1/inventory**", (r) =>
