@@ -8936,6 +8936,24 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkOut"
+                }
+              }
+            },
+            "description": "The pair was already stored, so this request revalidated it: the same id, with the verdict these digests gave. `state` is `verified` when both declared digests matched the stored versions and `mismatch` otherwise, and a new audit event records the second read.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "201": {
             "content": {
               "application/json": {
@@ -13071,6 +13089,24 @@
               }
             }
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The scan has no report to serve: `report_not_ready` while it is queued or running, `no_report` when it finished without one, and `report_storage_unsupported` when the stored body is in a shape this build cannot read. Nothing is served and nothing is recorded as exported.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/json": {
@@ -13627,6 +13663,24 @@
               }
             }
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The scan has no report to serve: `report_not_ready` while it is queued or running, `no_report` when it finished without one, and `report_storage_unsupported` when the stored body is in a shape this build cannot read. Nothing is served and nothing is recorded as exported.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/json": {
@@ -13748,6 +13802,24 @@
               }
             },
             "description": "No valid session: sign in and retry.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The scan has no report to serve: `report_not_ready` while it is queued or running, `no_report` when it finished without one, and `report_storage_unsupported` when the stored body is in a shape this build cannot read. Nothing is served and nothing is recorded as exported.",
             "headers": {
               "X-Request-Id": {
                 "description": "The id of this request, the same one a failure body carries and the log line records.",

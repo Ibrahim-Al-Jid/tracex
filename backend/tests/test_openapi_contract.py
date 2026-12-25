@@ -177,3 +177,30 @@ def test_the_report_body_is_declared_as_the_component_the_route_serves():
     assert served["content"]["application/json"]["schema"]["$ref"] == "#/components/schemas/TracexReport"
     for key in ("project", "asset", "manifest", "fallbacks", "comparison", "findings", "coverage"):
         assert key in schema["properties"], key
+
+
+#: The answers a route gives that its signature cannot express, each with the module that decides it. A route that
+#: declares 201 as its own status and answers 200 on a repeat, or refuses with a 409 before producing bytes, leaves the
+#: document promising an answer the caller does not get. These are the ones the audit found (1-F02), named here so the
+#: document cannot lose them again without this failing.
+DECLARED_ANSWERS = {
+    ("get", "/v1/projects/{project_id}/scans/{scan_id}/export"): ("409",),
+    ("get", "/v1/projects/{project_id}/scans/{scan_id}/report.pdf"): ("409",),
+    ("get", "/v1/projects/{project_id}/scans/{scan_id}/report.sarif"): ("409",),
+    ("post", "/v1/projects/{project_id}/artifact-links"): ("200",),
+}
+
+
+def test_the_answers_a_signature_cannot_express_are_declared() -> None:
+    """Each export names the 409 it refuses with, and the link route names the 200 a revalidation answers.
+
+    Read from the committed document, which `test_contract_is_current` holds to the application, so this asserts the
+    served document and not a copy of it. The refusals are `report_not_ready`, `no_report` and
+    `report_storage_unsupported`; the 200 is the second verdict on an existing pair.
+    """
+    for (method, path), statuses in DECLARED_ANSWERS.items():
+        responses = DOCUMENT["paths"][path][method]["responses"]
+        for status in statuses:
+            assert status in responses, f"{method.upper()} {path} does not declare {status}"
+            body = responses[status].get("content", {}).get("application/json", {}).get("schema")
+            assert body is not None, f"{status} on {method.upper()} {path} declares no body"

@@ -63,6 +63,14 @@ def register(app: FastAPI, d: Deps) -> None:
                           "writing a new audit event each time - it is never a cached replay of an earlier response, "
                           "which is why the route takes no Idempotency-Key.",
               responses={
+                  # The other half of what this route answers. 201 is the decorator's own status and carries the model;
+                  # a repeat of the same ordered pair is a fresh revalidation on the same row, so it answers 200 with
+                  # that model, and leaving it out would have the document promise 201 for a request that gets 200.
+                  200: {"model": LinkOut,
+                        "description": "The pair was already stored, so this request revalidated it: the same id, with "
+                                       "the verdict these digests gave. `state` is `verified` when both declared "
+                                       "digests matched the stored versions and `mismatch` otherwise, and a new audit "
+                                       "event records the second read."},
                   404: {"description": "The project is not the caller's: the same answer an id that never existed gets, "
                                        "so nothing is enumerated."},
                   422: {"description": "A side is not in this project, is superseded, is the same version twice, or a "
