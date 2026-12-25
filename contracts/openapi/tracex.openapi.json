@@ -1989,12 +1989,43 @@
         "title": "OverrideOut",
         "type": "object"
       },
+      "PolicyListItem": {
+        "description": "One row of the policy list: the version's identity, its label and when it was stored.\n\nChosen from what the screen shows rather than by taking the create answer apart. The screen lists versions by label\nand date and needs an id to key a row by, so those are the fields; the digest and the size are the create answer's\nfor the request that stored those bytes, and no screen in the authorised interface consumes them from a list.",
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "id": {
+            "description": "The artifact version that holds the document.",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "PolicyListItem",
+        "type": "object"
+      },
       "PolicyListOut": {
-        "description": "One page of the policy versions stored against an asset.\n\nThe row is the create route's own answer, and that is the minimum rather than a convenience: a reader picking a\nversion needs its label, when it was stored and how large it is, and the digest is what the product's next step\nneeds - a link states the digest of each side, so a list that withheld it would make the flow it feeds impossible\nwithout an API call. The document itself is not here, in either shape.",
+        "description": "One page of the policy versions stored against an asset.",
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/PolicyOut"
+              "$ref": "#/components/schemas/PolicyListItem"
             },
             "title": "Items",
             "type": "array"

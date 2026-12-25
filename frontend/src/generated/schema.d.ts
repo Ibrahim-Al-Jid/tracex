@@ -1868,17 +1868,31 @@ export interface components {
             reason: string;
         };
         /**
+         * PolicyListItem
+         * @description One row of the policy list: the version's identity, its label and when it was stored.
+         *
+         *     Chosen from what the screen shows rather than by taking the create answer apart. The screen lists versions by label
+         *     and date and needs an id to key a row by, so those are the fields; the digest and the size are the create answer's
+         *     for the request that stored those bytes, and no screen in the authorised interface consumes them from a list.
+         */
+        PolicyListItem: {
+            /** Created At */
+            created_at?: string | null;
+            /**
+             * Id
+             * @description The artifact version that holds the document.
+             */
+            id: string;
+            /** Label */
+            label: string;
+        };
+        /**
          * PolicyListOut
          * @description One page of the policy versions stored against an asset.
-         *
-         *     The row is the create route's own answer, and that is the minimum rather than a convenience: a reader picking a
-         *     version needs its label, when it was stored and how large it is, and the digest is what the product's next step
-         *     needs - a link states the digest of each side, so a list that withheld it would make the flow it feeds impossible
-         *     without an API call. The document itself is not here, in either shape.
          */
         PolicyListOut: {
             /** Items */
-            items: components["schemas"]["PolicyOut"][];
+            items: components["schemas"]["PolicyListItem"][];
             /**
              * Next Cursor
              * @description Absent on the last page.

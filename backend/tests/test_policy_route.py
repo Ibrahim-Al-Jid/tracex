@@ -188,11 +188,11 @@ def _policy(cl, h, pid: str, label: str, body: bytes, key: str):  # noqa: ANN001
 
 
 def test_the_policy_versions_of_an_asset_are_listed_with_the_create_route_s_own_shape(env) -> None:  # noqa: F811
-    """A policy is an artifact version of kind policy against the asset, and the list answers the create shape.
+    """A policy is an artifact version of kind policy against the asset, and the list carries only what it shows.
 
-    That shape is the minimum, not a convenience: a reader picking a version needs the label, when it was stored and its
-    size, and the digest is what the product's next step needs, because a link states the digest of each side. The
-    document is in neither answer.
+    The screen lists versions by label and date and needs an id to key a row by, so those three are the row; the digest
+    and the size belong to the create answer for the request that stored those bytes, and nothing in the authorised
+    interface reads them from a list.
     """
     eng, _store, login = env
     cl, h = login("policy-list")
@@ -206,9 +206,9 @@ def test_the_policy_versions_of_an_asset_are_listed_with_the_create_route_s_own_
     assert body["next_cursor"] is None
     assert len(body["items"]) == 1
     row = body["items"][0]
-    assert set(row) == {"id", "artifact_id", "label", "digest", "size_bytes", "created_at"}
-    assert row["id"] == stored["id"] and row["digest"] == stored["digest"]
-    assert row["label"] == "acme"
+    # The allowed set, named: an added field fails here rather than arriving unnoticed.
+    assert set(row) == {"id", "label", "created_at"}
+    assert row["id"] == stored["id"] and row["label"] == "acme"
 
 
 def test_an_asset_with_no_policy_answers_an_empty_page(env) -> None:  # noqa: F811

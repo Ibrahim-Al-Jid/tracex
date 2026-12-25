@@ -6,16 +6,25 @@ import { Button } from "../../../shared/ui/forms/button";
 import { EmptyState } from "../../../shared/ui/feedback/empty-state";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 import { describeDisplayError } from "../../../shared/utilities/errors";
-import { formatDate } from "../../../shared/utilities/date";
 import { useAssets } from "../assets/hooks";
 import { useImportObservations, useObservations } from "./hooks";
 
-/** The captured instant, rendered as the day the shared helper gives and the time of day the record itself carries. */
+/**
+ * The captured instant, as one Date rendered once in the reader's own zone.
+ *
+ * The served string carries the server's offset, so reformatting it twice would let the day come from one calendar and
+ * the clock from another: a capture at 23:30 with a positive offset would show the reader's local day beside the
+ * server's clock, which is a wrong instant shown as if it were right. Both halves are therefore formatted from the same
+ * parsed Date, in the same zone, and the date helper is not used here for that reason - it formats a day and nothing
+ * else, and this row needs the day and the clock to agree.
+ */
 export function capturedAt(iso: string): string {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return "unknown time";
-  const time = at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
-  return `${formatDate(iso)} ${time}`;
+  const day = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" }).format(at);
+  const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZoneName: "short" })
+    .format(at);
+  return `${day} ${clock}`;
 }
 
 export function ObservationsPanel({ projectId }: { projectId: string }) {

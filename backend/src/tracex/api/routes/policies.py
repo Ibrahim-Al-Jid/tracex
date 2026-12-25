@@ -42,16 +42,23 @@ class PolicyOut(BaseModel):
     created_at: str | None = None
 
 
-class PolicyListOut(BaseModel):
-    """One page of the policy versions stored against an asset.
+class PolicyListItem(BaseModel):
+    """One row of the policy list: the version's identity, its label and when it was stored.
 
-    The row is the create route's own answer, and that is the minimum rather than a convenience: a reader picking a
-    version needs its label, when it was stored and how large it is, and the digest is what the product's next step
-    needs - a link states the digest of each side, so a list that withheld it would make the flow it feeds impossible
-    without an API call. The document itself is not here, in either shape.
+    Chosen from what the screen shows rather than by taking the create answer apart. The screen lists versions by label
+    and date and needs an id to key a row by, so those are the fields; the digest and the size are the create answer's
+    for the request that stored those bytes, and no screen in the authorised interface consumes them from a list.
     """
 
-    items: list[PolicyOut]
+    id: str = Field(description="The artifact version that holds the document.")
+    label: str
+    created_at: str | None = None
+
+
+class PolicyListOut(BaseModel):
+    """One page of the policy versions stored against an asset."""
+
+    items: list[PolicyListItem]
     next_cursor: str | None = Field(default=None, description="Absent on the last page.")
 
 
@@ -165,7 +172,6 @@ def register(app: FastAPI, d: Deps) -> None:
                                                      cursor=cursor, secret=secret, kind="policy",
                                                      asset_id=asset.asset_id)
         return PolicyListOut(
-            items=[PolicyOut(id=str(row.version_id), artifact_id=str(row.artifact_id), label=row.label,
-                             digest=row.digest, size_bytes=row.size_bytes,
-                             created_at=row.created_at.isoformat() if row.created_at else None) for row in rows],
+            items=[PolicyListItem(id=str(row.version_id), label=row.label,
+                                  created_at=row.created_at.isoformat() if row.created_at else None) for row in rows],
             next_cursor=next_cursor)
