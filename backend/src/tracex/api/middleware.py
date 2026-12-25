@@ -35,6 +35,9 @@ REQUEST_ID_RE = re.compile(r"[A-Za-z0-9_.-]{8,64}")
 #: Set on the scope when the counting receive has refused a body. FastAPI turns an exception raised while it parses a
 #: body into its own 400, so the flag is what the envelope reads to answer the refusal as the 413 it is.
 BODY_TOO_LARGE = "tracex.body_too_large"
+#: Set on the scope with the flag: the sentence the refusal carries. A body refused by a route's own configured cap
+#: says which cap refused it, so the caller learns the number rather than the envelope's generic sentence.
+BODY_REFUSAL = "tracex.body_refusal"
 
 #: The streaming upload path carries its own bound, the size its intent declared, so it is not counted here. nginx
 #: keeps its proxy limit for it as well.
@@ -50,6 +53,7 @@ UPLOAD_PATH_SUFFIX = "/content"
 STREAMED_BODY_ROUTES: Final[tuple[tuple[str, str, str], ...]] = (
     ("POST", "/v1/projects/{project_id}/assets/{asset_id}/contracts", "openapi_or_policy_bytes"),
     ("POST", "/v1/projects/{project_id}/assets/{asset_id}/policies", "openapi_or_policy_bytes"),
+    ("POST", "/v1/projects/{project_id}/assets/{asset_id}/observations", "observations_max_request_bytes"),
 )
 
 
@@ -75,13 +79,21 @@ def self_bounded_limit(method: str, path: str, limits: Limits) -> int | None:
     return None
 
 
-def bounds_own_body(method: str, path: str, limits: Limits) -> bool:
-    """Whether this path's route bounds its own body, so the envelope's JSON bound is not the one that applies.
+def body_cap(method: str, path: str, limits: Limits) -> tuple[int, str | None] | None:
+    """The bound that applies to this request's body, and the name of the limit that sets it.
 
-    Two ways to be one of these: the upload path, bounded by the size its intent declared, and a route in
-    `STREAMED_BODY_ROUTES`, bounded by the limit named there.
+    ``None`` means this envelope does not count the body at all: the upload path is bounded by the size its intent
+    declared, which is not knowable here. Every other request is counted. A streamed route is counted against its own
+    configured cap instead of being exempted from counting: exempting it left the route as the only thing bounding a
+    body the envelope had already decided not to measure, so a streamed route that read its body without a bound was
+    bounded by nothing, and the cap its configuration declares was a number only that route could reach.
     """
-    return path.endswith(UPLOAD_PATH_SUFFIX) or self_bounded_limit(method, path, limits) is not None
+    if path.endswith(UPLOAD_PATH_SUFFIX):
+        return None
+    for route_method, template, limit_name in STREAMED_BODY_ROUTES:
+        if route_method == method.upper() and _matches(template, path):
+            return int(getattr(limits, limit_name)), limit_name
+    return limits.max_json_body_bytes, None
 
 #: Added to every answer. A page this API serves is data, never a document: nothing here may be framed, sniffed,
 #: cached or read as another type.
@@ -116,18 +128,25 @@ class BodyLimitMiddleware:
     """
 
     def __init__(self, app: ASGIApp, *, max_bytes: int,
-                 self_bounded: Callable[[str, str], bool] | None = None) -> None:
+                 cap_for: Callable[[str, str], tuple[int, str | None] | None] | None = None) -> None:
         self.app = app
         self.max_bytes = max_bytes
-        # A route that bounds its own body is not counted here: its cap is the one that applies, and counting it
-        # against this bound would make the smaller of the two the operative one. The upload path keeps its own bound
-        # by default, so a caller that says nothing still exempts it.
-        self.self_bounded = self_bounded or (lambda method, path: path.endswith(UPLOAD_PATH_SUFFIX))
+        # The bound is resolved per request, because two routes on this application carry caps of their own and one
+        # path is bounded by a size only the caller's intent knows. A route with a cap of its own is counted against
+        # that cap, not exempted: the cap is what the configuration says the route accepts, and the envelope is the
+        # place that can measure it without trusting the route to.
+        self.cap_for = cap_for or (
+            lambda method, path: None if path.endswith(UPLOAD_PATH_SUFFIX) else (max_bytes, None))
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or self.self_bounded(scope["method"], scope["path"]):
+        if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        bound = self.cap_for(scope["method"], scope["path"])
+        if bound is None:
+            await self.app(scope, receive, send)
+            return
+        cap, limit_name = bound
         received = 0
 
         async def counted() -> Message:
@@ -135,12 +154,20 @@ class BodyLimitMiddleware:
             message = await receive()
             if message["type"] == "http.request":
                 received += len(message.get("body", b""))
-                if received > self.max_bytes:
+                if received > cap:
                     scope[BODY_TOO_LARGE] = True
+                    scope[BODY_REFUSAL] = _too_large(cap, limit_name)
                     raise BodyTooLarge()
             return message
 
         await self.app(scope, counted, send)
+
+
+def _too_large(cap: int, limit_name: str | None) -> str:
+    """What a body over its bound is told. A route's own cap names itself and its number, so a caller can act on it."""
+    if limit_name:
+        return f"Request body is larger than {cap} bytes ({limit_name})."
+    return "Request body is too large."
 
 
 def _err(status: int, code: str, message: str, retryable: bool = False,
@@ -156,13 +183,16 @@ def _err(status: int, code: str, message: str, retryable: bool = False,
 async def _answer(request: Request, call_next: Callable[[Request], Awaitable[Any]], limits: Limits) -> Any:
     """The route's answer, or the envelope's answer for a request that never reached one."""
     length = request.headers.get("content-length")
-    if (length and length.isdigit() and int(length) > limits.max_json_body_bytes
-            and not bounds_own_body(request.method, request.url.path, limits)):
-        return _err(413, "limit_exceeded", "Request body is too large.")
+    if length and length.isdigit():
+        # A header is a claim, not a measurement, so this only refuses early what the counting receive would refuse
+        # anyway; the count below is what a chunked body or an understated header meets.
+        bound = body_cap(request.method, request.url.path, limits)
+        if bound is not None and int(length) > bound[0]:
+            return _err(413, "limit_exceeded", _too_large(*bound))
     try:
         return await call_next(request)
     except BodyTooLarge:
-        return _err(413, "limit_exceeded", "Request body is too large.")
+        return _err(413, "limit_exceeded", request.scope.get(BODY_REFUSAL, "Request body is too large."))
     except DomainError as exc:  # raised inside dependencies/middleware-level code
         return _err(status_for(exc), exc.code, exc.message, exc.retryable)
     except PoolTimeout:  # no connection came free within pool_timeout: a service condition, not a bug
@@ -180,7 +210,7 @@ def install(app: FastAPI, *, engine: Engine, limits: Limits) -> None:
     """Put the envelope around every route, and the error mapping behind it."""
     # Added before the envelope, so the envelope is the outer one and sees what the bound raises.
     app.add_middleware(BodyLimitMiddleware, max_bytes=limits.max_json_body_bytes,
-                       self_bounded=lambda method, path: bounds_own_body(method, path, limits))
+                       cap_for=lambda method, path: body_cap(method, path, limits))
 
     @app.middleware("http")
     async def envelope(request: Request, call_next: Callable[[Request], Awaitable[Any]]) -> Any:
@@ -199,7 +229,8 @@ def install(app: FastAPI, *, engine: Engine, limits: Limits) -> None:
         if request.scope.get(BODY_TOO_LARGE):
             # The body passed the bound while the route was reading it. The route's own answer to a body it could not
             # finish reading is not the answer to give: the request is over the bound, and that is what it is told.
-            response = _err(413, "limit_exceeded", "Request body is too large.")
+            response = _err(413, "limit_exceeded",
+                            request.scope.get(BODY_REFUSAL, "Request body is too large."))
         denials = audit.end_collection(token)
         if denials:
             # Written now, after the request's own connection is back in the pool, and before the answer leaves.

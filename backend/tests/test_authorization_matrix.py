@@ -276,6 +276,9 @@ def _body(world: World, policy: RoutePolicy) -> dict[str, Any] | None:
         ("POST", "/v1/projects/{project_id}/scans"): {"asset_id": i["asset"]},
         ("POST", "/v1/projects/{project_id}/assets/{asset_id}/contracts"):
             {"openapi": "3.0.3", "info": {"title": "matrix", "version": "1"}, "paths": {}},
+        ("POST", "/v1/projects/{project_id}/assets/{asset_id}/observations"): {
+            "records": [{"source": "matrix", "captured_at": "2026-12-20T10:00:00+00:00", "environment": "production",
+                         "content": {"n": 1}}]},
         ("PUT", "/v1/projects/{project_id}/findings/{finding_id}/override"): {"priority": "P3", "reason": "matrix override"},
         ("PUT", "/v1/projects/{project_id}/findings/{finding_id}/disposition"):
             {"state": "accepted_risk", "reason": "matrix disposition", "expires_at": "2027-01-01T00:00:00+00:00"},
