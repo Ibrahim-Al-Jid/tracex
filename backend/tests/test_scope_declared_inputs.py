@@ -209,7 +209,7 @@ def _declare_stored(c: Any, *, project_id: Any, asset_id: Any, store: Any, body:
          "d": digest or stored.digest, "n": stored.size}).scalar_one()
 
 
-def _published_policy(env, monkeypatch, *, body: bytes, digest: str | None, key: str) -> dict[str, Any]:
+def _published_policy(env, monkeypatch, *, body: bytes, digest: str | None, key: str) -> dict[str, Any]:  # noqa: F811
     """Run one scan of a project that declared ``body`` as its policy, and return the report's declared item."""
     eng, store, login = env
     monkeypatch.setattr(static_stage, "run_registered_tool", _quiet_tool)
