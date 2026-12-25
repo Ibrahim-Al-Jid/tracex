@@ -1,10 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
+import type { components } from "../../src/generated/schema";
 import { json } from "./support";
 
 const project = { id: "p1", name: "Alpha", state: "active", created_at: "2026-12-01T09:14:00Z" };
-const report = {
+// Typed as the contract's own report, not as a shape typed here: this body is what the screen is shown instead of the
+// server's answer, so a body the contract does not describe is a browser test proving the screen against a report the
+// API cannot send. `npm run typecheck` holds it (1-F04). The comparison keys are the five the contract requires, with
+// nothing compared: an empty object is a body the projection never produces.
+const report: components["schemas"]["TracexReport"] = {
   schema_version: "report-1", run_id: "r1", scan_id: "s1", status: "completed", generated_at: "2026-12-03T10:20:00Z",
-  snapshot_digest: "a".repeat(64), scopes: [], partial: false, exclusions: [], comparison: {}, code_index: {}, limitations: [],
+  snapshot_digest: "a".repeat(64), scopes: [], partial: false, exclusions: [], comparison: { new: 0, persisting: 0, reopened: 0, not_observed: [], not_comparable: [] }, code_index: {}, limitations: [],
   coverage: {
     counts: { executed: 1, skipped: 0 },
     records: [{ check_id: "CAP-WK-014-session-cookie-httponly", state: "executed", reason: null, eligible_count: 1, reviewed_count: 1 }],
