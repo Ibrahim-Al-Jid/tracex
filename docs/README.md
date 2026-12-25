@@ -59,17 +59,17 @@ file.
 - [foundation/contributing-notes.md](foundation/contributing-notes.md): the rules for changing this repository. Read it
   before a first commit.
 - [foundation/dependency-scan.md](foundation/dependency-scan.md): the OSV-Scanner path, the pinned advisory snapshot and
-  the second tool (Phase 1.2).
+  the second tool (R1 phase 1.2, the retired plan's numbering, not the four-phase model's).
 - [foundation/model-gateway.md](foundation/model-gateway.md): the provider adapters, the secret store, verification,
-  pricing and the budget (Phase 1.3).
+  pricing and the budget (R1 phase 1.3).
 - [foundation/exposure-rule-check.md](foundation/exposure-rule-check.md): exposure escalation from a declaration, what is
   checked and what cannot be (ADR-036).
 - [foundation/github-intake.md](foundation/github-intake.md): the read-only GitHub App intake, and the one-click install
-  flow that replaced typing an installation id (Phase 1.5).
+  flow that replaced typing an installation id (R1 phase 1.5).
 - [foundation/idempotency.md](foundation/idempotency.md): the behaviour of `Idempotency-Key` on every side-effect
   mutation.
 - [foundation/parallel-analysis.md](foundation/parallel-analysis.md): bounded parallel static analysis and what it
-  measured (Phase 1.6).
+  measured (R1 phase 1.6).
 - [foundation/review-activity.md](foundation/review-activity.md): persisted review activity, checkpoints and partial
   recovery.
 - [records/validation-ceiling.md](records/validation-ceiling.md): what the validation ceiling was, and what lifted

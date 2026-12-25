@@ -1,4 +1,4 @@
-# Dependency scan and second tool (Phase 1.2, tasks C4 and C3)
+# Dependency scan and second tool (R1 phase 1.2, tasks C4 and C3)
 
 ## Current scanner behavior
 
