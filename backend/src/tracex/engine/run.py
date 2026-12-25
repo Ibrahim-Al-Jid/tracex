@@ -305,6 +305,7 @@ def process_job(attempt: Attempt) -> str:
             _require_claim(should_stop)  # nothing is published on behalf of a claim somebody else now holds
             return _publish(engine, job, Publication(
                 ctx=scope, snap=snap, reg=reg, now=clock(), index=index, plan=plan, analysis=analysis,
+                store=store,
                 inventory_note=inventory_note, scanned=scanned,
                 model_enabled=specialists is not None, tool_notes=tool_notes,
                 tool_scanned=tool_scanned, tool_failures=tool_failures, advisory_notes=advisory_notes,

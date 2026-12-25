@@ -2213,6 +2213,18 @@
             "title": "Label",
             "type": "string"
           },
+          "size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The size the declaration's version recorded for its bytes, when it recorded one.",
+            "title": "Size Bytes"
+          },
           "source": {
             "anyOf": [
               {
@@ -2226,7 +2238,7 @@
             "title": "Source"
           },
           "stale": {
-            "description": "Captured before the source version this review read.",
+            "description": "Captured before the source version this review read, or its stored bytes did not match the digest recorded for it.",
             "title": "Stale",
             "type": "boolean"
           },

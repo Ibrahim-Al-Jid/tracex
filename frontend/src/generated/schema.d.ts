@@ -1869,13 +1869,18 @@ export interface components {
             /** Label */
             label: string;
             /**
+             * Size Bytes
+             * @description The size the declaration's version recorded for its bytes, when it recorded one.
+             */
+            size_bytes?: number | null;
+            /**
              * Source
              * @description Where an imported observation came from.
              */
             source?: string | null;
             /**
              * Stale
-             * @description Captured before the source version this review read.
+             * @description Captured before the source version this review read, or its stored bytes did not match the digest recorded for it.
              */
             stale: boolean;
             /**

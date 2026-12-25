@@ -12,8 +12,17 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import create_engine, text
 from tests.helpers import make_world
 
-from tracex.engine.stages.publish import _declared_inputs
-from tracex.modules.reviews.projection import DECLARED_STALE_NOTE, DeclaredItem, declared_section
+from tracex.engine.stages.publish import _declared_bytes, _declared_inputs
+from tracex.modules.reviews.projection import (
+    DECLARED_BYTES_MISMATCH,
+    DECLARED_BYTES_UNREADABLE,
+    DECLARED_BYTES_UNREADABLE_NOTE,
+    DECLARED_BYTES_VERIFIED,
+    DECLARED_DIGEST_MISMATCH_NOTE,
+    DECLARED_STALE_NOTE,
+    DeclaredItem,
+    declared_section,
+)
 
 SOURCE = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 
@@ -68,6 +77,63 @@ def test_rows_are_ordered_by_kind_then_label() -> None:
     items = [DeclaredItem(kind="policy", label="b.yaml"), DeclaredItem(kind="openapi", label="z.yaml"),
              DeclaredItem(kind="openapi", label="a.yaml")]
     assert [row["label"] for row in declared_section(items, SOURCE)["items"]] == ["a.yaml", "z.yaml", "b.yaml"]
+
+
+def test_a_policy_whose_bytes_verified_and_that_is_current_is_not_stale() -> None:
+    """The bytes were read and hashed to the recorded digest, so the row is current and carries the size it recorded."""
+    item = DeclaredItem(kind="policy", label="p.md", digest="a" * 64, captured_at=SOURCE + timedelta(hours=1),
+                        bytes_state=DECLARED_BYTES_VERIFIED, size_bytes=12)
+    row = declared_section([item], SOURCE)["items"][0]
+    assert row["stale"] is False and row["stale_note"] is None
+    assert row["size_bytes"] == 12
+
+
+def test_a_policy_whose_bytes_did_not_match_its_digest_is_stale_and_says_why() -> None:
+    """A file replaced under its row is named: stale, with the sentence about the bytes, not the sentence about age."""
+    item = DeclaredItem(kind="policy", label="p.md", digest="a" * 64, bytes_state=DECLARED_BYTES_MISMATCH,
+                        size_bytes=12)
+    section = declared_section([item], SOURCE)
+    row = section["items"][0]
+    assert row["stale"] is True and row["stale_note"] == DECLARED_DIGEST_MISMATCH_NOTE
+    assert section["stale"] is True and section["stale_note"] == DECLARED_DIGEST_MISMATCH_NOTE
+
+
+def test_a_policy_that_is_old_and_mismatched_says_the_bytes_did_not_match() -> None:
+    """Two faults at once: the harder one is the one the row names, because a recent file can still be the wrong one."""
+    item = DeclaredItem(kind="policy", label="p.md", digest="a" * 64, captured_at=SOURCE - timedelta(days=3),
+                        bytes_state=DECLARED_BYTES_MISMATCH)
+    row = declared_section([item], SOURCE)["items"][0]
+    assert row["stale"] is True and row["stale_note"] == DECLARED_DIGEST_MISMATCH_NOTE
+
+
+def test_a_policy_whose_bytes_could_not_be_read_is_stale_and_says_which_fault() -> None:
+    """An object that is gone, or a store that would not answer, is not a mismatch and must not be reported as one."""
+    item = DeclaredItem(kind="policy", label="p.md", digest="a" * 64, bytes_state=DECLARED_BYTES_UNREADABLE)
+    row = declared_section([item], None)["items"][0]
+    assert row["stale"] is True and row["stale_note"] == DECLARED_BYTES_UNREADABLE_NOTE
+
+
+def test_the_section_names_the_worst_fault_any_of_its_rows_found() -> None:
+    """One sentence for the section, chosen in a fixed order, so two runs of one body read the same way."""
+    items = [DeclaredItem(kind="policy", label="a.md", bytes_state=DECLARED_BYTES_MISMATCH),
+             _observation(SOURCE - timedelta(days=2))]
+    section = declared_section(items, SOURCE)
+    assert [row["stale"] for row in section["items"]] == [True, True]
+    assert section["stale_note"] == DECLARED_DIGEST_MISMATCH_NOTE
+
+
+class _RefusingStore:
+    """A store that fails the test when something with no stored bytes is read from it."""
+
+    def get_verified(self, key: str, version: str, expected_digest: str) -> bytes:
+        raise AssertionError(f"read {key!r} {version!r}, which has no bytes recorded for it")
+
+
+def test_an_item_with_no_stored_bytes_is_left_unread() -> None:
+    """Only a policy with a version to read is read: an observation is a record, and a policy with no key is not a file."""
+    items = [DeclaredItem(kind="observation", label="aws-inventory", digest="a" * 64),
+             DeclaredItem(kind="policy", label="p.md", digest="b" * 64)]
+    assert _declared_bytes(_RefusingStore(), items) == items  # type: ignore[arg-type]
 
 
 def test_a_report_with_a_contract_and_an_observation_carries_both(migrated_url: str) -> None:

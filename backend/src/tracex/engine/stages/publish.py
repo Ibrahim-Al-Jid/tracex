@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
 
@@ -25,6 +25,7 @@ from tracex.engine.stages.validation import Analysis
 from tracex.infrastructure.database.session import PUBLISH_STATEMENT_TIMEOUT_MS, widen_statement_timeout
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.render.pdf.document import names_a_run_check
+from tracex.infrastructure.storage.objects import ObjectDigestMismatch, ObjectStore, ObjectStoreError
 from tracex.modules.assets import service as assets
 from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.code_intelligence.persist import persist_files
@@ -178,7 +179,8 @@ def _declared_inputs(c: Connection, project_id: Any, asset_id: Any, scope_id: An
     """
     items: list[projection.DeclaredItem] = []
     for row in c.execute(text(
-        "SELECT a.kind, coalesce(a.label, a.kind) AS label, av.id AS av_id, av.digest, av.created_at "
+        "SELECT a.kind, coalesce(a.label, a.kind) AS label, av.id AS av_id, av.digest, av.created_at, "
+        "av.object_key, av.object_version, av.size_bytes "
         "FROM scope_artifacts sa "
         "JOIN artifact_versions av ON av.id = sa.artifact_version_id "
         "JOIN artifacts a ON a.id = av.artifact_id "
@@ -193,6 +195,37 @@ def _declared_inputs(c: Connection, project_id: Any, asset_id: Any, scope_id: An
     created = c.execute(text("SELECT created_at FROM artifact_versions WHERE id = :v"),
                         {"v": source_artifact_version_id}).scalar_one_or_none()
     return items, created
+
+
+def _declared_bytes(store: ObjectStore, items: list[projection.DeclaredItem]) -> list[projection.DeclaredItem]:
+    """Read every declared policy's bytes back from the store and check them against the digest its version recorded.
+
+    A policy is a file the owner stored, and until now the report showed only what its row said about it: a label, a
+    digest, a date. This reads the bytes themselves through the store's verifying read, so a version whose object is
+    gone, or whose bytes no longer hash to the recorded digest, is a fact this run found instead of one a later reader
+    discovers. Nothing here decides what the report says: the outcome is on the item, and the projection turns each one
+    into a fixed sentence.
+
+    A mismatch is not an error and never fails the run. The item is reported as stale, with the sentence that says the
+    stored bytes did not match, and the rest of the report is published: losing a whole review because one declared file
+    was replaced under it would be the wrong trade, since the findings were observed in the code and do not depend on it.
+    """
+    checked: list[projection.DeclaredItem] = []
+    for item in items:
+        if item.kind != "policy" or item.object_key is None or item.object_version is None or item.digest is None:
+            checked.append(item)
+            continue
+        try:
+            store.get_verified(item.object_key, item.object_version, item.digest)
+        except ObjectDigestMismatch:
+            checked.append(replace(item, bytes_state=projection.DECLARED_BYTES_MISMATCH))
+        except ObjectStoreError:
+            # Not found, unreachable or refused: there are no bytes to check the digest against either way, and a store
+            # that is briefly down must not cost the run the report it was publishing.
+            checked.append(replace(item, bytes_state=projection.DECLARED_BYTES_UNREADABLE))
+        else:
+            checked.append(replace(item, bytes_state=projection.DECLARED_BYTES_VERIFIED))
+    return checked
 
 
 def _model_summary(c: Connection, project_id: Any, run_id: Any) -> dict[str, Any]:
@@ -228,6 +261,8 @@ class Publication:
     index: CodeIndex
     plan: ScanPlan
     analysis: Analysis
+    #: Where a declared policy's bytes are read back from, to check them against the digest their version recorded.
+    store: ObjectStore
     inventory_note: str | None
     scanned: set[str]
     model_enabled: bool
@@ -585,6 +620,7 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
         # the reviewer carry theirs here, and a reader of the report must be told that a model was unreachable and
         # that the deterministic findings are what stand.
         declared, source_created_at = _declared_inputs(c, p, ctx.asset_id, scope, ctx.av_id)
+        declared = _declared_bytes(pub.store, declared)
         body = projection.build_body(projection.ReportInputs(
             run_id=str(r), scan_id=str(scan_id), project_id=str(p), project_name=project_name,
             asset_id=str(ctx.asset_id), asset_name=asset_name, artifact_version_id=str(ctx.av_id),
