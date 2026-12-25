@@ -54,10 +54,28 @@ class LinkOut(BaseModel):
     created_at: str | None = None
 
 
+class LinkListItem(BaseModel):
+    """One row of the list: the statement and its verdict, without the digests the single-link answer carries.
+
+    The list is a reader's index, so it carries the least it needs: which two versions, what the relation is, the verdict
+    and the reason, and when it was recorded. The digests are what the create route compared and answered for that one
+    pair; repeating them on every row is data the list does not use, and the shape here is deliberately its own rather
+    than the create route's model.
+    """
+
+    id: str
+    left_artifact_version_id: str
+    right_artifact_version_id: str
+    relation: str
+    state: str
+    reason: str | None = None
+    created_at: str | None = None
+
+
 class LinkListOut(BaseModel):
     """One page of a project's links."""
 
-    items: list[LinkOut]
+    items: list[LinkListItem]
     next_cursor: str | None = Field(default=None, description="Absent on the last page.")
 
 
@@ -86,12 +104,11 @@ def register(app: FastAPI, d: Deps) -> None:
         proj = project_for(conn, p, project_id)
         rows, next_cursor = link_service.page(conn, project_id=proj.id, size=page_size(limits, limit), cursor=cursor,
                                               secret=d.secret)
-        return LinkListOut(items=[LinkOut(id=str(link.link_id),
-                                          left_artifact_version_id=str(link.left_artifact_version_id),
-                                          right_artifact_version_id=str(link.right_artifact_version_id),
-                                          left_digest=link.left_digest, right_digest=link.right_digest,
-                                          state=link.state, relation=link.relation, reason=link.reason,
-                                          created_at=link.created_at.isoformat() if link.created_at else None)
+        return LinkListOut(items=[LinkListItem(id=str(link.link_id),
+                                               left_artifact_version_id=str(link.left_artifact_version_id),
+                                               right_artifact_version_id=str(link.right_artifact_version_id),
+                                               relation=link.relation, state=link.state, reason=link.reason,
+                                               created_at=link.created_at.isoformat() if link.created_at else None)
                                  for link in rows],
                            next_cursor=next_cursor)
 

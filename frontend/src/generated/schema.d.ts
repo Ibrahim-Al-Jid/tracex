@@ -1717,12 +1717,37 @@ export interface components {
             right_digest: string;
         };
         /**
+         * LinkListItem
+         * @description One row of the list: the statement and its verdict, without the digests the single-link answer carries.
+         *
+         *     The list is a reader's index, so it carries the least it needs: which two versions, what the relation is, the verdict
+         *     and the reason, and when it was recorded. The digests are what the create route compared and answered for that one
+         *     pair; repeating them on every row is data the list does not use, and the shape here is deliberately its own rather
+         *     than the create route's model.
+         */
+        LinkListItem: {
+            /** Created At */
+            created_at?: string | null;
+            /** Id */
+            id: string;
+            /** Left Artifact Version Id */
+            left_artifact_version_id: string;
+            /** Reason */
+            reason?: string | null;
+            /** Relation */
+            relation: string;
+            /** Right Artifact Version Id */
+            right_artifact_version_id: string;
+            /** State */
+            state: string;
+        };
+        /**
          * LinkListOut
          * @description One page of a project's links.
          */
         LinkListOut: {
             /** Items */
-            items: components["schemas"]["LinkOut"][];
+            items: components["schemas"]["LinkListItem"][];
             /**
              * Next Cursor
              * @description Absent on the last page.

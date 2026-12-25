@@ -1629,12 +1629,68 @@
         "title": "LinkIn",
         "type": "object"
       },
+      "LinkListItem": {
+        "description": "One row of the list: the statement and its verdict, without the digests the single-link answer carries.\n\nThe list is a reader's index, so it carries the least it needs: which two versions, what the relation is, the verdict\nand the reason, and when it was recorded. The digests are what the create route compared and answered for that one\npair; repeating them on every row is data the list does not use, and the shape here is deliberately its own rather\nthan the create route's model.",
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "left_artifact_version_id": {
+            "title": "Left Artifact Version Id",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "relation": {
+            "title": "Relation",
+            "type": "string"
+          },
+          "right_artifact_version_id": {
+            "title": "Right Artifact Version Id",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "left_artifact_version_id",
+          "right_artifact_version_id",
+          "relation",
+          "state"
+        ],
+        "title": "LinkListItem",
+        "type": "object"
+      },
       "LinkListOut": {
         "description": "One page of a project's links.",
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/LinkOut"
+              "$ref": "#/components/schemas/LinkListItem"
             },
             "title": "Items",
             "type": "array"

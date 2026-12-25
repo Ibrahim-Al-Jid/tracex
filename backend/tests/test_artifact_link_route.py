@@ -268,3 +268,23 @@ def test_a_cursor_from_another_list_is_refused_as_malformed(env) -> None:  # noq
 
     assert answer.status_code == 400, answer.text
     assert answer.json()["code"] == "invalid_cursor"
+
+
+def test_the_list_rows_carry_no_digest_at_all(env) -> None:  # noqa: F811
+    """The list is an index: the digests are the create answer's, and a row here does not repeat them.
+
+    Asserted on the API's own output rather than on what a screen chooses to render, because the decision is about the
+    response shape: a client cannot show a field the server does not send, and the absence is what has to hold.
+    """
+    _eng, _store, login = env
+    cl, h = login("link-list-narrow")
+    pid = cl.post("/v1/projects", json={"name": "p"}, headers=h).json()["id"]
+    left, left_digest = _version(cl, h, pid, identifier="https://a.example/openapi.json")
+    right, right_digest = _version(cl, h, pid, identifier="https://b.example/openapi.json")
+    assert _link(cl, h, pid, left, left_digest, right, right_digest).status_code == 201
+
+    rows = _listed(cl, h, pid).json()["items"]
+
+    assert len(rows) == 1
+    assert set(rows[0]) == {"id", "left_artifact_version_id", "right_artifact_version_id", "relation", "state",
+                            "reason", "created_at"}
