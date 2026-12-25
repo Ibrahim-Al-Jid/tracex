@@ -4,8 +4,20 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NewAssetPanel } from "./NewAssetPanel";
+
+// `vi.mock` is hoisted to the top of the module, so the value the factory closes over has to be hoisted with it. Called
+// from inside a helper it is a mock defined outside the module's top level scope, which vitest reports as a file-level
+// failure even when every test in the file passes.
+const clientRef = vi.hoisted(() => ({ current: null as unknown }));
+vi.mock("../../../shared/api/useApiClient", () => ({ useApiClient: () => clientRef.current }));
+vi.mock("../../authentication", () => ({ useSession: () => ({ account_id: "acc-1" }) }));
+
+// The ref is hoisted, so it outlives a single test: without a reset, a test that forgot to set a client would assert
+// against the previous test's, which is the isolation the closure used to give for free.
+beforeEach(() => { clientRef.current = null; });
+
 
 function client() {
   const request = vi.fn(() => Promise.resolve({ id: "a1", identifier: "https://api.example/openapi.json",
@@ -14,8 +26,7 @@ function client() {
 }
 
 function shown(api: unknown) {
-  vi.mock("../../../shared/api/useApiClient", () => ({ useApiClient: () => api }));
-  vi.mock("../../authentication", () => ({ useSession: () => ({ account_id: "acc-1" }) }));
+  clientRef.current = api;
   const qc = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   return render(
     <MemoryRouter>
