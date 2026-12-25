@@ -92,6 +92,7 @@ EXPECTED: dict[tuple[str, str], int] = {
     ("POST", "/v1/projects/{project_id}/upload-intents"): 201,
     ("PUT", "/v1/projects/{project_id}/upload-intents/{intent_id}/content"): 204,
     ("POST", "/v1/projects/{project_id}/artifacts/finalize"): 201,
+    ("POST", "/v1/projects/{project_id}/assets/{asset_id}/policies"): 201,
     # 201 on a first record; the same pair re-verified answers 200 (tests/test_artifact_link_route.py).
     ("POST", "/v1/projects/{project_id}/artifact-links"): 201,
     # Scans
@@ -270,6 +271,12 @@ def _run_walk(w: World) -> dict[tuple[str, str], int]:
                "right_artifact_version_id": _field(right_contract, "id"),
                "left_digest": left_contract.json()["digest"], "right_digest": right_contract.json()["digest"]},
          overrides={"project_id": project})
+    # A policy asset, so the policy route has the one kind of asset it stores against.
+    policy_asset = _field(send(owner, "POST", "/v1/projects/{project_id}/assets",
+                               body={"kind": "policy", "identifier": "walk-policy"},
+                               overrides={"project_id": project}), "id")
+    send(owner, "POST", "/v1/projects/{project_id}/assets/{asset_id}/policies", content=b'{"version": 1}',
+         params={"label": "walk policy"}, overrides={"project_id": project, "asset_id": policy_asset})
     intent = _field(send(owner, "POST", "/v1/projects/{project_id}/upload-intents",
                          body={"asset_id": asset, "expected_size": len(PAYLOAD),
                                "expected_digest": hashlib.sha256(PAYLOAD).hexdigest()},

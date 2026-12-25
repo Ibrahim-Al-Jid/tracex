@@ -354,7 +354,7 @@
         "description": "The body that registers an asset.\n\nThe identifier is checked per kind, not once for all of them: a `url` asset is an http or https address, and every\nother kind is a name. The pattern the contract publishes is the union of the two shapes, because one JSON Schema\npattern cannot say \"this shape for that kind\"; the kind rule itself is enforced here and stated in the field's\ndescription, and a value that breaks it is a 422 naming the field, exactly as a broken pattern was before.\n\nThe URL is kept as data. Nothing normalises it - not a trailing slash, not the case of the host - so the same\nstring twice is the same asset and a conflict, while two strings that differ are two assets.",
         "properties": {
           "identifier": {
-            "description": "A name for a `source` or `openapi` asset; an http or https URL for a `url` asset. Stored exactly as given: no normalisation is applied.",
+            "description": "A name for a `source`, `openapi` or `policy` asset; an http or https URL for a `url` asset. Stored exactly as given: no normalisation is applied.",
             "maxLength": 200,
             "minLength": 1,
             "pattern": "^(?:[A-Za-z0-9._ /-]+|https?://[^\\s]+)$",
@@ -363,11 +363,12 @@
           },
           "kind": {
             "default": "source",
-            "description": "What this asset is. A repository tree is `source`, the only kind the pipeline reads as code; `url` is an address kept as data; `openapi` is what a contract is stored against.",
+            "description": "What this asset is. A repository tree is `source`, the only kind the pipeline reads as code; `url` is an address kept as data; `openapi` is what a contract is stored against; `policy` is what a policy document is stored against.",
             "enum": [
               "source",
               "url",
-              "openapi"
+              "openapi",
+              "policy"
             ],
             "title": "Kind",
             "type": "string"
@@ -1778,6 +1779,53 @@
           "applies_from"
         ],
         "title": "OverrideOut",
+        "type": "object"
+      },
+      "PolicyOut": {
+        "description": "What a stored policy is, as a caller sees it. The bytes are not in the answer; the digest identifies them.",
+        "properties": {
+          "artifact_id": {
+            "title": "Artifact Id",
+            "type": "string"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "digest": {
+            "description": "SHA-256 of the accepted bytes, hex. A reader that hashes the stored bytes gets this value.",
+            "title": "Digest",
+            "type": "string"
+          },
+          "id": {
+            "description": "The artifact version that holds the document.",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "artifact_id",
+          "label",
+          "digest",
+          "size_bytes"
+        ],
+        "title": "PolicyOut",
         "type": "object"
       },
       "ProbeOut": {
@@ -10352,6 +10400,320 @@
           }
         ],
         "summary": "Store Contract"
+      }
+    },
+    "/v1/projects/{project_id}/assets/{asset_id}/policies": {
+      "post": {
+        "description": "Store the document in the body as an artifact version of kind ``policy``.\n\nThe authorization and the asset read are one short transaction that commits before the first chunk arrives, so\nno connection sits idle inside a transaction for as long as the client takes to send. The write is a second\ntransaction, opened after the last chunk.\n\nThe idempotency fingerprint covers the asset, the digest of the bytes, their size and ``label``. Repeating the\nidentical request with the same ``Idempotency-Key`` replays the first answer, marked with\n``Idempotency-Replayed: true``; the same key with any of those four changed, ``label`` included, is a 409\nconflict and writes nothing.",
+        "operationId": "store_policy_v1_projects__project_id__assets__asset_id__policies_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "title": "Asset Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "What this policy version is called.",
+            "in": "query",
+            "name": "label",
+            "required": true,
+            "schema": {
+              "description": "What this policy version is called.",
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Label",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+              "maxLength": 128,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "description": "The policy document itself, sent as bytes and stored as the bytes that arrived. Nothing is parsed, re-encoded or normalised, and the digest in the answer is taken over exactly these bytes.",
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "description": "The document itself, not a field of an envelope. Streamed and refused with 413 above `openapi_or_policy_bytes`.",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyOut"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No valid session: sign in and retry.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The Origin or the CSRF token was refused.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The project or the asset is not the caller's: the same answer an id that never existed gets, so nothing is enumerated.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The same `Idempotency-Key` with a different request.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The request body is over the size bound.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The request was refused: a field is missing, malformed or out of range, or the request body is not JSON.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Too many attempts; the caller is over its budget for now.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An unexpected failure. Nothing about the request is wrong that the caller can fix.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The service is busy; the request may be retried shortly.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrfToken": [],
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Store Policy"
       }
     },
     "/v1/projects/{project_id}/findings/{finding_id}/disposition": {

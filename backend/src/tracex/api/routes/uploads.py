@@ -48,13 +48,13 @@ class AssetIn(BaseModel):
 
     #: ``kind`` is declared before ``identifier`` so the field validator below can read it: pydantic validates in
     #: declaration order, and a rule that depends on another field has to come after it.
-    kind: Literal["source", "url", "openapi"] = Field(
+    kind: Literal["source", "url", "openapi", "policy"] = Field(
         default="source", description="What this asset is. A repository tree is `source`, the only kind the pipeline "
                                       "reads as code; `url` is an address kept as data; `openapi` is what a contract "
-                                      "is stored against.")
+                                      "is stored against; `policy` is what a policy document is stored against.")
     identifier: str = Field(
         min_length=1, max_length=200, pattern=r"^(?:[A-Za-z0-9._ /-]+|https?://[^\s]+)$",
-        description="A name for a `source` or `openapi` asset; an http or https URL for a `url` asset. "
+        description="A name for a `source`, `openapi` or `policy` asset; an http or https URL for a `url` asset. "
                     "Stored exactly as given: no normalisation is applied.")
 
     @field_validator("identifier")
