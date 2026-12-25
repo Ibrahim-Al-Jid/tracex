@@ -7,8 +7,10 @@ trusted, and this script is what makes that a failing check rather than a carefu
 
     python scripts/run_record.py write --report report.json --connection "name" \
         --fixture backend/tests/fixtures/run-record/synthetic-tree --cost-amount 0 --cost-currency USD \
-        --out docs/records/live-runs/2026-12-25-e2-2-two-agents.md
-    python scripts/run_record.py check docs/records/live-runs/2026-12-25-e2-2-two-agents.md
+        --out "$PAGE"
+    python scripts/run_record.py check "$PAGE"
+
+``$PAGE`` is the page to create under ``docs/records/live-runs/``; the document is written beside it.
 
 ``write`` derives the record from the report a run produced and refuses to write one that ``check`` would reject: both
 agents have to appear as executed, the connection name and the fixture have to be given, and the commit is read from
