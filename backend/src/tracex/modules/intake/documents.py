@@ -79,6 +79,10 @@ def decode(body: bytes, *, max_bytes: int) -> Any:
         return json.loads(text)
     except json.JSONDecodeError as exc:
         raise Unprocessable(f"A document must be JSON: {exc.msg} at line {exc.lineno}.") from exc
+    except RecursionError as exc:
+        # The decoder recurses as it parses, so a document nested past the interpreter's limit raises here, before the
+        # depth guard in references() runs. It is the same refusal, said the same way, rather than a 500.
+        raise Unprocessable("A document is nested too deeply to read.") from exc
 
 
 def references(document: Any, *, _depth: int = 0) -> list[str]:
