@@ -1,0 +1,22 @@
+{
+  "run_id": "00000000-0000-4000-8000-00000000e22a",
+  "status": "completed",
+  "partial": false,
+  "generated_at": "2026-12-25T00:00:00.000000+00:00",
+  "model": {
+    "calls": 2,
+    "charged_tokens": 0,
+    "connection_id": "synthetic",
+    "models": ["synthetic/scripted-model"],
+    "provider": "synthetic",
+    "stopped": false
+  },
+  "coverage": {
+    "records": [
+      {"check_id": "CAP-WK-001-express-session", "state": "executed", "eligible_count": 1, "reviewed_count": 1, "reason": null},
+      {"check_id": "agent:AGT-002", "state": "executed", "eligible_count": 1, "reviewed_count": 1, "reason": null},
+      {"check_id": "agent:AGT-003", "state": "executed", "eligible_count": 1, "reviewed_count": 1, "reason": null}
+    ]
+  },
+  "findings": []
+}
