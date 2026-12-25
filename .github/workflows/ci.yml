@@ -56,10 +56,16 @@ jobs:
           # frontend-only diff skipped every backend job.
           NPM = ("frontend/package.json", "frontend/package-lock.json",
                  "docs/foundation/version-manifest.json", "configs/licence-policy.json")
+          # The promotion evidence a backend test reads. A change here changes numbers that
+          # backend/tests/test_catalog_promotion.py checks, so it schedules the backend jobs; without this the edit is a
+          # docs-only change whose own run never executes the test that guards it.
+          EVIDENCE = ("docs/records/corpus/phase5-promotion-evidence.json",)
 
           def area(name: str) -> str:
               if name.startswith(WHOLE_PIPELINE):
                   return "everything"
+              if name in EVIDENCE:
+                  return "backend"
               if name.startswith(BACKEND):
                   return "backend"
               if name.startswith(FRONTEND):
