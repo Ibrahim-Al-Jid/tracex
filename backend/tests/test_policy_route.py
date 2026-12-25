@@ -12,11 +12,14 @@ that already carried the kind.
 from __future__ import annotations
 
 import hashlib
+import uuid
 
+import pytest
 from sqlalchemy import text
 from tests.test_api_flow import env, setup_project, zip_bytes  # noqa: F401  the API world
 
 from tracex.api.idempotency import REPLAYED_HEADER
+from tracex.core.errors import Unprocessable
 from tracex.core.limits import load_limits
 from tracex.modules.intake import policies as policy_service
 
@@ -124,3 +127,51 @@ def test_a_document_over_the_configured_ceiling_is_refused_with_413(env) -> None
     assert answer.status_code == 413, answer.text
     assert str(cap) in answer.text
     assert _policy_versions(eng, pid) == 0
+
+
+def _accepted():
+    return policy_service.accept(POLICY, max_bytes=load_limits().openapi_or_policy_bytes)
+
+
+def test_a_label_that_is_only_whitespace_is_refused_before_anything_is_written(env) -> None:  # noqa: F811
+    """A name nobody can read back is not a name, and the refusal lands before a byte or a row exists."""
+    eng, store, login = env
+    cl, h = login("policy-blank-label")
+    pid, _a, _c, _d = setup_project(cl, h, zip_bytes({"a.js": b"1"}))
+    asset = _asset(cl, h, pid)
+
+    with eng.begin() as c, pytest.raises(Unprocessable) as refused:
+        policy_service.store(c, store=store, project_id=pid, asset_id=asset, label="   ",
+                             accepted=_accepted(), actor_id=None)
+
+    assert "needs a label" in str(refused.value)
+    assert _policy_versions(eng, pid) == 0
+
+
+def test_an_asset_that_is_missing_or_belongs_to_another_project_is_refused(env) -> None:  # noqa: F811
+    """The asset has to be this project's: an id that never existed and an id from elsewhere answer the same way."""
+    eng, store, login = env
+    cl, h = login("policy-missing-asset")
+    pid, _a, _c, _d = setup_project(cl, h, zip_bytes({"a.js": b"1"}))
+    elsewhere = cl.post("/v1/projects", json={"name": "other"}, headers=h).json()["id"]
+    foreign_asset = _asset(cl, h, elsewhere)
+
+    for asset_id in (str(uuid.uuid4()), foreign_asset):
+        with eng.begin() as c, pytest.raises(Unprocessable) as refused:
+            policy_service.store(c, store=store, project_id=pid, asset_id=asset_id, label="acme-policy",
+                                 accepted=_accepted(), actor_id=None)
+        assert "does not exist in this project" in str(refused.value), asset_id
+
+    assert _policy_versions(eng, pid) == 0
+
+
+def test_reading_back_a_version_the_project_does_not_hold_is_refused(env) -> None:  # noqa: F811
+    """A reader asking for a version outside its project gets a refusal, never bytes it might then trust."""
+    eng, store, login = env
+    cl, h = login("policy-readback-missing")
+    pid, _a, _c, _d = setup_project(cl, h, zip_bytes({"a.js": b"1"}))
+
+    with eng.begin() as c, pytest.raises(Unprocessable) as refused:
+        policy_service.read_back(c, store=store, project_id=pid, artifact_version_id=str(uuid.uuid4()))
+
+    assert "does not exist in this project" in str(refused.value)
