@@ -60,9 +60,19 @@ describe("ObservationsPanel", () => {
 });
 
 describe("capturedAt", () => {
-  it("keeps the time of day beside the shared day, because two captures on one day differ", () => {
-    const rendered = capturedAt("2026-12-20T09:00:00Z");
-    expect(rendered).toContain("20 Dec 2026");
-    expect(rendered).toMatch(/\d{2}:\d{2}/);
+  it("takes the day and the clock from one instant, so a rollover cannot split them", () => {
+    // 23:30 at a +14:00 offset is 09:30 UTC on the same date, and a reader west of UTC sees the previous day. Both
+    // halves have to come from the same Date in the same zone: the failure this guards is a day from one calendar beside
+    // a clock from another, which reads as a correct instant and is not one.
+    const iso = "2026-12-20T23:30:00+14:00";
+    const at = new Date(iso);
+    const day = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" }).format(at);
+    const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZoneName: "short" })
+      .format(at);
+    expect(capturedAt(iso)).toBe(`${day} ${clock}`);
+  });
+
+  it("says so when the served value is not an instant at all", () => {
+    expect(capturedAt("not a date")).toBe("unknown time");
   });
 });
