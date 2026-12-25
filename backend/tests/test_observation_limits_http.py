@@ -1,10 +1,13 @@
 """The observation import's bounds as HTTP behaviour, not as a module call (E1.3).
 
-Four properties the final integration has to prove, and only one of them can pass at this head. The other three need
-the limits settings and the route's own 12 MiB raw-stream cap to land first: until they do, the envelope refuses any
-body over `max_json_body_bytes` (1 MiB) before this route sees it, which is the contradiction this file exists to keep
-visible. They are marked strict xfail with the missing dependency named, so the day it lands they fail loudly instead of
-passing quietly.
+Four properties the final integration proves over the wire: a body under the route's raw cap reaches the writer, cleaned
+content over the content ceiling is refused by the writer, more records than the record ceiling is refused by the
+writer, another inline route keeps the 1 MiB envelope bound, and a raw body over the route's own cap is refused by the
+envelope naming that cap.
+
+Three separate limits, never one: the raw request body (12 MiB, refused at the envelope before anything parses), the
+cleaned canonical content (10 MiB, measured by the writer), and the record count (10,000, counted by the writer). A body
+under 12 MiB carrying 11 MiB of content is refused for its content; a body over 12 MiB never reaches the writer at all.
 """
 
 from __future__ import annotations
@@ -15,8 +18,6 @@ from tests.test_api_flow import env, setup_project, zip_bytes  # noqa: F401  the
 from tracex.core.limits import load_limits
 
 MIB = 1024 * 1024
-SETTINGS_MISSING = ("needs the observation limits in configs/limits.json and core/limits.py plus this route's own 12 MiB "
-                    "raw-stream cap; until then the 1 MiB envelope refuses the request before the route sees it")
 
 
 def _asset(cl, h, pid: str) -> str:  # noqa: ANN001
@@ -34,9 +35,8 @@ def _record(size: int, when: str = "2026-12-20T10:00:00+00:00") -> dict:
     return {"source": "acme", "captured_at": when, "environment": "production", "content": {"blob": "x" * size}}
 
 
-@pytest.mark.xfail(strict=True, reason=SETTINGS_MISSING)
 def test_a_raw_body_below_the_route_cap_reaches_the_writer(env) -> None:  # noqa: F811
-    """A 2 MiB body is under the route's 12 MiB cap and under the 10 MiB content ceiling, so it must be stored."""
+    """A 2 MiB body is over the 1 MiB envelope bound, under the route's 12 MiB cap and under the 10 MiB content ceiling."""
     _eng, _store, login = env
     cl, h = login("import-raw-2mib")
     pid, _a, _c, _d = setup_project(cl, h, zip_bytes({"a.js": b"1"}))
@@ -48,21 +48,25 @@ def test_a_raw_body_below_the_route_cap_reaches_the_writer(env) -> None:  # noqa
     assert answer.json()["record_count"] == 1
 
 
-@pytest.mark.xfail(strict=True, reason=SETTINGS_MISSING)
 def test_cleaned_content_over_the_content_ceiling_is_refused(env) -> None:  # noqa: F811
     """11 MiB of cleaned content is over observations_max_bytes (10 MiB) and under the 12 MiB raw cap."""
     _eng, _store, login = env
     cl, h = login("import-over-content")
     pid, _a, _c, _d = setup_project(cl, h, zip_bytes({"a.js": b"1"}))
     asset = _asset(cl, h, pid)
+    cap = load_limits().observations_max_bytes
 
     answer = _post(cl, h, pid, asset, [_record(11 * MIB)], "import-raw-key-0002")
 
     assert answer.status_code == 413, answer.text
-    assert "observations_max_bytes" in answer.text
+    body = answer.json()
+    assert body["code"] == "limit_exceeded"
+    assert "observations_max_bytes" in body["message"]
+    assert str(cap) in body["message"]
+    assert body["retryable"] is False
+    assert body["request_id"]
 
 
-@pytest.mark.xfail(strict=True, reason=SETTINGS_MISSING)
 def test_more_records_than_the_ceiling_is_refused(env) -> None:  # noqa: F811
     """10,001 records is over observations_max_records (10,000); the body is around 1.2 MiB."""
     _eng, _store, login = env
@@ -75,7 +79,34 @@ def test_more_records_than_the_ceiling_is_refused(env) -> None:  # noqa: F811
     answer = _post(cl, h, pid, asset, records, "import-raw-key-0003")
 
     assert answer.status_code == 413, answer.text
-    assert "observations_max_records" in answer.text
+    body = answer.json()
+    assert body["code"] == "limit_exceeded"
+    assert "observations_max_records" in body["message"]
+    assert str(load_limits().observations_max_records) in body["message"]
+    assert body["retryable"] is False
+
+
+def test_a_raw_body_over_the_route_cap_is_refused_by_the_envelope_naming_that_cap(env) -> None:  # noqa: F811
+    """A body over observations_max_request_bytes (12 MiB) never parses: the envelope refuses it and names its own key.
+
+    This is the case that keeps the raw cap a third limit rather than the content ceiling under another name: the body is
+    refused for its size before any record is measured, and the sentence names the entry cap, not the content ceiling.
+    """
+    _eng, _store, login = env
+    cl, h = login("import-over-raw")
+    pid, _a, _c, _d = setup_project(cl, h, zip_bytes({"a.js": b"1"}))
+    asset = _asset(cl, h, pid)
+    cap = load_limits().observations_max_request_bytes
+
+    answer = _post(cl, h, pid, asset, [_record(cap)], "import-raw-key-0005")
+
+    assert answer.status_code == 413, answer.text
+    body = answer.json()
+    assert body["code"] == "limit_exceeded"
+    assert "observations_max_request_bytes" in body["message"]
+    assert str(cap) in body["message"]
+    assert "observations_max_bytes" not in body["message"]
+    assert body["retryable"] is False
 
 
 def test_another_inline_route_still_refuses_a_body_over_the_envelope(env) -> None:  # noqa: F811
@@ -89,4 +120,5 @@ def test_another_inline_route_still_refuses_a_body_over_the_envelope(env) -> Non
 
     assert answer.status_code == 413, answer.text
     assert answer.json()["code"] == "limit_exceeded"
+    assert answer.json()["message"] == "Request body is too large."
     assert load_limits().max_json_body_bytes < 2 * MIB

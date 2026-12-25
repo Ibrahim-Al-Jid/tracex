@@ -18,6 +18,7 @@ from tests.test_api_flow import env, setup_project, zip_bytes  # noqa: F401  the
 
 from tracex.api.idempotency import REPLAYED_HEADER
 from tracex.core.errors import PayloadTooLarge
+from tracex.core.limits import load_limits
 from tracex.modules.intake import observations as observation_service
 
 
@@ -122,27 +123,30 @@ def test_the_record_ceiling_is_named_and_refused_and_the_byte_ceiling_is_measure
     eng, _store, login = env
     cl, h = login("import-ceiling")
     pid, _a, _c, _d = setup_project(cl, h, zip_bytes({"a.js": b"1"}))
-    # Neither ceiling is reachable through the route today: the JSON envelope refuses a body over `max_json_body_bytes`
-    # (1 MiB) before the route sees it, and both agreed ceilings are far above that. They are measured here, on the
-    # module, until the configured values and the body bound are wired for this route.
+    # The numbers come from the loaded configuration, which is their only source: both parameters are required, so a
+    # caller that left one out would not run at all. The route proves the same numbers over HTTP; this proves the writer
+    # refuses on them and writes nothing.
+    limits = load_limits()
     over = [observation_service.Record(source=f"s{index}", captured_at=datetime(2026, 12, 20, tzinfo=UTC),
                                        environment="production", content={"n": index})
-            for index in range(observation_service.MAX_RECORDS + 1)]
+            for index in range(limits.observations_max_records + 1)]
     try:
-        observation_service.measure(over)
+        observation_service.measure(over, max_bytes=limits.observations_max_bytes,
+                                    max_records=limits.observations_max_records)
     except PayloadTooLarge as exc:
         assert "observations_max_records" in str(exc)
-        assert str(observation_service.MAX_RECORDS) in str(exc)
+        assert str(limits.observations_max_records) in str(exc)
     else:  # pragma: no cover - the ceiling must refuse
         raise AssertionError("a request over observations_max_records was not refused")
 
     big = [observation_service.Record(source="acme", captured_at=datetime(2026, 12, 20, tzinfo=UTC),
-                                      environment="production", content={"blob": "x" * observation_service.MAX_BYTES})]
+                                      environment="production", content={"blob": "x" * limits.observations_max_bytes})]
     try:
-        observation_service.measure(big)
+        observation_service.measure(big, max_bytes=limits.observations_max_bytes,
+                                    max_records=limits.observations_max_records)
     except PayloadTooLarge as exc:
         assert "observations_max_bytes" in str(exc)
-        assert str(observation_service.MAX_BYTES) in str(exc)
+        assert str(limits.observations_max_bytes) in str(exc)
     else:  # pragma: no cover - the ceiling must refuse
         raise AssertionError("a request over observations_max_bytes was not refused")
     assert _rows(eng, pid) == []

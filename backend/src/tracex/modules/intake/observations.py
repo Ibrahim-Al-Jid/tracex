@@ -40,12 +40,6 @@ RECORD_COUNT_PER_ROW = 1
 #: The canonical form the digest is taken over, as the row records it. One value today, and the row says which.
 SERIALIZATION = "jcs-rfc8785-v1"
 
-#: The two ceilings this import enforces, with the names the configuration keys will carry. They are constants here
-#: because `configs/limits.json` does not carry the keys and the configured values are recorded as handoff H-3
-#: (infrastructure/database/schema.py:571-572). The database's own CHECKs are the backstop: 16 MiB and 10 000.
-MAX_BYTES = 10_485_760
-MAX_RECORDS = 10_000
-
 @dataclass(frozen=True)
 class Record:
     """One observation as it arrived: what it came from, when it was captured, where, and its content."""
@@ -95,8 +89,12 @@ def validate(records: list[Record]) -> None:
         seen.add(key)
 
 
-def measure(records: list[Record], *, max_bytes: int = MAX_BYTES, max_records: int = MAX_RECORDS) -> int:
+def measure(records: list[Record], *, max_bytes: int, max_records: int) -> int:
     """Refuse a request over either ceiling, naming the limit and the value and nothing the content holds.
+
+    Both ceilings are required and neither has a default here: the caller passes the loaded configuration, so the numbers
+    have one source and no caller can silently fall back to a value the configuration does not carry. The database's own
+    CHECKs stay as the backstop behind them.
 
     Returns the number of canonical content bytes measured, which is what the answer reports as the total.
     """

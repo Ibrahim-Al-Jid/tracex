@@ -78,7 +78,7 @@ def _fingerprint(records: list[Any]) -> dict[str, Any]:
 
 
 def register(app: FastAPI, d: Deps) -> None:
-    project_for, principal_dep, conn_dep, secret = d.project_for, d.principal_dep, d.conn_dep, d.secret
+    project_for, principal_dep, conn_dep, secret, limits = d.project_for, d.principal_dep, d.conn_dep, d.secret, d.limits
 
     @app.post("/v1/projects/{project_id}/assets/{asset_id}/observations", status_code=201, response_model=ImportOut,
               responses={
@@ -86,8 +86,10 @@ def register(app: FastAPI, d: Deps) -> None:
                                        "existed gets, so nothing is enumerated."},
                   409: {"description": "A record duplicates one already imported or one in this request, or the same "
                                        "`Idempotency-Key` arrived with a different request. Nothing is written."},
-                  413: {"description": "The request is over `observations_max_records` or over "
-                                       "`observations_max_bytes`; the refusal names the limit and the value."},
+                  413: {"description": "The request is over one of three ceilings, and the refusal names which and "
+                                       "its value: the raw body over `observations_max_request_bytes`, refused before "
+                                       "the body is parsed; the cleaned content over `observations_max_bytes`; or more "
+                                       "records than `observations_max_records`."},
               })
     def import_observations(project_id: str, asset_id: str, body: ImportIn,
                             idempotency_key: idempotency.IdempotencyKey,
@@ -105,7 +107,8 @@ def register(app: FastAPI, d: Deps) -> None:
                                               environment=record.environment, content=record.content)
                    for record in body.records]
         observation_service.validate(records)
-        total_bytes = observation_service.measure(records)
+        total_bytes = observation_service.measure(records, max_bytes=limits.observations_max_bytes,
+                                                  max_records=limits.observations_max_records)
 
         done = idempotency.begin(conn, secret=secret, account_id=p.account_id, action="observation.import",
                                  key=idempotency_key, project_id=proj.id,

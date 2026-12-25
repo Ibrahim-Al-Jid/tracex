@@ -4,7 +4,7 @@ The envelope used to exempt every route in ``STREAMED_BODY_ROUTES``: the route b
 did not measure it at all. That left one bound in the system where the configuration names two, and it made a route's
 cap reachable only by the route itself - a streamed route that read its body without a bound was bounded by nothing.
 
-These tests drive the envelope itself, over a route with the contract route's path, so the counting is asserted without
+These tests drive the envelope itself, over routes with the streamed routes' paths, so the counting is asserted without
 a database. The same behaviour against the real route, with a project and an asset, is
 ``test_contract_route.py::test_the_envelope_refuses_a_streamed_body_over_its_own_cap``.
 """
@@ -24,6 +24,7 @@ from tracex.core.limits import load_limits
 LIMITS = load_limits()
 CONTRACT_PATH = "/v1/projects/{project_id}/assets/{asset_id}/contracts"
 UPLOAD_PATH = "/v1/projects/{project_id}/upload-intents/{intent_id}/content"
+OBSERVATIONS_PATH = "/v1/projects/{project_id}/assets/{asset_id}/observations"
 PLAIN_PATH = "/v1/projects/{project_id}/scans"
 
 
@@ -37,6 +38,10 @@ def _app() -> FastAPI:
 
     @app.post(CONTRACT_PATH)
     async def contract(project_id: str, asset_id: str, request: Request) -> dict[str, Any]:  # noqa: ARG001
+        return {"bytes": len(await request.body())}
+
+    @app.post(OBSERVATIONS_PATH)
+    async def observations(project_id: str, asset_id: str, request: Request) -> dict[str, Any]:  # noqa: ARG001
         return {"bytes": len(await request.body())}
 
     @app.put(UPLOAD_PATH)
@@ -97,6 +102,22 @@ def test_a_chunked_streamed_body_past_the_cap_is_refused_by_the_count(client: Te
     assert "openapi_or_policy_bytes" in refused.json()["message"], refused.text
 
 
+def test_the_observations_route_is_counted_against_its_own_raw_cap(client: TestClient) -> None:
+    """12 MiB is the observation import's raw entry cap: a JSON body carries its content inside an envelope.
+
+    This is the case that keeps the raw cap separate from the 10 MiB content ceiling: a body over the raw cap is refused
+    here, before anything parses, and a body under it is not.
+    """
+    cap = LIMITS.observations_max_request_bytes
+
+    refused = client.post("/v1/projects/p/assets/a/observations", content=b" " * (cap + 1))
+    accepted = client.post("/v1/projects/p/assets/a/observations", content=b" " * (cap - 1024))
+
+    assert refused.status_code == 413, refused.text
+    assert refused.json()["message"] == f"Request body is larger than {cap} bytes (observations_max_request_bytes)."
+    assert accepted.status_code == 200, accepted.text
+
+
 def test_an_ordinary_route_keeps_the_json_bound(client: TestClient) -> None:
     """The route-scoped cap is not a licence on other routes: they stay bounded by `max_json_body_bytes`."""
     bound = LIMITS.max_json_body_bytes
@@ -124,6 +145,8 @@ def test_body_cap_names_the_bound_that_applies_to_each_shape_of_request() -> Non
 
     assert streamed == (LIMITS.openapi_or_policy_bytes, "openapi_or_policy_bytes")
     assert plain == (LIMITS.max_json_body_bytes, None)
+    assert middleware.body_cap("POST", "/v1/projects/p/assets/a/observations", LIMITS) == (
+        LIMITS.observations_max_request_bytes, "observations_max_request_bytes")
     assert middleware.body_cap("PUT", "/v1/projects/p/upload-intents/i/content", LIMITS) is None
     # The method is part of the key: the same path under another method is not the streamed route.
     assert middleware.body_cap("GET", "/v1/projects/p/assets/a/contracts", LIMITS) == (

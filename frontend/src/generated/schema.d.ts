@@ -6345,7 +6345,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The request is over `observations_max_records` or over `observations_max_bytes`; the refusal names the limit and the value. */
+            /** @description The request is over one of three ceilings, and the refusal names which and its value: the raw body over `observations_max_request_bytes`, refused before the body is parsed; the cleaned content over `observations_max_bytes`; or more records than `observations_max_records`. */
             413: {
                 headers: {
                     /** @description `true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026). */
