@@ -69,6 +69,7 @@ export function GitHubIntakePage() {
       <nav aria-label="Input types" className="mt-4 flex flex-wrap gap-2">
         {INPUT_TABS.map((tab) => (
           <Link key={tab.path} to={`${base}/${tab.path}`} aria-current={active === tab.key ? "page" : undefined}
+            data-testid={`intake-tab-${tab.key}`}
             className={cn("rounded-md px-3 py-2 text-sm font-medium", active === tab.key ? "bg-accent-soft text-fg" : "text-fg-muted hover:bg-surface-hover")}>
             {tab.label}
           </Link>

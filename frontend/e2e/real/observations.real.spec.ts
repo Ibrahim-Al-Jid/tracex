@@ -1,4 +1,4 @@
-import { API, BASE, createProject, expect, registerAccount, signInAs, test } from "./support";
+import { API, BASE, createProject, csrfToken, expect, registerAccount, signInAs, test } from "./support";
 
 /**
  * 3-F06: an observation entered in the panel, proved by reading it back from the API.
@@ -22,16 +22,18 @@ test("a record entered in the panel is a row the API can read back", async ({ pa
   const email = await registerAccount(request, "observations");
   await signInAs(page, email);
   const projectId = await createProject(page, "Observations project");
-  // The API refuses a mutating request that arrives without the app's origin, so the setup call carries it, as the
-  // register helper does.
+  // The API refuses a mutating request that arrives without the app's origin and the session's CSRF token, so the
+  // setup call carries both.
+  const token = await csrfToken(page);
   const asset = await page.request.post(`${API}/v1/projects/${projectId}/assets`,
-    { data: { identifier: "observations-app", kind: "source" }, headers: { Origin: BASE } });
+    { data: { identifier: "observations-app", kind: "source" },
+      headers: { Origin: BASE, "X-CSRF-Token": token } });
   expect(asset.ok(), await asset.text()).toBeTruthy();
   const assetId = (await asset.json()).id as string;
 
   await page.goto(`/projects/${projectId}/intake/source`);
   // The tab is clicked rather than deep-linked: the journey proves the navigation, not only the panel.
-  await page.getByRole("link", { name: "Observations", exact: true }).click();
+  await page.getByTestId("intake-tab-observations").click();
   await expect(page).toHaveURL(new RegExp("/intake/observations$"));
   await expect(page.getByRole("heading", { name: "Observations" })).toBeVisible();
   await page.getByLabel("The asset these observations are about").selectOption(assetId);

@@ -26,7 +26,7 @@ test("a policy version stored in the panel is a version the API lists", async ({
 
   await page.goto(`/projects/${projectId}/intake/source`);
   // The tab is clicked rather than deep-linked: the journey proves the navigation, not only the panel.
-  await page.getByRole("link", { name: "Policies", exact: true }).click();
+  await page.getByTestId("intake-tab-policies").click();
   await expect(page).toHaveURL(new RegExp("/intake/policies$"));
   await expect(page.getByRole("heading", { name: "Policies" })).toBeVisible();
   await expect(page.getByText("No versions yet")).toBeVisible();

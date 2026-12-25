@@ -1,4 +1,4 @@
-import { API, BASE, createProject, expect, registerAccount, signInAs, test } from "./support";
+import { API, BASE, createProject, csrfToken, expect, registerAccount, signInAs, test } from "./support";
 
 /**
  * 3-F08: a link recorded through the interface, proved by reading it back from the API.
@@ -28,16 +28,19 @@ test("a link recorded in the panel is a row the API can read back", async ({ pag
   await signInAs(page, email);
   const projectId = await createProject(page, "Links project");
 
+  const token = await csrfToken(page);
   // The two versions, made the way a reader makes them: an asset, then a contract stored against it.
   const version = async (identifier: string, key: string) => {
-    // The API refuses a mutating request that arrives without the app's origin, so the setup calls carry it.
+    // The API refuses a mutating request that arrives without the app's origin and the session's CSRF token, so the
+    // setup calls carry both.
     const asset = await page.request.post(`${API}/v1/projects/${projectId}/assets`,
-      { data: { identifier, kind: "url" }, headers: { Origin: BASE } });
+      { data: { identifier, kind: "url" }, headers: { Origin: BASE, "X-CSRF-Token": token } });
     expect(asset.ok(), await asset.text()).toBeTruthy();
     const assetId = (await asset.json()).id as string;
     const stored = await page.request.post(`${API}/v1/projects/${projectId}/assets/${assetId}/contracts?label=${key}`, {
       data: CONTRACT,
-      headers: { Origin: BASE, "Idempotency-Key": `links-${key}`, "Content-Type": "application/json" },
+      headers: { Origin: BASE, "X-CSRF-Token": token, "Idempotency-Key": `links-${key}`,
+                 "Content-Type": "application/json" },
     });
     expect(stored.ok(), await stored.text()).toBeTruthy();
     const body = await stored.json();
@@ -48,7 +51,7 @@ test("a link recorded in the panel is a row the API can read back", async ({ pag
 
   await page.goto(`/projects/${projectId}/intake/source`);
   // The tab is clicked rather than deep-linked: the journey proves the navigation, not only the panel.
-  await page.getByRole("link", { name: "Artifact links", exact: true }).click();
+  await page.getByTestId("intake-tab-links").click();
   await expect(page).toHaveURL(new RegExp("/intake/links$"));
   await expect(page.getByRole("heading", { name: "Artifact links" })).toBeVisible();
 

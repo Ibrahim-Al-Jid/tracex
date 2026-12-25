@@ -22,7 +22,7 @@ from tracex.security.authorization import Principal
 #: The answers the three exports share, because all three read the same stored report: `modules/reviews/report.py`
 #: refuses with these codes before any bytes are produced, and the codes are what a client branches on. Declared here
 #: rather than left out, so the published document names the refusal a caller can meet instead of offering only 200.
-_NO_STORED_REPORT: dict[int | str, dict] = {
+_NO_STORED_REPORT: dict[int | str, dict[str, str]] = {
     409: {"description": "The scan has no report to serve: `report_not_ready` while it is queued or running, "
                          "`no_report` when it finished without one, and `report_storage_unsupported` when the stored "
                          "body is in a shape this build cannot read. Nothing is served and nothing is recorded as "

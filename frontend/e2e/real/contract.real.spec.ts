@@ -45,7 +45,7 @@ test("a contract stored through the screen is an artifact version the API lists"
   // The tab is clicked rather than deep-linked: the journey proves the navigation a reader takes, not only the form.
   await page.goto(`/projects/${projectId}/intake/source`);
   // `exact` because the project name in the breadcrumb also contains the word, and a substring match clicked that.
-  await page.getByRole("link", { name: "Contract", exact: true }).click();
+  await page.getByTestId("intake-tab-contract").click();
   await expect(page).toHaveURL(new RegExp("/intake/contract$"));
   await expect(page.getByRole("heading", { name: "Store an OpenAPI contract" })).toBeVisible();
 

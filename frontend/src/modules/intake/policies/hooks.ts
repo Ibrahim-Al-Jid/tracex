@@ -38,6 +38,10 @@ export function useStorePolicy(projectId: string) {
     onSuccess: (_stored, variables) => {
       void qc.invalidateQueries({ queryKey: [...projectKey(account_id, projectId), "assets"] });
       void qc.invalidateQueries({ queryKey: [...projectKey(account_id, projectId), "policies"] });
+      // The versions list is keyed on the policy's asset, and the first store is what creates it, so the lookup that
+      // finds that asset has to be refreshed too: without this the list stayed disabled and the version the reader had
+      // just stored never appeared under it.
+      void qc.invalidateQueries({ queryKey: [...projectKey(account_id, projectId), "policy-asset"] });
       void variables;
     },
   });
