@@ -405,3 +405,34 @@ def test_a_declaration_reaches_the_policy_reviewer_as_a_fact_and_no_source_is_op
     assert "declared-policy:abc" in built.text
     assert "SOURCE-" not in built.text and "OMISSIONS" not in built.text
     assert built.included_refs == ("E-0123456789ab",)
+
+
+def test_the_runtime_budget_adds_the_policy_allowance_once_and_moves_no_other_share(env, monkeypatch) -> None:  # noqa: F811
+    """Two pots, one ceiling: the allowance is added once, and the shares the other agents are planned against do not move.
+
+    The run's budget row is what the gateway enforces, so it carries the review's model budget plus the policy
+    allowance. The specialists' and the reviewer's shares are cut from the review's model budget alone, which is what
+    keeps a policy task from spending their calls and them from spending its allowance.
+    """
+    monkeypatch.setattr(static_stage, "run_registered_tool", _quiet_tool)
+    eng, store, _client, _ids = _scan(env, "declared-budget-0001")
+    planned: list[tuple[int, int]] = []
+    real = specialist_stage.plan_tasks
+
+    def capture(*args: Any, **kwargs: Any) -> Any:
+        planned.append((kwargs["total_calls"], kwargs["total_tokens"]))
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(specialist_stage, "plan_tasks", capture)
+    with eng.begin() as c:
+        job = leases.claim_next(c, "w1", NOW, 60)
+    assert process_job(Attempt(engine=eng, job=job, store=store, reg=load_registry(), limits=load_limits(),
+                              tool_root=TOOL_ROOT, now=NOW, specialists=_scripted_seam([]))) in ("completed", "partial")
+    limits = load_limits()
+    assert planned == [(limits.model_calls_per_review, limits.total_tokens_per_review)]
+    with eng.connect() as c:
+        row = c.execute(text("SELECT call_limit, token_limit FROM review_budgets WHERE run_id=:r"),
+                        {"r": job.run_id}).one()
+    assert (row.call_limit, row.token_limit) == (
+        limits.model_calls_per_review + limits.policy_review_calls_per_review,
+        limits.total_tokens_per_review + limits.policy_review_tokens_per_review)

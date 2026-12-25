@@ -496,6 +496,23 @@ def _stop_asked_for(engine: Engine, job: leases.ClaimedJob) -> bool:
     except Exception:  # noqa: BLE001 - the exception being handled is the honest answer when this read fails too
         return False
 
+def _budget_ceiling(limits: Limits) -> tuple[int, int]:
+    """The review's ceilings: the model budget the shares were always cut from, plus the policy review's allowance.
+
+    The allowance is added once, not scaled by how many declarations the scope holds, so a review with one declaration
+    and a review with eight have the same ceiling. It is a separate pot rather than a bigger one: the specialists'
+    shares and the reviewer's third are still cut from ``SpecialistSeam.totals(limits)``, which reads
+    ``model_calls_per_review`` and ``total_tokens_per_review`` and does not move, and a policy review task is clamped to
+    the allowance. So what the policy review spends can never come out of the twelve calls and twenty-four thousand
+    tokens the other agents were planned against, and what they spend cannot come out of its allowance.
+
+    Read from the limits and never restated here: the four values are ``policy_review_calls_per_review``,
+    ``policy_review_tokens_per_review``, ``model_calls_per_review`` and ``total_tokens_per_review`` (ADR-016).
+    """
+    return (limits.model_calls_per_review + limits.policy_review_calls_per_review,
+            limits.total_tokens_per_review + limits.policy_review_tokens_per_review)
+
+
 def _restored_budget(engine: Engine, job: leases.ClaimedJob, limits: Limits) -> SharedReviewBudget:
     """The review's one budget, seeded from what earlier attempts of the run durably spent (H1, M9).
 
@@ -503,7 +520,8 @@ def _restored_budget(engine: Engine, job: leases.ClaimedJob, limits: Limits) -> 
     duplicate guard hold across processes and not only inside this one; see
     :class:`tracex.agents.models.budget.SharedReviewBudget`.
 
-    Built from ``limits.model_calls_per_review`` and ``limits.total_tokens_per_review`` and nothing a caller supplies.
+    Built from the limits and nothing a caller supplies: the review's model budget plus the policy review's allowance
+    (:func:`_budget_ceiling`), so the two pots are one ceiling here and two shares above.
     The ``model_usage`` rows are the account of dispatched calls (one row per call). Three things on top of them keep
     a crash from refunding spend: an agent row whose recorded usage is higher than its rows (a usage write that
     failed) is taken at the higher number; an agent row left open by a dead generation with no usage row at all is
@@ -511,8 +529,8 @@ def _restored_budget(engine: Engine, job: leases.ClaimedJob, limits: Limits) -> 
     attempt recorded is set again. A crash after a repair call of a task whose first call did write a row is not
     detectable and is documented as a gap.
     """
-    budget = SharedReviewBudget(engine, job.project_id, job.run_id, job.attempt,
-                               limits.model_calls_per_review, limits.total_tokens_per_review,
+    calls_ceiling, tokens_ceiling = _budget_ceiling(limits)
+    budget = SharedReviewBudget(engine, job.project_id, job.run_id, job.attempt, calls_ceiling, tokens_ceiling,
                                lease=(job.job_id, job.generation))
     with engine.begin() as c:
         tot = c.execute(
