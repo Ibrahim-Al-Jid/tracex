@@ -546,7 +546,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List Links
+         * @description One page of the links recorded in this project, oldest first, with the cursor that continues it. The same principal and the same project scoping the create route uses: a project that is not the caller's answers exactly what an id that never existed gets, so nothing is enumerated, and the cursor is bound to this list and this project.
+         */
+        get: operations["list_links_v1_projects__project_id__artifact_links_get"];
         put?: never;
         /**
          * Create Link
@@ -1711,6 +1715,19 @@ export interface components {
              * @description SHA-256 of the right version, as the caller believes it to be.
              */
             right_digest: string;
+        };
+        /**
+         * LinkListOut
+         * @description One page of a project's links.
+         */
+        LinkListOut: {
+            /** Items */
+            items: components["schemas"]["LinkOut"][];
+            /**
+             * Next Cursor
+             * @description Absent on the last page.
+             */
+            next_cursor?: string | null;
         };
         /**
          * LinkOut
@@ -5408,6 +5425,88 @@ export interface operations {
                 headers: {
                     /** @description `true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026). */
                     "Idempotency-Replayed"?: string;
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    list_links_v1_projects__project_id__artifact_links_get: {
+        parameters: {
+            query?: {
+                limit?: number | null;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkListOut"];
+                };
+            };
+            /** @description No valid session: sign in and retry. */
+            401: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The project is not the caller's: the same answer an id that never existed gets, so nothing is enumerated. */
+            404: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The request was refused: a field is missing, malformed or out of range, or the request body is not JSON. */
+            422: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An unexpected failure. Nothing about the request is wrong that the caller can fix. */
+            500: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The service is busy; the request may be retried shortly. */
+            503: {
+                headers: {
                     /** @description The id of this request, the same one a failure body carries and the log line records. */
                     "X-Request-Id"?: string;
                     [name: string]: unknown;

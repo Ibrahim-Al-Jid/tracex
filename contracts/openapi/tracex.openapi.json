@@ -1629,6 +1629,35 @@
         "title": "LinkIn",
         "type": "object"
       },
+      "LinkListOut": {
+        "description": "One page of a project's links.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LinkOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Absent on the last page.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "LinkListOut",
+        "type": "object"
+      },
       "LinkOut": {
         "description": "A stored link, as a caller sees it.",
         "properties": {
@@ -8911,6 +8940,170 @@
       }
     },
     "/v1/projects/{project_id}/artifact-links": {
+      "get": {
+        "description": "One page of the links recorded in this project, oldest first, with the cursor that continues it. The same principal and the same project scoping the create route uses: a project that is not the caller's answers exactly what an id that never existed gets, so nothing is enumerated, and the cursor is bound to this list and this project.",
+        "operationId": "list_links_v1_projects__project_id__artifact_links_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkListOut"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No valid session: sign in and retry.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The project is not the caller's: the same answer an id that never existed gets, so nothing is enumerated.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The request was refused: a field is missing, malformed or out of range, or the request body is not JSON.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An unexpected failure. Nothing about the request is wrong that the caller can fix.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The service is busy; the request may be retried shortly.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "List Links"
+      },
       "post": {
         "description": "Record that one artifact version refers to another, and answer the verdict the stored digests give. A new pair is 201; the same ordered pair again is a fresh revalidation and answers 200 on the same row and the same id with the verdict this request produced, writing a new audit event each time - it is never a cached replay of an earlier response, which is why the route takes no Idempotency-Key.",
         "operationId": "create_link_v1_projects__project_id__artifact_links_post",

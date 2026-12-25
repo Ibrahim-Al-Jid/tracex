@@ -28,6 +28,7 @@ from sqlalchemy import Connection, text
 
 from tracex.core.errors import Unprocessable
 from tracex.core.ids import parse_id
+from tracex.core.pagination import decode_cursor, paginate, ts_key
 from tracex.infrastructure.database.schema import LINK_RELATIONS
 from tracex.security import audit
 
@@ -120,3 +121,28 @@ def verify(conn: Connection, *, project_id: Any, left_artifact_version_id: str, 
     return Link(link_id=row.id, left_artifact_version_id=left, right_artifact_version_id=right,
                 left_digest=left_digest, right_digest=right_digest, state=state, relation=relation, reason=reason,
                 created_at=row.created_at), bool(row.created)
+
+
+def page(conn: Connection, *, project_id: Any, size: int, cursor: str | None, secret: bytes
+         ) -> tuple[list[Link], str | None]:
+    """One page of a project's links, oldest first, with the cursor that continues it.
+
+    The same keyset the other list routes use: one row per ordered pair, ordered by ``(created_at, id)``, so a row added
+    between two requests cannot shift the page and the cost does not grow with the page number. The cursor is bound to
+    this list and this project, so a cursor from another list, another project or another account is refused as
+    malformed rather than answered with rows the caller did not ask for.
+    """
+    scope = f"artifact-links:{project_id}"
+    after = decode_cursor(secret, scope, cursor, 2) if cursor else None
+    rows = conn.execute(
+        text("SELECT id,left_artifact_version_id,right_artifact_version_id,left_digest,right_digest,state,relation,"
+             "reason,created_at FROM artifact_links WHERE project_id=:p "
+             "AND (CAST(:ts AS timestamptz) IS NULL OR (created_at, id) > (CAST(:ts AS timestamptz), CAST(:id AS uuid))) "
+             "ORDER BY created_at,id LIMIT :l"),
+        {"p": project_id, "l": size + 1, "ts": after[0] if after else None,
+         "id": after[1] if after else None}).all()
+    found = paginate(rows, size, secret, scope, lambda r: [ts_key(r.created_at), str(r.id)])
+    return [Link(link_id=r.id, left_artifact_version_id=r.left_artifact_version_id,
+                 right_artifact_version_id=r.right_artifact_version_id, left_digest=r.left_digest,
+                 right_digest=r.right_digest, state=r.state, relation=r.relation, reason=r.reason,
+                 created_at=r.created_at) for r in found.rows], found.next_cursor
