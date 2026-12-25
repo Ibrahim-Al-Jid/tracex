@@ -27,7 +27,7 @@ traceability, tree-facts and env-example gates and not the size gate.
 
 | Job | What a green run proves |
 |---|---|
-| `backend-static` | ruff, mypy over `backend/src`, the OpenAPI export matches the app, the version manifest agrees with the lock files, the advisory snapshot is current, the compose file parses, the workflow and compose files lint, the shell scripts pass shellcheck |
+| `backend-static` | ruff, mypy over `backend/src`, the OpenAPI export matches the app, the authorization matrix agrees with the policy table and the running app (the same command the Makefile runs), the version manifest agrees with the lock files, the advisory snapshot is current, the compose file parses, the workflow and compose files lint, the shell scripts pass shellcheck |
 | `backend-tests` (four shards) | the backend suite, split by test id across four machines, with the pinned analyzer binaries and a real PostgreSQL |
 | `backend` | the static job and all four shards passed, and the shards together ran exactly the ids a full collection finds, each once |
 | `tool-e2e` (two parts) | every test file that asks for a real binary, with semgrep, osv-scanner, gitleaks and trivy at their pinned versions; a skip that does not name a credential fails the part |

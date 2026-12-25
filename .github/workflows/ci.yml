@@ -145,6 +145,10 @@ jobs:
       - run: ruff check backend loadtest
       - run: cd backend && mypy src
       - run: python backend/scripts/export_openapi.py --check
+      # The standalone checker for the generated authorization matrix, which the Makefile runs and the workflow
+      # did not: the parity was proved only by the backend suite's own test, so the command a maintainer is told
+      # to run before committing was never the command CI ran (1-F08). This job has the environment it needs.
+      - run: python backend/scripts/export_authorization_matrix.py --check
       - run: python scripts/version_manifest.py
       - run: python scripts/advisory_snapshot.py
       - run: TRACEX_SESSION_SECRET=0123456789012345678901234567890123456789 docker compose config -q
