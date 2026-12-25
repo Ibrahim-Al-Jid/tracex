@@ -16,12 +16,13 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import Connection
 
 from tracex.api import idempotency
 from tracex.api.deps import Deps
+from tracex.core.pagination import page_size
 from tracex.modules.assets import service as assets
 from tracex.modules.intake import observations as observation_service
 from tracex.security.authorization import Principal
@@ -60,6 +61,29 @@ class ImportOut(BaseModel):
     content_bytes_total: int = Field(description="The sum of the canonical content bytes of every record in the "
                                                  "request. The per-row field inside `records` is that row's own bytes.")
     records: list[StoredRowOut] = Field(description="The rows this import wrote. Empty when the request carried none.")
+
+
+class ObservationListItem(BaseModel):
+    """One row of the list: which observation this is, and not its content.
+
+    The list is an index, so it carries the source, when the source captured it, the environment it came from, how many
+    records that row holds and when it was written. Content, its bytes and its digest are the import's answer for the
+    request that wrote them; a page that repeated them would be sending the observations themselves to render a list.
+    """
+
+    id: str
+    source: str
+    captured_at: datetime
+    environment: str
+    record_count: int
+    created_at: datetime | None = None
+
+
+class ObservationListOut(BaseModel):
+    """One page of an asset's imported observations."""
+
+    items: list[ObservationListItem]
+    next_cursor: str | None = Field(default=None, description="Absent on the last page.")
 
 
 def _response(written: list[Any], total_bytes: int) -> dict[str, Any]:
@@ -121,3 +145,29 @@ def register(app: FastAPI, d: Deps) -> None:
         answer = _response(written, total_bytes)
         done.record(status_code=201, body=answer)
         return answer
+
+    @app.get("/v1/projects/{project_id}/assets/{asset_id}/observations", response_model=ObservationListOut,
+             description="One page of the observations imported against this asset, oldest capture first, with the "
+                         "cursor that continues it. The asset is in the path for the same reason the import puts it "
+                         "there: the ownership check is the one every other project route makes, and a foreign project "
+                         "or asset answers exactly what an id that never existed answers.",
+             responses={
+                 404: {"description": "The project or the asset is not the caller's: the same answer an id that never "
+                                      "existed gets, so nothing is enumerated."},
+                 422: {"description": "The cursor is not one this asset's list issued. It is refused as malformed "
+                                      "rather than answered with another list's rows."},
+             })
+    def list_observations(project_id: str, asset_id: str, p: Principal = Depends(principal_dep),
+                          conn: Connection = Depends(conn_dep, scope="function"),
+                          limit: int | None = Query(default=None, ge=1), cursor: str | None = None
+                          ) -> ObservationListOut:
+        """What was imported against this asset, one page at a time, without the content."""
+        proj = project_for(conn, p, project_id)
+        asset = assets.owned(conn, project_id=proj.id, asset_id=asset_id)
+        rows, next_cursor = observation_service.page(conn, project_id=proj.id, asset_id=asset.asset_id,
+                                                     size=page_size(limits, limit), cursor=cursor, secret=secret)
+        return ObservationListOut(
+            items=[ObservationListItem(id=str(row.id), source=row.source, captured_at=row.captured_at,
+                                       environment=row.environment, record_count=row.record_count,
+                                       created_at=row.created_at) for row in rows],
+            next_cursor=next_cursor)

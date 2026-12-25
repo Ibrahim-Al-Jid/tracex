@@ -697,7 +697,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List Observations
+         * @description One page of the observations imported against this asset, oldest capture first, with the cursor that continues it. The asset is in the path for the same reason the import puts it there: the ownership check is the one every other project route makes, and a foreign project or asset answers exactly what an id that never existed answers.
+         */
+        get: operations["list_observations_v1_projects__project_id__assets__asset_id__observations_get"];
         put?: never;
         /**
          * Import Observations
@@ -1802,6 +1806,44 @@ export interface components {
             free_items: string[];
             /** Items */
             items: string[];
+        };
+        /**
+         * ObservationListItem
+         * @description One row of the list: which observation this is, and not its content.
+         *
+         *     The list is an index, so it carries the source, when the source captured it, the environment it came from, how many
+         *     records that row holds and when it was written. Content, its bytes and its digest are the import's answer for the
+         *     request that wrote them; a page that repeated them would be sending the observations themselves to render a list.
+         */
+        ObservationListItem: {
+            /**
+             * Captured At
+             * Format: date-time
+             */
+            captured_at: string;
+            /** Created At */
+            created_at?: string | null;
+            /** Environment */
+            environment: string;
+            /** Id */
+            id: string;
+            /** Record Count */
+            record_count: number;
+            /** Source */
+            source: string;
+        };
+        /**
+         * ObservationListOut
+         * @description One page of an asset's imported observations.
+         */
+        ObservationListOut: {
+            /** Items */
+            items: components["schemas"]["ObservationListItem"][];
+            /**
+             * Next Cursor
+             * @description Absent on the last page.
+             */
+            next_cursor?: string | null;
         };
         /** OverrideIn */
         OverrideIn: {
@@ -6386,6 +6428,89 @@ export interface operations {
                 headers: {
                     /** @description `true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026). */
                     "Idempotency-Replayed"?: string;
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    list_observations_v1_projects__project_id__assets__asset_id__observations_get: {
+        parameters: {
+            query?: {
+                limit?: number | null;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObservationListOut"];
+                };
+            };
+            /** @description No valid session: sign in and retry. */
+            401: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The project or the asset is not the caller's: the same answer an id that never existed gets, so nothing is enumerated. */
+            404: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The request was refused: a field is missing, malformed or out of range, or the request body is not JSON. */
+            422: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An unexpected failure. Nothing about the request is wrong that the caller can fix. */
+            500: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The service is busy; the request may be retried shortly. */
+            503: {
+                headers: {
                     /** @description The id of this request, the same one a failure body carries and the log line records. */
                     "X-Request-Id"?: string;
                     [name: string]: unknown;
