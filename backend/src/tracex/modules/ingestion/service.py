@@ -94,7 +94,8 @@ class RejectedArchiveTooLarge(PayloadTooLarge, CommitOnError):
 _OLDEST_FIRST_PAGE = (
     "SELECT a.id AS artifact_id, a.asset_id, a.kind, a.label, v.id AS version_id, v.digest, v.size_bytes, v.created_at "
     "FROM artifacts a JOIN artifact_versions v ON v.project_id=a.project_id AND v.artifact_id=a.id "
-    "WHERE a.project_id=:p AND (CAST(:asset AS uuid) IS NULL OR a.asset_id=CAST(:asset AS uuid)) AND (CAST(:kind AS text) IS NULL OR a.kind=CAST(:kind AS text)) "
+    "WHERE a.project_id=:p AND (CAST(:asset AS uuid) IS NULL OR a.asset_id=CAST(:asset AS uuid)) "
+    "AND (CAST(:kind AS text) IS NULL OR a.kind=CAST(:kind AS text)) "
     "AND (CAST(:ts AS timestamptz) IS NULL OR (v.created_at, v.id) > (CAST(:ts AS timestamptz), CAST(:id AS uuid))) "
     "ORDER BY v.created_at, v.id LIMIT :l"
 )
@@ -104,14 +105,16 @@ _OLDEST_FIRST_PAGE = (
 _NEWEST_FIRST_PAGE = (
     "SELECT a.id AS artifact_id, a.asset_id, a.kind, a.label, v.id AS version_id, v.digest, v.size_bytes, v.created_at "
     "FROM artifacts a JOIN artifact_versions v ON v.project_id=a.project_id AND v.artifact_id=a.id "
-    "WHERE a.project_id=:p AND (CAST(:asset AS uuid) IS NULL OR a.asset_id=CAST(:asset AS uuid)) AND (CAST(:kind AS text) IS NULL OR a.kind=CAST(:kind AS text)) "
+    "WHERE a.project_id=:p AND (CAST(:asset AS uuid) IS NULL OR a.asset_id=CAST(:asset AS uuid)) "
+    "AND (CAST(:kind AS text) IS NULL OR a.kind=CAST(:kind AS text)) "
     "AND (CAST(:ts AS timestamptz) IS NULL OR (v.created_at, v.id) < (CAST(:ts AS timestamptz), CAST(:id AS uuid))) "
     "ORDER BY v.created_at DESC, v.id DESC LIMIT :l"
 )
 
 
 def page_artifacts(conn: Connection, *, project_id: Any, size: int, cursor: str | None, secret: bytes,
-                   newest_first: bool = False, kind: str | None = None, asset_id: object = None) -> tuple[list[ArtifactVersion], str | None]:
+                   newest_first: bool = False, kind: str | None = None,
+                   asset_id: object = None) -> tuple[list[ArtifactVersion], str | None]:
     """One page of a project's artifact versions, with the cursor that continues it.
 
     Oldest first by ``(created_at, version id)``, which is the order this listing has always had. ``newest_first``
@@ -120,7 +123,8 @@ def page_artifacts(conn: Connection, *, project_id: Any, size: int, cursor: str 
     than by whatever the database returns (IMP-48). The two orders have their own cursor scopes, because a cursor
     carries the sort key of the last row it saw and would otherwise be replayable in the other direction.
     """
-    scope = f"artifacts:{project_id}" + (":newest" if newest_first else "") + (f":asset={asset_id}" if asset_id else "") + (f":kind={kind}" if kind else "")
+    scope = (f"artifacts:{project_id}" + (":newest" if newest_first else "")
+             + (f":asset={asset_id}" if asset_id else "") + (f":kind={kind}" if kind else ""))
     after = decode_cursor(secret, scope, cursor, 2) if cursor else None
     rows = conn.execute(
         text(_NEWEST_FIRST_PAGE if newest_first else _OLDEST_FIRST_PAGE),

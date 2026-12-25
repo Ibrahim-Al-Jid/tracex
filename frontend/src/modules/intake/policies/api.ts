@@ -1,9 +1,11 @@
 import type { components } from "../../../generated/schema";
+// The asset type is the one the assets module already names: a second `Asset` here would collide with it at the
+// module's public surface, and the two are the same shape by construction.
+import type { Asset } from "../assets/api";
 import type { ApiClient } from "../../../shared/api/client";
 
 export type PolicyVersion = components["schemas"]["PolicyListItem"];
 export type StoredPolicy = components["schemas"]["PolicyOut"];
-export type Asset = components["schemas"]["AssetOut"];
 
 const policies = (projectId: string, assetId: string) =>
   `/v1/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(assetId)}/policies`;

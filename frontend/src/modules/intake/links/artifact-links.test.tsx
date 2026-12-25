@@ -10,7 +10,10 @@ const LEFT = "11111111-1111-4111-8111-111111111111";
 const RIGHT = "22222222-2222-4222-8222-222222222222";
 const DIGEST = "a".repeat(64);
 
-function client(get: unknown, post: unknown = vi.fn()) {
+/** A call the panel makes, typed as a function: `vi.fn` will not take `unknown` as a stand-in implementation. */
+type Call = (...args: unknown[]) => unknown;
+
+function client(get: Call, post: Call = vi.fn()) {
   return { get: vi.fn(get), post: vi.fn(post), request: vi.fn(post), sessionSignal: undefined } as never;
 }
 

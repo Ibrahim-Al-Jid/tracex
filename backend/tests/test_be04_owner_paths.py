@@ -131,6 +131,14 @@ EXPECTED: dict[tuple[str, str], int] = {
 
 #: Rows whose normal path needs a second party this module cannot stand up, and the test that does drive them.
 COVERED_ELSEWHERE: dict[tuple[str, str], str] = {
+    # The list the panel reads back through: the BE-04 walk drives the write path, and the route's own tests cover
+    # the page it answers.
+    ("GET", "/v1/projects/{project_id}/artifact-links"):
+        "tests/test_artifact_link_route.py::test_a_recorded_link_is_listed_with_the_verdict_the_row_holds",
+    ("GET", "/v1/projects/{project_id}/assets/{asset_id}/observations"):
+        "tests/test_observation_import.py::test_the_list_answers_a_page_of_what_was_imported_without_the_content",
+    ("GET", "/v1/projects/{project_id}/assets/{asset_id}/policies"):
+        "tests/test_policy_route.py::test_the_policy_versions_of_an_asset_are_listed_with_the_create_route_s_own_shape",
     ("GET", "/v1/github/install/start"):
         "tests/test_github_install_flow.py::test_start_sends_the_browser_to_github_with_a_state_this_session_keeps",
     ("GET", "/v1/github/install/callback"):

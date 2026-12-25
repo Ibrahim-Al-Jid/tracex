@@ -19,7 +19,6 @@ from tracex.modules.reviews.service import find_scan
 from tracex.security import audit
 from tracex.security.authorization import Principal
 
-
 #: The answers the three exports share, because all three read the same stored report: `modules/reviews/report.py`
 #: refuses with these codes before any bytes are produced, and the codes are what a client branches on. Declared here
 #: rather than left out, so the published document names the refusal a caller can meet instead of offering only 200.

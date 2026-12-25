@@ -21,5 +21,10 @@ export const createLink = (c: ApiClient, projectId: string, body: LinkBody) =>
   c.request<ArtifactLink>("POST", `/v1/projects/${encodeURIComponent(projectId)}/artifact-links`, body);
 
 export async function readEveryLink(client: ApiClient, projectId: string): Promise<ArtifactLink[]> {
-  return readEveryPage((cursor) => listLinks(client, projectId, cursor, client.sessionSignal));
+  // `next_cursor` is optional in the published contract and required by the reader, so the page is normalised here
+  // rather than the reader being told a page might not say where it ends.
+  return readEveryPage(async (cursor) => {
+    const page = await listLinks(client, projectId, cursor, client.sessionSignal);
+    return { items: page.items, next_cursor: page.next_cursor ?? null };
+  });
 }

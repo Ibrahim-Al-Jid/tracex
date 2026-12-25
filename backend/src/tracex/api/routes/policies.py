@@ -17,11 +17,12 @@ from typing import Any
 
 from fastapi import Depends, FastAPI, Query, Request
 from pydantic import BaseModel, Field
+from sqlalchemy import Connection
 
 from tracex.api import idempotency
 from tracex.api.deps import Deps
-from tracex.core.pagination import page_size
 from tracex.core.errors import PayloadTooLarge
+from tracex.core.pagination import page_size
 from tracex.modules.assets import service as assets
 from tracex.modules.ingestion import service as ingestion
 from tracex.modules.ingestion.spool import spool_body

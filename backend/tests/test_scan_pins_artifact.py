@@ -98,11 +98,10 @@ def test_a_declared_intake_artifact_is_refused_before_a_slot_or_a_token_is_spent
         def check(self, action: str, key: str) -> None:
             spent.append((action, key))
 
-    with pytest.raises(Unprocessable):
-        with engine.begin() as c:
-            service.create(c, account_id=world["account_id"], project_id=world["project_id"],
-                           asset_id=world["asset_id"], limits=load_limits(), limiter=_Counting(),
-                           digest="d", key=uuid.uuid4().hex)
+    with pytest.raises(Unprocessable), engine.begin() as c:
+        service.create(c, account_id=world["account_id"], project_id=world["project_id"],
+                       asset_id=world["asset_id"], limits=load_limits(), limiter=_Counting(),
+                       digest="d", key=uuid.uuid4().hex)
 
     assert spent == [], "a refused request must not spend a rate-limit token"
     with engine.begin() as c:
