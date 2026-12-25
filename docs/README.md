@@ -46,7 +46,9 @@ Dated, and meant to grow. Each file is named with the day it was written and say
 
 ## Testing pages
 
-- [testing/skip-guards.md](testing/skip-guards.md): what a green run skips, and what guards each skip.
+- [testing/skip-guards.md](testing/skip-guards.md): one dated green run's skips and what guards each one. It is a
+  record of that run at that commit, not a description of the pipeline's current shape; the CI job table in
+  `.github/workflows/ci.yml` is where the current shard count lives.
 - [testing/validation-families.md](testing/validation-families.md): how the validation families are pinned.
 
 ## Subsystem pages

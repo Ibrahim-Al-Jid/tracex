@@ -59,12 +59,14 @@ changing what an attempt means, or making a cancel idempotent means editing the 
 disagreement shows up as a run that looks queued while nothing runs it. One module owning the vocabulary and the
 transitions, called from both sides, removes that class of bug.
 
-**b. The pipeline writes its own SQL for the finding lifecycle.** `_publish` inserts observations, evidence,
-candidates, validation decisions, findings, occurrences, evidence links, risk assessments and coverage records. This is
-why the two performance fixes in this queue (#40, #44) both landed inside that function: it is the only place that
-knows the shape of those writes. It also means the report reads the same tables by a different path, and a rule about
-findings (what counts as one instance, when a finding is reopened) can be implemented in one place and missed in the
-other. Extraction is the single biggest structural improvement available.
+**b. The finding lifecycle's SQL has moved out of the pipeline.** `_publish` used to insert observations, evidence,
+candidates, validation decisions, findings, occurrences, evidence links, risk assessments and coverage records itself,
+which is why the two performance fixes in this queue (#40, #44) both landed inside that function. The finding tables'
+writes now live in `modules/findings/service.py` (see row 2 above: findings, occurrences and their evidence links, then
+candidates with their evidence roles and validation decision, then the risk assessment of each occurrence), so a rule
+about findings is implemented in one place rather than in the pipeline and in the report's own read path. Coverage stays
+in the pipeline, because it is about what was looked at rather than about a finding, and the observation and evidence
+writes stay with it.
 
 **c. The generated contract files are committed, and CI checks them.** `contracts/openapi/tracex.openapi.json` is
 checked in CI by `backend/scripts/export_openapi.py --check`, and `frontend/src/generated/schema.d.ts` by

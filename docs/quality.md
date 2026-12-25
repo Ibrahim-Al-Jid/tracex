@@ -99,7 +99,9 @@ The eight domains are the plan's own: API, auth and authorization; limits, rate 
 runtime and worker; model and agent; report and security; persistence and retention; frontend integration (which lives in
 `frontend/e2e/`, not here).
 
-**Grouping by file name does not work.** A pass with name patterns put 81 of the 166 files in at least one domain and
+**Grouping by file name does not work.** Both counts in this section are from the branch that made the pass, not from
+the tree today: [tree-facts.md](tree-facts.md) carries the test tree's current size. A pass with name patterns put 81 of
+the 166 files in at least one domain and
 left 85 matching none. `test_r15_*` (14 files) is the R1.5 review work spread over every domain, `test_upload_*` is
 intake and limits at once, and `test_check_*.py` tests the scripts in `scripts/`. The mapping has to be built from what a
 file imports and exercises, file by file, with the eight domains as the only allowed answers.

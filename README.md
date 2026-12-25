@@ -82,8 +82,10 @@ port 8000.
 3. Add source: upload a ZIP, or connect the GitHub App and pick a repository and commit.
 4. Start a review. A model connection is optional: without one the deterministic checks still run, and with one the
    account has to have turned code sharing on.
-5. Watch it run. A review moves from queued through preparing, running, validating and publishing to completed or
-   partial, and a partial run names what failed.
+5. Watch it run. The state the API reports moves from `queued` to `running` and then to `completed`, `partial`,
+   `failed` or `cancelled`, and a partial run names what failed. While it runs, the review screen shows the stages it is
+   passing through (prepare source, static analysis, specialist analysis, validating findings, publish report); those
+   stages are internal and are not run states.
 6. Read the result in the review workspace at `/projects/<id>/reviews/<scan id>`, which is where the evidence, the
    coverage and the PDF export live. Older addresses still land somewhere true: `/projects/<id>/findings` and
    `/projects/<id>/scans/<scan id>/report` both redirect to the review workspace, and `/projects/<id>/inventory`
