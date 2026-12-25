@@ -93,6 +93,7 @@ EXPECTED: dict[tuple[str, str], int] = {
     ("PUT", "/v1/projects/{project_id}/upload-intents/{intent_id}/content"): 204,
     ("POST", "/v1/projects/{project_id}/artifacts/finalize"): 201,
     ("POST", "/v1/projects/{project_id}/assets/{asset_id}/policies"): 201,
+    ("POST", "/v1/projects/{project_id}/assets/{asset_id}/observations"): 201,
     # 201 on a first record; the same pair re-verified answers 200 (tests/test_artifact_link_route.py).
     ("POST", "/v1/projects/{project_id}/artifact-links"): 201,
     # Scans
@@ -277,6 +278,10 @@ def _run_walk(w: World) -> dict[tuple[str, str], int]:
                                overrides={"project_id": project}), "id")
     send(owner, "POST", "/v1/projects/{project_id}/assets/{asset_id}/policies", content=b'{"version": 1}',
          params={"label": "walk policy"}, overrides={"project_id": project, "asset_id": policy_asset})
+    send(owner, "POST", "/v1/projects/{project_id}/assets/{asset_id}/observations",
+         body={"records": [{"source": "walk", "captured_at": "2026-12-20T10:00:00+00:00", "environment": "production",
+                            "content": {"hosts": ["a"]}}]},
+         overrides={"project_id": project, "asset_id": policy_asset})
     intent = _field(send(owner, "POST", "/v1/projects/{project_id}/upload-intents",
                          body={"asset_id": asset, "expected_size": len(PAYLOAD),
                                "expected_digest": hashlib.sha256(PAYLOAD).hexdigest()},

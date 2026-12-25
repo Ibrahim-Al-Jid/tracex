@@ -133,11 +133,12 @@ def test_a_contract_does_not_attach_to_a_source_asset(env) -> None:  # noqa: F81
 
 
 def test_a_body_over_the_cap_is_refused_with_413_and_the_limit_is_named(env) -> None:  # noqa: F811
-    """The route's own refusal, not the envelope's: the body is past `openapi_or_policy_bytes` and the answer says so.
+    """The body is past `openapi_or_policy_bytes`, and the answer names that limit and its number.
 
     The two bounds this route sits behind are different sizes, so which one answers is the thing being tested. The
-    envelope's JSON bound would answer first with a sentence that names nothing; the route's own cap is the one that
-    applies to a streamed document, and it names the limit and the number.
+    envelope's JSON bound would answer with a sentence that names nothing; the route's own cap is the one that applies
+    to a streamed document. Since the envelope counts a streamed route against that cap, the answer comes from the
+    envelope and still names the cap - `test_the_envelope_names_the_cap_that_refused_it` pins the sentence.
     """
     _eng, _store, login = env
     cl, h = login("contract-over-cap")
@@ -152,6 +153,24 @@ def test_a_body_over_the_cap_is_refused_with_413_and_the_limit_is_named(env) -> 
     assert body["code"] == "limit_exceeded"
     assert str(cap) in body["message"], body["message"]
     assert "openapi_or_policy_bytes" in body["message"], body["message"]
+
+
+def test_the_envelope_names_the_cap_that_refused_it(env) -> None:  # noqa: F811
+    """A streamed body over its cap is refused by the envelope, and the sentence names the cap and its key.
+
+    Before the envelope counted this path, the route's spooler produced this answer and the envelope produced a
+    sentence naming nothing. Both bounds were in the tree and only one of them was measured here.
+    """
+    _eng, _store, login = env
+    cl, h = login("contract-envelope-names-cap")
+    pid, _a, _c, _d = setup_project(cl, h, zip_bytes({"a.js": b"1"}))
+    asset = _asset(cl, h, pid)
+    cap = load_limits().openapi_or_policy_bytes
+
+    refused = _post(cl, h, pid, asset, b" " * (cap + 1), "contract-key-0011")
+
+    assert refused.status_code == 413, refused.text
+    assert refused.json()["message"] == f"Request body is larger than {cap} bytes (openapi_or_policy_bytes)."
 
 
 def test_a_document_above_the_json_body_bound_is_accepted(env) -> None:  # noqa: F811
@@ -172,11 +191,12 @@ def test_a_document_above_the_json_body_bound_is_accepted(env) -> None:  # noqa:
     assert made.json()["size_bytes"] == len(document)
 
 
-def test_a_chunked_body_over_the_cap_is_refused_by_the_route(env) -> None:  # noqa: F811
-    """No `Content-Length` to read, so the count is the only thing that can refuse it: the route's own cap does.
+def test_a_chunked_body_over_the_cap_is_refused_by_the_count(env) -> None:  # noqa: F811
+    """No `Content-Length` to read, so the count is the only thing that can refuse it, and the count refuses it.
 
-    The envelope bounds what arrives as well, but it is told not to count this path, so a body sent in chunks has to be
-    stopped by the route's spooler. That is the enforcement the fix must not have traded away.
+    The envelope counts this path against the route's configured cap rather than exempting it, so a chunked body is
+    stopped at the cap by the bytes that arrived. The route's spooler still bounds a direct call, which
+    `test_intake_limit_refusal.py` covers without a database.
     """
     _eng, _store, login = env
     cl, h = login("contract-chunked-over-cap")
