@@ -9,11 +9,14 @@ import { describeDisplayError } from "../../../shared/utilities/errors";
 import { useCreateLink, useLinks } from "./hooks";
 import type { LinkBody } from "./api";
 
+// Two digest fields with one label between them were two inputs with the same accessible name: a reader on a screen
+// reader heard "Its SHA-256" twice with no way to tell which version each belonged to, and a journey could not address
+// either one. Each says whose digest it is.
 const FIELDS = [
   { name: "left_artifact_version_id", label: "The version that does the referring" },
-  { name: "left_digest", label: "Its SHA-256, as you believe it to be" },
+  { name: "left_digest", label: "The referring version's SHA-256, as you believe it to be" },
   { name: "right_artifact_version_id", label: "The version it refers to" },
-  { name: "right_digest", label: "Its SHA-256, as you believe it to be" },
+  { name: "right_digest", label: "The referred version's SHA-256, as you believe it to be" },
 ] as const;
 
 const DIGEST = /^[0-9a-f]{64}$/;

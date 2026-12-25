@@ -173,7 +173,9 @@ describe("the OpenAPI contract screen, its three states", () => {
 
   it("says the id is not this project's asset rather than pretending there is one", async () => {
     setup({ "GET /v1/projects/p1/assets": json(200, { items: [openapiAsset], next_cursor: null }) }, "/projects/p1/assets/missing/contract");
-    expect(await screen.findByText("No asset with this id")).toBeInTheDocument();
+    // The heading says "yet" because this state is not only a refusal: the same panel is where the reader creates
+    // the asset the address names, so the copy and this assertion move together.
+    expect(await screen.findByText("No asset with this id yet")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("button", { name: "Store contract" })).toBeNull());
   });
 });

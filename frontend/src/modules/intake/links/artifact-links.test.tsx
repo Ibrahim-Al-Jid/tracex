@@ -56,7 +56,7 @@ describe("ArtifactLinks", () => {
     shown(ArtifactLinks, api);
     const user = userEvent.setup();
     await user.type(screen.getByLabelText("The version that does the referring"), LEFT);
-    await user.type(screen.getByLabelText("Its SHA-256, as you believe it to be"), "nope");
+    await user.type(screen.getByLabelText("The referring version's SHA-256, as you believe it to be"), "nope");
     expect(screen.getByText("A digest is 64 lowercase hexadecimal characters.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Record the link" }));
     await waitFor(() => expect(request).not.toHaveBeenCalled());

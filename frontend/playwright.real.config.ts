@@ -11,7 +11,10 @@ export default defineConfig({
   workers: 1,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? "github" : "list",
+  // Both reporters in CI, not one instead of the other: the github one annotates a failure on the run and prints no
+  // passing title, so a green run could not name the journeys it proved. A list reporter alongside it prints every
+  // title with its outcome without replacing the annotations.
+  reporter: process.env.CI ? [["github"], ["list"]] : "list",
   timeout: 240_000,
   expect: { timeout: 30_000 },
   use: {

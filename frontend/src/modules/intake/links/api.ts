@@ -1,10 +1,13 @@
 import { readEveryPage } from "../../../shared/api/pagination";
-import type { components } from "../../../generated/schema";
+import type { components, operations } from "../../../generated/schema";
 import type { ApiClient } from "../../../shared/api/client";
 
 export type ArtifactLink = components["schemas"]["LinkOut"];
-/** A row of the link list: the same link without the two digests, which the list does not carry. */
-export type ArtifactLinkRow = components["schemas"]["LinkListItem"];
+/** A row of the link list, taken from the list operation's own answer rather than from the component beside it: the
+ *  two are the same shape today, and deriving it here is what keeps them the same if the operation's answer changes. */
+type LinkListPage =
+  operations["list_links_v1_projects__project_id__artifact_links_get"]["responses"][200]["content"]["application/json"];
+export type ArtifactLinkRow = LinkListPage["items"][number];
 export type LinkBody = {
   left_artifact_version_id: string;
   right_artifact_version_id: string;

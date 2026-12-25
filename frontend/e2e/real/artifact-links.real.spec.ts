@@ -56,9 +56,9 @@ test("a link recorded in the panel is a row the API can read back", async ({ pag
   await expect(page.getByRole("heading", { name: "Artifact links" })).toBeVisible();
 
   await page.getByLabel("The version that does the referring").fill(left.id);
-  await page.getByLabel("Its SHA-256, as you believe it to be").fill(left.digest);
+  await page.getByLabel("The referring version's SHA-256, as you believe it to be").fill(left.digest);
   await page.getByLabel("The version it refers to").fill(right.id);
-  await page.getByLabel("Its SHA-256, as you believe it to be").fill(right.digest);
+  await page.getByLabel("The referred version's SHA-256, as you believe it to be").fill(right.digest);
   await page.getByRole("button", { name: "Record the link" }).click();
 
   // What the server holds, read by the API rather than from the screen.
