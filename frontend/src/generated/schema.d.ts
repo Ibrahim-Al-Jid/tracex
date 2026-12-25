@@ -686,6 +686,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project_id}/assets/{asset_id}/observations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Observations
+         * @description Import every record, all of them or none.
+         *
+         *     The whole request is validated and measured before the key is read, so a malformed or oversized request is
+         *     refused the same way whether or not it would have replayed. The write is one transaction: a duplicate, a
+         *     constraint or any other failure rolls every row back, and no path leaves a partial import.
+         */
+        post: operations["import_observations_v1_projects__project_id__assets__asset_id__observations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project_id}/assets/{asset_id}/policies": {
         parameters: {
             query?: never;
@@ -1534,6 +1558,35 @@ export interface components {
             /** Weakness Id */
             weakness_id: string;
         };
+        /**
+         * ImportIn
+         * @description The request. An empty list is accepted and writes no row.
+         */
+        ImportIn: {
+            /**
+             * Records
+             * @description The records to import.
+             */
+            records: components["schemas"]["RecordIn"][];
+        };
+        /** ImportOut */
+        ImportOut: {
+            /**
+             * Content Bytes Total
+             * @description The sum of the canonical content bytes of every record in the request. The per-row field inside `records` is that row's own bytes.
+             */
+            content_bytes_total: number;
+            /**
+             * Record Count
+             * @description How many records the request carried.
+             */
+            record_count: number;
+            /**
+             * Records
+             * @description The rows this import wrote. Empty when the request carried none.
+             */
+            records: components["schemas"]["StoredRowOut"][];
+        };
         /** InstallationIn */
         InstallationIn: {
             /** Installation Id */
@@ -1808,6 +1861,33 @@ export interface components {
         ProviderListOut: {
             /** Items */
             items: string[];
+        };
+        /**
+         * RecordIn
+         * @description One observation as the caller declares it: what it came from, when, where, and its content.
+         */
+        RecordIn: {
+            /**
+             * Captured At
+             * Format: date-time
+             * @description When the source captured this record, with a timezone. A local time is refused: it names no instant.
+             */
+            captured_at: string;
+            /**
+             * Content
+             * @description The observation itself, stored as data. Nothing reads it for meaning and nothing executes it.
+             */
+            content: unknown;
+            /**
+             * Environment
+             * @description Which environment it was captured in.
+             */
+            environment: string;
+            /**
+             * Source
+             * @description The system the observation came from.
+             */
+            source: string;
         };
         /** RefsOut */
         RefsOut: {
@@ -2412,6 +2492,34 @@ export interface components {
             started_at: string | null;
             /** State */
             state: string;
+        };
+        /** StoredRowOut */
+        StoredRowOut: {
+            /**
+             * Captured At
+             * Format: date-time
+             */
+            captured_at: string;
+            /**
+             * Content Bytes
+             * @description The canonical bytes this row's content is digested as.
+             */
+            content_bytes: number;
+            /**
+             * Content Digest
+             * @description SHA-256 of those bytes, hex.
+             */
+            content_digest: string;
+            /** Created At */
+            created_at?: string | null;
+            /** Environment */
+            environment: string;
+            /** Id */
+            id: string;
+            /** Record Count */
+            record_count: number;
+            /** Source */
+            source: string;
         };
         /** ToolRunListOut */
         ToolRunListOut: {
@@ -6087,6 +6195,157 @@ export interface operations {
                 };
             };
             /** @description The request body is over the size bound. */
+            413: {
+                headers: {
+                    /** @description `true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026). */
+                    "Idempotency-Replayed"?: string;
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The request was refused: a field is missing, malformed or out of range, or the request body is not JSON. */
+            422: {
+                headers: {
+                    /** @description `true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026). */
+                    "Idempotency-Replayed"?: string;
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many attempts; the caller is over its budget for now. */
+            429: {
+                headers: {
+                    /** @description `true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026). */
+                    "Idempotency-Replayed"?: string;
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An unexpected failure. Nothing about the request is wrong that the caller can fix. */
+            500: {
+                headers: {
+                    /** @description `true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026). */
+                    "Idempotency-Replayed"?: string;
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The service is busy; the request may be retried shortly. */
+            503: {
+                headers: {
+                    /** @description `true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026). */
+                    "Idempotency-Replayed"?: string;
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    import_observations_v1_projects__project_id__assets__asset_id__observations_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                project_id: string;
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    /** @description `true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026). */
+                    "Idempotency-Replayed"?: string;
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"];
+                };
+            };
+            /** @description No valid session: sign in and retry. */
+            401: {
+                headers: {
+                    /** @description `true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026). */
+                    "Idempotency-Replayed"?: string;
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The Origin or the CSRF token was refused. */
+            403: {
+                headers: {
+                    /** @description `true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026). */
+                    "Idempotency-Replayed"?: string;
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The project or the asset is not the caller's: the same answer an id that never existed gets, so nothing is enumerated. */
+            404: {
+                headers: {
+                    /** @description `true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026). */
+                    "Idempotency-Replayed"?: string;
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A record duplicates one already imported or one in this request, or the same `Idempotency-Key` arrived with a different request. Nothing is written. */
+            409: {
+                headers: {
+                    /** @description `true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026). */
+                    "Idempotency-Replayed"?: string;
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The request is over one of three ceilings, and the refusal names which and its value: the raw body over `observations_max_request_bytes`, refused before the body is parsed; the cleaned content over `observations_max_bytes`; or more records than `observations_max_records`. */
             413: {
                 headers: {
                     /** @description `true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026). */

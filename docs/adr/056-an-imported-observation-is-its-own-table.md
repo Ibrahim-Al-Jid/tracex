@@ -28,7 +28,7 @@ split in `docs/blueprint/07-delivery.md`), which is this decision written down b
 
 ## Decision
 
-The table is `imported_observations`, project-scoped, one row per imported record set, and it is not a variant of
+The table is `imported_observations`, project-scoped, one row per imported record, and it is not a variant of
 `observations`:
 
 - `project_id` and `asset_id`: which project and which declared asset it describes.
@@ -50,7 +50,7 @@ The table is `imported_observations`, project-scoped, one row per imported recor
   not an inline body: the 1 MiB guard that already exists for inline requests stays as it is and is not the ceiling these
   limits are measured against. The database's 16 MiB and 10000 are backstops
   on `content_bytes`, not a limit anybody asked for.
-- `record_count`: how many records the content holds, so the configured record ceiling is checkable per row.
+- `record_count`: 1 on every row, because a row is one record. It was written as the number of records a row's content held, when a row held a whole record set; see the note at the end.
 
 The name is the same in the ADR, in `schema.py`, in the migration and in the service that writes it. A rename is a new
 decision, not an edit.
@@ -65,3 +65,11 @@ decision, not an edit.
   audit records.
 - A future "observation" that is neither a run's evidence nor an owner's declaration needs its own name and its own
   decision. This one does not stretch.
+
+## Superseded, in part
+
+This decision was written when a stored observation was one row holding a whole record set. The decisions of 23 and 24
+December 2026 replaced that model: one row per record, each carrying its own source, capture instant and content digest,
+all the rows of one import written in one transaction. The two sentences above that described the older model have been
+corrected in place and `record_count` now says what is true of a row. The reasoning that follows is kept as written,
+because it is why the table is its own rather than a column of something else; only the row granularity changed.
