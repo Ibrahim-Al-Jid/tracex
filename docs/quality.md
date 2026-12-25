@@ -15,9 +15,15 @@ Priority journeys: authentication and project isolation; ZIP/GitHub parity; sour
 `.github/workflows/ci.yml` lists its jobs. `changes` decides which areas a pull request touches and every other job runs
 or skips on that answer; a change to `.github/workflows/` itself counts as "everything", so the whole pipeline runs.
 `ci-required` is the single check branch protection asks for: it asks every other job for its result, refuses a job that
-ran and did not succeed, refuses a run where every job was skipped, and refuses a skip by name for the two jobs that must
-not skip (`contract` has no condition, and `backend-static` has to run when the npm dependencies or the version manifest
-changed).
+ran and did not succeed, refuses a run where every job was skipped, and refuses a skip by name for the jobs that must
+not skip (`contract`, `security-catalog`, `docs-paths`, `env-example`, `tree-facts` and `traceability` have no
+condition, and `backend-static` has to run when the npm dependencies or the version manifest changed).
+
+The selection is a pull-request rule. A push to main has no pull request to have run the pipeline, and a merge commit is
+not the head that was tested, so on main the `changes` job selects the backend and the frontend and every job gated on
+them runs; `ci-required` gates main on `backend` and `web`. One job is pull-request only on purpose: `change-size`
+measures the diff under review, which a push no longer has. A green main run therefore covers the documentation,
+traceability, tree-facts and env-example gates and not the size gate.
 
 | Job | What a green run proves |
 |---|---|
@@ -59,6 +65,14 @@ the analyzer binaries that some modules want, is in the [README](../README.md).
 
 ### What a green run does not prove
 
+- **A green documentation-only pull request is evidence of the jobs it selected, not of the suites it skipped.** A change
+  that touches only `docs/` selects neither the backend nor the frontend area, so `backend`, `web`, `web-e2e` and the
+  rest are skipped, and `ci-required` treats a skip as "not needed for this change" and passes. That run proves the
+  documentation gates - `docs-paths`, `env-example`, `tree-facts`, `traceability`, `security-catalog`, `contract` - and
+  nothing about the backend or the frontend. It does not show that the suites pass at that head, so a row in
+  [requirements-traceability.md](requirements-traceability.md) that claims a suite's proof has to sit on a head whose
+  own run executed it. This is a pull-request property only: a push to main runs the backend and frontend jobs, as the
+  section above says, and the separate event-gated skip on main is `change-size`.
 - **A skip is only as good as the gate that reads it.** `scripts/check_skips.py` fails a shard when a skip reason's class
   is `tool` or `unexplained`, and it takes that class from `scripts/report_skips.py` rather than keeping a list of its
   own, so the gate and the report cannot read one skip two ways. `tool` is an install that broke; `unexplained` is a
