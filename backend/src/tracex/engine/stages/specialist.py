@@ -30,7 +30,7 @@ from typing import Any
 from sqlalchemy import Engine
 
 from tracex.agents.context import build_context
-from tracex.agents.lead import BudgetShares, LeadPlan, plan_tasks
+from tracex.agents.lead import DECLARED_REVIEWER_ID, BudgetShares, LeadPlan, PolicyBudget, plan_tasks
 from tracex.agents.models.budget import ReviewBudget
 from tracex.agents.profiles import AgentProfile, load_profiles
 from tracex.agents.runtime import R_BUDGET, TaskOutcome, run_task
@@ -62,6 +62,11 @@ R_PARTIAL_REVIEW = "partial_review"
 R_CANCELLED = "cancelled"
 
 R_REVIEWER_UNAVAILABLE = "reviewer_not_available"
+
+#: The public reason a declaration the review's policy allocation had no room for is recorded with. It is the code the
+#: status contract already carries for "the model budget for this review ran out before this step finished", so nothing
+#: new is published; the count and the cap are said in the report's limitations.
+R_POLICY_CAP = "budget_exhausted"
 
 @dataclass
 class AgentRecord:
@@ -191,8 +196,9 @@ def run_specialists(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam
     stage_state: str = "skipped"
     stage_reason: str | None = "model_not_configured"
     total_calls, total_tokens = seam.totals(limits) if seam is not None else (0, 0)
+    policy = PolicyBudget.from_limits(limits)
     lead = plan_tasks(str(job.run_id), "source", profs, known_obs, plan, reg.capabilities,
-                      total_calls=total_calls, total_tokens=total_tokens)
+                      total_calls=total_calls, total_tokens=total_tokens, policy=policy)
     if seam is None or budget is None:
         return SpecialistStage(lead, None, agents, limitations, agent_obs, notes_by_ref, False, False, stage_state, stage_reason)
     stage_state, stage_reason = "completed", None
@@ -246,6 +252,56 @@ def run_specialists(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam
                 notes_by_ref.setdefault(it.evidence_ref, []).append(it.text)
             for code in outcome.rejected:
                 limitations.append(f"{task.agent_id}: an item was dropped by the evidence check ({code})")
+        # The declarations (P6.3): one task each, on the policy specialist's own allocation, which is cut from nobody
+        # else's share and does not inherit their carry-over. The unit id carries the declaration's ordinal because a
+        # unit is what a resumed attempt reloads, and one unit per agent would make the second declaration read the
+        # first one's outcome.
+        for declared_task in lead.declared_tasks:
+            if cancelled or (stop is not None and stop.stopped):
+                cancelled = True
+                break
+            declared_prof = profs[declared_task.agent_id]
+            unit = f"d5:{declared_task.agent_id}:{declared_task.task_id.rsplit(':', 1)[-1]}"
+            loaded = load_committed(engine, job, unit)
+            if loaded is not None:
+                declared_outcome = loaded[0]
+            else:
+                calls, toks = clamped_share(budget, declared_task.max_calls, declared_task.max_tokens)
+                rid = record_agent_run(engine, job, SPECIALIST_ANALYSIS, declared_task.agent_id,
+                                       declared_task.task_id, declared_prof.profile_version,
+                                       {"max_calls": calls, "max_tokens": toks, "restore_tokens": per_call(budget)},
+                                       "running", now, unit_id=unit)
+                ctx = build_context(declared_prof, declared_task, root=snap_root, files=files, index=index,
+                                    weaknesses=reg.weaknesses, max_file_bytes=limits.model_eligible_file_bytes,
+                                    share_code=seam.sharing_now())
+                if calls <= 0 or toks <= 0:  # the review's budget is spent: this declaration is not assessed
+                    declared_outcome = TaskOutcome("failed", R_BUDGET, "budget_limited",
+                                                   eligible=len(declared_task.items), shown=len(ctx.included_refs))
+                else:
+                    declared_outcome = run_in(loop, _watched_run(declared_prof, declared_task, ctx, "", seam.model,
+                                                                 seam.generate_for(rid, budget), stop))
+                if declared_outcome.state == "cancelled":
+                    record_agent_run(engine, job, "", "", "", "", {}, "cancelled", now, rid, None,
+                                     usage_for(declared_outcome, budget), ended=True)
+                    cancelled = True
+                    break
+                commit_outcome(engine, job, unit, declared_outcome, budget, now, rid)
+            agents.append(_agent_record(declared_task.agent_id, declared_outcome))
+            if declared_outcome.state == "failed":
+                partial = True
+                limitations.append(f"{declared_task.agent_id} did not finish ({declared_outcome.reason}); the declared "
+                                   "statement it was given is not assessed")
+    if lead.not_assessed:
+        # One internal skip row, exactly as a skipped agent is recorded everywhere else: record_skip keys its row on
+        # d5:skip:<agent>, so a run has one of them and this stays one call however many declarations the cap left over.
+        record_skip(engine, job, DECLARED_REVIEWER_ID, profs[DECLARED_REVIEWER_ID].profile_version, R_POLICY_CAP, now)
+        # The report's own sentence names the count, the cap and each statement by its stable reference, so a reader can
+        # see what was not relied on. The references live here and nowhere else: not in a coverage row, not as a finding
+        # and not as a claim that anything was assessed.
+        named = ", ".join(lead.not_assessed)
+        limitations.append(f"{len(lead.not_assessed)} declared statement(s) were not assessed: the policy review budget "
+                           f"cap ({policy.calls_per_review} calls / {policy.tokens_per_review} tokens) was reached, so "
+                           f"these were not relied on: {named}")
     ran = [a for a in agents if a.state != "skipped"]
     unavailable = bool(lead.tasks) and bool(ran) and all(a.state == "failed" and a.reason == "model_unavailable" for a in ran)
     if lead.tasks and agents and all(a.state == "failed" for a in ran) and any(a.state == "failed" for a in agents):
