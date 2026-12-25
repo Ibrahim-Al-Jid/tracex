@@ -18,6 +18,7 @@ import datetime as dt
 import json
 from email.utils import parsedate_to_datetime
 from pathlib import Path
+from typing import NamedTuple
 
 SNAPSHOT_DIR = Path(__file__).resolve().parents[1] / "catalog" / "advisories" / "osv-snapshot"
 
@@ -26,17 +27,31 @@ SNAPSHOT_DIR = Path(__file__).resolve().parents[1] / "catalog" / "advisories" / 
 PROPOSED_MAX_AGE_DAYS = 30
 
 
-def ages(as_of: dt.date) -> list[tuple[str, str, str, int]]:
-    """(file, ecosystem, export date as recorded, age in days) for every pinned export."""
-    rows = []
+class Unreadable(NamedTuple):
+    """A snapshot this script could not read, with the reason, so the table can say so instead of failing."""
+
+    name: str
+    reason: str
+
+
+def ages(as_of: dt.date) -> tuple[list[tuple[str, str, str, int]], list[Unreadable]]:
+    """(file, ecosystem, export date as recorded, age in days) for every export this script could read, and the ones it
+    could not, with the reason. Nothing here raises: a malformed snapshot becomes a row in the second list, so the step
+    that prints this table cannot fail a job on a file it was only asked to describe."""
+    rows: list[tuple[str, str, str, int]] = []
+    unreadable: list[Unreadable] = []
     for path in sorted(SNAPSHOT_DIR.glob("SNAPSHOT*.json")):
-        data = json.loads(path.read_text())
-        recorded = data.get("export_last_modified", "")
-        if not recorded:
+        try:
+            data = json.loads(path.read_text())
+            recorded = data.get("export_last_modified", "")
+            if not recorded:
+                raise ValueError("no export_last_modified")
+            taken = parsedate_to_datetime(recorded).date()
+        except (OSError, ValueError, TypeError) as exc:
+            unreadable.append(Unreadable(path.name, f"{type(exc).__name__}: {exc}"))
             continue
-        taken = parsedate_to_datetime(recorded).date()
         rows.append((path.name, data.get("ecosystem", "?"), recorded, (as_of - taken).days))
-    return rows
+    return rows, unreadable
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -46,11 +61,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     as_of = dt.date.fromisoformat(args.as_of)
 
-    rows = ages(as_of)
+    rows, unreadable = ages(as_of)
     lines = ["### Advisory snapshot age", "",
              f"Measured on {as_of.isoformat()}. The threshold below is a proposal for review, not policy.", "",
              "| Export | Ecosystem | Export last modified | Age (days) |", "|---|---|---|---|"]
     lines += [f"| `{name}` | `{eco}` | {recorded} | {age} |" for name, eco, recorded, age in rows]
+    if unreadable:
+        lines += ["", "Unreadable, and left out of the count above:", "", "| Export | Reason |", "|---|---|"]
+        lines += [f"| `{row.name}` | {row.reason} |" for row in unreadable]
     stale = [row for row in rows if row[3] > PROPOSED_MAX_AGE_DAYS]
     lines += ["",
               f"Proposed threshold: {PROPOSED_MAX_AGE_DAYS} days, against a weekly refresh cadence. "
