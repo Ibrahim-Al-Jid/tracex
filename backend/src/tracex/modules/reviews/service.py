@@ -24,6 +24,7 @@ from tracex.core.errors import Conflict, NotFound, QuotaExceeded, Unprocessable
 from tracex.core.ids import parse_id
 from tracex.core.limits import Limits
 from tracex.core.pagination import decode_cursor, paginate, ts_key
+from tracex.infrastructure.database.schema import SOURCE_ARTIFACT_KINDS
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.observability.logging import request_id_var
 from tracex.modules.model_connections import selection
@@ -136,6 +137,22 @@ def create(conn: Connection, *, account_id: Any, project_id: Any, asset_id: Any,
     anything is stored. A scan that names none is deterministic only: the worker sees no connection and skips the
     specialist stage with ``model_not_configured``.
     """
+    # Only a source artifact can be reviewed, and that is settled before any quota is spent: an OpenAPI contract or a
+    # policy is a declared intake artifact (SOURCE_ARTIFACT_KINDS in infrastructure/database/schema.py), and a review
+    # that pinned one would take an active-review slot and a scan rate-limit token and then fail in the worker at the
+    # archive validator (`archive_rejected`). Nothing below this point is reached by a request that cannot produce a
+    # review.
+    #
+    # The version is chosen here, once, and recorded against the scope. A worker that claims the job later must analyse
+    # the version this request named, not whichever upload happens to be newest by then: an upload between the request
+    # and the claim would otherwise change what the report describes, and nothing afterwards could say so.
+    version = conn.execute(
+        text("SELECT av.id FROM artifacts a JOIN artifact_versions av ON av.artifact_id=a.id AND av.project_id=a.project_id "
+             "WHERE a.asset_id=:a AND a.project_id=:p AND a.kind = ANY(CAST(:kinds AS text[])) "
+             "ORDER BY av.created_at DESC, av.seq DESC LIMIT 1"),
+        {"a": asset_id, "p": project_id, "kinds": list(SOURCE_ARTIFACT_KINDS)}).scalar()
+    if version is None:
+        raise Unprocessable("The asset has no uploaded source artifact.")
     limiter.check("scan", str(account_id))
     active = conn.execute(
         text("SELECT count(*) FROM review_runs rr JOIN reviews r ON r.id=rr.review_id AND r.project_id=rr.project_id "
@@ -143,15 +160,6 @@ def create(conn: Connection, *, account_id: Any, project_id: Any, asset_id: Any,
              "('completed','partial','failed','cancelled')"), {"a": account_id}).scalar_one()
     if active >= limits.active_reviews_per_account:
         raise QuotaExceeded("Too many active scans.")
-    # The artifact version is chosen here, once, and recorded against the scope. A worker that claims the job later
-    # must analyse the version this request named, not whichever upload happens to be newest by then: an upload between
-    # the request and the claim would otherwise change what the report describes, and nothing afterwards could say so.
-    version = conn.execute(
-        text("SELECT av.id FROM artifacts a JOIN artifact_versions av ON av.artifact_id=a.id AND av.project_id=a.project_id "
-             "WHERE a.asset_id=:a AND a.project_id=:p ORDER BY av.created_at DESC, av.seq DESC LIMIT 1"),
-        {"a": asset_id, "p": project_id}).scalar()
-    if version is None:
-        raise Unprocessable("The asset has no uploaded artifact.")
     # Checked before anything is written, so a refused connection leaves no review behind.
     pinned = selection.pin_for_scan(conn, account_id, model_connection_id)
     rid = conn.execute(
