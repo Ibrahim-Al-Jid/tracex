@@ -725,7 +725,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List Policies
+         * @description One page of the policy versions stored against this asset, oldest first, with the cursor that continues it. The asset is in the path for the same reason the create route puts it there: the ownership check is the one every other project route makes, so a foreign project or asset answers exactly what an id that never existed answers.
+         */
+        get: operations["list_policies_v1_projects__project_id__assets__asset_id__policies_get"];
         put?: never;
         /**
          * Store Policy
@@ -1862,6 +1866,24 @@ export interface components {
             priority: string | null;
             /** Reason */
             reason: string;
+        };
+        /**
+         * PolicyListOut
+         * @description One page of the policy versions stored against an asset.
+         *
+         *     The row is the create route's own answer, and that is the minimum rather than a convenience: a reader picking a
+         *     version needs its label, when it was stored and how large it is, and the digest is what the product's next step
+         *     needs - a link states the digest of each side, so a list that withheld it would make the flow it feeds impossible
+         *     without an API call. The document itself is not here, in either shape.
+         */
+        PolicyListOut: {
+            /** Items */
+            items: components["schemas"]["PolicyOut"][];
+            /**
+             * Next Cursor
+             * @description Absent on the last page.
+             */
+            next_cursor?: string | null;
         };
         /**
          * PolicyOut
@@ -6662,6 +6684,89 @@ export interface operations {
                 headers: {
                     /** @description `true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026). */
                     "Idempotency-Replayed"?: string;
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    list_policies_v1_projects__project_id__assets__asset_id__policies_get: {
+        parameters: {
+            query?: {
+                limit?: number | null;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyListOut"];
+                };
+            };
+            /** @description No valid session: sign in and retry. */
+            401: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The project or the asset is not the caller's: the same answer an id that never existed gets, so nothing is enumerated. */
+            404: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The request was refused: a field is missing, malformed or out of range, or the request body is not JSON. */
+            422: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An unexpected failure. Nothing about the request is wrong that the caller can fix. */
+            500: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The service is busy; the request may be retried shortly. */
+            503: {
+                headers: {
                     /** @description The id of this request, the same one a failure body carries and the log line records. */
                     "X-Request-Id"?: string;
                     [name: string]: unknown;

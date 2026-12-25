@@ -175,3 +175,106 @@ def test_reading_back_a_version_the_project_does_not_hold_is_refused(env) -> Non
         policy_service.read_back(c, store=store, project_id=pid, artifact_version_id=str(uuid.uuid4()))
 
     assert "does not exist in this project" in str(refused.value)
+
+
+def _policy(cl, h, pid: str, label: str, body: bytes, key: str):  # noqa: ANN001, ANN202
+    made = cl.post(f"/v1/projects/{pid}/assets", json={"identifier": f"policy-{label}", "kind": "policy"}, headers=h)
+    assert made.status_code == 201, made.text
+    asset = made.json()["id"]
+    stored = cl.post(f"/v1/projects/{pid}/assets/{asset}/policies?label={label}", content=body,
+                     headers={**h, "Idempotency-Key": key, "Content-Type": "application/octet-stream"})
+    assert stored.status_code == 201, stored.text
+    return asset, stored.json()
+
+
+def test_the_policy_versions_of_an_asset_are_listed_with_the_create_route_s_own_shape(env) -> None:  # noqa: F811
+    """A policy is an artifact version of kind policy against the asset, and the list answers the create shape.
+
+    That shape is the minimum, not a convenience: a reader picking a version needs the label, when it was stored and its
+    size, and the digest is what the product's next step needs, because a link states the digest of each side. The
+    document is in neither answer.
+    """
+    eng, _store, login = env
+    cl, h = login("policy-list")
+    pid, _a, _c, _d = setup_project(cl, h, zip_bytes({"a.js": b"1"}))
+    asset, stored = _policy(cl, h, pid, "acme", b'{"rules": []}', "policy-list-key-1")
+
+    answer = cl.get(f"/v1/projects/{pid}/assets/{asset}/policies", headers=h)
+
+    assert answer.status_code == 200, answer.text
+    body = answer.json()
+    assert body["next_cursor"] is None
+    assert len(body["items"]) == 1
+    row = body["items"][0]
+    assert set(row) == {"id", "artifact_id", "label", "digest", "size_bytes", "created_at"}
+    assert row["id"] == stored["id"] and row["digest"] == stored["digest"]
+    assert row["label"] == "acme"
+
+
+def test_an_asset_with_no_policy_answers_an_empty_page(env) -> None:  # noqa: F811
+    eng, _store, login = env
+    cl, h = login("policy-list-empty")
+    pid, _a, _c, _d = setup_project(cl, h, zip_bytes({"a.js": b"1"}))
+    made = cl.post(f"/v1/projects/{pid}/assets", json={"identifier": "empty-policy", "kind": "policy"}, headers=h)
+    asset = made.json()["id"]
+
+    answer = cl.get(f"/v1/projects/{pid}/assets/{asset}/policies", headers=h)
+
+    assert answer.status_code == 200, answer.text
+    assert answer.json() == {"items": [], "next_cursor": None}
+
+
+def test_the_policy_list_pages_and_the_cursor_continues_it(env) -> None:  # noqa: F811
+    eng, _store, login = env
+    cl, h = login("policy-list-paged")
+    pid, _a, _c, _d = setup_project(cl, h, zip_bytes({"a.js": b"1"}))
+    asset, first = _policy(cl, h, pid, "first", b'{"rules": [1]}', "policy-paged-key-1")
+    second = cl.post(f"/v1/projects/{pid}/assets/{asset}/policies?label=second", content=b'{"rules": [2]}',
+                     headers={**h, "Idempotency-Key": "policy-paged-key-2",
+                              "Content-Type": "application/octet-stream"})
+    assert second.status_code == 201, second.text
+
+    page_one = cl.get(f"/v1/projects/{pid}/assets/{asset}/policies", params={"limit": 1}, headers=h)
+    assert page_one.status_code == 200, page_one.text
+    assert [row["label"] for row in page_one.json()["items"]] == ["first"]
+    cursor = page_one.json()["next_cursor"]
+    assert cursor
+
+    page_two = cl.get(f"/v1/projects/{pid}/assets/{asset}/policies",
+                      params={"limit": 1, "cursor": cursor}, headers=h)
+    assert page_two.status_code == 200, page_two.text
+    assert [row["label"] for row in page_two.json()["items"]] == ["second"]
+    assert page_two.json()["next_cursor"] is None
+
+
+def test_another_account_gets_the_same_answer_a_missing_asset_gets(env) -> None:  # noqa: F811
+    eng, _store, login = env
+    cl, h = login("policy-list-owner")
+    pid, _a, _c, _d = setup_project(cl, h, zip_bytes({"a.js": b"1"}))
+    asset, _stored = _policy(cl, h, pid, "acme", b'{"rules": []}', "policy-owner-key-1")
+
+    other, other_headers = login("policy-list-other")
+    theirs = other.get(f"/v1/projects/{pid}/assets/{asset}/policies", headers=other_headers)
+    missing = other.get(f"/v1/projects/{pid}/assets/{uuid.uuid4()}/policies", headers=other_headers)
+
+    assert theirs.status_code == 404, theirs.text
+    assert missing.status_code == 404, missing.text
+    assert theirs.json()["code"] == missing.json()["code"]
+    assert theirs.json()["message"] == missing.json()["message"]
+
+
+def test_a_cursor_from_another_list_is_refused(env) -> None:  # noqa: F811
+    """The cursor is scoped to this asset's policy list, so the artifacts list's cursor is refused rather than read."""
+    eng, _store, login = env
+    cl, h = login("policy-list-cursor")
+    pid, _a, _c, _d = setup_project(cl, h, zip_bytes({"a.js": b"1"}))
+    asset, _stored = _policy(cl, h, pid, "acme", b'{"rules": []}', "policy-cursor-key-1")
+    artifacts = cl.get(f"/v1/projects/{pid}/artifacts", params={"limit": 1}, headers=h)
+    assert artifacts.status_code == 200, artifacts.text
+    foreign = artifacts.json()["next_cursor"]
+    assert foreign
+
+    answer = cl.get(f"/v1/projects/{pid}/assets/{asset}/policies", params={"cursor": foreign}, headers=h)
+
+    assert answer.status_code == 400, answer.text
+    assert answer.json()["code"] == "invalid_cursor"

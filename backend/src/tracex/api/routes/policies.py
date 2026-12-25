@@ -20,8 +20,10 @@ from pydantic import BaseModel, Field
 
 from tracex.api import idempotency
 from tracex.api.deps import Deps
+from tracex.core.pagination import page_size
 from tracex.core.errors import PayloadTooLarge
 from tracex.modules.assets import service as assets
+from tracex.modules.ingestion import service as ingestion
 from tracex.modules.ingestion.spool import spool_body
 from tracex.modules.intake import documents
 from tracex.modules.intake import policies as policy_service
@@ -38,6 +40,19 @@ class PolicyOut(BaseModel):
                                     "this value.")
     size_bytes: int
     created_at: str | None = None
+
+
+class PolicyListOut(BaseModel):
+    """One page of the policy versions stored against an asset.
+
+    The row is the create route's own answer, and that is the minimum rather than a convenience: a reader picking a
+    version needs its label, when it was stored and how large it is, and the digest is what the product's next step
+    needs - a link states the digest of each side, so a list that withheld it would make the flow it feeds impossible
+    without an API call. The document itself is not here, in either shape.
+    """
+
+    items: list[PolicyOut]
+    next_cursor: str | None = Field(default=None, description="Absent on the last page.")
 
 
 def register(app: FastAPI, d: Deps) -> None:
@@ -123,3 +138,34 @@ def register(app: FastAPI, d: Deps) -> None:
                 return answer
 
         return await asyncio.to_thread(write)
+
+    @app.get("/v1/projects/{project_id}/assets/{asset_id}/policies", response_model=PolicyListOut,
+             description="One page of the policy versions stored against this asset, oldest first, with the cursor "
+                         "that continues it. The asset is in the path for the same reason the create route puts it "
+                         "there: the ownership check is the one every other project route makes, so a foreign project "
+                         "or asset answers exactly what an id that never existed answers.",
+             responses={
+                 404: {"description": "The project or the asset is not the caller's: the same answer an id that never "
+                                      "existed gets, so nothing is enumerated."},
+                 422: {"description": "The cursor is not one this asset's policy list issued. It is refused as "
+                                      "malformed rather than answered with another list's rows."},
+             })
+    def list_policies(project_id: str, asset_id: str, p: Principal = Depends(verify_principal_dep),
+                      conn: Connection = Depends(d.conn_dep, scope="function"),
+                      limit: int | None = Query(default=None, ge=1), cursor: str | None = None) -> PolicyListOut:
+        """The policy versions this asset holds, one page at a time.
+
+        Read through the same module that wrote them: a policy is an artifact version of kind policy against the asset,
+        so the page comes from the listing that already knows how to page artifact versions, filtered to this asset and
+        that kind before the limit rather than after it.
+        """
+        proj = project_for(conn, p, project_id)
+        asset = assets.owned(conn, project_id=proj.id, asset_id=asset_id)
+        rows, next_cursor = ingestion.page_artifacts(conn, project_id=proj.id, size=page_size(limits, limit),
+                                                     cursor=cursor, secret=secret, kind="policy",
+                                                     asset_id=asset.asset_id)
+        return PolicyListOut(
+            items=[PolicyOut(id=str(row.version_id), artifact_id=str(row.artifact_id), label=row.label,
+                             digest=row.digest, size_bytes=row.size_bytes,
+                             created_at=row.created_at.isoformat() if row.created_at else None) for row in rows],
+            next_cursor=next_cursor)
