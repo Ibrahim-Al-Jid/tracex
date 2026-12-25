@@ -207,10 +207,13 @@ class ReportDeclaredItemOut(BaseModel):
     label: str
     artifact_version_id: str | None = None
     digest: str | None = Field(default=None, description="sha256 of the declared bytes, when they were stored.")
+    size_bytes: int | None = Field(
+        default=None, description="The size the declaration's version recorded for its bytes, when it recorded one.")
     source: str | None = Field(default=None, description="Where an imported observation came from.")
     captured_at: str | None = Field(default=None, description="ISO 8601 UTC, as the exporting system recorded it.")
     environment: str | None = Field(default=None, description="The environment an observation describes.")
-    stale: bool = Field(description="Captured before the source version this review read.")
+    stale: bool = Field(description="Captured before the source version this review read, or its stored bytes did not "
+                                   "match the digest recorded for it.")
     stale_note: str | None = Field(default=None, description="The sentence to show when `stale` is true.")
 
 

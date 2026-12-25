@@ -30,6 +30,29 @@ REPORT_SCHEMA = "report-4"
 #: the report, the export and a screen cannot say three different things about the same flag.
 DECLARED_STALE_NOTE = "Captured before the source version this review read, so it may describe an earlier state."
 
+#: What a declaration says when the bytes the store gave back are not the bytes its recorded digest names. A second
+#: fixed sentence, because it is a second fault: "older than the code" and "not the file that was declared" are
+#: different things to tell a reader, and one sentence for both would have to be vague about which one happened.
+DECLARED_DIGEST_MISMATCH_NOTE = (
+    "The stored bytes did not match the digest recorded for this declaration, so what it says was not relied on.")
+
+#: What a declaration says when its bytes could not be read back at all: the object is gone, or the store would not
+#: answer. Stale as well, because a declaration whose bytes nobody could check is not one this review can vouch for.
+DECLARED_BYTES_UNREADABLE_NOTE = (
+    "The stored bytes could not be read back from the object store, so this declaration could not be checked.")
+
+#: The outcomes of reading a declared file's bytes back, as :func:`declared_section` reads them. ``None`` on an item
+#: means its bytes were never read: an observation, which was imported as a record rather than stored as a file, or a
+#: contract, whose bytes this phase does not read yet.
+DECLARED_BYTES_VERIFIED = "verified"
+DECLARED_BYTES_MISMATCH = "digest_mismatch"
+DECLARED_BYTES_UNREADABLE = "unreadable"
+
+#: The sentence each outcome other than ``verified`` puts on a row. A verified item says nothing: the row already
+#: carries the digest the bytes were checked against.
+_BYTES_NOTES = {DECLARED_BYTES_MISMATCH: DECLARED_DIGEST_MISMATCH_NOTE,
+                DECLARED_BYTES_UNREADABLE: DECLARED_BYTES_UNREADABLE_NOTE}
+
 #: Where the observed findings are, said once in the ``observed`` section. The entries stay in ``findings``: moving them
 #: would break the export, the PDF and every reader in the same release that introduces the section, and duplicating them
 #: would double the body and its digest. A move is a decision for report-5, not a side effect of this one.
@@ -60,6 +83,11 @@ class DeclaredItem:
     that entered before the source version this review read may describe code that has since changed, so it is stale
     and the body says so. An item with no time at all is not stale: nothing says it is old, and the flag is false and
     the note is null rather than a guess (decided 22 December 2026).
+
+    ``bytes_state`` is the other way a declaration can fail, and it is not a timestamp: a policy's bytes are read back
+    from the object store and checked against ``digest``, and a file that has been replaced under its row describes
+    something other than what was declared. Publication fills it from the store; an item it never read keeps ``None``
+    and is not stale on that account.
     """
 
     kind: str
@@ -69,6 +97,14 @@ class DeclaredItem:
     source: str | None = None
     captured_at: datetime | None = None
     environment: str | None = None
+    #: The size the artifact version recorded for the declared bytes, when it recorded one.
+    size_bytes: int | None = None
+    #: Where those bytes are, so publication can read them back and check them against ``digest``.
+    object_key: str | None = None
+    object_version: str | None = None
+    #: One of :data:`DECLARED_BYTES_VERIFIED`, :data:`DECLARED_BYTES_MISMATCH` or :data:`DECLARED_BYTES_UNREADABLE`, or
+    #: ``None`` when the bytes were not read.
+    bytes_state: str | None = None
 
 
 def declared_from_artifact(row: Any) -> DeclaredItem:
@@ -77,7 +113,8 @@ def declared_from_artifact(row: Any) -> DeclaredItem:
     The fields are assigned on one line each so every line of this function is a statement a test can be seen to run:
     a call spread over several lines reports only its first line as executed, which is what a coverage gate reads.
     """
-    fields = dict(label=row.label, artifact_version_id=str(row.av_id), digest=row.digest, captured_at=row.created_at)
+    fields = dict(label=row.label, artifact_version_id=str(row.av_id), digest=row.digest, captured_at=row.created_at,
+                  object_key=row.object_key, object_version=row.object_version, size_bytes=row.size_bytes)
     return DeclaredItem(kind=row.kind, **fields)
 
 
@@ -176,25 +213,39 @@ def build_payload(inputs: ReportInputs) -> dict[str, Any]:
 def declared_section(items: Sequence[DeclaredItem], source_created_at: datetime | None) -> dict[str, Any]:
     """The ``declared`` section: one row per declared thing, and the stale flag computed once per row.
 
-    An item is stale when it was captured before the source version this review read. That is a comparison between two
-    timestamps the body already carries, so a reader can recompute it from the document, and it needs no configured
-    window. An item with no capture time is not stale: nothing says it is old, and calling it stale would be a guess.
+    An item is stale in either of two ways, and the note says which one happened. It was captured before the source
+    version this review read, which is a comparison between two timestamps the body already carries, so a reader can
+    recompute it from the document and it needs no configured window; or its bytes came back from the store as
+    something other than the file its digest names, which a reader reads off the note because the bytes themselves are
+    never in the body. The bytes are checked first: a declaration that is not the one that was declared is not made
+    current by being recent. An item with no capture time and no read is not stale: nothing says it is old, and calling
+    it stale would be a guess.
     """
     rows: list[dict[str, Any]] = []
     for item in sorted(items, key=lambda i: (i.kind, i.label)):
-        stale = (item.captured_at is not None and source_created_at is not None
+        older = (item.captured_at is not None and source_created_at is not None
                  and item.captured_at < source_created_at)
+        note = _BYTES_NOTES.get(item.bytes_state or "")
+        if note is None and older:
+            note = DECLARED_STALE_NOTE
         rows.append({
             "kind": item.kind, "label": item.label,
             "artifact_version_id": item.artifact_version_id, "digest": item.digest,
             "source": item.source,
             "captured_at": item.captured_at.isoformat() if item.captured_at is not None else None,
             "environment": item.environment,
-            "stale": stale,
-            "stale_note": DECLARED_STALE_NOTE if stale else None,
+            "size_bytes": item.size_bytes,
+            "stale": note is not None,
+            "stale_note": note,
         })
     any_stale = any(row["stale"] for row in rows)
-    return {"items": rows, "stale": any_stale, "stale_note": DECLARED_STALE_NOTE if any_stale else None}
+    # The section's own sentence names the worst fault any of its rows found, in a fixed order, so two runs of one body
+    # say the same thing about it: a file that is not the declared file outranks a file that could not be read, which
+    # outranks one that is merely older than the code.
+    notes = {row["stale_note"] for row in rows if row["stale"]}
+    section_note = next((n for n in (DECLARED_DIGEST_MISMATCH_NOTE, DECLARED_BYTES_UNREADABLE_NOTE,
+                                     DECLARED_STALE_NOTE) if n in notes), None)
+    return {"items": rows, "stale": any_stale, "stale_note": section_note if any_stale else None}
 
 
 def scope_rollup(scopes: Sequence[dict[str, Any]], occurrences: Sequence[dict[str, Any]]) -> dict[str, Any]:

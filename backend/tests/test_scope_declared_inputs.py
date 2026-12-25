@@ -23,7 +23,7 @@ from tracex.deterministic.dispatch.runner import ToolResult
 from tracex.engine.stages import static as static_stage
 from tracex.engine.stages.publish import _declared_inputs
 from tracex.modules.reviews import runs, service
-from tracex.modules.reviews.projection import declared_section
+from tracex.modules.reviews.projection import DECLARED_DIGEST_MISMATCH_NOTE, declared_section
 from tracex.worker.main import run_once
 
 POLICY_LABEL = "security-policy.md"
@@ -191,6 +191,58 @@ def test_a_declaration_uploaded_after_the_request_is_not_in_that_review(engine) 
     with engine.begin() as c:
         _declare(c, project_id=world["project_id"], asset_id=_policy_asset(c, world["project_id"]))
     assert [role for _av, role in _roles(engine, review)] == ["source"]
+
+
+def _declare_stored(c: Any, *, project_id: Any, asset_id: Any, store: Any, body: bytes, label: str = POLICY_LABEL,
+                    digest: str | None = None) -> Any:
+    """A policy whose bytes are really in the object store, as the intake that is not built yet will write it.
+
+    ``digest`` overrides the one the store computed, which is how a row that names a file other than the one stored is
+    written: the store keeps its own bytes, and only the row disagrees with them.
+    """
+    stored = store.put(f"projects/{project_id}/artifacts/{label}", body)
+    artifact = _artifact(c, project_id=project_id, asset_id=asset_id, label=label)
+    return c.execute(
+        text("INSERT INTO artifact_versions(project_id,artifact_id,object_key,object_version,digest,size_bytes) "
+             "VALUES (:p,:a,:k,:v,:d,:n) RETURNING id"),
+        {"p": project_id, "a": artifact, "k": stored.key, "v": stored.version,
+         "d": digest or stored.digest, "n": stored.size}).scalar_one()
+
+
+def _published_policy(env, monkeypatch, *, body: bytes, digest: str | None, key: str) -> dict[str, Any]:  # noqa: F811
+    """Run one scan of a project that declared ``body`` as its policy, and return the report's declared item."""
+    eng, store, login = env
+    monkeypatch.setattr(static_stage, "run_registered_tool", _quiet_tool)
+    client, headers = login(key)
+    pid, aid, _intent, _final = setup_project(client, headers, zip_bytes({"app.py": b"x = 1\n"}))
+    with eng.begin() as c:
+        _declare_stored(c, project_id=pid, asset_id=_policy_asset(c, pid), store=store, body=body, digest=digest)
+    created = client.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid},
+                          headers={**headers, "Idempotency-Key": f"{key}-0001"})
+    assert created.status_code == 202, created.text
+    run_once(eng, _settings(), load_limits(), store, "w1", lambda: NOW)
+    report = client.get(f"/v1/projects/{pid}/scans/{created.json()['scan_id']}/report")
+    assert report.status_code == 200, report.text
+    items = report.json()["declared"]["items"]
+    assert len(items) == 1, items
+    return items[0]
+
+
+def test_a_policy_whose_bytes_match_its_digest_is_current_and_carries_its_size(env, monkeypatch) -> None:  # noqa: F811
+    """Reading the bytes is the point: the file the row names is the file the store holds, and the body says its size."""
+    body = b"# security policy\nno secrets in the tree\n"
+    item = _published_policy(env, monkeypatch, body=body, digest=None, key="declared-verified")
+    assert item["size_bytes"] == len(body)
+    assert item["stale"] is False and item["stale_note"] is None
+
+
+def test_a_policy_whose_bytes_do_not_match_its_digest_is_reported_stale_and_the_run_still_publishes(env, monkeypatch) -> None:  # noqa: F811
+    """A file replaced under its row is named, never silently accepted, and never fatal: the review still publishes."""
+    body = b"the bytes that are in the store\n"
+    item = _published_policy(env, monkeypatch, body=body, digest="f" * 64, key="declared-mismatch")
+    assert item["stale"] is True
+    assert item["stale_note"] == DECLARED_DIGEST_MISMATCH_NOTE
+    assert item["size_bytes"] == len(body)
 
 
 def test_a_published_report_carries_the_declared_policy(env, monkeypatch) -> None:  # noqa: F811
