@@ -218,7 +218,7 @@ def failure_view(stages: list[dict[str, Any]]) -> dict[str, str] | None:
 
 
 AGENT_NAMES = {"AGT-001": "Source and configuration specialist", "AGT-002": "Dependency specialist",
-               "AGT-003": "Validation reviewer"}
+               "AGT-003": "Validation reviewer", "AGT-004": "Policy reviewer"}
 
 
 def agent_view(row: Any, cancelled_at: Any = None) -> dict[str, Any]:
