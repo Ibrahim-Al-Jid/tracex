@@ -118,7 +118,7 @@ commands and more:
 | Check | What it refuses |
 |---|---|
 | generated OpenAPI and TypeScript types | a committed contract, or generated types, that no longer match the app |
-| documentation paths | a document naming a repository path that does not exist |
+| documentation paths | a document naming a repository path that does not exist, where the path starts at a repository root; a root-less module or folder name (`worker/purge.py`) is not read |
 | requirements traceability | a Blueprint requirement with no row, or a row naming a file that does not exist |
 | coverage matrix | a committed coverage page that disagrees with the registry |
 | change size | a change far larger than a normal one, unless it carries the `large-change` label |

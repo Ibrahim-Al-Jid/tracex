@@ -21,6 +21,11 @@ The three:
   added was exactly that: a page pointing at a document that did not exist, in plain prose, which the first two kinds
   could not see. Only ``.md`` is read this way, so a sentence about a folder or a module is not turned into a claim.
 
+The limit that follows: a reference whose first segment is not one of the repository roots is not read at all, so a
+root-less module or folder name (``worker/purge.py``, ``structure.md``) can be stale and pass. That is a deliberate
+narrowing, not an oversight: resolving a bare name against the package tree would turn every mention of a standard
+module into a claim about this repository. The README states the same limit beside the job.
+
 A third claim is read: a JSON block under a ``### CAP-<id>`` heading inside the ``<!-- record-blocks: current -->``
 region is that check's record as it stands, so it is parsed and compared with ``catalog/checks/<id>/check.json``. A block
 that omits a field, carries one the record does not, or disagrees on a value fails, named field by field. Blocks outside
