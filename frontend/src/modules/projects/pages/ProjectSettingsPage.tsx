@@ -9,7 +9,7 @@ import { PageHeader } from "../../../shared/ui/data-display/page-header";
 import { useProject } from "../hooks";
 import { ProjectTabs } from "../ProjectTabs";
 import { RenameProjectDialog } from "../RenameProjectDialog";
-import { ArtifactLinks, AssetDeclarations, ObservationsPanel, PoliciesPanel } from "../../intake";
+import { AssetDeclarations } from "../../intake";
 import { describeDisplayError } from "../../../shared/utilities/errors";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
@@ -50,9 +50,6 @@ export function ProjectSettingsPage() {
 
       <div className="mt-5 space-y-4">
         <AssetDeclarations projectId={projectId} />
-        <ArtifactLinks projectId={projectId} />
-        <ObservationsPanel projectId={projectId} />
-        <PoliciesPanel projectId={projectId} />
       </div>
 
       <RenameProjectDialog

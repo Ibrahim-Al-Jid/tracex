@@ -27,7 +27,10 @@ test("a record entered in the panel is a row the API can read back", async ({ pa
   expect(asset.ok(), await asset.text()).toBeTruthy();
   const assetId = (await asset.json()).id as string;
 
-  await page.goto(`/projects/${projectId}/settings`);
+  await page.goto(`/projects/${projectId}/intake/source`);
+  // The tab is clicked rather than deep-linked: the journey proves the navigation, not only the panel.
+  await page.getByRole("link", { name: "Observations" }).click();
+  await expect(page).toHaveURL(new RegExp("/intake/observations$"));
   await expect(page.getByRole("heading", { name: "Observations" })).toBeVisible();
   await page.getByLabel("The asset these observations are about").selectOption(assetId);
   await page.getByLabel("Where it came from").fill("acme-inventory");

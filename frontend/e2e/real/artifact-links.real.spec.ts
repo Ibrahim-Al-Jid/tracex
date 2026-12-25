@@ -45,7 +45,10 @@ test("a link recorded in the panel is a row the API can read back", async ({ pag
   const left = await version("https://left.example/openapi.json", "left");
   const right = await version("https://right.example/openapi.json", "right");
 
-  await page.goto(`/projects/${projectId}/settings`);
+  await page.goto(`/projects/${projectId}/intake/source`);
+  // The tab is clicked rather than deep-linked: the journey proves the navigation, not only the panel.
+  await page.getByRole("link", { name: "Artifact links" }).click();
+  await expect(page).toHaveURL(new RegExp("/intake/links$"));
   await expect(page.getByRole("heading", { name: "Artifact links" })).toBeVisible();
 
   await page.getByLabel("The version that does the referring").fill(left.id);
