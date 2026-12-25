@@ -29,7 +29,8 @@ TASKS = [AgentTask("t1", "AGT-001", (), (), 4, 4000), AgentTask("t2", "AGT-002",
 
 def _run(monkeypatch, script, *, shares=None, stop=None):
     """Run the stage over two tasks. ``script`` answers each call; ``shares`` can starve one of them."""
-    lead = SimpleNamespace(tasks=TASKS, skips=[], reviewer_calls=2, reviewer_tokens=2000)
+    lead = SimpleNamespace(tasks=TASKS, skips=[], reviewer_calls=2, reviewer_tokens=2000,
+                            declared_tasks=(), not_assessed=())
     profiles = {task.agent_id: SimpleNamespace(profile_version="v1") for task in TASKS}
     calls: list[str] = []
     recorded: list[dict[str, object]] = []

@@ -28,7 +28,8 @@ def _run(monkeypatch, *, flip_after_first: bool, source_raises: bool = False) ->
     state = {"on": True}
     asked: list[bool] = []
     tasks = [AgentTask(f"t{i}", f"AGT-00{i}", (), (), 4, 4000) for i in (1, 2, 3)]
-    lead = SimpleNamespace(tasks=tasks, skips=[], reviewer_calls=2, reviewer_tokens=2000)
+    lead = SimpleNamespace(tasks=tasks, skips=[], reviewer_calls=2, reviewer_tokens=2000,
+                            declared_tasks=(), not_assessed=())
     profiles = {t.agent_id: SimpleNamespace(profile_version="v1") for t in tasks}
 
     def build_context(*_a, share_code: bool, **_k):  # noqa: ANN002, ANN003
