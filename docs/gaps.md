@@ -163,8 +163,8 @@ Appended with the traceability rows in `docs/requirements-traceability.md`. Each
   the scan recorded, with the limitations saying how many findings show no block and why. The PDF prints the block; the
   web pages do not render it, so the finding page shows a locator and a digest and points at the report you can download
   for the code.
-- REQ-011: OpenAPI import and sanitized observation intake do not exist. An asset URL registers an asset and nothing else, which is what the Blueprint requires of it before the contract and the observation are attached to it.
-- REQ-012, REQ-013, REQ-016, REQ-017: the Phase 3 and Phase 4 features (internal policy, Ask TraceX, patch preview, draft pull requests) are not built, so their rows have no proof yet. That chapter holds the design-versus-build table; this section is the requirements that have no proof, not a second copy of it.
+- REQ-011: the OpenAPI contract and the sanitized observation intake exist as API routes (`backend/src/tracex/modules/intake/contracts.py`, `observations.py`); what is missing is an app journey for observations, which has no write screen in the inspected path.
+- REQ-012: the internal policy intake is built as an API route (ADR-057, `backend/tests/test_policy_route.py`) and has no write screen yet, so its row is proved at the API and not in the app. REQ-013, REQ-016 and REQ-017 (Ask TraceX, patch preview, draft pull requests) are not built, so their rows have no proof yet. That chapter holds the design-versus-build table; this section is the requirements that have no proof, not a second copy of it.
 - REQ-014: the missing-finding state across runs and the priority override exist; the comparison export and the PDF do not.
 - REQ-021: coverage, providers and tools expand one check at a time, and the registered scope is the Express/npm/PyPI pipeline with Flask and Django checks recorded implemented (ADR-017).
 - NFR-008: the maintenance pass, health and readiness, the queue alerts and the backup/restore smoke script exist; the script has run in CI against the migrated schema of an empty database and has not been run against populated data on the machine that runs the stack.

@@ -140,8 +140,8 @@ shares one bucket.
 - **Object storage.** Artifacts are reachable only through these routes. There is no signed URL and no route
   that takes an object key, so nothing in the store is addressable from outside.
 - **The worker.** It has no HTTP surface; it claims jobs from the database with leases.
-- **Routes that do not exist yet.** GitHub intake and every Phase 2 to Phase 4 route. When one is added, the drift check
-  in this file's test fails until it has a row.
+- **Routes that do not exist yet.** Every Phase 4 route: Ask TraceX, patch preview and draft pull requests. When one is
+  added, the drift check in this file's test fails until it has a row.
 
 <!-- /generated: authorization-matrix -->
 

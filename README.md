@@ -204,9 +204,10 @@ log so a reset can be finished locally; it is off by default.
 bucket. If the proxy runs on the same host or in the same network namespace as the API, also start uvicorn with
 `--no-proxy-headers`: uvicorn's default rewrites the caller's address from `X-Forwarded-For` before the API reads it,
 which would let a caller choose the bucket the login and reset limits count against.
-[docs/operations.md](docs/operations.md) has the detail. The compose stack in this repository already does both: nginx is
-a separate container on the network the variable names, so the API's socket peer is that container's address and not
-loopback.
+[docs/operations.md](docs/operations.md) has the detail. The compose stack in this repository sets the variable
+(`compose.yaml:39`) and does not pass the flag: nginx is a separate container on the network the variable names, so the
+API's socket peer is that container's address and not loopback, and there is no forwarded header for uvicorn to rewrite
+the caller's address from.
 
 ## Licence and security
 
