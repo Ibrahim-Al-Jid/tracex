@@ -61,15 +61,10 @@ describe("ObservationsPanel", () => {
 
 describe("capturedAt", () => {
   it("takes the day and the clock from one instant, so a rollover cannot split them", () => {
-    // 23:30 at a +14:00 offset is 09:30 UTC on the same date, and a reader west of UTC sees the previous day. Both
-    // halves have to come from the same Date in the same zone: the failure this guards is a day from one calendar beside
-    // a clock from another, which reads as a correct instant and is not one.
-    const iso = "2026-12-20T23:30:00+14:00";
-    const at = new Date(iso);
-    const day = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" }).format(at);
-    const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZoneName: "short" })
-      .format(at);
-    expect(capturedAt(iso)).toBe(`${day} ${clock}`);
+    // 00:30 UTC on 21 December is 16:30 on 20 December in Los Angeles, so the reader's day is the day before the served
+    // one. The zone is pinned so the rollover happens on every runner, and the expected string is worked out by hand:
+    // a two-source rendering would show 21 Dec beside a Pacific clock, which is the bug this asserts is gone.
+    expect(capturedAt("2026-12-21T00:30:00+00:00", "America/Los_Angeles")).toBe("20 Dec 2026 16:30 PST");
   });
 
   it("says so when the served value is not an instant at all", () => {

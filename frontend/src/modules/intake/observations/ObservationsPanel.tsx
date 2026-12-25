@@ -18,11 +18,14 @@ import { useImportObservations, useObservations } from "./hooks";
  * parsed Date, in the same zone, and the date helper is not used here for that reason - it formats a day and nothing
  * else, and this row needs the day and the clock to agree.
  */
-export function capturedAt(iso: string): string {
+export function capturedAt(iso: string, timeZone?: string): string {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return "unknown time";
-  const day = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" }).format(at);
-  const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZoneName: "short" })
+  // `timeZone` is the reader's own zone in the product; a test passes one so the rollover it claims to cover really
+  // happens on every runner rather than only on a runner that happens to sit west of the offset in the example.
+  const day = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone })
+    .format(at);
+  const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZoneName: "short", timeZone })
     .format(at);
   return `${day} ${clock}`;
 }
