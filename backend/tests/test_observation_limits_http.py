@@ -12,6 +12,8 @@ under 12 MiB carrying 11 MiB of content is refused for its content; a body over 
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
+
 from tests.test_api_flow import env, setup_project, zip_bytes  # noqa: F401  the API world
 
 from tracex.core.limits import load_limits
@@ -67,12 +69,18 @@ def test_cleaned_content_over_the_content_ceiling_is_refused(env) -> None:  # no
 
 
 def test_more_records_than_the_ceiling_is_refused(env) -> None:  # noqa: F811
-    """10,001 records is over observations_max_records (10,000); the body is around 1.2 MiB."""
+    """10,001 records is over observations_max_records (10,000); the body is around 1.2 MiB.
+
+    Every timestamp is a real instant: one base time plus a minute per record, so each record passes validation and the
+    only ceiling the request can meet is the record count. A generated clock time (``index // 60`` as the hour) is
+    invalid past index 1440 and the request would be refused 422 for its timestamps before the count was ever measured.
+    """
     _eng, _store, login = env
     cl, h = login("import-over-records")
     pid, _a, _c, _d = setup_project(cl, h, zip_bytes({"a.js": b"1"}))
     asset = _asset(cl, h, pid)
-    records = [{"source": f"s{index}", "captured_at": f"2026-12-20T{index // 60:02d}:{index % 60:02d}:00+00:00",
+    base = datetime(2026, 12, 20, tzinfo=UTC)
+    records = [{"source": f"s{index}", "captured_at": (base + timedelta(minutes=index)).isoformat(),
                 "environment": "production", "content": {"n": index}} for index in range(10_001)]
 
     answer = _post(cl, h, pid, asset, records, "import-raw-key-0003")
