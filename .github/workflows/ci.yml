@@ -1185,7 +1185,11 @@ jobs:
   # A pull request that adds far more files or bytes than a normal change fails here, before anything else reads it
   # (scripts/check_change_size.py). Deleting files never counts. A change that is large on purpose gets the
   # `large-change` label.
+  # Pull requests only, on purpose: what this measures is the size of the diff under review, not the size of a commit
+  # that has already landed on main after review. A green main run therefore covers the documentation, traceability,
+  # tree-facts and env-example gates and not this one.
   change-size:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env:
@@ -1193,15 +1197,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with: {fetch-depth: 0}
-      - name: Measure the pull request against its base branch
-        if: github.event_name == 'pull_request'
-        run: python3 scripts/check_change_size.py "origin/${{ github.base_ref }}"
-      # A push measures against the commit it came from. A branch created by that push carries no `before` (it is
-      # empty or all zeros), so the script falls back to the head's parent, and a head with no parent at all is an
-      # explained skip rather than a failure.
-      - name: Measure the push against the commit it came from
-        if: github.event_name == 'push'
-        run: python3 scripts/check_change_size.py "${{ github.event.before }}" HEAD
+      - run: python3 scripts/check_change_size.py "origin/${{ github.base_ref }}"
   # Every document that names a repository path must name one that exists (scripts/check_docs_paths.py). Strict: a stale
   # reference fails this job, it is not a warning. A document left pointing at a folder that moved is how
   # docs/architecture.md came to describe a move as in progress after it had landed, and the engine move touches
@@ -1343,6 +1339,7 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
           NPM_CHANGED: ${{ needs.changes.outputs.npm }}
+          EVENT: ${{ github.event_name }}
         run: |
           python3 - <<'PYGATE'
           import json
@@ -1385,13 +1382,19 @@ jobs:
                     "backend-static had to run, and it was skipped")
               sys.exit(1)
           # The four documentation and traceability gates ran only on a pull request until 25 December 2026; since
-          # then they run on a push to main as well, and change-size runs on both. None of them has an area condition,
+          # then they run on a push to main as well. None of them has an area condition,
           # so a skip means the job did not happen rather than that the check was unnecessary, and the generic rule
           # above would read it as "not needed". Refused by name, like the contract and security-catalog jobs.
-          for name in ("tree-facts", "docs-paths", "env-example", "traceability", "change-size"):
+          for name in ("tree-facts", "docs-paths", "env-example", "traceability"):
               if needs.get(name, {}).get("result") == "skipped":
                   print(f"::error title=ci-required::{name} was skipped: it runs on every push to main and every pull "
                         "request, so a skip means it did not happen, not that the check was unnecessary")
                   sys.exit(1)
+          # change-size is the one expected skip: it is pull request only, so on a push to main it is skipped by
+          # design. On a pull request it has to run, and a skip there is the failure this gate exists to catch.
+          if os.environ.get("EVENT") == "pull_request" and needs.get("change-size", {}).get("result") == "skipped":
+              print("::error title=ci-required::change-size was skipped on a pull request, where it has no condition: "
+                    "a skip means it did not happen, not that the check was unnecessary")
+              sys.exit(1)
           print(f"{len(ran)} job(s) ran and succeeded, {len(skipped)} skipped as not needed for this change")
           PYGATE

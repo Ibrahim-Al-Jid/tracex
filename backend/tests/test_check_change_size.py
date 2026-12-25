@@ -71,19 +71,3 @@ def test_the_limits_are_on_added_files_only() -> None:
     assert size.check([("a", 1)] * 4, max_files=3, max_bytes=10) != []
     assert size.check([("a", 11)], max_files=3, max_bytes=10) != []
 
-
-def test_a_push_with_no_base_measures_from_the_head_parent(repo: Path) -> None:
-    (repo / "new.txt").write_text("new\n")
-    _commit_all(repo)
-    parent = subprocess.run(["git", "rev-parse", "HEAD^"], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
-    assert size.resolve_base("", "HEAD") == parent
-    assert size.resolve_base("0" * 40, "HEAD") == parent
-    assert size.main(["0" * 40, "HEAD"]) == 0
-
-
-def test_a_head_with_no_parent_is_an_explained_skip(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    assert size.resolve_base("0" * 40, "HEAD") is None
-    assert size.main(["0" * 40, "HEAD"]) == 0
-    printed = capsys.readouterr().out
-    assert "change size skipped" in printed
-    assert "not a pass" in printed
