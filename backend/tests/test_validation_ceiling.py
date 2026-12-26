@@ -1,10 +1,12 @@
 """The validation ceiling: which capabilities can reach `validated` today (docs/records/validation-ceiling.md).
 
-`validated` needs evidence level E3, and E3 needs every capability behind the candidate to be `supported`. Forty-seven
+`validated` needs evidence level E3, and E3 needs every capability behind the candidate to be `supported`. Seventy-five
 are: five promoted on 6 and 7 December 2026 (CAP-WK-001-express-session, CAP-WK-002-pypi-lockfile,
 CAP-WK-025-aws-access-token, CAP-WK-017-npm-non-registry-dependency, CAP-WK-016-cors-any-origin-credentials), fifteen
-more on the recorded scans of 10 December 2026, and twenty-seven on the E3.3 scans of 22 December 2026. The remaining
-thirty-one capabilities are still `implemented`. This test pins the exact promoted set so a further promotion cannot
+more on the recorded scans of 10 December 2026, twenty-seven on the E3.3 scans of 22 December 2026, and twenty-eight on
+the scans of 26 December 2026
+(docs/records/live-runs/2026-12-26-phase3-promotion-scans.md). The remaining three capabilities are still `implemented`,
+each with its reason in that record. This test pins the exact promoted set so a further promotion cannot
 happen silently: it fails, and whoever promotes a capability updates the record with it.
 """
 from __future__ import annotations
@@ -76,6 +78,28 @@ PROMOTED.update({cap: "supported" for cap in (
     "CAP-WK-031-aws-ec2-no-public-ingress-acl",
     "CAP-WK-031-aws-ec2-no-public-ingress-sgr",
     "CAP-WK-039-aws-s3-no-public-access-with-acl",
+    "CAP-WK-002-cargo-lockfile",
+    "CAP-WK-002-go-mod",
+    "CAP-WK-002-maven-pom",
+    "CAP-WK-002-npm-lockfile",
+    "CAP-WK-002-pnpm-lockfile",
+    "CAP-WK-002-poetry-lockfile",
+    "CAP-WK-002-yarn-lockfile",
+    "CAP-WK-003-npm-lifecycle-script",
+    "CAP-WK-003-npm-unpinned-range",
+    "CAP-WK-014-express-session-httponly",
+    "CAP-WK-015-errorhandler-unconditional",
+    "CAP-WK-016-django-cors",
+    "CAP-WK-016-fastify-cors",
+    "CAP-WK-016-flask-cors",
+    "CAP-WK-016-koa-cors",
+    "CAP-WK-016-nestjs-cors",
+    "CAP-WK-018-npm-insecure-lockfile-source",
+    "CAP-WK-018-pypi-insecure-lockfile-source",
+    "CAP-WK-019-npm-insecure-npmrc",
+    "CAP-WK-020-pypi-insecure-index-url",
+    "CAP-WK-021-pypi-install-hook",
+    "CAP-WK-022-pypi-unpinned-range",
 )})
 
 def test_the_promoted_set_is_exactly_this() -> None:

@@ -39,6 +39,18 @@ checks, and those tools report what they found rather than which files they read
 of zero and the gate's positive-count requirement cannot be met. The seventh, `CAP-WK-030-dockerfile-do-not-pass-secrets`,
 is held on that and on its near-miss tree reporting its own weakness.
 
+## 26 December 2026: the phase 3 pass
+
+Twenty-two capabilities were promoted on this tree and then six more once the normalisers bound a findings-reporting
+tool's observation to its weakness, bringing the total to seventy-five of seventy-eight. Each was measured three times and the three runs agree on every number that decides the bar;
+[the run record](../records/live-runs/2026-12-26-phase3-promotion-scans.md) lists all twenty-two with their numbers and
+names the nine that did not move, each with its measured reason:
+
+- `CAP-WK-026-dockerfile-root-user` reports no cause line: DS-0002 is an absence, so there is no span for E3 to bind,
+  and accepting a file-level locator would change what `validated` means for every tool;
+- `CAP-WK-030-dockerfile-do-not-pass-secrets` reports one of its own findings on its near-miss tree;
+- `CAP-WK-023-pypi-non-registry-dependency` has a positive tree that does not finish scanning.
+
 ## What moved
 
 `CAP-WK-001-express-session` went from `implemented` to `supported` (`catalog/checks/CAP-WK-001-express-session/check.json`).
