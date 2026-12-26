@@ -65,12 +65,25 @@ const COVERAGE_STATES = {
 } satisfies Record<CoverageRecord["state"], true>;
 type CoverageState = CoverageRecord["state"];
 
+/** The kinds a declared item may carry, keyed by the generated union for the same reason as the coverage states below:
+ *  the fixture is JSON, so its `kind` widens to `string` and `satisfies` cannot see the union it has to satisfy. */
+const DECLARED_KINDS = {
+  openapi: true, policy: true, observation: true,
+} satisfies Record<ReportDeclaredItem["kind"], true>;
+
 /** The fixture is JSON, so TypeScript widens its strings to `string` and `satisfies` cannot see the union. This narrows
  *  the one field the union applies to, and it throws rather than casting: a state outside the eight is a fixture that
  *  disagrees with the contract, which is what this file exists to catch. */
 function coverageState(value: string): CoverageState {
   const found = (Object.keys(COVERAGE_STATES) as CoverageState[]).find((state) => state === value);
   if (found === undefined) throw new Error(`the fixture carries a coverage state the contract does not name: ${value}`);
+  return found;
+}
+
+/** The same narrowing for a declared item's kind, which the contract also declares as a union rather than a string. */
+function declaredKind(value: string): ReportDeclaredItem["kind"] {
+  const found = (Object.keys(DECLARED_KINDS) as ReportDeclaredItem["kind"][]).find((kind) => kind === value);
+  if (found === undefined) throw new Error(`the fixture carries a declared kind the contract does not name: ${value}`);
   return found;
 }
 
@@ -81,6 +94,10 @@ const typed = {
   coverage: {
     ...fixture.coverage,
     records: fixture.coverage.records.map((record) => ({ ...record, state: coverageState(record.state) })),
+  },
+  declared: {
+    ...fixture.declared,
+    items: fixture.declared.items.map((item) => ({ ...item, kind: declaredKind(item.kind) })),
   },
 } satisfies TracexReport;
 const body = typed as Record<string, unknown>;

@@ -41,20 +41,31 @@ test("records a decision on a real finding, and the API answers with it afterwar
   expect(findingId).not.toBe("");
   expect(scanId).not.toBe("");
 
+  // The state a finding with no decision shows: the sentence, not a state field. `decision-state` is rendered only when
+  // a decision exists, so reading it here would assert a state the page does not have - and reading the panel is not
+  // what this journey is for either. It records the decision first and asserts afterwards.
   const panel = page.getByRole("region", { name: "Decision" });
-  await expect(panel.getByTestId("decision-state")).toHaveText("Open");
+  await expect(panel.getByText("Nobody has decided about this finding yet, so it is open.")).toBeVisible();
 
   const reason = "the framework sets this header, not our code";
-  await panel.getByLabel("Set the decision to").selectOption("false_positive");
+  // "Fixed" rather than "Open": choosing Open records a decision to reopen, so a journey that asserted "Open"
+  // would pass whether or not anything was written.
+  await panel.getByLabel("Set the decision to").selectOption("fixed");
   await panel.getByLabel("Why this decision").fill(reason);
   // The write itself: the status is the server's, not a route handler's, so a 200 here is a row that was stored.
   const [saved] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith(`/findings/${findingId}/disposition`) && r.request().method() === "PUT"),
     panel.getByRole("button", { name: "Save decision" }).click(),
   ]);
+  // The toast is asserted first because it is the only thing here with an expiry: it dismisses itself after eight
+  // seconds. Its message is built from the state the API answered with, not the one that was selected, so this is the
+  // round trip reaching the screen. Everything below it can take as long as the runner needs.
+  await expect(
+    page.getByRole("region", { name: "Notifications" }).getByRole("status"),
+  ).toHaveText("This finding is now recorded as Fixed.");
   expect(saved.status(), await saved.text()).toBe(200);
 
-  await expect(panel.getByTestId("decision-state")).toHaveText("False positive");
+  await expect(panel.getByTestId("decision-state")).toHaveText("Fixed");
   await expect(panel.getByTestId("decision-cause")).toHaveText("Set by the owner of this project.");
   await expect(panel.getByText(reason)).toBeVisible();
 
@@ -62,12 +73,12 @@ test("records a decision on a real finding, and the API answers with it afterwar
   const readBack = await request.get(`${API}/v1/projects/${projectId}/scans/${scanId}/findings/${findingId}`);
   expect(readBack.status(), await readBack.text()).toBe(200);
   const stored = (await readBack.json()) as { disposition: { state: string; reason: string; cause: string } | null };
-  expect(stored.disposition?.state).toBe("false_positive");
+  expect(stored.disposition?.state).toBe("fixed");
   expect(stored.disposition?.reason).toBe(reason);
 
   // And a page that kept nothing in memory still shows it, because the decision is the server's answer.
   await page.reload();
   const reloaded = page.getByRole("region", { name: "Decision" });
-  await expect(reloaded.getByTestId("decision-state")).toHaveText("False positive");
+  await expect(reloaded.getByTestId("decision-state")).toHaveText("Fixed");
   await expect(reloaded.getByText(reason)).toBeVisible();
 });
