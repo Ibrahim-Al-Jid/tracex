@@ -49,7 +49,7 @@ The operations whose 2xx answer names no schema, which is the set a client canno
 ### The registry
 
 - 78 capabilities over 50 weaknesses, with 7 tools at a pinned version.
-- Support states: 9 implemented, 69 supported.
+- Support states: 3 implemented, 75 supported.
 - 10 languages named across the records.
 
 ### The advisory snapshot

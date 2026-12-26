@@ -43,7 +43,10 @@ def _gitleaks(data: Any, tool: dict[str, Any]) -> ToolOutput:
         # would be found and never published. Trivy's normaliser writes its id the same way.
         rule_id = f"gitleaks.{rule}"
         observations.append({
-            "kind": "secret_match", "rule_id": rule_id, "weakness_id": None,
+            # The weakness the tool record declares for this rule, for the same reason trivy's normaliser now fills it:
+            # an observation with no weakness cannot be bound to the candidate it is evidence for.
+            "kind": "secret_match", "rule_id": rule_id,
+            "weakness_id": (tool.get("builtin_rules") or {}).get(rule_id),
             "locator": {"path": _strip_src(path), "start_line": entry.get("StartLine"),
                         "end_line": entry.get("EndLine")},
             # The identity is the file the secret was found in, and nothing that moves when the file is edited: the

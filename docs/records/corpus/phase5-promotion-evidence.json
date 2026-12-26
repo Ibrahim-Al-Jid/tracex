@@ -1187,6 +1187,90 @@
     "near_miss_own_findings": 0,
     "owasp_categories": {}
   },
+  "CAP-WK-025-generic-api-key": {
+    "fixtures": {
+      "clean": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-025-generic-api-key/fixtures/clean",
+        "reviewed_count": 0,
+        "snapshot_digest": "ff5f55c0ce0f5881449c5b0905c05b9b58495d70ab2fe11cd95958806d711ac0",
+        "state": "completed",
+        "tree_digest": "1c770a6acae65dc020e62d208be7831085186a6f01955ee0fc37a12c574e9a04"
+      },
+      "fixed": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-025-generic-api-key/fixtures/fixed",
+        "reviewed_count": 0,
+        "snapshot_digest": "1c5c15e20b425698ed4c1d4147f2bb9879966f646b92ffd33ee32ae0e9bc93b3",
+        "state": "completed",
+        "tree_digest": "75ad47bd3a7f88d4bb7a9349a33d794430dec24d5c69b2bda0e4450ecbf89f51"
+      },
+      "near_miss": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-025-generic-api-key/fixtures/near_miss",
+        "reviewed_count": 0,
+        "snapshot_digest": "81aa2691dbd2ed55e6c983a77fd96647b4a7fcbf28a93ceaf1872ae42b57a348",
+        "state": "completed",
+        "tree_digest": "04644aecca39700b216cbf21359ee9fa9d8359286a2d2679d6780b39b507e6c1"
+      },
+      "positive": {
+        "own_rule_findings": 1,
+        "own_rule_validated": 1,
+        "path": "catalog/checks/CAP-WK-025-generic-api-key/fixtures/positive",
+        "reviewed_count": 0,
+        "snapshot_digest": "3f4cf5737ab1265242b806602852662a129c84ba5db8d21e630339f7102674ba",
+        "state": "completed",
+        "tree_digest": "72a0968c4a74e13ea9e15beaa99d674477a1aa5ed26a79e0953efcfc6850883e"
+      }
+    },
+    "near_miss_own_findings": 0,
+    "owasp_categories": {}
+  },
+  "CAP-WK-027-dockerfile-use-specific-tags": {
+    "fixtures": {
+      "clean": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/fixtures/clean/dockerfile",
+        "reviewed_count": 0,
+        "snapshot_digest": "0586e80e51914d4113822d83f96207c52b8c675b62f5521eb0196d57ff249e6d",
+        "state": "completed",
+        "tree_digest": "4be251e9d5a4ba505bf5e693152daf524ba2f8452368ed5fc1e03ddc374696f4"
+      },
+      "fixed": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-027-dockerfile-use-specific-tags/fixtures/fixed",
+        "reviewed_count": 0,
+        "snapshot_digest": "250304c9c9867cb5b105d32633f5ba476949635b17b1d7f0ff7c0beb5bc48204",
+        "state": "completed",
+        "tree_digest": "1fb038815e06b972e1cc41727d5ae9f8713a7fb30ff01bd89e97bf296fc95a90"
+      },
+      "near_miss": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-027-dockerfile-use-specific-tags/fixtures/near_miss",
+        "reviewed_count": 0,
+        "snapshot_digest": "f69356c2cb00d4126cc0f7f694c724fc4510953b60ba88465af2c2fab22a9446",
+        "state": "completed",
+        "tree_digest": "9615695982e20edadc00e40583594270180be3093f1b8221d91fd8dbb661d421"
+      },
+      "positive": {
+        "own_rule_findings": 1,
+        "own_rule_validated": 1,
+        "path": "catalog/checks/CAP-WK-027-dockerfile-use-specific-tags/fixtures/positive",
+        "reviewed_count": 0,
+        "snapshot_digest": "6852ffd804bab2a1adbe6d6365beac9f28b1c7c513961c2cbb776fd3625bf1a4",
+        "state": "completed",
+        "tree_digest": "ddca8da55a3d7fe44fac5f0b701d3e89dafb12168ea15e9e5077ca4754e96aee"
+      }
+    },
+    "near_miss_own_findings": 0,
+    "owasp_categories": {}
+  },
   "CAP-WK-027-kubernetes-use-specific-tags": {
     "fixtures": {
       "clean": {
@@ -1308,6 +1392,132 @@
         "snapshot_digest": "37f449fc0c57bc1981e52571873f3394a96b2590973325c1e766446f384f669c",
         "state": "completed",
         "tree_digest": "fc0a0b389bbcdc49b0b83146dd4846bad3c82b0564fb465308c9b7e90fb84332"
+      }
+    },
+    "near_miss_own_findings": 0,
+    "owasp_categories": {}
+  },
+  "CAP-WK-030-aws-ecs-no-plaintext-secrets": {
+    "fixtures": {
+      "clean": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/fixtures/clean/terraform",
+        "reviewed_count": 0,
+        "snapshot_digest": "ba9b5f169ca794dc87e9a20457a2cf62670c6d9c432a03554d3889512b27ac9a",
+        "state": "completed",
+        "tree_digest": "6c174ee18d533cf90f204cba986a05515f0ac264dedf1cd595cde48361ac90f2"
+      },
+      "fixed": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-030-aws-ecs-no-plaintext-secrets/fixtures/fixed",
+        "reviewed_count": 0,
+        "snapshot_digest": "1c7e8b07b32f09804fcc2a1648de35d30ab58fee9d7b4a8ebd1a5eea005cfad3",
+        "state": "completed",
+        "tree_digest": "be00674afbe60b379c2649d8bfea89e3e9d1995960faf48daae3185cb55c8c0d"
+      },
+      "near_miss": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-030-aws-ecs-no-plaintext-secrets/fixtures/near_miss",
+        "reviewed_count": 0,
+        "snapshot_digest": "98c0e73017b487110208192f6af01ef36d963a4fe3e19da8c3d79265f4053e52",
+        "state": "completed",
+        "tree_digest": "6b935b42cd02c0bb43864e4bdd53ae8f44e7b2a73ec9d2c10dbb99d074bbc829"
+      },
+      "positive": {
+        "own_rule_findings": 1,
+        "own_rule_validated": 1,
+        "path": "catalog/checks/CAP-WK-030-aws-ecs-no-plaintext-secrets/fixtures/positive",
+        "reviewed_count": 0,
+        "snapshot_digest": "9c05c49b17eea205f3f9d7f89eca429a27e45054330e3d9bdff64ded1aff4e9f",
+        "state": "completed",
+        "tree_digest": "cee24b616399b40fd86cfcc05f6cadef781fb92ee0274913f4affb8369ec8c8d"
+      }
+    },
+    "near_miss_own_findings": 0,
+    "owasp_categories": {}
+  },
+  "CAP-WK-031-aws-ec2-no-public-ingress-acl": {
+    "fixtures": {
+      "clean": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/fixtures/clean/terraform",
+        "reviewed_count": 0,
+        "snapshot_digest": "ba9b5f169ca794dc87e9a20457a2cf62670c6d9c432a03554d3889512b27ac9a",
+        "state": "completed",
+        "tree_digest": "6c174ee18d533cf90f204cba986a05515f0ac264dedf1cd595cde48361ac90f2"
+      },
+      "fixed": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-031-aws-ec2-no-public-ingress-acl/fixtures/fixed",
+        "reviewed_count": 0,
+        "snapshot_digest": "2aac09fd07d6e6cd361a3c6b0fe2c3ecc65ba01b77a239f0a12c9d2d09d8b2b8",
+        "state": "completed",
+        "tree_digest": "22a14f76b633a3de0885d76aadce07a58218e91a485cae393c93523857216895"
+      },
+      "near_miss": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-031-aws-ec2-no-public-ingress-acl/fixtures/near_miss",
+        "reviewed_count": 0,
+        "snapshot_digest": "f9937e62bc9050f0c1bead1402f941705605e75261c8685feb6f483ecb66e7e9",
+        "state": "completed",
+        "tree_digest": "26c996d34e5b641d24e35729bca6a66e3b17e8b8195f16b12ce49541ccc2e9f2"
+      },
+      "positive": {
+        "own_rule_findings": 1,
+        "own_rule_validated": 1,
+        "path": "catalog/checks/CAP-WK-031-aws-ec2-no-public-ingress-acl/fixtures/positive",
+        "reviewed_count": 0,
+        "snapshot_digest": "8c714c38f518d276efa991dd60861d6b31b007f6af1d671148bd883be02f279f",
+        "state": "completed",
+        "tree_digest": "67d2e55f73bb02f03b0ab5c7f85160d6466cb988ec7fbdf12ee558ec29b66f31"
+      }
+    },
+    "near_miss_own_findings": 0,
+    "owasp_categories": {}
+  },
+  "CAP-WK-031-aws-ec2-no-public-ingress-sgr": {
+    "fixtures": {
+      "clean": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/fixtures/clean/terraform",
+        "reviewed_count": 0,
+        "snapshot_digest": "ba9b5f169ca794dc87e9a20457a2cf62670c6d9c432a03554d3889512b27ac9a",
+        "state": "completed",
+        "tree_digest": "6c174ee18d533cf90f204cba986a05515f0ac264dedf1cd595cde48361ac90f2"
+      },
+      "fixed": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-031-aws-ec2-no-public-ingress-sgr/fixtures/fixed",
+        "reviewed_count": 0,
+        "snapshot_digest": "75e818f7dce917401a1596c061f598bd596a7ffec1b8e7f09c325658be06a981",
+        "state": "completed",
+        "tree_digest": "560884c5eba87b1a849000bf7f85b5d7a6aa8751756ff9c01e66e43874b2fe2f"
+      },
+      "near_miss": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-031-aws-ec2-no-public-ingress-sgr/fixtures/near_miss",
+        "reviewed_count": 0,
+        "snapshot_digest": "d967950a82c4aa28aa7a2e1980529f94b91096d26064e0362044bcbfe69e5696",
+        "state": "completed",
+        "tree_digest": "ae54c33afa39d5cb145e9a3019b14ea44435cdc5f4b49ed89328d164f63ef0fe"
+      },
+      "positive": {
+        "own_rule_findings": 1,
+        "own_rule_validated": 1,
+        "path": "catalog/checks/CAP-WK-031-aws-ec2-no-public-ingress-sgr/fixtures/positive",
+        "reviewed_count": 0,
+        "snapshot_digest": "df8eca4c96c8362828e8d36f2022e70278cdcaf6a85c9a33fee60e19a84faed3",
+        "state": "completed",
+        "tree_digest": "c0cec9def36e8b081ff7bccbc0b6c9ffa6d0d7137270f92cbf3a55c204bb28e0"
       }
     },
     "near_miss_own_findings": 0,
@@ -1728,6 +1938,48 @@
         "snapshot_digest": "13cc6057ed2bba18f30e167822a84cb123ad36324fa97d1682758cb51e7617b9",
         "state": "completed",
         "tree_digest": "795cc539436b993032eeadf8d60005a035a75708d2fbc61cd435016e1d900a4a"
+      }
+    },
+    "near_miss_own_findings": 0,
+    "owasp_categories": {}
+  },
+  "CAP-WK-039-aws-s3-no-public-access-with-acl": {
+    "fixtures": {
+      "clean": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/fixtures/clean/terraform",
+        "reviewed_count": 0,
+        "snapshot_digest": "ba9b5f169ca794dc87e9a20457a2cf62670c6d9c432a03554d3889512b27ac9a",
+        "state": "completed",
+        "tree_digest": "6c174ee18d533cf90f204cba986a05515f0ac264dedf1cd595cde48361ac90f2"
+      },
+      "fixed": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-039-aws-s3-no-public-access-with-acl/fixtures/fixed",
+        "reviewed_count": 0,
+        "snapshot_digest": "026dbea839f8c8146bc0848ec789072a0b86fb7466ac3ad8aa3093ff9f021b0d",
+        "state": "completed",
+        "tree_digest": "d0c86312ed4580ae56d21b986b1be40b3f4d950d3d13cbdb2c61c853c296d261"
+      },
+      "near_miss": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-039-aws-s3-no-public-access-with-acl/fixtures/near_miss",
+        "reviewed_count": 0,
+        "snapshot_digest": "3c219bd7c3d6d10b3b45b17d3b56d658eef43a32cbc778215bdc91dc6cde7826",
+        "state": "completed",
+        "tree_digest": "944ab4c58c126f68d96eb7a2fb6bcb9cd3bb1bc33a7da8e00df209d7006acd57"
+      },
+      "positive": {
+        "own_rule_findings": 1,
+        "own_rule_validated": 1,
+        "path": "catalog/checks/CAP-WK-039-aws-s3-no-public-access-with-acl/fixtures/positive",
+        "reviewed_count": 0,
+        "snapshot_digest": "f10b199a247fc55992a2f285f83f8d09dfd2f9a5385d992995dbfbd93263ac2d",
+        "state": "completed",
+        "tree_digest": "a795aa4fce0300c54851a3a962c4a8a04f34b6b800cd2b8278e4439d28bb5c78"
       }
     },
     "near_miss_own_findings": 0,

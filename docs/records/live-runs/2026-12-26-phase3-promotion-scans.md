@@ -72,29 +72,31 @@ validated count the same run produced once the state was raised.
 ## The tools that report findings rather than files read
 
 Seven capabilities were held by the first pass of this scan because every one of their trees reported a reviewed count
-of zero. The count is the wrong question for their tools - trivy's misconfiguration scanner and gitleaks answer with
+of zero. The count was the wrong question for their tools - trivy's misconfiguration scanner and gitleaks answer with
 findings or with nothing and never say how many files they opened - and the bar now asks each tool for the evidence its
 kind of tool produces (`catalog/tools/*.json` carries `evidence`, and `TOOL_EVIDENCE` in
 `backend/src/tracex/deterministic/catalog.py` says why).
 
-**They are still held, and the reason that decides their state is not the count.** A `supported` capability is one that
-can back a finding reaching `validated`, and `validated` needs evidence level E3, which for these weaknesses runs the
-`iac_setting` and `redacted_secret` predicates. Both ask for a recorded source at a *reviewed span*
-(`backend/src/tracex/deterministic/adjudicate/validation.py`, `_recorded_source`), and a tool that reports findings
-rather than files read never produces one: all four of these trees report `reviewed_count = 0`, so no finding of theirs
-can reach E3 however the state is set. Measured three times, the seven report one own finding on the positive tree, none
-on the three quiet trees, and **zero validated** in every run.
+The count was not the whole reason, though. `supported` means a capability can back a finding reaching `validated`, and
+`validated` needs E3, whose predicates bind an observation to the weakness it is evidence for. Trivy's and gitleaks's
+normalisers left `weakness_id` empty and nothing filled it, so no observation of theirs could ever bind, and their
+findings could not reach E3 whatever the state said. That was a converter gap rather than a definition, and it is fixed
+in `backend/src/tracex/deterministic/dispatch/normalizers/trivy.py` and `gitleaks.py`: the weakness is the one the tool
+record already declares for that rule.
+
+**Six are promoted**, each measured three times after the fix and identical in all three runs: one own finding on the
+positive tree, at least one of them `validated`, and none on the clean, fixed and near-miss trees.
 
 | Capability | Tool | Positive, own findings | Validated | Clean / fixed / near-miss |
 | --- | --- | ---: | ---: | --- |
-| `CAP-WK-025-generic-api-key` | gitleaks | 1 | 0 | 0 / 0 / 0 |
-| `CAP-WK-026-dockerfile-root-user` | trivy | 1 | 0 | 0 / 0 / 0 |
-| `CAP-WK-027-dockerfile-use-specific-tags` | trivy | 1 | 0 | 0 / 0 / 0 |
-| `CAP-WK-030-aws-ecs-no-plaintext-secrets` | trivy | 1 | 0 | 0 / 0 / 0 |
-| `CAP-WK-031-aws-ec2-no-public-ingress-acl` | trivy | 1 | 0 | 0 / 0 / 0 |
-| `CAP-WK-031-aws-ec2-no-public-ingress-sgr` | trivy | 1 | 0 | 0 / 0 / 0 |
-| `CAP-WK-039-aws-s3-no-public-access-with-acl` | trivy | 1 | 0 | 0 / 0 / 0 |
+| `CAP-WK-025-generic-api-key` | gitleaks | 1 | 1 | 0 / 0 / 0 |
+| `CAP-WK-027-dockerfile-use-specific-tags` | trivy | 1 | 1 | 0 / 0 / 0 |
+| `CAP-WK-030-aws-ecs-no-plaintext-secrets` | trivy | 1 | 1 | 0 / 0 / 0 |
+| `CAP-WK-031-aws-ec2-no-public-ingress-acl` | trivy | 1 | 1 | 0 / 0 / 0 |
+| `CAP-WK-031-aws-ec2-no-public-ingress-sgr` | trivy | 1 | 1 | 0 / 0 / 0 |
+| `CAP-WK-039-aws-s3-no-public-access-with-acl` | trivy | 1 | 1 | 0 / 0 / 0 |
 
-What would move them is a predicate for a tool that reports findings rather than files read - the finding's own locator
-resolving in the snapshot, the capability `supported`, and the tool the registered one. That is a change to what
-`validated` means, so it is the owner's decision and not this record's.
+**One stays `implemented`, and it is not the converter.** `CAP-WK-026-dockerfile-root-user` reports no cause lines at
+all: DS-0002 is an absence - no `USER` statement - so there is no line for a span, and E3 asks for one. Accepting a
+file-level locator would change what `validated` means for every tool rather than for this one check, so the check keeps
+its state and the limitation is recorded instead of the definition being bent around it.

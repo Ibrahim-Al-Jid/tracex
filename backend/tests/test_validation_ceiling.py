@@ -70,6 +70,12 @@ PROMOTED.update({cap: "supported" for cap in (
     "CAP-WK-061-authentication-middleware-missing",
     "CAP-WK-085-route-without-auth-guard",
     "CAP-WK-086-route-without-authz-check",
+    "CAP-WK-025-generic-api-key",
+    "CAP-WK-027-dockerfile-use-specific-tags",
+    "CAP-WK-030-aws-ecs-no-plaintext-secrets",
+    "CAP-WK-031-aws-ec2-no-public-ingress-acl",
+    "CAP-WK-031-aws-ec2-no-public-ingress-sgr",
+    "CAP-WK-039-aws-s3-no-public-access-with-acl",
 )})
 
 def test_the_promoted_set_is_exactly_this() -> None:
