@@ -13,7 +13,7 @@ be built; each item says whether it exists.
 | 1 | The review product: one actor's project, a pinned source, a review that runs and a report that cites its evidence | delivered |
 | 2 | The engine: the catalogue, the tools and the sandbox, evidence adjudication, coverage, the model layer and its specialists | delivered |
 | 3 | Evidence beyond the source tree, the engine's proof work, and the SARIF export | partly built: five of the seven items below exist, as API or as a record, and E3 and E4 are in progress or partly; the item rows say which |
-| 4 | The finding lifecycle and action: comparison, Ask TraceX, patch preview, an approved GitHub draft PR, the recheck | specified, not built |
+| 4 | The finding lifecycle and action: comparison, patch preview, an approved GitHub draft PR, the recheck | specified, not built |
 
 A phase is done when its items are implemented, integrated, covered by the tests its item names, and recorded. Done is a
 statement about behaviour, not a date.
@@ -100,12 +100,11 @@ exported from a review matches that review's JSON export.
 |---|---|---|
 | C1 Comparison | two compatible reviews compared, with new, existing and no-longer-observed, and incompatibility made explicit | partly built: the lifecycle and the comparison against the previous round of the same asset exist (`backend/src/tracex/modules/findings/lifecycle.py`, wired in `backend/src/tracex/engine/stages/publish.py` by `lifecycle.load_history`, `lifecycle.state_of` and
 `lifecycle.record_missing`), which gives every finding `new`, `persisting`, `reopened`, `not_observed` or `not_comparable`; not built: choosing the pair to compare, a review-level verdict that the two are compatible at all, and the screen |
-| Ask TraceX | a read-only panel over a saved report that cites evidence or abstains, with its own budget | not built |
 | F1 Patch preview | a scoped diff against an exact base, applied to a separate copy, with a comparable recheck | not built |
 | F2 GitHub fixes | a separate write grant, an approval bound to the repository, branch, base commit and diff, an idempotent retry, and merge distinguished from verified | not built |
 
-**Done means** a customer can see what changed between two reviews, ask about a report and get an answer that cites it, and
-take a fix from proposal to a draft pull request without TraceX writing anything without a current approval.
+**Done means** a customer can see what changed between two reviews and take a fix from proposal to a draft pull
+request without TraceX writing anything without a current approval.
 
 ## Gaps between the design and the build
 
@@ -134,7 +133,6 @@ The stories the work was organised by, kept so a reference to one still resolves
 | TRX-08 | Inspect the review's actual execution | REQ-023 | 1 |
 | TRX-09 | Attach an API asset, an observation or a contract | REQ-011 | 3 |
 | TRX-10 | Link policy information to the source it applies to | REQ-012 | 3 |
-| TRX-11 | Ask about a selected report | REQ-013 | 4 |
 | TRX-12 | Compare two reviews and track findings | REQ-030 | 4 |
 | TRX-13 | Share a report or export it | REQ-014, REQ-029 | 1, 3 |
 | TRX-14 | Inspect a diff for a supported finding and approve a copy | REQ-016 | 4 |

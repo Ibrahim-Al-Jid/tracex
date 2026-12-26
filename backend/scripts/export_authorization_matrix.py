@@ -101,7 +101,7 @@ NOT_COVERED = """
 - **Object storage.** Artifacts are reachable only through these routes. There is no signed URL and no route
   that takes an object key, so nothing in the store is addressable from outside.
 - **The worker.** It has no HTTP surface; it claims jobs from the database with leases.
-- **Routes that do not exist yet.** Every Phase 4 route: Ask TraceX, patch preview and draft pull requests. When one is
+- **Routes that do not exist yet.** Every Phase 4 route: patch preview and draft pull requests. When one is
   added, the drift check in this file's test fails until it has a row.
 """
 
