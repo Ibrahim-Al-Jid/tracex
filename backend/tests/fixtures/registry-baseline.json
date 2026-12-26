@@ -164,16 +164,16 @@
       ],
       "fixtures": {
         "clean": {
-          "Cargo.lock": "8c123ad7d909a4db044f4e6a3b372d26f05f7618bf9fb6e31ba35cbf6e7d3c8b",
-          "Cargo.toml": "fc17ca3122ad666880d7c91e4fede7ebf2eae6a4c5533b35609d21c0acfa82e6"
+          "Cargo.lock": "53919aa64baf6274159af7b14f1df9f3a11a9242268e21735ea75227153824d8",
+          "Cargo.toml": "ff0b35f07c2fc06b574199afba13147d7c452cfda8e74b6dd83e32f37396e34f"
         },
         "fixed": {
-          "Cargo.lock": "41f91313b315e9829532472c2d0ef37b9d59a03405366a6ea6267f4f4caffadb",
-          "Cargo.toml": "14b6dba8cd98800eddcaff180192fdc4405483ec0c8317f02351d4569f8b2521"
+          "Cargo.lock": "65397bd80a1a24f461214b18714bf7b3eafb93b1b2314f8688b4950e1dc17350",
+          "Cargo.toml": "de8e32ed22441b1994b9ed85988f6942663d5da1fed328fb3eff0519eb6a61ff"
         },
         "near_miss": {
-          "Cargo.lock": "41f91313b315e9829532472c2d0ef37b9d59a03405366a6ea6267f4f4caffadb",
-          "Cargo.toml": "a66947b7fae8293714f871d1470e4924123370538bfdbb4261112d992aa6a57e"
+          "Cargo.lock": "c6216e05f59fc3a269ec974a79ae144c29fe0769ef5352b115aefd1cc2633626",
+          "Cargo.toml": "7374229deaa9c536e83d961112aa1e8143f1bce4f6ce26822908a5eb47baf23e"
         },
         "no_lockfile": {
           "Cargo.toml": "76a0bf1f824e14883dbdb6dbf2c0a2980709cd117e386b343418d82dde0de6ae"
@@ -218,16 +218,16 @@
       ],
       "fixtures": {
         "clean": {
-          "go.mod": "b0cdc6b2e406887bdfc9abf24cd7136721e6a5bce0c5ae5fea89c3b09a1df1d7",
-          "go.sum": "9bc55208633c3d72ae3654b270e42bf0ca0a771cdc223b09cc93531adce3a217"
+          "go.mod": "b14d31235bec43f9dadc857e34d58ac2fdae14073a84c297c31d58f355195520",
+          "go.sum": "b502698db846dba220847153a11d608d55d01b8970e81c40a1425ab3b56415dc"
         },
         "fixed": {
-          "go.mod": "40926456375c375b4304f3b94d043573bf545811b4dc0780debdceff6c9a94ee",
-          "go.sum": "12fc5ce867c682f62b51f5d78f9a4fad7abaef105d8c4517cef1fa7856e7c051"
+          "go.mod": "fc269cb16a11344939ac2ebd2f2dec641ab60e5065bac58cef0a8140434a4e55",
+          "go.sum": "b502698db846dba220847153a11d608d55d01b8970e81c40a1425ab3b56415dc"
         },
         "near_miss": {
-          "go.mod": "ae5640fef10ca6f6d3550a28fff17515d3aeebb643f00ca52936e25697ed3214",
-          "go.sum": "3c112bab20383223d5155de95c0b652a4fad271d6fe4b5fcd774fd295bbf1ed3"
+          "go.mod": "1beeb6340482d3222c73af0e3586ea13712a2198ae893cba4c37a25e459f4e78",
+          "go.sum": "3ea08620f639e5e94f231dcf03348ec644a1cb0d60953369a3e7499c62121126"
         },
         "no_lockfile": {
           "go.mod": "02d6e3c88e3a39f0ee2f15f440330a7dc3895be5c1d1812549aecbfebed81623"
@@ -272,13 +272,13 @@
       ],
       "fixtures": {
         "clean": {
-          "pom.xml": "93301a18bdc9eeb5326f3fe39199023909c5ef089ee6fc8b72707e6087c21624"
+          "pom.xml": "227eb313161db85b90a93a8c82a23bae9abb78cfaba10b14c81a4bbc54291cce"
         },
         "fixed": {
-          "pom.xml": "e6ed889a9ad35f6c87b498e5e005bd2a2e06e44e73e323e2c0d6057ad728558a"
+          "pom.xml": "058392fe2df06f82ff02812a0f5a460b86628555dd45c50116e145f63a956e0d"
         },
         "near_miss": {
-          "pom.xml": "d69162d6e9dbd35639462d702b5b6dbe1abf8119d74a8f7e67ddfb8ec7dd5ebc"
+          "pom.xml": "cb3d037e591c7b7c3a07acb717a2037cf66a79c0a7582e5488ec0e8ed7075001"
         },
         "no_lockfile": {
           "pom.xml": "6427943fe5459e493e48b917ae0626a25c677430d979fb49f12c268b69d1c978"
@@ -325,16 +325,16 @@
       ],
       "fixtures": {
         "clean": {
-          "package-lock.json": "6f0e5bc1bc7a589e87ed3d0582e98a74c07e3e200ad2a7c45d02a83ecf480f55",
-          "package.json": "c70d5274dd66b6d2c912cb289fc03b0a5f1996e73dced5d5e776fa0e17dc1a56"
+          "package-lock.json": "c284acdbe73ac1579d8b8034d98dbcf53316c011f8dd95b5a4ef060df1435bd1",
+          "package.json": "f06c754f805afb19ec17dae3bac9f63dfcf4db1504cb693f316c00d0b24159b5"
         },
         "fixed": {
-          "package-lock.json": "0badd8ac42f279bd25ab340c1a622e41626d68c7ba8edb0b092913c022accb35",
-          "package.json": "61a8b65e557a3b9e94bd64a668b81b4b9231e8ff63536f092f7063656c589a43"
+          "package-lock.json": "9952b2d4b08e8f4decef758fd26575969318873f76206b8d1ba247aa03ca0b8f",
+          "package.json": "dd8cfc1327f770f90f9b92ceebcbb782ec86a1bf47463284cd13ff7c64cfe254"
         },
         "near_miss": {
-          "package-lock.json": "76d64bd2c0bb2787300e87d4e8d1517fd785755fc69e18ccd797c8e64137969b",
-          "package.json": "80eb71d7cc6787a14760b14bac9fd26c682869e539a12b4d01cc2b736965f3a7"
+          "package-lock.json": "faf2fc4f10580e95ff32c74c78273be40a147bcd5a596b7538c89097e5d86714",
+          "package.json": "747ea27e1cb504c29ba183efe6e625ba064b5091d31f45bf441db7bb0ccbdf3f"
         },
         "no_lockfile": {
           "package.json": "f06e0018fd1f06418ce866bd0ff83e5f6fe87dfe813f9def5b7842e4a53ded03"
@@ -379,16 +379,16 @@
       ],
       "fixtures": {
         "clean": {
-          "package.json": "bcf27e0d16b60779716eea93559df79e776d7ac3a852424da55126638ffa09c7",
-          "pnpm-lock.yaml": "f9a855a79bf2b361fce51e533af6d33a5bc4c06a8b26d990b15dadba54b9f7ef"
+          "package.json": "6c435b033fca497f9a07e06dcf8d99587b3da90c7ea6e7659f847ee869b53a60",
+          "pnpm-lock.yaml": "15359864e6d28c5c37aeb077d2084a63e667dbdabdeb7e331b68b6c08d6b7ce6"
         },
         "fixed": {
-          "package.json": "79bfa5017092f72c7917e7a4c65cd84e5bfa88e85159e61de017b9aa2c6f8820",
-          "pnpm-lock.yaml": "f9a855a79bf2b361fce51e533af6d33a5bc4c06a8b26d990b15dadba54b9f7ef"
+          "package.json": "0af1eb7a7abf6a9b59dd136ce1764e3f4a50c0ed11330c1793cc03fcd6afdf80",
+          "pnpm-lock.yaml": "4fa546b496abe89eb03fe4efd7fecf580ae7fe1d0fb67f36eabce627da42d7ce"
         },
         "near_miss": {
-          "package.json": "80eb71d7cc6787a14760b14bac9fd26c682869e539a12b4d01cc2b736965f3a7",
-          "pnpm-lock.yaml": "01303af80ce090cbd0c41cdbb2bb2ffa20cedcb14c1e7d2fa7cb94e432c3d6f9"
+          "package.json": "49bbae4b3c9d3a89d0d80ca987fcd942e9f17a1a202d7e5af6a8ec6dc0b1ef3e",
+          "pnpm-lock.yaml": "d4a1ccb4ce807d8c94f4b21c1b164f234028015ebd8d8e18e04e78e0938d51c0"
         },
         "no_lockfile": {
           "package.json": "1f375f0394bb202279586e4c1ad9862542a6832e4e65c6d6b0276ad53e2e252e"
@@ -433,13 +433,13 @@
       ],
       "fixtures": {
         "clean": {
-          "poetry.lock": "e6583614b1df3db49e88934444b3458e0fa05dfa09847563864c89a3ec2d6565"
+          "poetry.lock": "08a5fa7227ff793a41de2693fe96be792382c5af0c5333f6cf4bf4c7854ddaed"
         },
         "fixed": {
-          "poetry.lock": "3c60ad84abad4633566c7ef10eb7cfbefbcc1813823bbbdaf70b24a576980aaa"
+          "poetry.lock": "37946cd287c7bfceb0b8d49d40882a8f79fa304dd23682ab6aeea5aa387a1f6e"
         },
         "near_miss": {
-          "poetry.lock": "1c43034531a90d6b2429ce5b4ceea9ee850ed2f94a63c9c75758452d1c197092"
+          "poetry.lock": "1008f5a97110adc6d8cc7c1d82ce8591cf9e6e5ecfd55d7094c39a5bf4ddccff"
         },
         "no_lockfile": {
           "pyproject.toml": "1875e48a7129a0d963628ac88f3faee1d643c5b42036dde1430829d2ba51937b"
@@ -530,16 +530,16 @@
       ],
       "fixtures": {
         "clean": {
-          "package.json": "bcf27e0d16b60779716eea93559df79e776d7ac3a852424da55126638ffa09c7",
-          "yarn.lock": "8b438a54604d02ae71a4b519de16e828ff661d8f555fe0e335c1155a0971a6f1"
+          "package.json": "6c435b033fca497f9a07e06dcf8d99587b3da90c7ea6e7659f847ee869b53a60",
+          "yarn.lock": "b554e372b9ae4eab525a73ef18c39f67acdf436c372b037fe4bfd7b479786b5e"
         },
         "fixed": {
-          "package.json": "79bfa5017092f72c7917e7a4c65cd84e5bfa88e85159e61de017b9aa2c6f8820",
-          "yarn.lock": "8b438a54604d02ae71a4b519de16e828ff661d8f555fe0e335c1155a0971a6f1"
+          "package.json": "0af1eb7a7abf6a9b59dd136ce1764e3f4a50c0ed11330c1793cc03fcd6afdf80",
+          "yarn.lock": "3ac32cff859d74fb0b72d11e4cdb139b66a902431f7f339e1c27fe4296d4735b"
         },
         "near_miss": {
-          "package.json": "80eb71d7cc6787a14760b14bac9fd26c682869e539a12b4d01cc2b736965f3a7",
-          "yarn.lock": "97940ad44b27d692ce66f44a6e23ffadae374c4adbc04644cd5e07b24d81a4c7"
+          "package.json": "49bbae4b3c9d3a89d0d80ca987fcd942e9f17a1a202d7e5af6a8ec6dc0b1ef3e",
+          "yarn.lock": "9bb40ef751d0733e3054a814132510415bc467f04025f2700f94cddd0953fdae"
         },
         "no_lockfile": {
           "package.json": "1f375f0394bb202279586e4c1ad9862542a6832e4e65c6d6b0276ad53e2e252e"
