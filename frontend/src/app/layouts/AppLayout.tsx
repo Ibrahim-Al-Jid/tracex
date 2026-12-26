@@ -8,6 +8,7 @@ import { BrandMark } from "../../shared/ui/data-display/brand-mark";
 import { Button } from "../../shared/ui/forms/button";
 import { Dialog } from "../../shared/ui/overlays/dialog";
 import { CommandPalette } from "../navigation/CommandPalette";
+import { WorkspaceTitle } from "../router/PageTitle";
 import { useSession } from "../../modules/authentication";
 import { ProjectForm } from "../../modules/projects";
 import { ProjectLifecycle } from "../../modules/projects";
@@ -78,6 +79,8 @@ export function AppLayout() {
   }, []);
 
   return (
+    <>
+      <WorkspaceTitle projectId={activeProject?.params.projectId} />
     <div className="tx-shell--workspace min-h-dvh bg-canvas text-fg">
       <a href="#main" className="skip-link">Skip to content</a>
 
@@ -150,5 +153,6 @@ export function AppLayout() {
           }} />
       )}
     </div>
+    </>
   );
 }

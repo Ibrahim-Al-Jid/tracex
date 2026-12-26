@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../shared/api/errors";
 import { createProject, deleteProject, getProject, listProjects, renameProject, restoreProject } from "./api";
+import type { Project } from "./api";
 import { useApiClient } from "../../shared/api/useApiClient";
 import { readEveryPage } from "../../shared/api/pagination";
 import { useSession } from "../authentication";
@@ -26,6 +27,22 @@ export function useProject(id: string) {
   const client = useApiClient();
   const { account_id } = useSession();
   return useQuery({ queryKey: projectKeys.one(account_id, id), queryFn: ({ signal }) => getProject(client, id, signal) });
+}
+
+/**
+ * The project the workspace has already loaded, read without asking for it again. A screen that shows the project's
+ * name in its title needs the name, not a second request, and it has to follow the cache when the name changes.
+ */
+export function useCachedProject(id: string): string | undefined {
+  const client = useApiClient();
+  const { account_id } = useSession();
+  // `enabled: false` is the point: the screen that shows the project is the one that asks for it, and this reads what
+  // that screen put in the cache. When the name changes, the cache changes and the title follows it.
+  return useQuery<Project>({
+    queryKey: projectKeys.one(account_id, id),
+    queryFn: ({ signal }) => getProject(client, id, signal),
+    enabled: false,
+  }).data?.name;
 }
 
 export function useCreateProject() {

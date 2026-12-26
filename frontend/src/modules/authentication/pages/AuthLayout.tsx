@@ -8,8 +8,10 @@ export function AuthLayout({ children }: { children: ReactNode }) {
     <div className="auth-shell">
       <a href="#auth-main" className="skip-link">Skip to content</a>
       <header className="auth-header">
-        <Link to="/" className="auth-brand" aria-label="TraceX home">Trace<span>X</span></Link>
-        <Link to="/" className="auth-back"><ArrowLeft size={16} aria-hidden="true" /> Back to home</Link>
+        <nav aria-label="Site">
+          <Link to="/" className="auth-brand" aria-label="TraceX home">Trace<span>X</span></Link>
+          <Link to="/" className="auth-back"><ArrowLeft size={16} aria-hidden="true" /> Back to home</Link>
+        </nav>
       </header>
       <main id="auth-main" tabIndex={-1} className="auth-layout">
         <div className="auth-form-surface">{children}</div>

@@ -1,8 +1,9 @@
 import { Suspense, type ComponentType } from "react";
-import { Navigate, useLocation, useParams, type RouteObject } from "react-router";
+import { Navigate, Outlet, useLocation, useParams, type RouteObject } from "react-router";
 import { RequireSession } from "../../modules/authentication";
 import { SettingsLayout } from "../layouts/SettingsLayout";
 import { RouteTransition } from "../layouts/RouteTransition";
+import { PublicTitle } from "./PageTitle";
 import { RouteError } from "./RouteError";
 
 /**
@@ -60,6 +61,19 @@ function page(Component: ComponentType, { transition = false }: { transition?: b
   );
 }
 
+/**
+ * The title every address gets before the session gate: the public pages, and the not-found page. The screens behind
+ * the gate name themselves, because a project screen's title carries the project's name.
+ */
+function PublicTitleBoundary() {
+  return (
+    <>
+      <PublicTitle />
+      <Outlet />
+    </>
+  );
+}
+
 function LegacyProjects() {
   const { search } = useLocation();
   return <Navigate to={`/home${search}`} replace />;
@@ -86,6 +100,9 @@ function LegacyIntake() {
 
 export function buildRoutes(pages: Pages, workspace: Pick<RouteObject, "element" | "lazy">): RouteObject[] {
   return [
+    {
+      element: <PublicTitleBoundary />,
+      children: [
     // The public pages are chunks of their own: a landing page whose script never arrives is a blank screen unless the
     // route has somewhere to fail to.
     { path: "/", element: page(pages.home), errorElement: <RouteError shellKept={false} /> },
@@ -161,5 +178,7 @@ export function buildRoutes(pages: Pages, workspace: Pick<RouteObject, "element"
       ],
     },
     { path: "*", element: page(pages.notFound), errorElement: <RouteError shellKept={false} /> },
+      ],
+    },
   ];
 }

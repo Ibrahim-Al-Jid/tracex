@@ -1085,6 +1085,12 @@ jobs:
           curl -fsS -b /tmp/jar http://localhost:8080/v1/session
       - name: Run one real scan through the stack (worker, sandbox, report)
         run: scripts/docker_scan_smoke.sh http://localhost:8080
+      # REQ-027: the restore has run against a populated database and against the stack's own schema; what no run had
+      # done is restore the stack itself, on the machine that runs it, with a review in it. This step dumps the stack's
+      # database, restores the dump into a scratch database in the same service, compares every table's row count,
+      # archives the object-store volume beside it, and re-checks readiness. The numbers land in the job log.
+      - name: Restore the stack's own data from a copy (REQ-027)
+        run: scripts/restore_drill_stack.sh http://localhost:8080
       - name: Stop keeps data (what stop.ps1 does without -DeleteData), then start again and sign in
         run: |
           set -e

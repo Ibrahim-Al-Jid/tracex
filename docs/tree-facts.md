@@ -49,7 +49,7 @@ The operations whose 2xx answer names no schema, which is the set a client canno
 ### The registry
 
 - 78 capabilities over 50 weaknesses, with 7 tools at a pinned version.
-- Support states: 9 implemented, 69 supported.
+- Support states: 3 implemented, 75 supported.
 - 10 languages named across the records.
 
 ### The advisory snapshot
@@ -66,7 +66,7 @@ The operations whose 2xx answer names no schema, which is the set a client canno
 
 ### The test tree
 
-- 353 test modules and 2711 test functions under `backend/tests/`.
+- 353 test modules and 2712 test functions under `backend/tests/`.
 - Modules imported from `tests.*`, and how many test modules import each: `test_api_flow` 78, `conftest` 72,
   `helpers` 68, `test_foundation_units` 43, `test_pipeline_e2e` 23, `tool_requirements` 22, `test_status_contract` 10,
   `test_d5_specialists` 8, `test_d6_recovery` 8, `test_d5_units` 7, `rule_integrity_tree` 6, `test_model_gateway` 5,

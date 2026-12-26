@@ -51,9 +51,14 @@ def _trivy(data: Any, tool: dict[str, Any]) -> ToolOutput:
             locator: dict[str, Any] = {"path": target}
             if isinstance(start, int) and isinstance(end, int):
                 locator["start_line"], locator["end_line"] = start, end
+            rule_id = (tool.get("check_ids") or {}).get(check, f"trivy.{check.lower()}")
             observations.append({
-                "kind": "misconfiguration", "rule_id": (tool.get("check_ids") or {}).get(check, f"trivy.{check.lower()}"),
-                "weakness_id": None,
+                # The weakness is the one the tool record already declares for this rule. It used to be left None and
+                # filled by nothing, which meant the E3 predicate could never bind an observation to the weakness it
+                # belongs to: `_bound_span` asks the observation for the weakness it is evidence for, and a None there
+                # is not a match for anything.
+                "kind": "misconfiguration", "rule_id": rule_id,
+                "weakness_id": (tool.get("builtin_rules") or {}).get(rule_id),
                 "locator": locator,
                 # The identity is the file the check failed on, not the check id or the line: both move when a rule is
                 # renumbered or a line is added above, and either one turned the same misconfiguration into a second
