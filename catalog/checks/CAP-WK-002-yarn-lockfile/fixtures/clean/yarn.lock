@@ -1,6 +1,7 @@
 # yarn lockfile v1
+# A placeholder package name: no advisory can name it, so this tree stays quiet whatever the snapshot carries. The tree still holds a lockfile, so the scanner parses it and records that it read it - the quiet is the absence of a match, not the absence of a manifest.
 
 
-lodash@^4.18.1:
-  version "4.18.1"
-  resolved "https://registry.yarnpkg.com/lodash/-/lodash-4.18.1.tgz"
+example-tracex-fixture@^1.0.0:
+  version "1.0.0"
+  resolved "https://registry.yarnpkg.com/example-tracex-fixture/-/example-tracex-fixture-1.0.0.tgz"

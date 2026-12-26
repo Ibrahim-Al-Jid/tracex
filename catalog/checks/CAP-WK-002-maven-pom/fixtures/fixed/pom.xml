@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- The fix for a vulnerable dependency is to stop depending on it. A version bump cannot be shown against the pinned snapshot, so what this fixture proves is the removal, not the upgrade. The capability's limitation records that. -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
@@ -8,9 +9,9 @@
   <version>1.0.0</version>
   <dependencies>
     <dependency>
-      <groupId>com.google.guava</groupId>
-      <artifactId>guava</artifactId>
-      <version>33.7.2-android</version>
+      <groupId>com.example.tracex</groupId>
+      <artifactId>tracex-fixture</artifactId>
+      <version>1.0.0</version>
     </dependency>
   </dependencies>
 </project>

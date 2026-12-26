@@ -1,14 +1,15 @@
+# A placeholder package name: no advisory can name it, so this tree stays quiet whatever the snapshot carries. The tree still holds a lockfile, so the scanner parses it and records that it read it - the quiet is the absence of a match, not the absence of a manifest.
 lockfileVersion: '9.0'
 
 importers:
 
   .:
     dependencies:
-      lodash:
-        specifier: ^4.18.1
-        version: 4.18.1
+      example-tracex-fixture:
+        specifier: ^1.0.0
+        version: 1.0.0
 
 packages:
 
-  lodash@4.18.1:
+  example-tracex-fixture@1.0.0:
     resolution: {integrity: sha512-fixture}

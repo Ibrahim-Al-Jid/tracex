@@ -4,4 +4,4 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-smallvec = "0.6.3"
+smallvec-fixture = "1.0.0"

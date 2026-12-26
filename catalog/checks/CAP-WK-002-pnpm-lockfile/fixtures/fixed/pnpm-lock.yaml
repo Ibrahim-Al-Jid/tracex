@@ -1,14 +1,15 @@
+# The fix for a vulnerable dependency is to stop depending on it. A version bump cannot be shown against the pinned snapshot, so what this fixture proves is the removal, not the upgrade. The capability's limitation records that.
 lockfileVersion: '9.0'
 
 importers:
 
   .:
     dependencies:
-      lodash:
-        specifier: ^4.18.1
-        version: 4.18.1
+      example-tracex-fixture:
+        specifier: ^1.0.0
+        version: 1.0.0
 
 packages:
 
-  lodash@4.18.1:
+  example-tracex-fixture@1.0.0:
     resolution: {integrity: sha512-fixture}
