@@ -174,7 +174,8 @@ def test_vulnerable_lockfile_gives_one_dependency_finding_with_evidence(fresh_db
     deps = [f for f in rep["findings"] if f["weakness_id"] == "WK-002"]
     assert len(deps) == 4  # lodash 4.17.20 matches four advisories in the pinned snapshot
     assert {f["locator"]["advisory_id"] for f in deps} == LODASH_4_17_20
-    assert all(f["locator"]["path"] == "package-lock.json" and f["validation_state"] == "needs_review" for f in deps)
+    # CAP-WK-002-npm-lockfile is supported since the 26 December 2026 scan, so its findings reach E3 and validate
+    assert all(f["locator"]["path"] == "package-lock.json" and f["validation_state"] == "validated" for f in deps)
     assert any("1 resolved packages from 1 lockfile" in x for x in rep["limitations"])
     assert _coverage(eng)["CAP-WK-002-npm-lockfile"] == ("executed", None)
     with eng.connect() as c:
