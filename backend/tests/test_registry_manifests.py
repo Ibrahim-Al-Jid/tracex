@@ -126,6 +126,20 @@ def test_duplicate_ids_are_rejected(repo_copy: Path) -> None:
     assert any("duplicate id WK-014" in e for e in load_registry(repo_copy).errors)
 
 
+def test_a_tool_that_does_not_say_what_evidence_it_gives_is_rejected(repo_copy: Path) -> None:
+    """A tool record names the kind of evidence its scanner gives, and the registry refuses one that does not.
+
+    A tool that counts files answers the reviewed-count question; a tool that reports findings answers with its own
+    finding on the vulnerable tree and silence elsewhere. The promotion gate asks one or the other, so a record that
+    does not say which it is cannot be asked the right question at all.
+    """
+    tool = repo_copy / "catalog" / "tools" / "semgrep.json"
+    _edit(tool, lambda d: d.pop("evidence"))
+    assert any("evidence None is not one of" in e for e in load_registry(repo_copy).errors)
+    _edit(tool, lambda d: d.update(evidence="noise"))
+    assert any("evidence 'noise' is not one of" in e for e in load_registry(repo_copy).errors)
+
+
 def _rules_manifest():
     """The manifest generator, loaded by path: it lives in scripts/, which is not an importable package."""
     spec = importlib.util.spec_from_file_location("rules_manifest", repo_root() / "scripts" / "rules_manifest.py")
