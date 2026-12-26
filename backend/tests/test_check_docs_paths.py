@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -371,3 +372,139 @@ def test_an_empty_region_fails(tree: Path, capsys: pytest.CaptureFixture[str]) -
           "<!-- record-blocks: current -->\n\n<!-- /record-blocks: current -->\n")
     assert run(tree) == 1
     assert "holds no record block" in capsys.readouterr().out
+
+
+def run_strict(tree: Path) -> int:
+    """The reference-level policy: a record's references are read one at a time instead of the page being skipped."""
+    return docs.main(["--root", str(tree), "--strict-references"])
+
+
+def git(tree: Path, *args: str) -> None:
+    """Run git in the test tree, with an identity, so a commit works on a machine with no global config."""
+    subprocess.run(["git", "-C", str(tree), "-c", "user.name=test", "-c", "user.email=test@example.invalid", *args],
+                   check=True, capture_output=True)
+
+
+def commit(tree: Path, message: str) -> None:
+    git(tree, "add", "-A")
+    git(tree, "commit", "-q", "-m", message)
+
+
+def test_strict_references_fails_on_a_record_naming_a_path_no_branch_holds(
+        tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """The #260 class: a record the page-wide marker hides today, naming a path the history does not carry."""
+    write(tree, "CHANGELOG.md", "<!-- docs-paths: historical -->\n# Changelog\n\n- Deleted `docs/gone.md`.\n")
+    assert run(tree) == 0
+    assert run_strict(tree) == 1
+    assert "CHANGELOG.md:4: docs/gone.md (named path does not exist: no removal proof)" in capsys.readouterr().out
+
+
+def test_strict_references_passes_a_reference_the_history_proves_removed(
+        tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """The other side: a record naming a path the tree really held, and the commit that removed it."""
+    git(tree, "init", "-q")
+    write(tree, "docs/old.md", "# A page that will be removed\n")
+    commit(tree, "add the page")
+    git(tree, "rm", "-q", "docs/old.md")
+    commit(tree, "remove the page")
+    write(tree, "CHANGELOG.md", "<!-- docs-paths: historical -->\n# Changelog\n\n- Deleted `docs/old.md`.\n")
+    commit(tree, "the record that names it")
+    assert run_strict(tree) == 0
+    out = capsys.readouterr().out
+    assert "PROVED CHANGELOG.md:4: docs/old.md was removed in" in out
+    assert "1 proved removed" in out
+
+
+def test_a_removal_from_a_shallow_history_is_not_a_proof(tree: Path) -> None:
+    """A clone with no history answers no commits for every path, and that must never read as a removal."""
+    git(tree, "init", "-q")
+    write(tree, "docs/old.md", "# gone later\n")
+    commit(tree, "add the page")
+    git(tree, "rm", "-q", "docs/old.md")
+    commit(tree, "remove the page")
+    write(tree, "CHANGELOG.md", "<!-- docs-paths: historical -->\n# Changelog\n\n- Deleted `docs/old.md`.\n")
+    commit(tree, "the record that names it")
+    shallow = tree / "shallow"
+    subprocess.run(["git", "clone", "-q", "--depth", "1", f"file://{tree}", str(shallow)], check=True,
+                   capture_output=True)
+    assert run_strict(shallow) == 1
+
+
+def test_strict_references_reads_no_bare_file_name(tree: Path) -> None:
+    """A bare name with no directory and no declared base is prose, and it is not resolved by searching the tree."""
+    write(tree, "docs/known-gaps.md", "# gaps\n")
+    write(tree, "CHANGELOG.md", "<!-- docs-paths: historical -->\n# Changelog\n\n- See `known-gaps.md`.\n")
+    assert run_strict(tree) == 0
+
+
+def test_strict_references_reads_no_glob(tree: Path) -> None:
+    write(tree, "CHANGELOG.md", "<!-- docs-paths: historical -->\n# Changelog\n\n- Every `TraceX_Blueprint/*.md`.\n")
+    assert run_strict(tree) == 0
+
+
+def test_strict_references_leaves_a_path_with_no_root_and_no_base_open(
+        tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Not prose and not a pass: named, printed, and no verdict either way."""
+    write(tree, "CHANGELOG.md",
+          "<!-- docs-paths: historical -->\n# Changelog\n\n- Moved `foundation/phase-boundary.md`.\n")
+    assert run_strict(tree) == 0
+    out = capsys.readouterr().out
+    assert "OPEN CHANGELOG.md:4: foundation/phase-boundary.md" in out
+    assert "not classified" in out
+
+
+def test_an_abbreviation_passes_only_when_one_file_starts_with_it(
+        tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    git(tree, "init", "-q")
+    write(tree, "docs/adr/033-redaction-and-model-request-scope.md", "# 33\n")
+    write(tree, "CHANGELOG.md", "<!-- docs-paths: historical -->\n# Changelog\n\n- Decided in `docs/adr/033`.\n")
+    commit(tree, "one decision")
+    assert run_strict(tree) == 0
+    assert "abbreviates the one file docs/adr/033-redaction-and-model-request-scope.md" in capsys.readouterr().out
+    write(tree, "docs/adr/033-another-decision.md", "# 33 again\n")
+    commit(tree, "a second decision with the same number")
+    assert run_strict(tree) == 0
+    assert "OPEN CHANGELOG.md:4: docs/adr/033 (abbreviates 2 files" in capsys.readouterr().out
+
+
+def test_a_declared_tool_output_needs_all_three_legs(tree: Path) -> None:
+    """Untracked, ignored and written by the build. Any one alone is not a tool output, and not a pass."""
+    git(tree, "init", "-q")
+    write(tree, "frontend/.gitignore", "out/\n")
+    write(tree, ".github/workflows/ci.yml",
+          "      - uses: actions/upload-artifact@v7\n        with:\n          path: frontend/out\n")
+    write(tree, "CHANGELOG.md", "<!-- docs-paths: historical -->\n# Changelog\n\n- Wrote `frontend/out`.\n")
+    commit(tree, "a build that writes frontend/out")
+    assert run_strict(tree) == 0
+    # Untracked and ignored, but nothing in the build says a tool writes it: not a declared output, so not a pass.
+    write(tree, ".github/workflows/ci.yml", "name: ci\n")
+    commit(tree, "a build that says nothing about it")
+    assert run_strict(tree) == 1
+    # Declared again, but no longer ignored: still not the form, and still not a pass.
+    write(tree, ".github/workflows/ci.yml",
+          "      - uses: actions/upload-artifact@v7\n        with:\n          path: frontend/out\n")
+    write(tree, "frontend/.gitignore", "nothing-here/\n")
+    commit(tree, "a build that writes it, and nothing ignoring it")
+    assert run_strict(tree) == 1
+
+
+def test_strict_references_does_not_change_the_ordinary_verdict(
+        tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """The flag is off in CI, so the ordinary path is the one that has to stay exactly as it was."""
+    write(tree, "docs/README.md",
+          "The decisions are in `docs/adr/README.md`.\n\nThe rules live in `rules/configuration`.\n")
+    ordinary = run(tree)
+    ordinary_out = capsys.readouterr().out
+    strict = run_strict(tree)
+    strict_out = capsys.readouterr().out
+    assert ordinary == strict == 1
+    assert ordinary_out.splitlines()[-1] == strict_out.splitlines()[-1]
+    assert "docs/README.md:3: rules/configuration (named path does not exist)" in ordinary_out
+
+
+def test_the_six_references_issue_260_names_resolve_in_this_tree() -> None:
+    """The pass side, against the real tree: both files name `scripts/check_traceability.py`, which exists now."""
+    for name in ("docs/records/live-runs/2026-12-07-traceability-rows.md",
+                 "docs/records/live-runs/2026-12-07-traceability-check.md"):
+        problems = docs.check_file(ROOT, ROOT / name, strict_references=True)
+        assert [str(p) for p in problems if "check_traceability" in p.reference] == []

@@ -54,7 +54,16 @@ The marker below is the only exemption, and it has to be written on purpose:
   can say which folders it folded without claiming they still exist. Its links are still checked, and the exemption ends
   at the next blank line.
 
-    python scripts/check_docs_paths.py [--root PATH] [file ...]
+``--strict-references`` is off, and CI does not set it. It carries the reference-level policy and its proof without
+changing what the job reads: with it, a record's code spans are read one at a time, and a path that does not resolve
+passes only when the history examined proves it was removed. The proof is a pair of reads - the commit that deleted the
+path has exactly one parent, the path is present at that parent and absent at that commit, both read with a bounded
+object fetch - and nothing wider. A path not found in the history examined fails, because a record naming a path that
+existed on no branch is the mistake this check exists for; a shallow checkout proves nothing, so nothing passes on one.
+Under the flag a bare file name and a glob are not references, and a path that carries a directory but starts at no
+repository root and declares no base is printed as OPEN: named, unclassified, and no verdict either way.
+
+    python scripts/check_docs_paths.py [--root PATH] [--strict-references] [file ...]
 
 The default is every Markdown file in the tree, minus the ones a checkout does not have (``node_modules``) and
 minus every dot-directory, so a local cache cannot change the count. ``--root``
@@ -127,6 +136,13 @@ BARE_DOC = re.compile(r"(?<![\w/.-])((?:docs|backend|frontend|catalog|scripts|co
 #: The rule is the same one the code spans use: only a token that starts at a repository root is a claim about the tree,
 #: so a package-relative name in a module is not read.
 SOURCE_PATH = re.compile(r"(?<![\w/.-])((?:" + "|".join(sorted(ROOTS)) + r")/[\w./-]+)")
+
+
+#: What the strict mode proved, and what it could not classify. Both are printed, so neither is silent: a proof is a
+#: commit id a reader can open, and an OPEN line is a question left for a person rather than a verdict.
+PROVED: list[tuple[Path, int, str, str]] = []
+SETTLED: list[tuple[Path, int, str, str]] = []
+OPEN: list[tuple[Path, int, str, str]] = []
 
 
 class Problem:
@@ -204,7 +220,7 @@ def module_docstring(text: str) -> str:
     return ""
 
 
-def check_source_file(root: Path, path: Path) -> list[Problem]:
+def check_source_file(root: Path, path: Path, *, strict_references: bool = False) -> list[Problem]:
     """A path named in a comment or a docstring, resolved against this tree.
 
     Not read: a token with a placeholder in it, one inside a URL, and one whose parts name a directory a checkout does
@@ -215,7 +231,8 @@ def check_source_file(root: Path, path: Path) -> list[Problem]:
         text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
         return [Problem(rel, 0, "", f"unreadable: {exc}")]
-    if HISTORICAL_MARKER in module_docstring(text):
+    record = HISTORICAL_MARKER in module_docstring(text)
+    if record and not strict_references:
         return []
     problems: list[Problem] = []
     for start, block in source_lines(text):
@@ -228,7 +245,7 @@ def check_source_file(root: Path, path: Path) -> list[Problem]:
             if not line.strip():
                 marked = False
                 continue
-            if marked:
+            if marked and not strict_references:
                 continue
             for token in SOURCE_PATH.findall(line):
                 cleaned = strip_decorations(token)
@@ -249,6 +266,14 @@ def check_source_file(root: Path, path: Path) -> list[Problem]:
                 if NOT_IN_A_CHECKOUT & set(Path(cleaned).parts):
                     continue
                 if resolves(root, cleaned):
+                    continue
+                if strict_references and (record or marked):
+                    commit = removal_proof(root, cleaned.rstrip("/"))
+                    if commit:
+                        PROVED.append((rel, number, cleaned, commit))
+                        continue
+                    problems.append(Problem(rel, number, token,
+                                            "named path does not exist (source comment): no removal proof"))
                     continue
                 problems.append(Problem(rel, number, token, "named path does not exist (source comment)"))
     return problems
@@ -299,6 +324,81 @@ def resolves(root: Path, token: str) -> bool:
         return True
     head, _, rest = token.partition("/")
     return any((root / alias / rest).exists() for alias in PREFIX_ALIASES.get(head, ()))
+
+
+def _git(root: Path, *args: str) -> str:
+    """Standard output of a git command in this tree, or an empty string when git cannot answer."""
+    try:
+        done = subprocess.run(["git", "-C", str(root), *args], capture_output=True)
+    except OSError:
+        return ""
+    return done.stdout.decode("utf-8", "replace") if done.returncode == 0 else ""
+
+
+def _git_ok(root: Path, *args: str) -> bool:
+    try:
+        return subprocess.run(["git", "-C", str(root), *args], capture_output=True).returncode == 0
+    except OSError:
+        return False
+
+
+@lru_cache(maxsize=4096)
+def removal_proof(root: Path, path: str) -> str | None:
+    """The commit that removed this path, when the history examined proves it was removed.
+
+    The proof is a pair of reads and nothing wider: the commit that deleted the path has exactly one parent, the path is
+    present at that parent, and it is absent at the commit. A merge proves nothing, because two parents do not say which
+    side a path came from. A history that is not there proves nothing either: a shallow checkout answers no commits for
+    every path, and reading that as proof would pass every reference in every record.
+    """
+    for commit in _git(root, "log", "--all", "--full-history", "--no-renames", "--diff-filter=D",
+                       "--format=%H", "--", path).split():
+        parents = _git(root, "rev-list", "--parents", "-n", "1", commit).split()[1:]
+        if len(parents) != 1:
+            continue
+        if _git_ok(root, "cat-file", "-e", f"{parents[0]}:{path}") and not _git_ok(root, "cat-file", "-e", f"{commit}:{path}"):
+            return commit
+    return None
+
+
+@lru_cache(maxsize=4096)
+def abbreviation_candidates(root: Path, token: str) -> tuple[str, ...]:
+    """The tracked files this reference could be abbreviating: ``docs/adr/033`` is ``docs/adr/033-<slug>.md``.
+
+    One candidate resolves the reference; more than one makes it ambiguous, and an ambiguous reference is left open
+    rather than resolved to the first name that happens to sort first.
+    """
+    return tuple(name for name in _git(root, "ls-files").splitlines()
+                 if name.startswith(token) and len(name) > len(token) and name[len(token)] not in "/")
+
+
+#: Where a build declares what a tool writes. A generated directory is declared by the thing that runs the tool, not
+#: inferred from its name, so only these files are read for it.
+BUILD_DECLARATIONS = (".github/workflows", "frontend/playwright.config.ts", "frontend/playwright.real.config.ts",
+                      "frontend/playwright.docker.config.ts", "frontend/package.json", "package.json", "Makefile")
+
+
+@lru_cache(maxsize=256)
+def declared_tool_output(root: Path, path: str) -> bool:
+    """A directory a tool writes, shown three ways and never by name alone: untracked, ignored, and declared by a build.
+
+    All three, because any one of them on its own would pass a path that is simply missing: a path is not a tool output
+    because it is ignored, and it is not one because it is untracked. The declaration is what says a tool writes there,
+    and it is read from the files that run the tool rather than from prose.
+    """
+    if _git(root, "ls-files", "--", path).strip():
+        return False  # tracked: it is part of the tree, not something a run writes
+    if not (_git_ok(root, "check-ignore", "-q", path) or _git_ok(root, "check-ignore", "-q", path + "/")):
+        return False  # not ignored: nothing says a tool writes it
+    for name in _git(root, "ls-files").splitlines():
+        if not name.startswith(BUILD_DECLARATIONS):
+            continue
+        try:
+            if path in (root / name).read_text(encoding="utf-8", errors="replace"):
+                return True
+        except OSError:
+            continue
+    return False
 
 
 def is_historical(text: str) -> bool:
@@ -412,7 +512,7 @@ def document_names(root: Path) -> frozenset[str]:
     return frozenset(path.name for path in markdown_files(root))
 
 
-def check_file(root: Path, path: Path) -> list[Problem]:
+def check_file(root: Path, path: Path, *, strict_references: bool = False) -> list[Problem]:
     rel = path.relative_to(root)
     try:
         text = path.read_text(encoding="utf-8")
@@ -424,7 +524,10 @@ def check_file(root: Path, path: Path) -> list[Problem]:
     # A design chapter's code spans are claims about this tree like any other: the exemption it used to have let
     # `backend/tests/test_isolation_suite.py` sit in a chapter after the file was gone. The marker on a document or
     # on the paragraph under it is the only way a path here is not read, and it has to be written on purpose.
-    spans_are_claims = not is_historical(text)
+    # `--strict-references` reads a record's references one at a time instead of skipping the page, and it is off: the
+    # page-wide exemption is what the job still applies, because narrowing it is a decision this mode exists to measure.
+    record = is_historical(text)
+    spans_are_claims = strict_references or not record
     marked_paragraph = False
     for number, line in prose_lines(text):
         if PARAGRAPH_MARKER.match(line):
@@ -451,6 +554,35 @@ def check_file(root: Path, path: Path) -> list[Problem]:
                 if "<" in token or ">" in token:
                     continue  # a placeholder, not a name
                 cleaned = strip_decorations(token)
+                if strict_references:
+                    if not cleaned or PLACEHOLDER.search(cleaned) or " " in cleaned:
+                        continue  # a glob, a template or a phrase: a pattern, not a path
+                    if resolves(root, cleaned):
+                        continue
+                    if not is_checkable(cleaned):
+                        # Not anchored at a repository root. A bare file name is prose; a path with a directory and no
+                        # declared base is neither prose nor proved, so it is named and left for a person to rule on.
+                        if "/" in cleaned and cleaned.endswith(".md"):
+                            OPEN.append((rel, number, cleaned, "no repository root and no base declared"))
+                        continue
+                    candidates = abbreviation_candidates(root, cleaned.rstrip("/"))
+                    if len(candidates) == 1:
+                        SETTLED.append((rel, number, cleaned, f"abbreviates the one file {candidates[0]}"))
+                        continue
+                    if len(candidates) > 1:
+                        OPEN.append((rel, number, cleaned,
+                                     f"abbreviates {len(candidates)} files, so which one is not decided"))
+                        continue
+                    if declared_tool_output(root, cleaned.rstrip("/")):
+                        SETTLED.append((rel, number, cleaned,
+                                        "a declared tool output: untracked, ignored, and written by the build"))
+                        continue
+                    commit = removal_proof(root, cleaned.rstrip("/"))
+                    if commit:
+                        PROVED.append((rel, number, cleaned, commit))
+                        continue
+                    problems.append(Problem(rel, number, token, "named path does not exist: no removal proof"))
+                    continue
                 if resolves(root, cleaned):
                     continue
                 # A document is named from another folder as often as from its own: a record by `live-runs/<name>.md`,
@@ -463,8 +595,17 @@ def check_file(root: Path, path: Path) -> list[Problem]:
         # A document path in plain prose is the same claim as one in backticks, and the one this check used to miss.
         prose = LINK.sub(" ", LINK_DEFINITION.sub(" ", INLINE_CODE.sub(" ", line)))
         for token in BARE_DOC.findall(prose):
-            if not resolves(root, strip_decorations(token)):
-                problems.append(Problem(rel, number, token, "named path does not exist (bare prose path)"))
+            cleaned = strip_decorations(token)
+            if resolves(root, cleaned):
+                continue
+            if strict_references:
+                commit = removal_proof(root, cleaned)
+                if commit:
+                    PROVED.append((rel, number, cleaned, commit))
+                    continue
+                problems.append(Problem(rel, number, token, "named path does not exist (bare prose path): no removal proof"))
+                continue
+            problems.append(Problem(rel, number, token, "named path does not exist (bare prose path)"))
     return problems
 
 
@@ -520,10 +661,13 @@ def map_problems(root: Path) -> list[Problem]:
 def main(argv: list[str]) -> int:
     root = ROOT
     files: list[Path] = []
+    strict_references = False
     args = list(argv)
     while args:
         arg = args.pop(0)
-        if arg == "--root":
+        if arg == "--strict-references":
+            strict_references = True
+        elif arg == "--root":
             if not args:
                 print("FAIL --root needs a directory")
                 return 2
@@ -533,16 +677,33 @@ def main(argv: list[str]) -> int:
     if not root.is_dir():
         print(f"FAIL {root} is not a directory")
         return 2
+    PROVED.clear()
+    SETTLED.clear()
+    OPEN.clear()
+    # A run answers for the tree in front of it: the proofs and the abbreviation index are cached per process, so they
+    # are cleared here rather than carried from a run that saw a different tree.
+    removal_proof.cache_clear()
+    abbreviation_candidates.cache_clear()
+    declared_tool_output.cache_clear()
     targets = files or markdown_files(root)
-    problems = [p for f in targets for p in check_file(root, f if f.is_absolute() else root / f)]
+    problems = [p for f in targets
+                for p in check_file(root, f if f.is_absolute() else root / f,
+                                    strict_references=strict_references)]
     # A named file on the command line is checked as that file; the whole-tree run also reads the source comments,
     # which is where a reference to a document that moved goes unnoticed when only Markdown is read.
     sources = [] if files else python_files(root)
-    problems.extend(p for f in sources for p in check_source_file(root, f))
+    problems.extend(p for f in sources
+                    for p in check_source_file(root, f, strict_references=strict_references))
     if not files and root == ROOT:
         # The whole-tree run of this repository is the one that can answer for the map: a single-file run checks that
         # file, and a `--root` at a test tree has no map to be complete.
         problems.extend(map_problems(root))
+    for rel, number, reference, commit in PROVED:
+        print(f"PROVED {rel}:{number}: {reference} was removed in {commit}")
+    for rel, number, reference, why in SETTLED:
+        print(f"PASS {rel}:{number}: {reference} ({why})")
+    for rel, number, reference, why in OPEN:
+        print(f"OPEN {rel}:{number}: {reference} ({why}: not classified)")
     for problem in problems:
         print(f"FAIL {problem}")
     def as_path(f: Path) -> Path:
@@ -558,7 +719,9 @@ def main(argv: list[str]) -> int:
           f"(code spans read in every chapter; {historical} historical record(s) exempt, {closed} of them saying where "
           f"the record ends; "
           f"links read in all {len(targets)}; record blocks compared: {records}; "
-          f"source comments and docstrings read in all {len(sources)})")
+          f"source comments and docstrings read in all {len(sources)}"
+          + (f"; strict references: {len(PROVED)} proved removed, {len(SETTLED)} settled by a declared form, "
+             f"{len(OPEN)} left open)" if strict_references else ")"))
     return 0
 
 
