@@ -52,6 +52,5 @@ This note records the scope of that examination and the absence of the path in i
 removed, and it does not claim it never existed. It names no replacement path and no removal commit, it is not an
 exemption, and it is not an automatic pass for an explicit path.
 
-`rules/secrets/` itself carried fixtures on branch `dbf511da`, so the folder is not what is missing - the file is. The
-reference-level rule that would read this line is not set in CI; if it were, this reference would fail, and the conflict
-would be raised rather than silenced.
+The reference-level rule that would read this line is not set in CI; if it were, this reference would fail, and the
+conflict would be raised rather than silenced.
