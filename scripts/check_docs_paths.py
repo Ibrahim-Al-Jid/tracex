@@ -268,9 +268,13 @@ def check_source_file(root: Path, path: Path, *, strict_references: bool = False
                 if resolves(root, cleaned):
                     continue
                 if strict_references and (record or marked):
-                    commit = removal_proof(root, cleaned.rstrip("/"))
+                    commit, unreadable = removal_proof(root, cleaned.rstrip("/"))
                     if commit:
                         PROVED.append((rel, number, cleaned, commit))
+                        continue
+                    if unreadable:
+                        problems.append(Problem(rel, number, token,
+                                                f"the removal evidence could not be read: {unreadable}"))
                         continue
                     problems.append(Problem(rel, number, token,
                                             "named path does not exist (source comment): no removal proof"))
@@ -335,6 +339,28 @@ def _git(root: Path, *args: str) -> str:
     return done.stdout.decode("utf-8", "replace") if done.returncode == 0 else ""
 
 
+def _git_argv(root: Path, *args: str) -> list[str]:
+    """The argument vector every checked read uses.
+
+    Two options are part of the read rather than of the caller. `protocol.allow=never` refuses every transport, so a read
+    cannot reach a remote: this clone is partial, and a missing promisor object would otherwise let git fetch it during an
+    ordinary read, which would make the proof depend on the network and on an object the local store does not hold.
+    `--literal-pathspecs` makes git match the path as written, so a spelling that happens to carry glob or magic
+    characters names that literal path and never a pattern.
+    """
+    return ["git", "-C", str(root), "-c", "protocol.allow=never", "--literal-pathspecs", *args]
+
+
+def _git_read(root: Path, *args: str) -> tuple[int, str, str]:
+    """Status, standard output and standard error of a git command, so a failed read can be told from an empty one."""
+    try:
+        done = subprocess.run(_git_argv(root, *args), capture_output=True)
+    except OSError as exc:
+        return 127, "", str(exc)
+    return (done.returncode, done.stdout.decode("utf-8", "replace"),
+            done.stderr.decode("utf-8", "replace"))
+
+
 def _git_ok(root: Path, *args: str) -> bool:
     try:
         return subprocess.run(["git", "-C", str(root), *args], capture_output=True).returncode == 0
@@ -342,23 +368,69 @@ def _git_ok(root: Path, *args: str) -> bool:
         return False
 
 
-@lru_cache(maxsize=4096)
-def removal_proof(root: Path, path: str) -> str | None:
-    """The commit that removed this path, when the history examined proves it was removed.
+#: What a checked tree read found. Unreadable is a third outcome and never absence: a read that could not be performed
+#: says nothing about whether the path is there.
+PRESENT, ABSENT, UNREADABLE = "present", "absent", "unreadable"
 
-    The proof is a pair of reads and nothing wider: the commit that deleted the path has exactly one parent, the path is
-    present at that parent, and it is absent at the commit. A merge proves nothing, because two parents do not say which
-    side a path came from. A history that is not there proves nothing either: a shallow checkout answers no commits for
-    every path, and reading that as proof would pass every reference in every record.
+
+def tree_read(root: Path, rev: str, path: str) -> tuple[str, str]:
+    """Read one exact path in one commit's tree: (outcome, detail).
+
+    Present is a successful read that returns exactly one entry, and its path is that exact path. Absent is a successful
+    read that returns no entry for it. Everything else is unreadable: a non-zero status, an unreadable object or tree, an
+    answer for a different path, an answer with no path, or more than one answer. Unreadable is never absence, and it is
+    never an approval.
     """
-    for commit in _git(root, "log", "--all", "--full-history", "--no-renames", "--diff-filter=D",
-                       "--format=%H", "--", path).split():
-        parents = _git(root, "rev-list", "--parents", "-n", "1", commit).split()[1:]
+    entry_path = path.rstrip("/")
+    status, out, err = _git_read(root, "ls-tree", "-z", rev, "--", entry_path)
+    if status != 0:
+        return UNREADABLE, f"ls-tree could not read {entry_path} at {rev} (exit {status}: {err.strip() or 'no message'})"
+    entries = [entry for entry in out.split("\0") if entry]
+    if not entries:
+        return ABSENT, ""
+    if len(entries) != 1:
+        return UNREADABLE, f"ls-tree returned {len(entries)} entries for {entry_path} at {rev}"
+    meta, _, name = entries[0].partition("\t")
+    fields = meta.split()
+    if name != entry_path:
+        return UNREADABLE, f"ls-tree answered with {name!r} for {entry_path} at {rev}"
+    if len(fields) != 3:
+        return UNREADABLE, f"ls-tree returned no object for {entry_path} at {rev}"
+    return PRESENT, fields[2]
+
+
+@lru_cache(maxsize=4096)
+def removal_proof(root: Path, path: str) -> tuple[str | None, str | None]:
+    """The commit that removed this path, and why the evidence is invalid when it is: (commit, unreadable).
+
+    The proof is three checked reads and nothing wider: the commit that deleted the path has exactly one parent, that
+    exact path is present in the parent's tree, and that exact path is absent from the commit's tree. A merge proves
+    nothing, because two parents do not say which side a path came from. A read that cannot be performed is not evidence
+    of absence: it comes back as unreadable, and the caller fails the reference rather than approving it. A history that
+    is not there proves nothing either: a shallow checkout answers no commits for every path.
+    """
+    status, out, err = _git_read(root, "log", "--all", "--full-history", "--no-renames", "--diff-filter=D",
+                                 "--format=%H", "--", path)
+    if status != 0:
+        return None, f"the history for {path} could not be read (exit {status}: {err.strip() or 'no message'})"
+    for commit in out.split():
+        status, parents_out, err = _git_read(root, "rev-list", "--parents", "-n", "1", commit)
+        if status != 0:
+            return None, f"the parents of {commit} could not be read (exit {status}: {err.strip() or 'no message'})"
+        parents = parents_out.split()[1:]
         if len(parents) != 1:
             continue
-        if _git_ok(root, "cat-file", "-e", f"{parents[0]}:{path}") and not _git_ok(root, "cat-file", "-e", f"{commit}:{path}"):
-            return commit
-    return None
+        outcome, detail = tree_read(root, parents[0], path)
+        if outcome == UNREADABLE:
+            return None, detail
+        if outcome != PRESENT:
+            continue
+        outcome, detail = tree_read(root, commit, path)
+        if outcome == UNREADABLE:
+            return None, detail
+        if outcome == ABSENT:
+            return commit, None
+    return None, None
 
 
 @lru_cache(maxsize=4096)
@@ -440,12 +512,21 @@ def declaration_problem(root: Path, token: str, target: str, sha: str) -> str | 
     """
     if not (target == token or target.endswith("/" + token)):
         return f"the reference is not the tail of {target}, so the declaration binds nothing"
-    parents = _git(root, "rev-list", "--parents", "-n", "1", sha).split()[1:]
+    status, parents_out, err = _git_read(root, "rev-list", "--parents", "-n", "1", sha)
+    if status != 0:
+        return f"the parents of {sha} could not be read (exit {status}: {err.strip() or 'no message'})"
+    parents = parents_out.split()[1:]
     if len(parents) != 1:
         return f"{sha} does not have exactly one parent"
-    if not _git_ok(root, "cat-file", "-e", f"{parents[0]}:{target}"):
+    outcome, detail = tree_read(root, parents[0], target)
+    if outcome == UNREADABLE:
+        return f"the parent tree could not be read: {detail}"
+    if outcome != PRESENT:
         return f"{target} is not present at {parents[0]}, the parent of {sha}"
-    if _git_ok(root, "cat-file", "-e", f"{sha}:{target}"):
+    outcome, detail = tree_read(root, sha, target)
+    if outcome == UNREADABLE:
+        return f"the removing commit's tree could not be read: {detail}"
+    if outcome != ABSENT:
         return f"{target} is still present at {sha}"
     return None
 
@@ -535,6 +616,130 @@ def approval_state(rel: Path, reference: str, text: str, number: int) -> tuple[s
     if all(not found for _, found in positions):
         return "stale", "the approval's window no longer matches this record"
     return "none", ""
+
+
+#: A note can quote a reference it is about, and the quotation is then text about a reference rather than a reference.
+#: The form is the whole line - the original's line number, then its token, byte for byte, and nothing else - so the
+#: quotation stands alone and its explanation goes on the line below. The binding is to one occurrence the parser itself
+#: reads - an earlier line, that token, that span - and only while the note syntax holds and exactly one quotation names
+#: it. A heading, a marker or a copied sentence on its own suppresses nothing, a line carrying anything after the form
+#: is not a quotation, a quotation of a quotation binds nothing, and a line inside a fenced block is not an occurrence.
+NOTE_HEADING = re.compile(r"^## Note on line ([0-9]+)\b")
+QUOTATION_FORM = re.compile(r"^Line ([0-9]+) names `([^`]+)`\.$")
+
+
+def tokens_in(line: str) -> list[str]:
+    """The code-span tokens a line carries, split and stripped the way the reference reading splits them."""
+    tokens: list[str] = []
+    for span in INLINE_CODE.findall(line):
+        for piece in re.split(r"[\s,()\[\]]+", span):
+            tokens.append(strip_decorations(piece))
+    return tokens
+
+
+def claim_lines(text: str, spans_are_claims: bool) -> list[tuple[int, str, bool]]:
+    """The prose lines the strict loop reads, each with whether its code spans are claims about this tree.
+
+    The loop walks this list, so the marker state machine is applied once and there is one notion of which lines are
+    read. A declaration line and a marker line are not yielded: the loop skips them before it reads anything.
+    """
+    marked_paragraph = False
+    lines: list[tuple[int, str, bool]] = []
+    for number, line in prose_lines(text):
+        if DECLARATION.search(line):
+            continue
+        if PARAGRAPH_MARKER.match(line):
+            marked_paragraph = True
+            continue
+        if CURRENT_MARKER.match(line):
+            # The record says where it stops being one, so the guard resumes here rather than at the end of the page.
+            spans_are_claims = True
+            marked_paragraph = False
+            continue
+        if not line.strip():
+            marked_paragraph = False
+        lines.append((number, line, spans_are_claims and not marked_paragraph))
+    return lines
+
+
+def line_occurrences(line: str, strict_references: bool) -> list[tuple[int, str, str]]:
+    """The occurrences the loop reads on one line: (span index, the span as written, one token of it).
+
+    This is the only place a code span is split into tokens, so the quotation binding and the loop cannot disagree about
+    what an occurrence is. A span reading `a, b` is two occurrences, and the span text is carried beside each of them
+    because a quotation has to match the original's spelling byte for byte rather than a normalised form of it.
+    """
+    found: list[tuple[int, str, str]] = []
+    for span_index, span in enumerate(INLINE_CODE.findall(line)):
+        for token in re.split(r"[\s,()\[\]]+", span):
+            if "<" in token or ">" in token:
+                continue  # a placeholder, not a name
+            cleaned = strip_decorations(token)
+            if strict_references and (not cleaned or PLACEHOLDER.search(cleaned) or " " in cleaned):
+                continue  # a glob, a template or a phrase: a pattern, not a path
+            found.append((span_index, span, token))
+    return found
+
+
+def quoted_occurrences(text: str, strict_references: bool = True) -> dict[tuple[int, int, str], tuple[int, int, str]]:
+    """The quotations that bind: (quotation line, span index, token) -> (original line, span index, token).
+
+    The form is the whole line - the original's line number, then its token, byte for byte, and nothing else - so a line
+    carrying anything after it is not a quotation. Both sides come from the same occurrence record the loop reads, so a
+    quotation cannot bind to a token the loop never evaluates. A quotation binds only when the note syntax holds - a
+    heading naming that line, a blank line, then the quotation - the original is earlier, carries that spelling as
+    exactly one token of exactly one span, is not itself a quotation, and exactly one quotation names it.
+    """
+    prose = dict(prose_lines(text))
+    claims = claim_lines(text, strict_references)
+    occurrences: dict[int, list[tuple[int, str, str]]] = {}
+    for number, line, is_claim in claims:
+        if is_claim:
+            occurrences[number] = line_occurrences(line, strict_references)
+
+    candidates: list[tuple[tuple[int, int, str], tuple[int, int, str]]] = []
+    for number, line, is_claim in claims:
+        if not is_claim:
+            continue
+        form = QUOTATION_FORM.fullmatch(line)
+        if not form:
+            continue
+        original, spelling = int(form.group(1)), form.group(2)
+        if strip_decorations(spelling) != spelling:
+            continue  # a decorated spelling is not the original's token byte for byte
+        if original >= number:
+            continue  # only an earlier line can be quoted
+        heading = NOTE_HEADING.match(prose.get(number - 2, ""))
+        if not heading or int(heading.group(1)) != original:
+            continue  # the note syntax is a heading naming that line, then a blank line, then the quotation
+        if prose.get(number - 1, "").strip():
+            continue
+        found = [occurrence for occurrence in occurrences.get(original, [])
+                 if occurrence[1] == spelling and occurrence[2] == spelling]
+        if len(found) != 1:
+            continue  # the original must carry that spelling as one token of one span, or nothing binds
+        occurrence = found[0]
+        candidates.append(((number, 0, spelling), (original, occurrence[0], occurrence[2])))
+
+    quotation_keys = {quote for quote, _original in candidates}
+    kept = [(quote, original) for quote, original in candidates if original not in quotation_keys]
+    counts: dict[tuple[int, int, str], int] = {}
+    for _quote, original in kept:
+        counts[original] = counts.get(original, 0) + 1
+    return {quote: original for quote, original in kept if counts[original] == 1}
+
+
+def original_disposed(rel: Path, original: tuple[int, int, str]) -> bool:
+    """Whether that exact occurrence - this token, on this line - is an approved unverified entry in the trusted list.
+
+    The quote exclusion rests on one authority and only one: a person's approval of that occurrence. A reference the
+    history proves removed, a reference an abbreviation or a declared tool output settles, and a path that happens to
+    exist on disk are all independent of the approver, and none of them disposes of a quotation. Keyed by the token and
+    not by the line, because another token on the same line disposing of this one would let a quotation inherit from
+    something the approver never read.
+    """
+    line, _span, token = original
+    return any(rel == r and line == n and token == ref for r, n, ref, *_ in APPROVED_UNVERIFIED)
 
 
 def _approval_or_problem(rel: Path, number: int, token: str, reference: str, text: str,
@@ -681,21 +886,8 @@ def check_file(root: Path, path: Path, *, strict_references: bool = False) -> li
     # page-wide exemption is what the job still applies, because narrowing it is a decision this mode exists to measure.
     record = is_historical(text)
     declarations = declared_references(text) if strict_references else {}
-    spans_are_claims = strict_references or not record
-    marked_paragraph = False
-    for number, line in prose_lines(text):
-        if DECLARATION.search(line):
-            continue  # a declaration says what a reference means; it is not itself a reference
-        if PARAGRAPH_MARKER.match(line):
-            marked_paragraph = True
-            continue
-        if CURRENT_MARKER.match(line):
-            # The record says where it stops being one, so the guard resumes here rather than at the end of the page.
-            spans_are_claims = True
-            marked_paragraph = False
-            continue
-        if not line.strip():
-            marked_paragraph = False
+    quotes = quoted_occurrences(text) if strict_references else {}
+    for number, line, is_claim in claim_lines(text, strict_references or not record):
         # A relative Markdown link is a claim about this tree, so it is always resolved, against this file's folder.
         for target in LINK.findall(line) + LINK_DEFINITION.findall(line):
             cleaned = strip_decorations(target)
@@ -703,66 +895,67 @@ def check_file(root: Path, path: Path, *, strict_references: bool = False) -> li
                 continue
             if not (path.parent / cleaned).exists():
                 problems.append(Problem(rel, number, target, "link target does not exist"))
-        if not spans_are_claims or marked_paragraph:
+        if not is_claim:
             continue
-        for span in INLINE_CODE.findall(line):
-            for token in re.split(r"[\s,()\[\]]+", span):
-                if "<" in token or ">" in token:
-                    continue  # a placeholder, not a name
-                cleaned = strip_decorations(token)
-                if strict_references:
-                    if not cleaned or PLACEHOLDER.search(cleaned) or " " in cleaned:
-                        continue  # a glob, a template or a phrase: a pattern, not a path
-                    if resolves(root, cleaned):
-                        continue
-                    if not is_checkable(cleaned):
-                        # Not anchored at a repository root. A bare file name is prose; a path with a directory and no
-                        # declared base is neither prose nor proved, so it is named and left for a person to rule on.
-                        if "/" in cleaned and cleaned.endswith(".md"):
-                            declared = declarations.get(cleaned)
-                            if declared is None:
-                                OPEN.append((rel, number, cleaned, "no repository root and no base declared"))
-                            else:
-                                target, sha = declared
-                                seen = reference_occurrences(text, cleaned)
-                                why = (f"the reference occurs {seen} times in this record, so one declaration binds none"
-                                       if seen != 1 else declaration_problem(root, cleaned, target, sha))
-                                if seen == 1 and why is None:
-                                    PROVED.append((rel, number, cleaned, sha))
-                                elif seen > 1:
-                                    OPEN.append((rel, number, cleaned, why))
-                                else:
-                                    problems.append(Problem(rel, number, token, f"the declaration does not hold: {why}"))
-                        continue
-                    candidates = abbreviation_candidates(root, cleaned.rstrip("/"))
-                    if len(candidates) == 1:
-                        SETTLED.append((rel, number, cleaned, f"abbreviates the one file {candidates[0]}"))
-                        continue
-                    if len(candidates) > 1:
-                        OPEN.append((rel, number, cleaned,
-                                     f"abbreviates {len(candidates)} files, so which one is not decided"))
-                        continue
-                    if declared_tool_output(root, cleaned.rstrip("/")):
-                        SETTLED.append((rel, number, cleaned,
-                                        "a declared tool output: untracked, ignored, and written by the build"))
-                        continue
-                    commit = removal_proof(root, cleaned.rstrip("/"))
-                    if commit:
-                        PROVED.append((rel, number, cleaned, commit))
-                        continue
-                    _approval_or_problem(rel, number, token, cleaned, text, problems,
-                                         "named path does not exist: no removal proof")
-                    continue
+        for span_index, _span, token in line_occurrences(line, strict_references):
+            cleaned = strip_decorations(token)
+            if strict_references and (number, span_index, cleaned) in quotes:
+                continue  # the bound quotation span, and only that span
+            if strict_references:
                 if resolves(root, cleaned):
                     continue
-                # A document is named from another folder as often as from its own: a record by `live-runs/<name>.md`,
-                # an ADR by its file name. A name that is a document somewhere in this tree is a reference, not a
-                # missing path. `image-scan.md` was neither, which is what this check is for.
-                if cleaned.endswith(".md") and Path(cleaned).name in document_names(root):
+                if not is_checkable(cleaned):
+                    # Not anchored at a repository root. A bare file name is prose; a path with a directory and no
+                    # declared base is neither prose nor proved, so it is named and left for a person to rule on.
+                    if "/" in cleaned and cleaned.endswith(".md"):
+                        declared = declarations.get(cleaned)
+                        if declared is None:
+                            OPEN.append((rel, number, cleaned, "no repository root and no base declared"))
+                        else:
+                            target, sha = declared
+                            seen = reference_occurrences(text, cleaned)
+                            why = (f"the reference occurs {seen} times in this record, so one declaration binds none"
+                                   if seen != 1 else declaration_problem(root, cleaned, target, sha))
+                            if seen == 1 and why is None:
+                                PROVED.append((rel, number, cleaned, sha))
+                            elif seen > 1:
+                                OPEN.append((rel, number, cleaned, why))
+                            else:
+                                problems.append(Problem(rel, number, token, f"the declaration does not hold: {why}"))
                     continue
-                if is_checkable(token) or cleaned.endswith(".md"):
-                    _approval_or_problem(rel, number, token, cleaned, text, problems,
-                                         "named path does not exist")
+                candidates = abbreviation_candidates(root, cleaned.rstrip("/"))
+                if len(candidates) == 1:
+                    SETTLED.append((rel, number, cleaned, f"abbreviates the one file {candidates[0]}"))
+                    continue
+                if len(candidates) > 1:
+                    OPEN.append((rel, number, cleaned,
+                                 f"abbreviates {len(candidates)} files, so which one is not decided"))
+                    continue
+                if declared_tool_output(root, cleaned.rstrip("/")):
+                    SETTLED.append((rel, number, cleaned,
+                                    "a declared tool output: untracked, ignored, and written by the build"))
+                    continue
+                commit, unreadable = removal_proof(root, cleaned.rstrip("/"))
+                if commit:
+                    PROVED.append((rel, number, cleaned, commit))
+                    continue
+                if unreadable:
+                    problems.append(Problem(rel, number, token,
+                                            f"the removal evidence could not be read: {unreadable}"))
+                    continue
+                _approval_or_problem(rel, number, token, cleaned, text, problems,
+                                     "named path does not exist: no removal proof")
+                continue
+            if resolves(root, cleaned):
+                continue
+            # A document is named from another folder as often as from its own: a record by `live-runs/<name>.md`,
+            # an ADR by its file name. A name that is a document somewhere in this tree is a reference, not a
+            # missing path. `image-scan.md` was neither, which is what this check is for.
+            if cleaned.endswith(".md") and Path(cleaned).name in document_names(root):
+                continue
+            if is_checkable(token) or cleaned.endswith(".md"):
+                _approval_or_problem(rel, number, token, cleaned, text, problems,
+                                     "named path does not exist")
         # A document path in plain prose is the same claim as one in backticks, and the one this check used to miss.
         prose = LINK.sub(" ", LINK_DEFINITION.sub(" ", INLINE_CODE.sub(" ", line)))
         for token in BARE_DOC.findall(prose):
@@ -770,9 +963,13 @@ def check_file(root: Path, path: Path, *, strict_references: bool = False) -> li
             if resolves(root, cleaned):
                 continue
             if strict_references:
-                commit = removal_proof(root, cleaned)
+                commit, unreadable = removal_proof(root, cleaned)
                 if commit:
                     PROVED.append((rel, number, cleaned, commit))
+                    continue
+                if unreadable:
+                    problems.append(Problem(rel, number, token,
+                                            f"the removal evidence could not be read: {unreadable}"))
                     continue
                 _approval_or_problem(rel, number, token, cleaned, text, problems,
                                      "named path does not exist (bare prose path): no removal proof")
@@ -780,6 +977,11 @@ def check_file(root: Path, path: Path, *, strict_references: bool = False) -> li
             _approval_or_problem(rel, number, token, cleaned, text, problems,
                                  "named path does not exist (bare prose path)")
     if strict_references:
+        lines = text.splitlines()
+        for (quote_line, _span, _token), original in sorted(quotes.items()):
+            if not original_disposed(rel, original):
+                problems.append(Problem(rel, quote_line, "quotation",
+                                        "the quotation's original is unresolved and unapproved"))
         for number, line in prose_lines(text):
             if "docs-paths:" in line and "reference" in line and not DECLARATION.search(line):
                 problems.append(Problem(rel, number, "docs-paths: reference",

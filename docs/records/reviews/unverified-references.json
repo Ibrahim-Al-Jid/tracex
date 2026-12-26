@@ -8,25 +8,11 @@
       "below": "- Ran: `test_stop_and_job_states.py` 8 passed; `test_r15_last_proofs.py` 5; `test_r15_reviewer_close.py` with `test_pipeline_e2e.py` 14; `test_d6_recovery.py` with `test_r15_resume.py` 19; `test_tool_cancel.py` 3; `test_lease_reclaim.py` with `test_worker_attempts.py` 4; ruff clean on the changed files; mypy clean on `src` (133 files). Not run: the full backend suite, the browser jobs, the isolation job, and any real-model arm. The WK-019 measurement ran the check's own function over fetched file text, not the sandboxed tool end to end."
     },
     {
-      "record": "CHANGELOG.md",
-      "reference": "docs/real-model-journey-run-records",
-      "line": "Line 380 names `docs/real-model-journey-run-records`. That path was not found in examined history.",
-      "above": "## Note on line 380 (added 2026-12-26, nothing above it changed)",
-      "below": "The examination: every commit reachable from the 407 refs this clone carries - 4 local branches, the 8 branches the"
-    },
-    {
       "record": "docs/records/live-runs/2026-12-07-gitleaks-secrets-check.md",
       "reference": "rules/secrets/gitleaks.toml",
       "line": "capabilities declare, with the pack config the sandbox binds (`rules/secrets/gitleaks.toml`).",
       "above": "What ran: gitleaks 8.30.1, the binary and digest the worker image installs, on the two fixtures the secrets",
       "below": "How it was obtained and checked: the release tarball from"
-    },
-    {
-      "record": "docs/records/live-runs/2026-12-07-gitleaks-secrets-check.md",
-      "reference": "rules/secrets/gitleaks.toml",
-      "line": "Line 7 names `rules/secrets/gitleaks.toml`. That path was not found in examined history.",
-      "above": "## Note on line 7 (added 2026-12-26, nothing above it changed)",
-      "below": "The examination: every commit reachable from the 407 refs this clone carries - 4 local branches, the 8 branches the"
     }
   ]
 }

@@ -392,8 +392,14 @@ def commit(tree: Path, message: str) -> None:
 
 def test_strict_references_fails_on_a_record_naming_a_path_no_branch_holds(
         tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """The #260 class: a record the page-wide marker hides today, naming a path the history does not carry."""
+    """The #260 class: a record the page-wide marker hides today, naming a path the history does not carry.
+
+    The repository is real and readable, and it simply holds no deletion of that path, so this is the case of a history
+    that answers nothing rather than a read that could not be performed. The unreadable case is a different test.
+    """
+    git(tree, "init", "-q")
     write(tree, "CHANGELOG.md", "<!-- docs-paths: historical -->\n# Changelog\n\n- Deleted `docs/gone.md`.\n")
+    commit(tree, "a record naming a path no commit carries")
     assert run(tree) == 0
     assert run_strict(tree) == 1
     assert "CHANGELOG.md:4: docs/gone.md (named path does not exist: no removal proof)" in capsys.readouterr().out
@@ -762,3 +768,323 @@ def test_an_unclassified_reference_fails_when_the_form_is_enabled(
     out = capsys.readouterr().out
     assert "unresolved reference(s) left for a person" in out
     assert "ok:" not in out
+
+
+# --- The quotation rule -------------------------------------------------------------------------------------------
+#
+# A note may quote a reference it is about, byte for byte. The quotation binds to one original occurrence in the same
+# record - that line number, that token, carried once - and only while exactly one quotation names it. The original is
+# still checked on its own line, and a quotation of an original that is unresolved and unapproved is an ordinary
+# reference too. A heading, a marker or a copied sentence on its own suppresses nothing.
+
+QUOTATION_HEADING = "## Note on line 5 (added 2026-12-26, nothing above it changed)"
+OTHER_APPROVAL = [window(reference="rules/secrets/another.toml", line="- Deleted `rules/secrets/another.toml`.")]
+
+
+def quoted_record(quote_line: str) -> str:
+    return record_body(extra_below=f"\n{QUOTATION_HEADING}\n\n{quote_line}\n")
+
+
+def test_a_byte_exact_quotation_of_an_approved_original_is_not_a_second_reference(
+        tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    approved_tree(tree)
+    write(tree, "CHANGELOG.md", quoted_record(f"Line 5 names `{REFERENCE}`."))
+    assert run_approved(tree) == 0
+    out = capsys.readouterr().out
+    assert "1 approved unverified, 0 verified, 0 unresolved" in out
+    assert out.count("UNVERIFIED") == 1
+
+
+def test_an_ambiguous_quotation_is_an_ordinary_reference(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Two quotations in note syntax name the same original, so neither binds and both are read as references."""
+    approved_tree(tree)
+    write(tree, "CHANGELOG.md",
+          quoted_record(f"Line 5 names `{REFERENCE}`.")
+          + f"\n## Note on line 5 again (added 2026-12-26)\n\nLine 5 names `{REFERENCE}`.\n")
+    assert run_approved(tree) == 1
+    assert capsys.readouterr().out.count("named path does not exist: no removal proof") == 2
+
+
+def test_a_new_path_inside_a_note_is_an_ordinary_reference(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    approved_tree(tree)
+    write(tree, "CHANGELOG.md", quoted_record("The note names `rules/secrets/other.toml` instead."))
+    assert run_approved(tree) == 1
+    assert "rules/secrets/other.toml" in capsys.readouterr().out
+
+
+def test_a_heading_alone_suppresses_nothing(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    git(tree, "init", "-q")
+    write(tree, "CHANGELOG.md", record_body(extra_below=f"\n{QUOTATION_HEADING}\n"))
+    write(tree, APPROVALS, approvals_file(OTHER_APPROVAL))
+    commit(tree, "a heading with no quotation under it")
+    assert run_approved(tree) == 1
+    assert "named path does not exist: no removal proof" in capsys.readouterr().out
+
+
+def test_a_quotation_of_an_unapproved_original_is_an_ordinary_reference(
+        tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    git(tree, "init", "-q")
+    write(tree, "CHANGELOG.md", quoted_record(f"Line 5 names `{REFERENCE}`."))
+    write(tree, APPROVALS, approvals_file(OTHER_APPROVAL))
+    commit(tree, "a quotation whose original nobody approved")
+    assert run_approved(tree) == 1
+    out = capsys.readouterr().out
+    assert "the quotation's original is unresolved and unapproved" in out
+
+
+def test_references_outside_the_note_are_still_checked(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    approved_tree(tree)
+    write(tree, "CHANGELOG.md",
+          quoted_record(f"Line 5 names `{REFERENCE}`.") + "\n- And a different one, `rules/secrets/third.toml`.\n")
+    assert run_approved(tree) == 1
+    assert "rules/secrets/third.toml" in capsys.readouterr().out
+
+
+def test_the_quotation_rule_changes_nothing_in_the_ordinary_run(tree: Path) -> None:
+    approved_tree(tree)
+    write(tree, "CHANGELOG.md", quoted_record(f"Line 5 names `{REFERENCE}`."))
+    assert run(tree) == 0
+
+
+def test_the_editable_install_declares_the_generated_egg_info() -> None:
+    """The declaration the checker reads is the install that writes the directory, not a guess from its name."""
+    assert docs.declared_tool_output(ROOT, "backend/tracex.egg-info")
+
+
+def test_another_reference_on_the_original_line_does_not_dispose_of_the_quoted_one(
+        tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """The quoted occurrence is disposed of by its own verdict, never by a different token that happens to resolve."""
+    git(tree, "init", "-q")
+    write(tree, "CHANGELOG.md", record_body().replace(
+        REFERENCE_LINE, f"- Deleted `{REFERENCE}` and kept `docs/adr/README.md`."))
+    write(tree, APPROVALS, approvals_file(OTHER_APPROVAL))
+    write(tree, "CHANGELOG.md", (tree / "CHANGELOG.md").read_text()
+          + f"\n{QUOTATION_HEADING}\n\nLine 5 names `{REFERENCE}`.\n")
+    commit(tree, "a line carrying a resolving token beside the quoted one")
+    assert run_approved(tree) == 1
+    out = capsys.readouterr().out
+    assert "the quotation's original is unresolved and unapproved" in out
+
+
+def test_a_settled_reference_on_the_original_line_does_not_dispose_of_the_quoted_one(
+        tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Same rule for a settled token: a disposition belongs to the occurrence that earned it."""
+    git(tree, "init", "-q")
+    write(tree, "docs/adr/033-redaction.md", "# a decision\n")
+    write(tree, "CHANGELOG.md", record_body().replace(
+        REFERENCE_LINE, f"- Deleted `{REFERENCE}` and see `docs/adr/033`."))
+    write(tree, APPROVALS, approvals_file(OTHER_APPROVAL))
+    write(tree, "CHANGELOG.md", (tree / "CHANGELOG.md").read_text()
+          + f"\n{QUOTATION_HEADING}\n\nLine 5 names `{REFERENCE}`.\n")
+    commit(tree, "a line carrying a settled token beside the quoted one")
+    assert run_approved(tree) == 1
+    out = capsys.readouterr().out
+    assert "PASS CHANGELOG.md:5: docs/adr/033" in out
+    assert "the quotation's original is unresolved and unapproved" in out
+
+
+def test_an_original_the_parser_ignores_disposes_of_nothing(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """A line inside a fenced block is not an occurrence, so it cannot be an original either."""
+    git(tree, "init", "-q")
+    write(tree, "CHANGELOG.md",
+          "<!-- docs-paths: historical -->\n# Changelog\n\n```\n- Deleted `rules/secrets/gitleaks.toml`.\n```\n"
+          f"\n{QUOTATION_HEADING}\n\nLine 5 names `{REFERENCE}`.\n")
+    write(tree, APPROVALS, approvals_file(OTHER_APPROVAL))
+    commit(tree, "an original the parser never reads")
+    assert run_approved(tree) == 1
+    out = capsys.readouterr().out
+    # Nothing binds, so the quotation-shaped line is simply an ordinary reference and fails as one.
+    assert "CHANGELOG.md:10: rules/secrets/gitleaks.toml (named path does not exist: no removal proof)" in out
+    assert "the quotation's original" not in out
+
+
+def test_a_quotation_of_a_quotation_binds_nothing(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """A chain would let one approval cover a second generation nobody read."""
+    approved_tree(tree)
+    write(tree, "CHANGELOG.md",
+          quoted_record(f"Line 5 names `{REFERENCE}`.")
+          + f"\n## Note on line 10 again (added 2026-12-26)\n\nLine 10 names `{REFERENCE}`.\n")
+    assert run_approved(tree) == 1
+    out = capsys.readouterr().out
+    assert out.count("named path does not exist: no removal proof") >= 1
+    assert "CHANGELOG.md:14" in out
+
+
+def test_a_quotation_form_line_inside_a_fence_binds_nothing(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    git(tree, "init", "-q")
+    write(tree, "CHANGELOG.md",
+          record_body(extra_below=f"\n```\nLine 5 names `{REFERENCE}`.\n```\n"))
+    write(tree, APPROVALS, approvals_file(OTHER_APPROVAL))
+    commit(tree, "a quotation inside a fenced block")
+    assert run_approved(tree) == 1
+    assert "named path does not exist: no removal proof" in capsys.readouterr().out
+
+
+def test_a_quotation_outside_the_note_syntax_binds_nothing(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """The heading is part of the binding: the same sentence in ordinary prose is a reference."""
+    git(tree, "init", "-q")
+    write(tree, "CHANGELOG.md",
+          record_body(extra_below=f"\n- And a note in prose: Line 5 names `{REFERENCE}`.\n"))
+    write(tree, APPROVALS, approvals_file(OTHER_APPROVAL))
+    commit(tree, "a quotation-shaped sentence in prose")
+    assert run_approved(tree) == 1
+    assert "named path does not exist: no removal proof" in capsys.readouterr().out
+
+
+def test_a_line_carrying_anything_after_the_form_is_not_a_quotation(
+        tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """The form is the whole line, so a line with a sentence after it is read as references, not as a quotation."""
+    approved_tree(tree)
+    write(tree, "CHANGELOG.md",
+          quoted_record(f"Line 5 names `{REFERENCE}`. And again `{REFERENCE}`."))
+    assert run_approved(tree) == 1
+    out = capsys.readouterr().out
+    assert "UNVERIFIED CHANGELOG.md:5" in out
+    assert out.count("CHANGELOG.md:10") == 2  # both spans on that line are read as references
+    assert "the quotation's original" not in out
+
+
+def test_a_quotation_whose_span_carries_two_tokens_binds_nothing(
+        tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """One span reading two tokens is two references, so the quotation form names no single original."""
+    approved_tree(tree)
+    write(tree, "CHANGELOG.md", quoted_record(f"Line 5 names `{REFERENCE} rules/secrets/other.toml`."))
+    assert run_approved(tree) == 1
+    out = capsys.readouterr().out
+    assert "the quotation's original" not in out
+    assert "rules/secrets/other.toml" in out
+
+
+def test_a_quotation_that_spells_the_token_differently_binds_nothing(
+        tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """A decorated spelling is not the original's token byte for byte, so nothing is normalised into a match."""
+    approved_tree(tree)
+    write(tree, "CHANGELOG.md", quoted_record(f"Line 5 names `{REFERENCE},`."))
+    assert run_approved(tree) == 1
+    out = capsys.readouterr().out
+    assert "the quotation's original" not in out
+    assert "CHANGELOG.md:10" in out
+
+
+def test_a_quotation_naming_a_token_the_loop_skips_binds_nothing(
+        tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """The binding comes from the loop's own occurrences, so a placeholder the loop never reads cannot be an original."""
+    git(tree, "init", "-q")
+    write(tree, "CHANGELOG.md", record_body().replace(REFERENCE_LINE, "- Deleted `rules/secrets/<name>.toml`."))
+    write(tree, APPROVALS, approvals_file(OTHER_APPROVAL))
+    write(tree, "CHANGELOG.md", (tree / "CHANGELOG.md").read_text()
+          + f"\n{QUOTATION_HEADING}\n\nLine 5 names `rules/secrets/<name>.toml`.\n")
+    commit(tree, "a quotation of a token the loop skips")
+    assert run_approved(tree) == 0
+    out = capsys.readouterr().out
+    assert "the quotation's original" not in out
+
+
+def test_a_tree_read_that_fails_is_not_absence_and_fails_the_reference(
+        tree: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    """An unreadable tree is invalid evidence: the reference fails, and it is neither proved nor approved.
+
+    The fixture is the one that proves when the reads work - a page present in the sole parent and absent from the
+    removing commit. Only the read itself is made to fail, so the two cases differ in nothing but the read outcome.
+    """
+    git(tree, "init", "-q")
+    write(tree, "docs/old.md", "# a page that will be removed\n")
+    commit(tree, "add the page")
+    git(tree, "rm", "-q", "docs/old.md")
+    commit(tree, "remove the page")
+    removed = head_sha(tree)
+    write(tree, "CHANGELOG.md", "<!-- docs-paths: historical -->\n# Changelog\n\n- Deleted `docs/old.md`.\n")
+    commit(tree, "the record that names it")
+    real = docs._git_read
+
+    def unreadable_tree(root: Path, *args: str) -> tuple[int, str, str]:
+        if args and args[0] == "ls-tree" and removed in args:
+            return 128, "", "fatal: unable to read tree"
+        return real(root, *args)
+
+    monkeypatch.setattr(docs, "_git_read", unreadable_tree)
+    docs.removal_proof.cache_clear()
+    assert run_strict(tree) == 1
+    out = capsys.readouterr().out
+    assert "the removal evidence could not be read" in out
+    assert "unable to read tree" in out
+    assert "PROVED" not in out
+
+
+def test_a_declared_removal_whose_tree_read_fails_is_a_failure(
+        tree: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    """The declared path shares the rule: the same unreadable read fails the declaration instead of approving it."""
+    _, _, removed = boundary_tree(tree)
+    write(tree, "CHANGELOG.md",
+          "<!-- docs-paths: historical -->\n# Changelog\n\n- Moved `foundation/phase-boundary.md`.\n"
+          f"\n<!-- docs-paths: reference foundation/phase-boundary.md -> docs/foundation/phase-boundary.md removed-in {removed} -->\n")
+    commit(tree, "the record and its declaration")
+    real = docs._git_read
+
+    def unreadable_tree(root: Path, *args: str) -> tuple[int, str, str]:
+        if args and args[0] == "ls-tree" and removed in args:
+            return 128, "", "fatal: unable to read tree"
+        return real(root, *args)
+
+    monkeypatch.setattr(docs, "_git_read", unreadable_tree)
+    docs.removal_proof.cache_clear()
+    assert run_strict(tree) == 1
+    out = capsys.readouterr().out
+    assert "the declaration does not hold: the removing commit's tree could not be read" in out
+    assert "PROVED" not in out
+
+
+def test_a_proof_read_is_local_only_and_takes_the_path_literally(tree: Path) -> None:
+    """Every checked read refuses transports and matches the path as written, never as a pattern.
+
+    The clone this runs against in CI is partial, so a read that could reach a remote would make the proof depend on the
+    network and on an object the local store does not hold. The literal flag is checked by its effect: a spelling that is
+    a glob, or carries pathspec magic, names that literal path and finds nothing.
+    """
+    git(tree, "init", "-q")
+    write(tree, "docs/old.md", "# a page\n")
+    commit(tree, "add the page")
+    rev = head_sha(tree)
+    argv = docs._git_argv(tree, "ls-tree", "-z", rev, "--", "docs/old.md")
+    assert "protocol.allow=never" in argv
+    assert "--literal-pathspecs" in argv
+    assert docs.tree_read(tree, rev, "docs/old.md")[0] == docs.PRESENT
+    assert docs.tree_read(tree, rev, "docs/*")[0] == docs.ABSENT
+    assert docs.tree_read(tree, rev, ":(glob)docs/*")[0] == docs.ABSENT
+
+
+def test_a_quotation_of_a_proved_original_is_an_ordinary_reference(
+        tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """A proved removal is not an approval, so it does not dispose of a quotation of that occurrence.
+
+    Independent of the settled case below: this fixture proves the original and nothing else, so deleting the other test
+    would not change what this one asserts.
+    """
+    git(tree, "init", "-q")
+    write(tree, "docs/old.md", "# a page that will be removed\n")
+    commit(tree, "add the page")
+    git(tree, "rm", "-q", "docs/old.md")
+    commit(tree, "remove the page")
+    write(tree, "CHANGELOG.md",
+          "<!-- docs-paths: historical -->\n# Changelog\n\n- Deleted `docs/old.md`.\n"
+          "\n## Note on line 4 (added 2026-12-26)\n\nLine 4 names `docs/old.md`.\n")
+    commit(tree, "the record and its note")
+    assert run_strict(tree) == 1
+    out = capsys.readouterr().out
+    assert "PROVED CHANGELOG.md:4: docs/old.md" in out
+    assert "FAIL CHANGELOG.md:8: quotation (the quotation's original is unresolved and unapproved)" in out
+
+
+def test_a_quotation_of_a_settled_original_is_an_ordinary_reference(
+        tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """A settled reference is not an approval either, and it does not dispose of a quotation of that occurrence."""
+    git(tree, "init", "-q")
+    write(tree, "docs/adr/033-redaction.md", "# 33\n")
+    write(tree, "CHANGELOG.md",
+          "<!-- docs-paths: historical -->\n# Changelog\n\n- Decided in `docs/adr/033`.\n"
+          "\n## Note on line 4 (added 2026-12-26)\n\nLine 4 names `docs/adr/033`.\n")
+    commit(tree, "the record and its note")
+    assert run_strict(tree) == 1
+    out = capsys.readouterr().out
+    assert "PASS CHANGELOG.md:4: docs/adr/033" in out
+    assert "FAIL CHANGELOG.md:8: quotation (the quotation's original is unresolved and unapproved)" in out

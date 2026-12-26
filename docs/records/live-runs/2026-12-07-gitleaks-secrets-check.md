@@ -37,7 +37,8 @@ the full pipeline on a real upload is still the open item.
 
 ## Note on line 7 (added 2026-12-26, nothing above it changed)
 
-Line 7 names `rules/secrets/gitleaks.toml`. That path was not found in examined history.
+Line 7 names `rules/secrets/gitleaks.toml`.
+That path was not found in examined history.
 
 The examination: every commit reachable from the 407 refs this clone carries - 4 local branches, the 8 branches the
 remote carries, `origin/HEAD`, and the 394 `refs/pull/*/head` refs that were fetched and read - 4282 commits, read with
@@ -54,3 +55,36 @@ exemption, and it is not an automatic pass for an explicit path.
 
 The reference-level rule that would read this line is not set in CI; if it were, this reference would fail, and the
 conflict would be raised rather than silenced.
+
+## Note on the folder the path names (added 2026-12-26, nothing above it changed)
+
+This is a correction added alongside the record, not a replacement for it: the record above still says what it said.
+
+Two reads are reported apart, because they are different measurements: the entries immediately under the path, and the
+files found by reading recursively inside it.
+
+Commit 0013888b: two entries immediately under the path - the directory fixtures and the file manifest.json - and,
+read recursively, three files: settings.py under fixtures/clean, settings.py under fixtures/positive, and
+manifest.json. Presence at that commit is not a claim that the commit added the folder, and these are the names the
+tree reads returned rather than what a diff showed.
+
+Commit 44efd8d8: identical at both reads - two entries immediately, three files recursively, the same blobs as
+0013888b.
+
+Commit 14647081 has exactly one parent, 44efd8d8, which carries those names at both reads. The child's tree read
+succeeded - exit 0 - and returned zero entries at both reads. The successful read is part of the claim: it is what
+separates an empty tree from an unreadable one.
+
+Commit 919fc0e4: one entry immediately, the directory fixtures, and read recursively two files inside it,
+package-lock.json and settings.py. Commit dbf511da: zero entries at both reads. No parent-child relationship between
+those two commits, or between either of them and anything else, is asserted here: two commits each having the right
+shape are not a chain.
+
+The exact path named on line 7 returned no match in a search of every ref this clone carried when the search ran -
+409 refs: 6 local branches, 9 non-pull remote entries and 394 pull refs - covering the 4,290 commits reachable from
+them, in a non-shallow, blobless partial clone. That is the result of that search. It is not proof that the file was
+removed, and it is not proof that it is absent from all history.
+
+The earlier note in this record reports the snapshot it was written at: 407 refs and 4 local branches. The difference
+is local branches created since then, for this review; the remote side is unchanged at 8 branches and 394 pull refs.
+Both notes are accurate for their own moment, and neither is edited to match the other.

@@ -937,7 +937,8 @@ This branch carries four pieces of work that were separate pull requests and are
 
 ## Note on line 380 (added 2026-12-26, nothing above it changed)
 
-Line 380 names `docs/real-model-journey-run-records`. That path was not found in examined history.
+Line 380 names `docs/real-model-journey-run-records`.
+That path was not found in examined history.
 
 The examination: every commit reachable from the 407 refs this clone carries - 4 local branches, the 8 branches the
 remote carries, `origin/HEAD`, and the 394 `refs/pull/*/head` refs that were fetched and read - 4282 commits, read with

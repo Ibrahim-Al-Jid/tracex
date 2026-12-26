@@ -31,6 +31,34 @@ Two consequences, stated because they are the design and not accidents of it:
 - a second occurrence of the same reference **inherits nothing** and needs its own window, because the approver never
   read it.
 
+## A note that quotes the reference it is about
+
+A record may explain a reference by quoting it. The quotation is text about a reference, not a second reference, and it
+is read that way only under a binding that can be checked:
+
+- the quotation stands alone on its own line: the original's line number, then its token, byte for byte, and nothing
+  else on that line. The explanation goes on the line below, so the form is the whole line and a line carrying anything
+  after it is not a quotation;
+- the line sits under a heading of its own naming that same line number, with a blank line between the heading and the
+  quotation, so the form is the note syntax and not any sentence that happens to start the same way;
+- the line it names is an occurrence the check itself reads - a prose line it reads as a claim, not a fenced block, not
+  a declaration line, not a quotation itself - that is earlier in the record, and it carries that spelling as exactly
+  one token of exactly one span, with no splitting and no normalisation of decoration or whitespace into a match;
+- exactly one quotation names that original.
+
+Nothing else counts. A heading, a marker or a copied sentence on its own suppresses nothing, because it is not bound to
+an occurrence. If two quotations name the same original, or two originals could be meant, the binding is ambiguous and
+every one of them is read as an ordinary reference. If a note names a path that was not already in the record, that is
+an ordinary reference too: a note cannot introduce anything.
+
+The original is never suppressed. It is checked on its own line, and its approval is matched from the trusted base list
+like any other. A disposition belongs to the occurrence that earned it, and only one kind of disposition counts: the
+original must be an approved unverified entry for that token on that line. A proved removal, a settled reference or a
+path that exists on disk disposes of nothing, and neither does another reference that happens to share the line, so a
+line carrying a resolving path beside the quoted one proves nothing about the quoted one. And a quotation of an original
+that is unresolved and unapproved is an ordinary reference, failed by strict evaluation - so a note cannot launder a
+reference nobody ruled on.
+
 ## Where authority comes from
 
 The list is read from a **trusted revision**, never from the tree under review: the checker reads it with `git show
@@ -42,6 +70,12 @@ The list is read from a **trusted revision**, never from the tree under review: 
   the branch, so the digest is fixed by review rather than by the tree being judged.
 - The initial list is small and enumerated, one entry per occurrence. A wholesale list would be the page-wide exemption
   under a new name.
+
+The proposed list carries **two** entries: the original reference in each of the two records. It carried four before the
+quotation rule existed, and the two that came out were byte-exact quotations of an original that is approved on its own
+line, so they never needed slots of their own. The list shrank because two occurrences stopped being references, not
+because anything became verified: the same two references are still unverified, still approved by a person, and still
+reported as approved unverified.
 - The enforcing checker should run from the base copy against the head tree, so a change cannot replace the control that
   judges it. That is a CI wiring decision, not part of this mechanism, and it is not done here.
 
@@ -76,6 +110,31 @@ keeps the approval; moving the intact window inside the record keeps it.
 Refused: a neighbour edited; the window duplicated; the reference text changed; a second occurrence without its own
 window; no list at the trusted revision; a malformed entry; the reference line moved so its neighbours differ; a working
 tree that adds an entry the trusted revision does not carry.
+
+## A removal resolved by a merge
+
+A merge commit does not prove a removal here. Two parents do not say which side a path came from, so the proof this
+mechanism uses - present at the single parent, absent at the commit - cannot be made, and the reference is recorded as
+unproved rather than guessed at. Strict evaluation fails it. A path difference relative to a named first parent would be
+a different claim with a different name, and it is not made by this change: the sole-parent rule stays as it is until it
+is decided separately, and no second-parent substitution is proposed.
+
+## What the removal proof requires, and the limit that remains
+
+The proof is three checked reads and nothing wider: the commit that deleted the path has exactly one parent; that exact
+path is present in the parent's tree, read successfully; and that exact path is absent from the removing commit's tree,
+read successfully. The read has to answer with one entry whose path is that exact path, in the same spelling, and with
+one entry rather than several; a trailing slash names the same path in the tree, and it is the only spelling the read
+normalises.
+
+A read that cannot be performed is not evidence of absence. An unreadable object or tree, a non-zero status, an answer
+for a different path, an answer of the wrong kind or an ambiguous answer makes the evidence invalid, and invalid evidence
+fails the reference under strict evaluation: it is not counted as absence, it does not fall through to an approval, and
+it does not leave the reference quietly open.
+
+One limit remains, and this fix does not touch it: the removing commit is found by searching local history for a deletion
+of the path, not by fetching a named object. That is not the limited object retrieval a shallow CI environment would
+need, and whatever retrieval happens in CI is a separate question this change does not answer.
 
 ## What this does not do
 
