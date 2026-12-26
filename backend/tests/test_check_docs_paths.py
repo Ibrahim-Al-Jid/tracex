@@ -508,3 +508,74 @@ def test_the_six_references_issue_260_names_resolve_in_this_tree() -> None:
                  "docs/records/live-runs/2026-12-07-traceability-check.md"):
         problems = docs.check_file(ROOT, ROOT / name, strict_references=True)
         assert [str(p) for p in problems if "check_traceability" in p.reference] == []
+
+
+def head_sha(tree: Path) -> str:
+    return subprocess.run(["git", "-C", str(tree), "rev-parse", "HEAD"], check=True,
+                          capture_output=True, text=True).stdout.strip()
+
+
+def boundary_tree(tree: Path) -> tuple[Path, str, str]:
+    """A repository where a page existed and was then removed, and the two commits that did it."""
+    git(tree, "init", "-q")
+    write(tree, "docs/foundation/phase-boundary.md", "# a page\n")
+    commit(tree, "add the page")
+    added = head_sha(tree)
+    git(tree, "rm", "-q", "docs/foundation/phase-boundary.md")
+    commit(tree, "remove the page")
+    return tree, added, head_sha(tree)
+
+
+def test_a_declaration_binds_a_relative_reference_to_one_exact_target(
+        tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """The reference is a bare tail, the record declares what it means, and the removal is proved for that target."""
+    _, _, removed = boundary_tree(tree)
+    write(tree, "CHANGELOG.md",
+          "<!-- docs-paths: historical -->\n# Changelog\n\n- Moved `foundation/phase-boundary.md`.\n"
+          f"\n<!-- docs-paths: reference foundation/phase-boundary.md -> docs/foundation/phase-boundary.md removed-in {removed} -->\n")
+    commit(tree, "the record and its declaration")
+    assert run_strict(tree) == 0
+    out = capsys.readouterr().out
+    assert "PROVED CHANGELOG.md:4: foundation/phase-boundary.md was removed in" in out
+    assert "0 left open" in out
+
+
+def test_a_declaration_that_does_not_bind_to_the_reference_is_a_failure(tree: Path) -> None:
+    """A declaration naming a target the reference is not the tail of declares nothing about it."""
+    _, _, removed = boundary_tree(tree)
+    write(tree, "docs/foundation/other.md", "# something else\n")
+    commit(tree, "another page")
+    write(tree, "CHANGELOG.md",
+          "<!-- docs-paths: historical -->\n# Changelog\n\n- Moved `foundation/phase-boundary.md`.\n"
+          f"\n<!-- docs-paths: reference foundation/phase-boundary.md -> docs/foundation/other.md removed-in {removed} -->\n")
+    commit(tree, "the record and a declaration that does not bind")
+    assert run_strict(tree) == 1
+
+
+def test_a_declaration_whose_removal_is_not_proved_is_a_failure(tree: Path) -> None:
+    """The commit has to be the removal: a commit that still holds the target proves nothing."""
+    _, added, _ = boundary_tree(tree)
+    write(tree, "CHANGELOG.md",
+          "<!-- docs-paths: historical -->\n# Changelog\n\n- Moved `foundation/phase-boundary.md`.\n"
+          f"\n<!-- docs-paths: reference foundation/phase-boundary.md -> docs/foundation/phase-boundary.md removed-in {added} -->\n")
+    commit(tree, "the record and a declaration pointing at the wrong commit")
+    assert run_strict(tree) == 1
+
+
+def test_a_declaration_in_the_wrong_form_is_a_failure(tree: Path) -> None:
+    """An abbreviated id does not name a commit, so the declaration is not one."""
+    _, _, removed = boundary_tree(tree)
+    write(tree, "CHANGELOG.md",
+          "<!-- docs-paths: historical -->\n# Changelog\n\n- Moved `foundation/phase-boundary.md`.\n"
+          f"\n<!-- docs-paths: reference foundation/phase-boundary.md -> docs/foundation/phase-boundary.md removed-in {removed[:12]} -->\n")
+    commit(tree, "the record and a declaration with a short id")
+    assert run_strict(tree) == 1
+
+
+def test_a_declaration_naming_a_reference_the_record_lacks_is_a_failure(tree: Path) -> None:
+    _, _, removed = boundary_tree(tree)
+    write(tree, "CHANGELOG.md",
+          "<!-- docs-paths: historical -->\n# Changelog\n\n- Nothing about that page.\n"
+          f"\n<!-- docs-paths: reference foundation/phase-boundary.md -> docs/foundation/phase-boundary.md removed-in {removed} -->\n")
+    commit(tree, "the record without the reference its declaration names")
+    assert run_strict(tree) == 1

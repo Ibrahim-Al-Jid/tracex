@@ -401,6 +401,37 @@ def declared_tool_output(root: Path, path: str) -> bool:
     return False
 
 
+#: A record can declare what one of its relative references means: one reference, one exact target, one removal commit.
+#: The commit is written in full, because a declaration naming an abbreviated id does not name a commit.
+DECLARATION = re.compile(
+    r"<!--\s*docs-paths:\s*reference\s+(\S+)\s*->\s*(\S+)\s+removed-in\s+([0-9a-f]{40})\s*-->")
+
+
+def declared_references(text: str) -> dict[str, tuple[str, str]]:
+    """The bindings a record declares, keyed by the reference each one is about."""
+    return {token: (target, sha) for token, target, sha in DECLARATION.findall(text)}
+
+
+def declaration_problem(root: Path, token: str, target: str, sha: str) -> str | None:
+    """Why a declaration does not bind or does not hold, or None when it does.
+
+    It binds one reference to one exact target, so the reference has to be that target's own tail at a path boundary:
+    ``foundation/phase-boundary.md`` binds to ``docs/foundation/phase-boundary.md`` and to nothing else. The proof is
+    then the one the removal rule already uses, applied to the declared target - present at the removal commit's sole
+    parent and absent at the commit - and a target that merely exists in some other historical tree is not that proof.
+    """
+    if not (target == token or target.endswith("/" + token)):
+        return f"the reference is not the tail of {target}, so the declaration binds nothing"
+    parents = _git(root, "rev-list", "--parents", "-n", "1", sha).split()[1:]
+    if len(parents) != 1:
+        return f"{sha} does not have exactly one parent"
+    if not _git_ok(root, "cat-file", "-e", f"{parents[0]}:{target}"):
+        return f"{target} is not present at {parents[0]}, the parent of {sha}"
+    if _git_ok(root, "cat-file", "-e", f"{sha}:{target}"):
+        return f"{target} is still present at {sha}"
+    return None
+
+
 def is_historical(text: str) -> bool:
     """A document that opens with the marker is a record of what happened, before any prose of its own.
 
@@ -527,9 +558,12 @@ def check_file(root: Path, path: Path, *, strict_references: bool = False) -> li
     # `--strict-references` reads a record's references one at a time instead of skipping the page, and it is off: the
     # page-wide exemption is what the job still applies, because narrowing it is a decision this mode exists to measure.
     record = is_historical(text)
+    declarations = declared_references(text) if strict_references else {}
     spans_are_claims = strict_references or not record
     marked_paragraph = False
     for number, line in prose_lines(text):
+        if DECLARATION.search(line):
+            continue  # a declaration says what a reference means; it is not itself a reference
         if PARAGRAPH_MARKER.match(line):
             marked_paragraph = True
             continue
@@ -563,7 +597,16 @@ def check_file(root: Path, path: Path, *, strict_references: bool = False) -> li
                         # Not anchored at a repository root. A bare file name is prose; a path with a directory and no
                         # declared base is neither prose nor proved, so it is named and left for a person to rule on.
                         if "/" in cleaned and cleaned.endswith(".md"):
-                            OPEN.append((rel, number, cleaned, "no repository root and no base declared"))
+                            declared = declarations.get(cleaned)
+                            if declared is None:
+                                OPEN.append((rel, number, cleaned, "no repository root and no base declared"))
+                            else:
+                                target, sha = declared
+                                why = declaration_problem(root, cleaned, target, sha)
+                                if why is None:
+                                    PROVED.append((rel, number, cleaned, sha))
+                                else:
+                                    problems.append(Problem(rel, number, token, f"the declaration does not hold: {why}"))
                         continue
                     candidates = abbreviation_candidates(root, cleaned.rstrip("/"))
                     if len(candidates) == 1:
@@ -606,6 +649,15 @@ def check_file(root: Path, path: Path, *, strict_references: bool = False) -> li
                 problems.append(Problem(rel, number, token, "named path does not exist (bare prose path): no removal proof"))
                 continue
             problems.append(Problem(rel, number, token, "named path does not exist (bare prose path)"))
+    if strict_references:
+        for number, line in prose_lines(text):
+            if "docs-paths:" in line and "reference" in line and not DECLARATION.search(line):
+                problems.append(Problem(rel, number, "docs-paths: reference",
+                                        "the declaration is not in the accepted form"))
+    body = "\n".join(line for line in text.splitlines() if not DECLARATION.search(line))
+    for token in declarations:
+        if token not in body:
+            problems.append(Problem(rel, 0, token, "the declaration names a reference this record does not carry"))
     return problems
 
 
