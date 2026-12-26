@@ -23,6 +23,10 @@ export type ReportDeclaredItem = Schemas["ReportDeclaredItemOut"];
 export type ReportDeclared = Schemas["ReportDeclaredOut"];
 /** The `observed` section: where the findings were observed, and where their entries are. */
 export type ReportObserved = Schemas["ReportObservedOut"];
+/** How many findings each scope of a multi-scope review holds, and the count that could not be placed in one (P6.4). */
+export type ReportScopeRollup = Schemas["ReportScopeRollupOut"];
+/** Whether a review compares its scopes with each other, and why it does not: it never does (P6.4). */
+export type ReportScopeComparison = Schemas["ReportScopeComparisonOut"];
 /**
  * A static answer that stood in for model judgment (D4): the unit whose model was unreachable, the public reason code,
  * the fixed message a reader is shown, and what the failed request cost. `degraded` is true on every one the engine
