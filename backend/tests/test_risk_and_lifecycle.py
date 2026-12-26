@@ -238,7 +238,9 @@ def test_kev_listing_makes_a_dependency_finding_p0(fresh_db_url, tmp_path, monke
     eng, w, store, job = _setup(fresh_db_url, tmp_path / "r", POSITIVE)
     _process(eng, store, job)
     f = next(f for f in _report_of(eng, job)["findings"] if f["locator"]["advisory_id"] == "GHSA-35jh-r3h4-6jhm")
-    assert f["priority"] == "P0" and f["validation_state"] == "needs_review" and f["confidence"] == "low"
+    # the capability behind it is supported since 26 December 2026, so the finding validates and its confidence follows
+    # the evidence level it reached rather than the needs_review default it carried before
+    assert f["priority"] == "P0" and f["validation_state"] == "validated" and f["confidence"] == "high"
 
 
 @needs_tools
