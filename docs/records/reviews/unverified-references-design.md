@@ -59,6 +59,12 @@ line carrying a resolving path beside the quoted one proves nothing about the qu
 that is unresolved and unapproved is an ordinary reference, failed by strict evaluation - so a note cannot launder a
 reference nobody ruled on.
 
+Measured on 2026-12-26 in a scratch copy of this branch at `002233b8`, as the test of the property above rather than as a
+reading of it: a note was appended to `docs/records/dead-files.md` quoting `backend/src/<distribution>.egg-info/` in the form
+above, with the line it quoted left unapproved. The run answered two failures, not one - the quoted line still failed for
+want of a removal proof, and the quotation line failed as `quotation (the quotation's original is unresolved and
+unapproved)`. Writing the note made the record worse than leaving it alone, which is the behaviour the rule is for.
+
 ## Where authority comes from
 
 The list is read from a **trusted revision**, never from the tree under review: the checker reads it with `git show

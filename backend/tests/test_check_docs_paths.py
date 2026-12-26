@@ -848,7 +848,7 @@ def test_the_quotation_rule_changes_nothing_in_the_ordinary_run(tree: Path) -> N
 
 def test_the_editable_install_declares_the_generated_egg_info() -> None:
     """The declaration the checker reads is the install that writes the directory, not a guess from its name."""
-    assert docs.declared_tool_output(ROOT, "backend/tracex.egg-info")
+    assert docs.declared_tool_output(ROOT, "backend/src/tracex.egg-info")
 
 
 def test_another_reference_on_the_original_line_does_not_dispose_of_the_quoted_one(
