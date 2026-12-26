@@ -170,7 +170,7 @@ Source of the invariants: `docs/blueprint/06-platform-security.md`, "Invariants"
 | Model key or customer data leakage | Covered | SEC-005 tests |
 | Stale worker write or duplicate publication | Covered | SEC-009 tests |
 | Vulnerable dependency in TraceX | Partly covered | `test_version_manifest.py`, CI `image-scan` job (not run by me) |
-| Data loss or unavailable service | Local only | the data is a Docker volume on the owner's machine; `scripts/backup_restore_smoke.sh` restores a copy and has run in CI against an empty schema, not against populated data (`docs/gaps.md`) |
+| Data loss or unavailable service | Local only | the data is a Docker volume on the owner's machine; `scripts/backup_restore_smoke.sh` restores a copy and has run in CI against an empty schema and against a populated one (`docs/records/2026-12-26-req-027-restore-drill.md`), but not on the machine that runs the stack (`docs/gaps.md`) |
 
 ### What this means for AppSec
 
