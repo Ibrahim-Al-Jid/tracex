@@ -19,6 +19,8 @@ from tracex.core.limits import load_limits
 from tracex.engine.stages import specialist as analysis
 from tracex.seam import SpecialistSeam
 
+from tests.helpers import stub_side
+
 NOW = dt.datetime(2026, 1, 1, tzinfo=dt.UTC)
 LIMITS = load_limits()
 
@@ -46,12 +48,12 @@ def _run(monkeypatch, *, flip_after_first: bool, source_raises: bool = False) ->
             raise RuntimeError("database went away")
         return state["on"]
 
-    monkeypatch.setattr(analysis, "plan_tasks", lambda *a, **k: lead)
+    stub_side(monkeypatch, plan_tasks=lambda *a, **k: lead)
     monkeypatch.setattr(analysis, "load_committed", lambda *a, **k: None)
     monkeypatch.setattr(analysis, "record_agent_run", lambda *a, **k: uuid.uuid4())
     monkeypatch.setattr(analysis, "commit_outcome", lambda *a, **k: None)
-    monkeypatch.setattr(analysis, "build_context", build_context)
-    monkeypatch.setattr(analysis, "run_task", run_task)
+    stub_side(monkeypatch, build_context=build_context)
+    stub_side(monkeypatch, run_task=run_task)
     seam = SpecialistSeam(lambda _run_id, _budget: None, RunModel("fake", "m"),  # type: ignore[arg-type,return-value]
                           share_code=True, share_code_source=source)
     job = SimpleNamespace(run_id=uuid.uuid4())

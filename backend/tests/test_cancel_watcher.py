@@ -28,6 +28,8 @@ from tracex.core.stop import StopSignal
 from tracex.engine import run as pipeline
 from tracex.engine.stages import specialist as analysis
 
+from tests.helpers import stub_side
+
 
 class _BlockingTask:
     """A stand-in for the gateway: it waits until the event is set, the way a provider call in flight does."""
@@ -48,7 +50,7 @@ class _BlockingTask:
 def test_a_stop_from_another_thread_lands_during_the_call(monkeypatch) -> None:
     """The heartbeat thread sets the signal; the call is waiting on it in its own event loop."""
     fake = _BlockingTask()
-    monkeypatch.setattr(analysis, "run_task", fake)
+    stub_side(monkeypatch, run_task=fake)
     signal = StopSignal()
     threading.Timer(0.1, signal.stop).start()
     started = time.monotonic()
@@ -59,7 +61,7 @@ def test_a_stop_from_another_thread_lands_during_the_call(monkeypatch) -> None:
 
 def test_a_signal_already_set_cancels_before_the_first_dispatch(monkeypatch) -> None:
     fake = _BlockingTask()
-    monkeypatch.setattr(analysis, "run_task", fake)
+    stub_side(monkeypatch, run_task=fake)
     signal = StopSignal()
     signal.stop()
     outcome = asyncio.run(analysis._watched_run(None, None, None, "", None, None, signal))
@@ -68,7 +70,7 @@ def test_a_signal_already_set_cancels_before_the_first_dispatch(monkeypatch) -> 
 
 def test_a_run_that_is_not_stopped_completes(monkeypatch) -> None:
     fake = _BlockingTask()
-    monkeypatch.setattr(analysis, "run_task", fake)
+    stub_side(monkeypatch, run_task=fake)
     outcome = asyncio.run(analysis._watched_run(None, None, None, "", None, None, StopSignal()))
     assert outcome.state == "completed" and not fake.saw_set
 
@@ -76,7 +78,7 @@ def test_a_run_that_is_not_stopped_completes(monkeypatch) -> None:
 def test_no_signal_means_no_watcher_and_the_call_runs_to_its_own_end(monkeypatch) -> None:
     """A caller that supplies no signal gets no watcher at all: nothing to poll, nothing to leak."""
     fake = _BlockingTask()
-    monkeypatch.setattr(analysis, "run_task", fake)
+    stub_side(monkeypatch, run_task=fake)
 
     async def run() -> tuple[TaskOutcome, int]:
         outcome = await analysis._watched_run(None, None, None, "", None, None, None)
@@ -88,7 +90,7 @@ def test_no_signal_means_no_watcher_and_the_call_runs_to_its_own_end(monkeypatch
 
 def test_the_watcher_is_cancelled_with_the_call(monkeypatch) -> None:
     """No watcher may outlive its call: a leaked one would keep a reference to a loop that is gone."""
-    monkeypatch.setattr(analysis, "run_task", _BlockingTask())
+    stub_side(monkeypatch, run_task=_BlockingTask())
 
     async def run() -> int:
         await analysis._watched_run(None, None, None, "", None, None, StopSignal())
@@ -180,7 +182,7 @@ def test_the_attempt_ends_its_watch_when_it_raises(monkeypatch) -> None:
     monkeypatch.setattr(pipeline, "require_valid", lambda reg: (_ for _ in ()).throw(RuntimeError("the registry is bad")))
     attempt = SimpleNamespace(engine=_DeadEngine(), job=_job(), store=None, reg=None,
                               limits=SimpleNamespace(analyzer_tasks_per_review=1), tool_root=Path("/tmp"), now=None,
-                              specialists=None, clock=None, seam_for=None, parallelism=1, tool_cache=False,
+                              specialists=None, side=None, clock=None, seam_for=None, parallelism=1, tool_cache=False,
                               should_stop=None, stop=None)
     with pytest.raises(RuntimeError):
         pipeline.process_job(attempt)

@@ -92,40 +92,10 @@ COUNT_A_RULES = ("core->ours", "seam->ours", "security->ours", "infrastructure->
 
 #: Edges a rule reports today, each with the reason it is there and what removes it. Pinned by size per rule below.
 COUNT_B: dict[tuple[str, str, str], tuple[str, str]] = {
-    # The engine's reach into the agent side. Each of these is a call the engine makes to run model work directly
-    # instead of through the seam; the seam work is what removes them, one call site at a time.
-    ("engine->agents", "tracex.engine.run", "tracex.agents.models.budget"):
-        ("the review budget is built and restored by the driver", "the budget behind the seam"),
-    ("engine->agents", "tracex.engine.stages.specialist", "tracex.agents.context"):
-        ("the specialist stage builds the agent's context", "build_context on the seam"),
-    ("engine->agents", "tracex.engine.stages.specialist", "tracex.agents.lead"):
-        ("the specialist stage asks the lead which tasks to plan", "plan_tasks on the seam"),
-    ("engine->agents", "tracex.engine.stages.specialist", "tracex.agents.models.budget"):
-        ("the specialist stage passes the shared budget", "the budget behind the seam"),
-    ("engine->agents", "tracex.engine.stages.specialist", "tracex.agents.profiles"):
-        ("the specialist stage loads the profiles it runs", "load_profiles on the seam"),
-    ("engine->agents", "tracex.engine.stages.specialist", "tracex.agents.runtime"):
-        ("the specialist stage runs the agent tasks", "run_task on the seam"),
-    ("engine->agents", "tracex.engine.stages.specialist", "tracex.agents.tasks"):
-        ("the specialist stage reads the task types it dispatches", "run_task on the seam"),
-    ("engine->agents", "tracex.engine.stages.validation", "tracex.agents.context"):
-        ("the validation stage builds the reviewer's context", "build_context on the seam"),
-    ("engine->agents", "tracex.engine.stages.validation", "tracex.agents.lead"):
-        ("the validation stage asks the lead which reviews to plan", "plan_tasks on the seam"),
-    ("engine->agents", "tracex.engine.stages.validation", "tracex.agents.models.budget"):
-        ("the validation stage passes the shared budget", "the budget behind the seam"),
-    ("engine->agents", "tracex.engine.stages.validation", "tracex.agents.profiles"):
-        ("the validation stage loads the reviewer profile", "load_profiles on the seam"),
-    ("engine->agents", "tracex.engine.stages.validation", "tracex.agents.runtime"):
-        ("the validation stage runs the reviewer", "run_task on the seam"),
-    ("engine->agents", "tracex.engine.stages.validation", "tracex.agents.tasks"):
-        ("the validation stage reads the task types it dispatches", "run_task on the seam"),
-    ("engine->agents", "tracex.engine.state", "tracex.agents.contracts"):
-        ("the engine stores what the agents answered", "the seam's own contract types"),
-    ("engine->agents", "tracex.engine.state", "tracex.agents.models.budget"):
-        ("the engine restores the budget it stored", "the budget behind the seam"),
-    ("engine->agents", "tracex.engine.state", "tracex.agents.runtime"):
-        ("the engine reads the agent run's outcome type", "the seam's own contract types"),
+    # The engine's reach into the agent side is empty: the driver names `tracex.seam` and nothing behind it. The four
+    # calls it makes there - build the context, plan the tasks, load the profiles, run the task - and the review
+    # budget's constructor arrive as `tracex.seam.AgentSide`, which `tracex.bootstrap.agent_side` fills. The sixteen
+    # pairs this rule pinned before that change were removed with the imports they named, one call site at a time.
     # The agents' reach into the features: the snapshot and index the agents read are built by feature packages.
     ("agents->modules", "tracex.agents.context", "tracex.modules.code_intelligence.model"):
         ("the context builder reads the code model", "a code model type in core"),
@@ -143,7 +113,7 @@ COUNT_B: dict[tuple[str, str, str], tuple[str, str]] = {
 #: model types moved was 18; the ten names in `tracex.core.model_contracts` took two of those pairs with them, because
 #: `engine/state.py` and `engine/stages/specialist.py` read `StaticFallback` from the agent side and read it from core
 #: now. A number the instrument reproduces beats a number the plan wrote, so the pin follows the walk.
-COUNT_B_SIZE = {"engine->agents": 16, "modules->agents": 0, "agents->modules": 3, "deterministic->modules": 0}
+COUNT_B_SIZE = {"engine->agents": 0, "modules->agents": 0, "agents->modules": 3, "deterministic->modules": 0}
 
 #: A resolver that silently stops resolving would make every rule pass, so the graph is checked for size as well.
 MINIMUM_MODULES = 150

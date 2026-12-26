@@ -49,7 +49,10 @@ _FENCED = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.DOTALL)
 # Public reason codes this module produces. Each has a fixed customer message in modules/reviews/status.py.
 R_UNAVAILABLE = "model_unavailable"
 R_REJECTED = "model_rejected"
-R_BUDGET = "budget_exhausted"
+from tracex.seam import (  # noqa: F401 - re-exported: the names moved to the seam
+    R_BUDGET,
+    TaskOutcome,
+)
 R_INVALID = "invalid_model_output"
 # A task that stopped on a fault of ours rather than on anything the model or the provider did. Not a new public code:
 # it is the code this module's caller already stored for an unexplained failure, so a reader's reason_code is unchanged.
@@ -66,24 +69,6 @@ class RunModel:
     model: str | None = None
 
 
-@dataclass(frozen=True)
-class TaskOutcome:
-    state: Literal["completed", "failed", "cancelled"]
-    reason: str | None
-    coverage: Literal["executed", "failed", "budget_limited"]
-    specialist: SpecialistOutput | None = None
-    reviewer: ReviewerOutput | None = None
-    candidates: tuple[AgentCandidate, ...] = ()
-    interpretations: tuple[Interpretation, ...] = ()
-    rejected: tuple[str, ...] = ()  # one code per item the evidence gate dropped
-    model_calls: int = 0
-    charged_tokens: int = 0
-    fallback: StaticFallback | None = None
-    reviewed_refs: tuple[str, ...] = field(default=())
-    attempts: int = 0
-    eligible: int = 0  # observations assigned to the task
-    shown: int = 0  # observations whose context the builder actually showed the model
-    omissions: tuple[tuple[str, str], ...] = ()  # (path, reason) the context builder left out
 
 
 def parse_json(content: str) -> Any:  # noqa: ANN401

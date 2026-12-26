@@ -22,6 +22,8 @@ from sqlalchemy import text
 from tests.conftest import TOOL_ROOT
 from tests.helpers import make_world
 from tests.test_api_flow import NOW, env, setup_project, zip_bytes  # noqa: F401  (the shared PostgreSQL-backed fixture)
+from tests.helpers import stub_side
+from tracex.seam import agent_side
 
 from tracex.agents.context import _fact as declaration_fact
 from tracex.agents.context import build_context
@@ -248,13 +250,13 @@ def _work(eng: Any, store: Any, seam: SpecialistSeam, monkeypatch: Any, dispatch
     """Run the claimed job and record the observation list the Analysis Lead was handed."""
     with eng.begin() as c:
         job = leases.claim_next(c, "w1", NOW, 60)
-    real = specialist_stage.plan_tasks
+    real = agent_side().plan_tasks
 
     def capture(*args: Any, **kwargs: Any) -> Any:
         dispatched.append(list(args[3]))
         return real(*args, **kwargs)
 
-    monkeypatch.setattr(specialist_stage, "plan_tasks", capture)
+    stub_side(monkeypatch, plan_tasks=capture)
     return process_job(Attempt(engine=eng, job=job, store=store, reg=load_registry(), limits=load_limits(),
                               tool_root=TOOL_ROOT, now=NOW, specialists=seam))
 
@@ -417,13 +419,13 @@ def test_the_runtime_budget_adds_the_policy_allowance_once_and_moves_no_other_sh
     monkeypatch.setattr(static_stage, "run_registered_tool", _quiet_tool)
     eng, store, _client, _ids = _scan(env, "declared-budget-0001")
     planned: list[tuple[int, int]] = []
-    real = specialist_stage.plan_tasks
+    real = agent_side().plan_tasks
 
     def capture(*args: Any, **kwargs: Any) -> Any:
         planned.append((kwargs["total_calls"], kwargs["total_tokens"]))
         return real(*args, **kwargs)
 
-    monkeypatch.setattr(specialist_stage, "plan_tasks", capture)
+    stub_side(monkeypatch, plan_tasks=capture)
     with eng.begin() as c:
         job = leases.claim_next(c, "w1", NOW, 60)
     assert process_job(Attempt(engine=eng, job=job, store=store, reg=load_registry(), limits=load_limits(),

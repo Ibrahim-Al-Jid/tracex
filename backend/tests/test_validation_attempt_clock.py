@@ -25,6 +25,8 @@ from tracex.engine.stages import specialist as specialist_stage
 from tracex.engine.stages import validation as stage
 from tracex.modules.findings.identity import Cluster
 
+from tests.helpers import stub_side
+
 ROOT = Path(__file__).resolve().parents[2]
 
 NOW = datetime(2026, 12, 19, 15, 0, tzinfo=UTC)
@@ -99,7 +101,7 @@ def _review(monkeypatch, clock):  # type: ignore[no-untyped-def]
     monkeypatch.setattr(stage, "record_skip", lambda *a, **k: None)
     monkeypatch.setattr(stage, "load_committed", lambda *a, **k: None)
     monkeypatch.setattr(stage, "commit_outcome", lambda *a, **k: None)
-    monkeypatch.setattr(stage, "build_context", lambda *a, **k: object())
+    stub_side(monkeypatch, build_context=lambda *a, **k: object())
     monkeypatch.setattr(stage, "_watched_run", watched)
     monkeypatch.setattr(stage, "clamped_share", lambda *_a: (4, 1000))
     monkeypatch.setattr(stage, "per_call", lambda _budget: 100)
@@ -156,7 +158,7 @@ def test_without_a_clock_the_stage_still_stamps_the_run_start(monkeypatch, tmp_p
     monkeypatch.setattr(stage, "record_skip", lambda *a, **k: None)
     monkeypatch.setattr(stage, "load_committed", lambda *a, **k: None)
     monkeypatch.setattr(stage, "commit_outcome", lambda *a, **k: None)
-    monkeypatch.setattr(stage, "build_context", lambda *a, **k: object())
+    stub_side(monkeypatch, build_context=lambda *a, **k: object())
     monkeypatch.setattr(stage, "_watched_run", watched)
     monkeypatch.setattr(stage, "clamped_share", lambda *_a: (4, 1000))
     monkeypatch.setattr(stage, "per_call", lambda _budget: 100)

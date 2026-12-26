@@ -22,12 +22,16 @@ from typing import Any
 
 from sqlalchemy import Engine
 
-from tracex.agents.context import build_context
-from tracex.agents.lead import BudgetShares, evidence_item
-from tracex.agents.models.budget import ReviewBudget
-from tracex.agents.profiles import AgentProfile, load_profiles
-from tracex.agents.runtime import R_BUDGET
-from tracex.agents.tasks import AgentTask
+from tracex.seam import (
+    R_BUDGET,
+    AgentProfile,
+    AgentSide,
+    AgentTask,
+    BudgetShares,
+    ReviewBudget,
+    agent_side,
+    evidence_item,
+)
 from tracex.core.limits import Limits
 from tracex.core.snapshot import SnapshotFile
 from tracex.core.stop import StopSignal
@@ -100,9 +104,10 @@ def validate(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam | None
              limits: Limits, spec: SpecialistStage, *, reg: Registry, snap_root: Path, files: Mapping[str, SnapshotFile],
              index: CodeIndex | None, known_obs: Sequence[dict[str, Any]], now: datetime, stop: StopSignal | None,
              eligible_paths: frozenset[str], profiles: Mapping[str, AgentProfile] | None = None,
-             clock: Callable[[], datetime] | None = None) -> Analysis:
+             clock: Callable[[], datetime] | None = None, side: AgentSide | None = None) -> Analysis:
     """Stage ``validation``: cluster, decide with the policy, and let the conditional reviewer see what is unresolved."""
-    profs = dict(profiles or load_profiles())
+    side = side or agent_side()
+    profs = dict(profiles or side.load_profiles())
     # The attempt clock, the same one the driver reads the review's wall clock against. An agent row is stamped with the
     # time the attempt reached it, not with the run's ``now``, which is when the attempt started: a reviewer that ran
     # minutes into a review was recorded as having run at its first second (ERR-16).
@@ -126,7 +131,7 @@ def validate(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam | None
     if seam is not None and budget is not None and spec.shares is not None:
         final, rev_agents, rev_limits, rev_partial, cancelled = _review(
             engine, job, seam, budget, profs, reg, snap_root, files, index, limits, now, stop, clusters, subjects,
-            first, spec.shares, spec.specialist_unavailable, clock)
+            first, spec.shares, spec.specialist_unavailable, clock, side=side)
         agents += rev_agents
         limitations += rev_limits
         partial = partial or rev_partial
@@ -149,6 +154,7 @@ def _review(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam, budget
             index: CodeIndex | None, limits: Limits, now: datetime, stop: StopSignal | None, clusters: list[Cluster],
             subjects: Mapping[str, validation.Subject], first: Mapping[str, validation.Decision], shares: BudgetShares,
             specialists_unavailable: bool, clock: Callable[[], datetime] | None = None,
+            side: AgentSide | None = None,
             ) -> tuple[dict[str, validation.Decision], list[AgentRecord], list[str], bool, bool]:
     """The conditional reviewer: only unresolved candidates, AI-origin first, inside what the specialists left unspent.
 
@@ -156,6 +162,7 @@ def _review(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam, budget
     reviews already committed and calls the model only for the rest. The reviewer's pool is the reserved third plus
     what the specialists left; whatever they overshot their own pool by is taken from it (H3).
     """
+    side = side or agent_side()
     prof = profs[REVIEWER_ID]
     clock = clock or (lambda: now)  # a caller that does not carry the attempt clock keeps the old behaviour
     pool_calls, pool_tokens = shares.reviewer_pool()
@@ -212,7 +219,7 @@ def _review(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam, budget
                     continue
                 items = tuple(evidence_item(o) for o in cl.observations)
                 task = AgentTask(f"{job.run_id}:{REVIEWER_ID}:{cl.fingerprint}", REVIEWER_ID, items, (), left_calls, left_tokens)
-                ctx = build_context(prof, task, root=root, files=files, index=index, weaknesses=reg.weaknesses,
+                ctx = side.build_context(prof, task, root=root, files=files, index=index, weaknesses=reg.weaknesses,
                                     max_file_bytes=limits.model_eligible_file_bytes, share_code=seam.sharing_now())
                 summary = "POLICY RESULT (computed by the application): " + "; ".join(
                     f"{p.name}={p.state}" for p in first[cl.fingerprint].predicates)

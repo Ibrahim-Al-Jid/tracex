@@ -28,6 +28,8 @@ from tracex.core.stop import StopSignal
 from tracex.engine.stages import specialist as analysis
 from tracex.seam import SpecialistSeam
 
+from tests.helpers import stub_side
+
 NOW = dt.datetime(2026, 1, 1, tzinfo=dt.UTC)
 LIMITS = load_limits()
 
@@ -111,13 +113,13 @@ def _run(monkeypatch: Any, script: Any, *, declared: tuple[AgentTask, ...] = (),
     def record_skip(_engine: Any, _job: Any, agent: Any, _version: Any, reason: Any, _now: Any) -> None:  # noqa: ANN401
         skipped.append({"agent": agent, "reason": reason})
 
-    monkeypatch.setattr(analysis, "plan_tasks", lambda *a, **k: lead)
+    stub_side(monkeypatch, plan_tasks=lambda *a, **k: lead)
     monkeypatch.setattr(analysis, "load_committed", lambda *a, **k: reloaded)
     monkeypatch.setattr(analysis, "record_agent_run", record_agent_run)
     monkeypatch.setattr(analysis, "record_skip", record_skip)
     monkeypatch.setattr(analysis, "commit_outcome", lambda *a, **k: None)
-    monkeypatch.setattr(analysis, "build_context", build_context)
-    monkeypatch.setattr(analysis, "run_task", run_task)
+    stub_side(monkeypatch, build_context=build_context)
+    stub_side(monkeypatch, run_task=run_task)
     if shares is not None:
         sequence = iter(shares)
         monkeypatch.setattr(analysis, "clamped_share", lambda *a, **k: next(sequence))

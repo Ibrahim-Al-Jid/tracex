@@ -29,12 +29,19 @@ from typing import Any
 
 from sqlalchemy import Engine
 
-from tracex.agents.context import build_context
-from tracex.agents.lead import DECLARED_REVIEWER_ID, BudgetShares, LeadPlan, PolicyBudget, plan_tasks
-from tracex.agents.models.budget import ReviewBudget
-from tracex.agents.profiles import AgentProfile, load_profiles
-from tracex.agents.runtime import R_BUDGET, TaskOutcome, run_task
-from tracex.agents.tasks import AgentTask
+from tracex.seam import (
+    DECLARED_REVIEWER_ID,
+    R_BUDGET,
+    AgentProfile,
+    AgentSide,
+    AgentTask,
+    BudgetShares,
+    LeadPlan,
+    PolicyBudget,
+    ReviewBudget,
+    TaskOutcome,
+    agent_side,
+)
 from tracex.core.limits import Limits
 from tracex.core.model_contracts import StaticFallback
 from tracex.core.snapshot import SnapshotFile
@@ -165,7 +172,7 @@ def clamped_share(budget: ReviewBudget, share_calls: int, share_tokens: int) -> 
 log = logging.getLogger(__name__)
 
 async def _watched_run(profile: Any, task: Any, ctx: Any, user_suffix: str, model: Any, generate: Any,
-                       stop: StopSignal | None) -> TaskOutcome:
+                       stop: StopSignal | None, side: AgentSide | None = None) -> TaskOutcome:
     """Run one task with an event that is set when the run is stopped.
 
     ``run_task`` takes an ``asyncio.Event`` and hands it to the gateway, which checks it before every dispatch and
@@ -176,6 +183,7 @@ async def _watched_run(profile: Any, task: Any, ctx: Any, user_suffix: str, mode
     cancelled with the task. A caller that passes no signal gets no watcher: the call runs to its own end and the stop
     is seen at the next boundary.
     """
+    side = side or agent_side()
     cancelled = asyncio.Event()
 
     async def watch(signal: StopSignal) -> None:
@@ -184,7 +192,7 @@ async def _watched_run(profile: Any, task: Any, ctx: Any, user_suffix: str, mode
 
     watcher = asyncio.create_task(watch(stop)) if stop is not None else None
     try:
-        return await run_task(profile, task, ctx, user_suffix, model, generate, cancelled)
+        return await side.run_task(profile, task, ctx, user_suffix, model, generate, cancelled)
     finally:
         if watcher is not None:
             watcher.cancel()
@@ -215,9 +223,11 @@ def run_in(loop: asyncio.AbstractEventLoop, coro: Coroutine[Any, Any, Any]) -> A
 def run_specialists(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam | None, budget: ReviewBudget | None,
                     limits: Limits, *, reg: Registry, plan: ScanPlan, snap_root: Path, files: Mapping[str, SnapshotFile],
                     index: CodeIndex | None, known_obs: Sequence[dict[str, Any]], now: datetime,
-                    stop: StopSignal | None, profiles: Mapping[str, AgentProfile] | None = None) -> SpecialistStage:
+                    stop: StopSignal | None, profiles: Mapping[str, AgentProfile] | None = None,
+                    side: AgentSide | None = None) -> SpecialistStage:
     """Stage ``specialist_analysis``: plan the tasks, run or reload each one, and collect what survived the gates."""
-    profs = dict(profiles or load_profiles())
+    side = side or agent_side()
+    profs = dict(profiles or side.load_profiles())
     agents: list[AgentRecord] = []
     limitations: list[str] = []
     agent_obs: list[dict[str, Any]] = []
@@ -227,7 +237,7 @@ def run_specialists(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam
     stage_reason: str | None = "model_not_configured"
     total_calls, total_tokens = seam.totals(limits) if seam is not None else (0, 0)
     policy = PolicyBudget.from_limits(limits)
-    lead = plan_tasks(str(job.run_id), "source", profs, known_obs, plan, reg.capabilities,
+    lead = side.plan_tasks(str(job.run_id), "source", profs, known_obs, plan, reg.capabilities,
                       total_calls=total_calls, total_tokens=total_tokens, policy=policy)
     if seam is None or budget is None:
         return SpecialistStage(lead, None, agents, limitations, agent_obs, notes_by_ref, False, False, stage_state, stage_reason)
@@ -255,13 +265,13 @@ def run_specialists(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam
                                        prof.profile_version,
                                        {"max_calls": calls, "max_tokens": toks, "restore_tokens": per_call(budget)},
                                        "running", now, unit_id=unit)
-                ctx = build_context(prof, task, root=snap_root, files=files, index=index, weaknesses=reg.weaknesses,
+                ctx = side.build_context(prof, task, root=snap_root, files=files, index=index, weaknesses=reg.weaknesses,
                                     max_file_bytes=limits.model_eligible_file_bytes, share_code=seam.sharing_now())
                 if calls <= 0 or toks <= 0:  # the one budget has nothing left for this task: no call is made
                     outcome = TaskOutcome("failed", R_BUDGET, "budget_limited", eligible=len(task.items), shown=len(ctx.included_refs))
                 else:
                     outcome = run_in(loop, _watched_run(prof, task, ctx, "", seam.model, seam.generate_for(rid, budget),
-                                                       stop))
+                                                       stop, side))
                 if outcome.state == "cancelled":
                     record_agent_run(engine, job, "", "", "", "", {}, "cancelled", now, rid, None, usage_for(outcome, budget), ended=True)
                     cancelled = True
@@ -303,7 +313,7 @@ def run_specialists(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam
                                        declared_task.task_id, declared_prof.profile_version,
                                        {"max_calls": calls, "max_tokens": toks, "restore_tokens": per_call(budget)},
                                        "running", now, unit_id=unit)
-                ctx = build_context(declared_prof, declared_task, root=snap_root, files=files, index=index,
+                ctx = side.build_context(declared_prof, declared_task, root=snap_root, files=files, index=index,
                                     weaknesses=reg.weaknesses, max_file_bytes=limits.model_eligible_file_bytes,
                                     share_code=seam.sharing_now())
                 if calls <= 0 or toks <= 0:  # the review's budget is spent: this declaration is not assessed
@@ -311,7 +321,7 @@ def run_specialists(engine: Engine, job: leases.ClaimedJob, seam: SpecialistSeam
                                                    eligible=len(declared_task.items), shown=len(ctx.included_refs))
                 else:
                     declared_outcome = run_in(loop, _watched_run(declared_prof, declared_task, ctx, "", seam.model,
-                                                                 seam.generate_for(rid, budget), stop))
+                                                                 seam.generate_for(rid, budget), stop, side))
                 if declared_outcome.state == "cancelled":
                     record_agent_run(engine, job, "", "", "", "", {}, "cancelled", now, rid, None,
                                      usage_for(declared_outcome, budget), ended=True)

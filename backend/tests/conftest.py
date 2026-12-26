@@ -22,6 +22,10 @@ from tracex.core.limits import load_limits
 from tracex.deterministic.catalog import load_registry
 from tracex.engine.run import Attempt
 
+# The engine reaches the agent side through tracex.seam and names no agent module, so the side an attempt uses
+# when it carries none is installed once, here, for the whole suite.
+import tracex.bootstrap.agent_side  # noqa: E402,F401 - installed for its side effect
+
 BACKEND = Path(__file__).resolve().parents[1]
 
 # The application defaults to production. The suite builds its settings in development (the dev-only reset delivery,
