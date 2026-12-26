@@ -1238,12 +1238,53 @@ jobs:
   # install step: the check reads the tree it is standing in.
   docs-paths:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: {python-version: "3.12"}
-      - run: python scripts/check_docs_paths.py
+      # The gate reads the copy of the check and the copy of the approval list that the base revision carries, never the
+      # ones the change carries: a pull request must not be able to approve its own references, and must not be able to
+      # weaken the checker in the same commit the gate judges.
+      - name: Fetch the base revision, and the history the removal proofs read
+        id: base
+        env:
+          EVENT: ${{ github.event_name }}
+          TRIGGERING_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          # The checkout is one commit deep, and the strict rule proves a removal by reading a commit and its parent, so
+          # the whole history is fetched on both events. A depth-1 tree reports every removal as unresolved: measured on
+          # this repository, all 70 of them. Deepening costs about 3 MB and about three seconds here.
+          git fetch --no-tags --depth=2147483647 origin main
+          if [ "$EVENT" = "pull_request" ]; then
+            # A pull request is judged by main's current tip: that is the revision whose rules and approval list it has
+            # to satisfy, and it is fresher than the event's base.sha.
+            BASE_SHA=$(git rev-parse FETCH_HEAD)
+          else
+            # A push is judged by the commit that triggered it, not by main's tip at fetch time: those differ whenever
+            # main advances while a run is queued, and the pushed commit is the change under judgement. The checkout has
+            # to be that commit, and a run whose checkout is something else stops instead of judging the wrong tree.
+            if [ "$(git rev-parse HEAD)" != "$TRIGGERING_SHA" ]; then
+              echo "::error::checkout $(git rev-parse HEAD) is not the triggering commit $TRIGGERING_SHA" >&2
+              exit 1
+            fi
+            BASE_SHA="$TRIGGERING_SHA"
+          fi
+          echo "sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
+          git cat-file -e "$BASE_SHA:scripts/check_docs_paths.py"
+          git cat-file -e "$BASE_SHA:docs/records/reviews/unverified-references.json"
+      - name: Read every reference with the base copy of the check
+        env:
+          BASE_SHA: ${{ steps.base.outputs.sha }}
+        run: |
+          set -euo pipefail
+          : "${BASE_SHA:?the base revision is empty}"
+          # Written inside scripts/, so the copy's own ROOT is this checkout: the map check and the document count then
+          # answer for the tree being judged. The file is untracked, so the check's own `git ls-files` never lists it.
+          trap 'rm -f scripts/check_docs_paths_base.py' EXIT
+          git show "$BASE_SHA:scripts/check_docs_paths.py" > scripts/check_docs_paths_base.py
+          python scripts/check_docs_paths_base.py --strict-references --unverified-base "$BASE_SHA"
   # `.env.example` says every setting the code reads appears in it, and six did not: the two worker settings an operator
   # could not discover, and the four test-only e2e switches the file's claim did not carve out. The check reads the
   # settings class and the example file and fails on a difference in either direction (scripts/check_env_example.py).
