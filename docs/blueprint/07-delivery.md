@@ -12,7 +12,7 @@ be built; each item says whether it exists.
 |---|---|---|
 | 1 | The review product: one actor's project, a pinned source, a review that runs and a report that cites its evidence | delivered |
 | 2 | The engine: the catalogue, the tools and the sandbox, evidence adjudication, coverage, the model layer and its specialists | delivered |
-| 3 | Evidence beyond the source tree, the engine's proof work, and the SARIF export | built: all seven items below exist, as API, as a screen or as a record, and E3's promotions are still incomplete and E4's record is written; the item rows say which |
+| 3 | Evidence beyond the source tree, the engine's proof work, and the SARIF export | built: all seven items below exist, as API, as a screen or as a record, and E3's promotions are complete except the capabilities its record holds with reasons and E4's record is written; the item rows say which |
 | 4 | The finding lifecycle and action: comparison, patch preview, an approved GitHub draft PR, the recheck | specified, not built |
 
 A phase is done when its items are implemented, integrated, covered by the tests its item names, and recorded. Done is a
@@ -41,8 +41,8 @@ phase of its own, and the reference slice is not proof of every phase 1 feature.
 **Done means** a person can register, create a project, add a ZIP or a GitHub revision, run a review, watch it, and read a
 report whose every finding points at a file, a line and a digest, with the coverage saying what was not read. It is proven
 by the real-backend journeys in `frontend/e2e/` and by the traceability rows for REQ-001 to REQ-010 and REQ-022 to
-REQ-028. One of those rows is `partial` rather than `proved`, and the phase's acceptance carries that limit: REQ-027's
-restore has been run against a populated database but not on the machine that runs the stack.
+REQ-028. Every one of those rows is `proved`, and the restore has been run on the machine that runs the stack
+(`docs/records/2026-12-26-req-027-restore-drill.md`).
 
 ## Phase 2 — the engine
 
@@ -65,9 +65,8 @@ how many are supported is the generated page in [security](../security.md), neve
 
 **Done means** the engine loads one catalogue and nothing else, a check that claims a state has the fixtures and the scan
 record that state requires, every run publishes a coverage row per check per target, and a model failure leaves the
-deterministic result intact. That bar is checked over the loaded catalogue by `backend/tests/test_catalog_promotion.py`, and it is not the
-same claim as proving that each check behaves as its state says: REQ-025 records that gap, and `docs/gaps.md` records two
-checks that report their own weakness on trees written to be clean for them. It is proven by the tests named above and by the generated coverage page in
+deterministic result intact. That bar is checked over the loaded catalogue by `backend/tests/test_catalog_promotion.py` and the pair it leaves
+open is closed by `backend/tests/test_support_state_evidence.py`. It is proven by the tests named above and by the generated coverage page in
 [security](../security.md).
 
 ## Phase 3 — evidence beyond the source tree, and the engine's proof work
