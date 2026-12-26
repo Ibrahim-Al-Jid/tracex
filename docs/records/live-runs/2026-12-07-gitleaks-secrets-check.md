@@ -34,3 +34,13 @@ capability names, `--redact` keeps the value out of the report the normaliser re
 What it does not establish: nothing here ran inside the sandbox or through the dispatcher. The end-to-end cases in
 `backend/tests/test_secrets_checks.py` do that and need the worker image, so the docker job is where they run. A run of
 the full pipeline on a real upload is still the open item.
+
+## Note on line 7 (added 2026-12-26, nothing above it changed)
+
+Line 7 names `rules/secrets/gitleaks.toml`. That path was not found in the commits examined: every commit reachable
+from all refs in a full local clone, 2174 commits, read with `git log --all --full-history --no-renames`, after fetching
+the nine branches the remote carries because the clone held only `origin/main`. This note records the scope of that
+examination and the absence of the path in it. It names no replacement path and no removal commit, it is not an
+exemption, and it is not an automatic pass for an explicit path. `rules/secrets/` itself carried fixtures on branch
+`dbf511da`, so the folder is not what is missing - the file is. The reference-level rule that would read this line is
+not set in CI; if it were, this reference would fail, and the conflict would be raised rather than silenced.

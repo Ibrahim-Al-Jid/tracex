@@ -45,3 +45,10 @@ It installs nothing, because the check is stdlib only, and it needs no database.
   main, so this job is appended to `ci.yml` on today's main and will be rebased onto that pull request when it lands. It
   does not depend on it.
 - No model call: no provider key exists here.
+
+## Note on line 14 (added 2026-12-26, nothing above it changed)
+
+Line 14 names `08-delivery.md`. The decided interpretation of that reference is `docs/blueprint/08-delivery.md`, and
+the removal is verified rather than assumed: commit `49cd04da8f6a` has exactly one parent, `aa7b3bcf5b03`, the file is
+present at that parent and absent at the commit. The reference is therefore a proved removal on that evidence - the
+file the line names existed, and that commit is what removed it.
