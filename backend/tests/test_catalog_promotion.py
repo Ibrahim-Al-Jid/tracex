@@ -159,10 +159,20 @@ def test_new_earned_states_have_a_completed_corpus_and_applicable_benchmark() ->
         assert set(proof["fixtures"]) == set(REQUIRED_KINDS), cid
         assert proof["near_miss_own_findings"] == corpus["capabilities"][cid]["own_weakness"] == 0, cid
         assert corpus["capabilities"][cid]["state"] == "completed", cid
+        # What the bar asks a tree for depends on what the tool can answer. A tool that counts the files it opened owes a
+        # reviewed count above zero; a tool that reports findings and never says how much it read - trivy's
+        # misconfiguration scanner, gitleaks - owes the finding on the positive tree and silence on the three quiet ones,
+        # which the two assertions below this loop already require. Asking it for a reviewed count asked for a number it
+        # does not produce, and seven capabilities were held for that silence (catalog.TOOL_EVIDENCE).
+        evidence = REGISTRY.tools[cap["tool_id"]].get("evidence")
         for kind, outcome in proof["fixtures"].items():
             assert outcome["path"] == cap["fixtures"][kind], (cid, kind)
             assert outcome["tree_digest"] == _fixture_digest(cap, kind), (cid, kind)
-            assert outcome["state"] == "completed" and outcome["reviewed_count"] > 0, (cid, kind)
+            assert outcome["state"] == "completed", (cid, kind)
+            if evidence == "files":
+                assert outcome["reviewed_count"] > 0, (cid, kind)
+            else:
+                assert evidence == "findings", (cid, evidence)
             if kind == "positive":
                 assert outcome["own_rule_findings"] > 0, cid
             else:

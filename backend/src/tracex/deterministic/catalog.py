@@ -55,6 +55,17 @@ FIXTURE_KINDS = ("positive", "clean", "no_lockfile", "partial", "unmapped", "fix
 
 #: The four trees a record above ``implemented`` owes, and the states that owe them (detection catalogue, step 0.6).
 BAR_FIXTURE_KINDS = ("positive", "clean", "fixed", "near_miss")
+
+#: How a tool answers "what did you read?", which is the question the promotion bar asks every tree.
+#:
+#: `files` - the tool counts the files it opened, so a tree it reviewed reports a reviewed count above zero and a tree it
+#: could not read reports zero. `findings` - the tool reports what it found and never says how much it read: trivy's
+#: misconfiguration scanner and gitleaks both answer with findings or with an empty list, and a reviewed count of zero is
+#: their normal answer on a tree that is clean. Asking a `findings` tool for a reviewed count asked it for something it
+#: does not produce, and the bar read that silence as a failed scan: seven capabilities were held for it. The bar asks
+#: each kind of tool for the evidence that kind of tool can give - a `files` tool for the count, a `findings` tool for a
+#: finding on the positive tree and none on the three quiet ones - and never for the other.
+TOOL_EVIDENCE = ("files", "findings")
 PROVEN_STATES = ("integrated", "functionally_verified", "supported")
 #: The shared clean trees, one per format. A capability points its clean fixture at one of these instead of
 #: carrying a copy, so the tree a format is proved clean against is the same tree for every check of that format.
@@ -231,6 +242,8 @@ def validate(reg: Registry, root: Path) -> None:
         if not any(c["rule_id"] == rid for c in reg.capabilities.values()):
             reg.errors.append(f"rule {rid}: not referenced by any capability")
     for tool in reg.tools.values():
+        if tool.get("evidence") not in TOOL_EVIDENCE:
+            reg.errors.append(f"tool {tool['id']}: evidence {tool.get('evidence')!r} is not one of {TOOL_EVIDENCE}")
         if tool.get("profile") != "static-offline":
             reg.errors.append(f"tool {tool['id']}: unsupported profile {tool.get('profile')}")
         argv_text = " ".join(a for a in tool.get("argv", []) if isinstance(a, str))

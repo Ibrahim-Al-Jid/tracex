@@ -4,6 +4,7 @@
   "version": "1.187.0",
   "license": "LGPL-2.1 (engine); rules in this repository are TraceX-authored",
   "profile": "static-offline",
+  "evidence": "files",
   "argv": [
     "{tool_root}/bin/semgrep",
     "scan",

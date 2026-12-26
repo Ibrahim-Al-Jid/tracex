@@ -4,6 +4,7 @@
   "version": "3",
   "license": "TraceX-authored",
   "profile": "static-offline",
+  "evidence": "files",
   "argv": [
     "/usr/bin/python3",
     "/work/checks/internal_checks.py",

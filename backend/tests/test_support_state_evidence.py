@@ -78,8 +78,13 @@ def _earns_supported(capability: dict, rows: dict[str, dict], near_miss: dict[st
     proof = rows.get(capability["id"])
     if not proof or set(proof.get("fixtures", {})) != set(KINDS):
         return False
+    evidence = REGISTRY.tools[capability["tool_id"]].get("evidence")
     for kind, outcome in proof["fixtures"].items():
-        if outcome.get("state") != "completed" or not outcome.get("reviewed_count", 0) > 0:
+        if outcome.get("state") != "completed":
+            return False
+        # A `files` tool owes a reviewed count; a `findings` tool owes findings on the positive tree and none elsewhere,
+        # which the two branches below already ask for (catalog.TOOL_EVIDENCE).
+        if evidence == "files" and not outcome.get("reviewed_count", 0) > 0:
             return False
         if kind == "positive":
             if not outcome.get("own_rule_findings", 0) > 0:

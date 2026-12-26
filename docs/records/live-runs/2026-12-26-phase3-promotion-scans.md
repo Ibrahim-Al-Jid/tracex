@@ -68,3 +68,33 @@ validated count the same run produced once the state was raised.
   bar says and that the scan completed.
 - Anything about a host other than the one the scan ran on.
 - Anything about the nine held capabilities beyond the reason each one carries above.
+
+## The tools that report findings rather than files read
+
+Seven capabilities were held by the first pass of this scan because every one of their trees reported a reviewed count
+of zero. The count is the wrong question for their tools - trivy's misconfiguration scanner and gitleaks answer with
+findings or with nothing and never say how many files they opened - and the bar now asks each tool for the evidence its
+kind of tool produces (`catalog/tools/*.json` carries `evidence`, and `TOOL_EVIDENCE` in
+`backend/src/tracex/deterministic/catalog.py` says why).
+
+**They are still held, and the reason that decides their state is not the count.** A `supported` capability is one that
+can back a finding reaching `validated`, and `validated` needs evidence level E3, which for these weaknesses runs the
+`iac_setting` and `redacted_secret` predicates. Both ask for a recorded source at a *reviewed span*
+(`backend/src/tracex/deterministic/adjudicate/validation.py`, `_recorded_source`), and a tool that reports findings
+rather than files read never produces one: all four of these trees report `reviewed_count = 0`, so no finding of theirs
+can reach E3 however the state is set. Measured three times, the seven report one own finding on the positive tree, none
+on the three quiet trees, and **zero validated** in every run.
+
+| Capability | Tool | Positive, own findings | Validated | Clean / fixed / near-miss |
+| --- | --- | ---: | ---: | --- |
+| `CAP-WK-025-generic-api-key` | gitleaks | 1 | 0 | 0 / 0 / 0 |
+| `CAP-WK-026-dockerfile-root-user` | trivy | 1 | 0 | 0 / 0 / 0 |
+| `CAP-WK-027-dockerfile-use-specific-tags` | trivy | 1 | 0 | 0 / 0 / 0 |
+| `CAP-WK-030-aws-ecs-no-plaintext-secrets` | trivy | 1 | 0 | 0 / 0 / 0 |
+| `CAP-WK-031-aws-ec2-no-public-ingress-acl` | trivy | 1 | 0 | 0 / 0 / 0 |
+| `CAP-WK-031-aws-ec2-no-public-ingress-sgr` | trivy | 1 | 0 | 0 / 0 / 0 |
+| `CAP-WK-039-aws-s3-no-public-access-with-acl` | trivy | 1 | 0 | 0 / 0 / 0 |
+
+What would move them is a predicate for a tool that reports findings rather than files read - the finding's own locator
+resolving in the snapshot, the capability `supported`, and the tool the registered one. That is a change to what
+`validated` means, so it is the owner's decision and not this record's.
