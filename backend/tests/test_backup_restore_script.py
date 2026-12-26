@@ -14,8 +14,8 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import create_engine, text
-
 from tests.helpers import make_world
+
 from tracex.core.limits import repo_root
 
 SCRIPT = repo_root() / "scripts" / "backup_restore_smoke.sh"
