@@ -219,9 +219,19 @@ def test_the_landed_e2_2_record_pair_reads_clean() -> None:
     if a field the format requires was never filled in, the reader names the field and this fails.
     """
     landed = REPO / "docs" / "records" / "live-runs" / "2026-12-25-e2-2-two-agents.md"
+    document = landed.with_suffix(".json")
     assert landed.is_file(), f"{landed} is not in the tree"
-    assert landed.with_suffix(".json").is_file(), f"{landed.with_suffix('.json')} is not in the tree"
-    assert record.check(landed) == [], record.check(landed)
+    assert document.is_file(), f"{document} is not in the tree"
+    # The three facts this item asks the test to assert, here rather than in the CI step beside it: the record says it is
+    # a live run, the commit it names is a commit this repository holds, and the fixture digest is the digest of the bytes
+    # at the recorded path. `check` on its own would accept a synthetic record too, because both kinds are valid.
+    #
+    # Resolving the commit needs the object to be in the clone, and it is: the backend-tests job checks out with
+    # `fetch-depth: 0` in .github/workflows/ci.yml, so this is not the traceability job that has to fetch one commit by
+    # name. If that checkout is ever made shallow, this fails with the reason named rather than passing on less. There is
+    # no skip and no early return: a commit this repository does not hold has to fail here.
+    assert json.loads(document.read_text(encoding="utf-8"))["kind"] == "live"
+    assert record.check(landed, verify_objects=True) == [], record.check(landed, verify_objects=True)
 
 
 def _written(tmp_path: Path, record_dict: dict) -> Path:
