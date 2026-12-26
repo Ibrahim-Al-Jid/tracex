@@ -956,3 +956,18 @@ The line itself is untouched: this note is added at the end of the file rather t
 where it stands would move the line numbers this file's own entries are cited by. The reference-level rule that would
 read that line is not set in CI; if it were, this reference would fail, and the conflict would be raised rather than
 silenced.
+
+## Note on line 63 (added 2026-12-26, nothing above it changed)
+
+Line 63 names `foundation/phase-boundary.md`, a relative path with no base declared in the record. What that path
+resolves to is verified now rather than asserted about whoever wrote the line: it is `docs/foundation/phase-boundary.md`,
+and the removal is verified - commit `73cf722bc85561b0b7c5197cceb6cc30fed8dbe1` has exactly one parent,
+`30dffe62549a2e1746c37825af5068b8188fa86c`, the file is present at that parent and absent at the commit. This says what
+the path resolves to and what the evidence shows today; it does not say the author of that line meant that target.
+
+The comment under it is the declaration the dormant checker reads: one reference, one exact target, one removal commit
+written in full. With that binding the reference is reported as proved removed rather than left open, and the check
+verifies the binding itself - the reference has to be the tail of the target, and the target has to be present at the
+removal commit's parent and absent at the commit - so a declaration that names something else fails instead of passing.
+
+<!-- docs-paths: reference foundation/phase-boundary.md -> docs/foundation/phase-boundary.md removed-in 73cf722bc85561b0b7c5197cceb6cc30fed8dbe1 -->
