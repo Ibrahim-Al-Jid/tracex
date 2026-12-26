@@ -2,11 +2,19 @@
 
 from __future__ import annotations
 
-from tracex.seam import (  # noqa: F401 - re-exported: the names moved to the seam
+from tracex.seam import (
     AgentTask,
     EvidenceItem,
     evidence_ref,
 )
+
+#: The names this module used to define and now re-exports from the seam, so every existing importer
+#: keeps them.
+__all__ = [
+    "AgentTask",
+    "EvidenceItem",
+    "evidence_ref",
+]
 
 
 

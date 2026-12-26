@@ -27,7 +27,7 @@ from typing import Any
 from tracex.agents.profiles import AgentProfile, owner_of_tool
 from tracex.agents.tasks import AgentTask, EvidenceItem
 from tracex.deterministic.plan import ScanPlan
-from tracex.seam import (  # noqa: F401 - re-exported: the names moved to the seam
+from tracex.seam import (
     DECLARED_REVIEWER_ID,
     BudgetShares,
     LeadPlan,
@@ -35,6 +35,17 @@ from tracex.seam import (  # noqa: F401 - re-exported: the names moved to the se
     PolicyBudget,
     evidence_item,
 )
+
+#: The names this module used to define and now re-exports from the seam, so every existing importer
+#: keeps them.
+__all__ = [
+    "DECLARED_REVIEWER_ID",
+    "BudgetShares",
+    "LeadPlan",
+    "PlannedSkip",
+    "PolicyBudget",
+    "evidence_item",
+]
 
 SKIP_NOTHING = "nothing_to_review"
 SKIP_NO_INPUT = "no_supported_input"

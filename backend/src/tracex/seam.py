@@ -723,8 +723,8 @@ class AgentSide:
     build_context: Callable[..., Any]
     plan_tasks: Callable[..., Any]
     load_profiles: Callable[..., Any]
-    run_task: Callable[..., Any]
-    budget_for: Callable[..., Any]
+    run_task: Callable[..., Awaitable[TaskOutcome]]
+    budget_for: Callable[..., ReviewBudget]
 
 
 #: The side a run uses when its caller supplied none. Installed once, by the composition root: the worker installs the

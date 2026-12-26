@@ -12,7 +12,7 @@ from uuid import UUID
 from pydantic import Field
 
 from tracex.core.contract import Contract
-from tracex.seam import (  # noqa: F401 - re-exported: the names moved to the seam
+from tracex.seam import (
     REF_PATTERN,
     WEAKNESS_PATTERN,
     AgentCandidate,
@@ -23,6 +23,19 @@ from tracex.seam import (  # noqa: F401 - re-exported: the names moved to the se
     SpecialistOutput,
     Text,
 )
+
+#: The names this module used to define and now re-exports from the seam, so every existing importer keeps them.
+__all__ = [
+    "REF_PATTERN",
+    "WEAKNESS_PATTERN",
+    "AgentCandidate",
+    "Interpretation",
+    "Ref",
+    "ReviewerOutput",
+    "SpanLocator",
+    "SpecialistOutput",
+    "Text",
+]
 
 
 class AgentUsage(Contract):

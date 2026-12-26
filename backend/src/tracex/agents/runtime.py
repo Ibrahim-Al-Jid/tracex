@@ -40,11 +40,19 @@ from tracex.agents.tasks import AgentTask
 from tracex.core.model_contracts import GenerationRequest, GenerationResponse, Message
 from tracex.infrastructure.observability.logging import scrub
 from tracex.infrastructure.secrets.store import UnclassifiedStoreFault
-from tracex.seam import (  # noqa: F401 - re-exported: the names moved to the seam
+from tracex.seam import (
     R_BUDGET,
     ReviewerOutput,
     TaskOutcome,
 )
+
+#: The names this module used to define and now re-exports from the seam, so every existing importer
+#: keeps them.
+__all__ = [
+    "R_BUDGET",
+    "ReviewerOutput",
+    "TaskOutcome",
+]
 
 GenerateFn = Callable[[GenerationRequest, uuid.UUID, asyncio.Event | None], Awaitable[GenerationResponse]]
 _NS = uuid.UUID("6f1f0d6e-4d0a-5d0e-9d0b-7a5c8c1c5a11")

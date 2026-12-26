@@ -26,13 +26,23 @@ from uuid import UUID
 
 from sqlalchemy import Connection, Engine, text
 
-from tracex.seam import (  # noqa: F401 - re-exported: the names moved to the seam
+from tracex.seam import (
     BudgetUsage,
     RefusalReason,
     RequestState,
     Reservation,
     ReviewBudget,
 )
+
+#: The names this module used to define and now re-exports from the seam, so every existing importer
+#: keeps them.
+__all__ = [
+    "BudgetUsage",
+    "RefusalReason",
+    "RequestState",
+    "Reservation",
+    "ReviewBudget",
+]
 
 
 class SharedReviewBudget(ReviewBudget):
