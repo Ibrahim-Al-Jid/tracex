@@ -1466,7 +1466,8 @@ the matched line and the commit author never leave the sandbox.
       "reason": "the uploaded source has no files to scan"
     }
   },
-  "support_state": "implemented",
+  "support_state": "supported",
+  "proof_scan": "docs/records/live-runs/2026-12-26-phase3-promotion-scans.md",
   "evidence_requirements": [
     "secret_path_rule_and_line_never_the_value"
   ],

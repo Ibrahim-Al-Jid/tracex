@@ -83,7 +83,10 @@ def tree(root: Path, *, argv: list[str] | None = None, tool_extra: dict | None =
         "id": "WK-001", "category": "configuration", "family": "rule", "source_version": "test-1",
         "capability_refs": ["CAP-WK-001-test"],
         "rule_refs": ["tracex.wk-001.test-rule"], "cwe": ["CWE-614"]}), encoding="utf-8")
-    tool = {"id": "semgrep", "version": "1.187.0", "profile": "static-offline", "argv": argv or ["semgrep", "scan"]}
+    # The tool says what kind of evidence it gives: a `files` tool is asked for the files it read, a `findings` tool for
+    # its own finding, and the registry refuses a tool that does not say (detection catalogue, step 2.4).
+    tool = {"id": "semgrep", "version": "1.187.0", "profile": "static-offline", "evidence": "files",
+            "argv": argv or ["semgrep", "scan"]}
     tool.update(tool_extra or {})
     (root / "catalog" / "tools" / "semgrep.json").write_text(json.dumps(tool), encoding="utf-8")
 

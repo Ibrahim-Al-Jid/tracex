@@ -65,7 +65,8 @@ def _tree(root: Path) -> Path:
         "rule_refs": ["tracex.wk-001.test-rule"], "cwe": ["CWE-614"], "category": "configuration", "family": "rule"}),
         encoding="utf-8")
     (root / "catalog" / "tools" / "semgrep.json").write_text(json.dumps({
-        "id": "semgrep", "version": "1.187.0", "profile": "static-offline", "argv": ["semgrep", "scan"]}),
+        "id": "semgrep", "version": "1.187.0", "profile": "static-offline", "evidence": "files",
+        "argv": ["semgrep", "scan"]}),
         encoding="utf-8")
 
     folder = root / "catalog" / "checks" / "CAP-WK-001-test"
