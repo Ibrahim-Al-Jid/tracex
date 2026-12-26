@@ -15,8 +15,10 @@ AGT-004, dispatched by the declared kinds on an allocation of its own (`docs/rec
 two-agent run is recorded from a live review (`docs/records/live-runs/2026-12-25-e2-2-two-agents.md`, E2.2), and the
 contract route bounds its own stream with `openapi_or_policy_bytes` (#391).
 
-What this entry does not claim: the app has no screen for importing observations, declaring a policy or declaring a
-link, so those are API-only in the inspected path, and no assistive-technology pass has been made.
+What this entry does not claim: no assistive-technology pass has been made. The three screens this entry said the app did
+not have arrived after it, in #402: `frontend/src/modules/intake/observations/ObservationsPanel.tsx`,
+`frontend/src/modules/intake/policies/PoliciesPanel.tsx` and `frontend/src/modules/intake/links/ArtifactLinks.tsx`, and
+their journeys ran green on `main` in run 51946205470.
 
 ## Unreleased: the project runs locally, and the design has four phases
 
@@ -937,6 +939,7 @@ This branch carries four pieces of work that were separate pull requests and are
 
 ## Note on line 380 (added 2026-12-26, nothing above it changed)
 
+<!-- docs-paths: historical -->
 Line 380 names `docs/real-model-journey-run-records`.
 That path was not found in examined history.
 
