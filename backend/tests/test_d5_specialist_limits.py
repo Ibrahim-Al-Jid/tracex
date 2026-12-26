@@ -15,6 +15,8 @@ import uuid
 from pathlib import Path
 from types import SimpleNamespace
 
+from tests.helpers import stub_side
+
 from tracex.agents.models.budget import ReviewBudget
 from tracex.agents.runtime import R_BUDGET, AgentTask, RunModel, TaskOutcome
 from tracex.core.limits import load_limits
@@ -61,12 +63,12 @@ def _run(monkeypatch, script, *, shares=None, stop=None):
         recorded.append({"agent": agent, "state": state, "ended": ended})
         return uuid.uuid4()
 
-    monkeypatch.setattr(analysis, "plan_tasks", lambda *a, **k: lead)
+    stub_side(monkeypatch, plan_tasks=lambda *a, **k: lead)
     monkeypatch.setattr(analysis, "load_committed", lambda *a, **k: None)
     monkeypatch.setattr(analysis, "record_agent_run", record_agent_run)
     monkeypatch.setattr(analysis, "commit_outcome", lambda *a, **k: None)
-    monkeypatch.setattr(analysis, "build_context", build_context)
-    monkeypatch.setattr(analysis, "run_task", run_task)
+    stub_side(monkeypatch, build_context=build_context)
+    stub_side(monkeypatch, run_task=run_task)
     if shares is not None:
         real = analysis.clamped_share
         sequence = iter(shares)

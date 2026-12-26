@@ -16,92 +16,32 @@ import hashlib
 import json
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
 
-from pydantic import Field, model_validator
+from tracex.seam import (
+    AGENT_ID_PATTERN,
+    OUTPUT_SCHEMAS,
+    READ_FUNCTIONS,
+    STOP_REASONS,
+    Activation,
+    AgentProfile,
+    ModelNeeds,
+    ProfileLimits,
+)
 
-from tracex.core.contract import Contract
+#: The names this module used to define and now re-exports from the seam, so every existing importer
+#: keeps them.
+__all__ = [
+    "AGENT_ID_PATTERN",
+    "OUTPUT_SCHEMAS",
+    "READ_FUNCTIONS",
+    "STOP_REASONS",
+    "Activation",
+    "AgentProfile",
+    "ModelNeeds",
+    "ProfileLimits",
+]
 
 PROFILES_DIR = Path(__file__).resolve().parent / "profiles"
-
-#: What a profile may be given. These are context sections the application assembles and bounds; the model never calls
-#: them. Nothing here writes, reaches the network, or runs project code.
-READ_FUNCTIONS: frozenset[str] = frozenset({
-    "evidence_lookup", "source_span", "rule_lookup", "weakness_lookup", "symbol_lookup", "package_lookup", "advisory_lookup",
-})
-STOP_REASONS: frozenset[str] = frozenset({"completion", "insufficient_evidence", "deadline", "cancellation", "budget_exhausted"})
-OUTPUT_SCHEMAS: frozenset[str] = frozenset({"specialist-output-1", "reviewer-output-1"})
-AGENT_ID_PATTERN = r"^AGT-\d{3}$"
-
-
-class ModelNeeds(Contract):
-    structured_output: bool
-    max_context_tokens: int = Field(ge=500, le=100_000)
-    max_output_tokens: int = Field(ge=64, le=2048)
-
-
-class Activation(Contract):
-    needs: Literal["assigned_observations", "unresolved_candidate"]
-    min_observations: int = Field(ge=1)
-
-
-class ProfileLimits(Contract):
-    may_propose_candidates: bool
-    max_candidates: int = Field(ge=0, le=20)
-    max_interpretations: int = Field(ge=0, le=50)
-    context_lines: int = Field(ge=0, le=100)
-    max_repair_attempts: int = Field(ge=0, le=1)  # Blueprint 04: one schema-repair attempt, never more
-
-
-class AgentProfile(Contract):
-    id: str = Field(pattern=AGENT_ID_PATTERN)
-    key: str = Field(pattern=r"^[a-z][a-z_]*$")
-    display_name: str = Field(min_length=3, max_length=60)
-    version: str = Field(min_length=1, max_length=20)
-    phase: str
-    owner: str
-    role: Literal["specialist", "reviewer"]
-    objective: str = Field(min_length=10)
-    input_schema: str
-    output_schema: str
-    scope: Literal["source_snapshot"]
-    owns_tools: tuple[str, ...]
-    allowed_reads: tuple[str, ...] = Field(min_length=1)
-    model: ModelNeeds
-    activation: Activation
-    limits: ProfileLimits
-    stopping: tuple[str, ...] = Field(min_length=1)
-    fallback: str = Field(min_length=5)
-    prompt_file: str
-    prompt_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
-    prompt: str = Field(default="", repr=False)
-
-    @model_validator(mode="after")
-    def check_profile(self) -> AgentProfile:
-        bad = sorted(set(self.allowed_reads) - READ_FUNCTIONS)
-        if bad:
-            raise ValueError(f"{self.id}: read functions not allowed: {bad}")
-        if len(set(self.allowed_reads)) != len(self.allowed_reads):
-            raise ValueError(f"{self.id}: duplicate read function")
-        if set(self.stopping) - STOP_REASONS:
-            raise ValueError(f"{self.id}: unknown stopping reason")
-        if self.output_schema not in OUTPUT_SCHEMAS:
-            raise ValueError(f"{self.id}: unknown output schema")
-        if self.role == "reviewer" and (self.limits.may_propose_candidates or self.owns_tools):
-            raise ValueError(f"{self.id}: a reviewer proposes nothing and owns no tool output")
-        if not self.limits.may_propose_candidates and self.limits.max_candidates:
-            raise ValueError(f"{self.id}: max_candidates set on a profile that may not propose candidates")
-        if not self.model.structured_output:
-            raise ValueError(f"{self.id}: every profile needs structured output")
-        return self
-
-    @property
-    def profile_version(self) -> str:
-        """What a run records: the profile, its version and the start of the prompt hash it ran with."""
-        return f"{self.id}@{self.version}+{self.prompt_sha256[:8]}"
-
-    def reads(self, name: str) -> bool:
-        return name in self.allowed_reads
 
 
 class ProfileError(Exception):

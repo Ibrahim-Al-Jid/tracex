@@ -181,3 +181,22 @@ def gateway_response(*, code: str | None = None, outage: bool = False) -> Any:
     return GenerationResponse(provider="fake", model="m1", status="error", duration_seconds=1.5,
                               error=GatewayError(code=code, message=message, retryable=retryable),
                               model_calls=3, charged_tokens=6048, fallback=fb)
+
+
+def stub_side(monkeypatch, **overrides):
+    """The agent side a test runs with: the real one, with the named calls replaced.
+
+    The engine reaches the agent side through ``tracex.seam`` and names no agent module, so a test that used to patch
+    ``build_context`` or ``plan_tasks`` on the stage module patches the side the stage resolves instead. The keywords
+    are the five fields of :class:`tracex.seam.AgentSide`, and an attempt that carries no side of its own uses the one
+    installed here for the length of the test.
+    """
+    from dataclasses import replace
+
+    from tracex import seam
+    from tracex.bootstrap.agent_side import build_agent_side
+
+    current = seam._default_side or build_agent_side()
+    side = replace(current, **overrides)
+    monkeypatch.setattr("tracex.seam._default_side", side)
+    return side

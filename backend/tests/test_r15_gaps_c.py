@@ -14,9 +14,9 @@ from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
+from tests.helpers import stub_side
 
 from tracex.deterministic.adjudicate import validation
-from tracex.engine.stages import specialist
 from tracex.engine.stages import validation as analysis
 
 NOW = datetime(2026, 12, 3, tzinfo=UTC)
@@ -100,10 +100,10 @@ def test_only_unresolved_candidates_are_sent_to_the_reviewer_and_resolved_ones_a
     monkeypatch.setattr(analysis, "load_committed", lambda *a, **k: None)
     monkeypatch.setattr(analysis, "commit_outcome", lambda *a, **k: None)
     monkeypatch.setattr(analysis, "evidence_item", lambda o: o)
-    monkeypatch.setattr(analysis, "build_context", lambda *a, **k: None)
+    stub_side(monkeypatch, build_context=lambda *a, **k: None)
     monkeypatch.setattr(analysis, "AgentTask",
                         lambda key, agent, items, extra, calls, tokens: SimpleNamespace(task_id=key))
-    monkeypatch.setattr(specialist, "run_task", fake_run_task)
+    stub_side(monkeypatch, run_task=fake_run_task)
 
     def fake_apply(decision, subject, review, *a, **k):
         folded.append(decision.state)
@@ -164,10 +164,10 @@ def test_a_rule_origin_candidate_is_not_sent_while_an_agent_origin_one_is(monkey
     monkeypatch.setattr(analysis, "load_committed", lambda *a, **k: None)
     monkeypatch.setattr(analysis, "commit_outcome", lambda *a, **k: None)
     monkeypatch.setattr(analysis, "evidence_item", lambda o: o)
-    monkeypatch.setattr(analysis, "build_context", lambda *a, **k: None)
+    stub_side(monkeypatch, build_context=lambda *a, **k: None)
     monkeypatch.setattr(analysis, "AgentTask",
                         lambda key, agent, items, extra, calls, tokens: SimpleNamespace(task_id=key))
-    monkeypatch.setattr(specialist, "run_task", fake_run_task)
+    stub_side(monkeypatch, run_task=fake_run_task)
     monkeypatch.setattr(validation, "apply_review",
                         lambda decision, subject, review, *a, **k: dataclasses.replace(decision, method="conditional_reviewer"))
 
