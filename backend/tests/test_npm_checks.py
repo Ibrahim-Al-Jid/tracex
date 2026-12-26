@@ -130,7 +130,8 @@ def test_positive_fixture_gives_one_finding_and_clean_gives_none(fresh_db_url, t
     assert state == "completed"
     findings = [f for f in _report(eng)["findings"] if f["weakness_id"] == wk]
     assert len(findings) >= 1 and findings[0]["locator"]["path"] == path and findings[0]["locator"]["start_line"] == line
-    assert findings[0]["validation_state"] == expected_state  # all three capabilities are supported since 26 December 2026, so all three reach E3
+    # all three capabilities are supported since 26 December 2026, so all three reach E3
+    assert findings[0]["validation_state"] == expected_state
     # the clean fixture of each capability runs in test_fixture_suite.py, which owns the two-database parity setup
 
 

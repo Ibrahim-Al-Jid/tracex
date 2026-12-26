@@ -4,8 +4,9 @@
 are: five promoted on 6 and 7 December 2026 (CAP-WK-001-express-session, CAP-WK-002-pypi-lockfile,
 CAP-WK-025-aws-access-token, CAP-WK-017-npm-non-registry-dependency, CAP-WK-016-cors-any-origin-credentials), fifteen
 more on the recorded scans of 10 December 2026, twenty-seven on the E3.3 scans of 22 December 2026, and twenty-two on
-the scan of 26 December 2026 (docs/records/live-runs/2026-12-26-phase3-promotion-scans.md). The remaining nine
-capabilities are still `implemented`, each with its reason in that record. This test pins the exact promoted set so a further promotion cannot
+the scan of 26 December 2026
+(docs/records/live-runs/2026-12-26-phase3-promotion-scans.md). The remaining nine capabilities are still `implemented`,
+each with its reason in that record. This test pins the exact promoted set so a further promotion cannot
 happen silently: it fails, and whoever promotes a capability updates the record with it.
 """
 from __future__ import annotations
