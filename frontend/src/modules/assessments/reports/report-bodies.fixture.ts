@@ -3,7 +3,7 @@
 // The base below is `report-body.fixture.json`, which is real: the backend projection produced it and
 // `report-shape.test.ts` holds the generated type to it. It is written out here rather than imported because the
 // architecture test resolves only TypeScript modules and a source file may not import a JSON one; the duplication is
-// pinned, because `declared-observed.test.tsx` asserts this base is equal to that file.
+// pinned, because `declared-observed.test.tsx` asserts this base is that file with the four report-4 keys removed.
 //
 // Which shapes exist was read from the producer, not guessed. `declared_section` in
 // `backend/src/tracex/modules/reviews/projection.py` always returns an object, with `items: []` when nothing was
@@ -12,8 +12,15 @@
 // at read time. That is why only the first body below carries that sentence, and why the other two must not.
 import type { ReportDeclaredItem } from "./api";
 
-/** The stored report-3 body, copied from `report-body.fixture.json` and held equal to it by the test beside this file. */
-const REPORT_THREE_BODY =   {
+/** The four keys report-4 adds. A body published before the sections existed carries none of them. */
+export const REPORT_FOUR_KEYS = ["declared", "observed", "scope_comparison", "scope_rollup"] as const;
+
+/**
+ * The stored report-3 body: `report-body.fixture.json` with the four keys above removed and the version put back to
+ * report-3, held equal to that file by the test beside this file. It is the base every shape below is built from, so a
+ * body that is meant to carry one section carries exactly that one and not the other.
+ */
+export const REPORT_THREE_BODY = {
     "artifact_version_id": "av-fixture",
     "asset": {
       "id": "a-fixture",
@@ -122,7 +129,7 @@ export const PREDATES_SECTIONS_SENTENCE =
 
 /** The sentence the producer puts in a declared section when one of its inputs is stale. */
 export const DECLARED_STALE_NOTE =
-  "A declaration below entered the system before the source version this review read, so what it describes may have changed since.";
+  "Captured before the source version this review read, so it may describe an earlier state.";
 
 /** What the producer puts in the observed section. */
 export const OBSERVED_NOTE = "Every finding in this report was observed in the reviewed tree; the entries are in `findings`.";

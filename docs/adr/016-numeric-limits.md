@@ -44,7 +44,7 @@ We kept the Blueprint's initial values. No data justifies a different number, an
 | Limit | State |
 | --- | --- |
 | zip_*, active_reviews_per_account, analyzer_* (time, memory, processes, output, scratch), lease_seconds, page_size_*, max_json_body_bytes, temp_upload_ttl_seconds, code_index_max_file_bytes, project_purge_grace_seconds | Enforced in code, and covered by tests. |
-| model_eligible_file_bytes | Enforced by the D5 model context builder (a larger file is left out of the model context with an omission reason, ADR-031) and where a model request is built (`agents/models/scope.py`, ADR-033, tested at and one byte over the cap). No running code builds a request yet, so neither path runs outside tests. |
+| model_eligible_file_bytes | Enforced by the D5 model context builder (a larger file is left out of the model context with an omission reason, ADR-031) and where a model request is built (`agents/models/scope.py`, ADR-033, tested at and one byte over the cap). A live review built such requests on 25 Dec 2026: three model calls on the development connection (`docs/records/live-runs/2026-12-25-e2-2-two-agents.md`), so this path runs outside tests there. No production configuration has been measured. |
 | openapi_or_policy_bytes | Enforced since 24 Dec 2026 (#391): the contract route bounds its own stream with this value (`backend/src/tracex/api/routes/contracts.py`), so a document up to the cap is accepted and one past it is refused 413 naming the key (`backend/tests/test_contract_route.py`). |
 | observations_max_bytes | Enforced since 25 Dec 2026 by the observation import (E1.3): the writer sums the canonical bytes of each record's cleaned content and refuses a request over this ceiling 413 naming the key and both numbers (`modules/intake/observations.py::measure`, `backend/tests/test_observation_limits_http.py`). |
 | observations_max_records | Enforced since 25 Dec 2026 by the same writer, counting the records in the request before any content is measured (`backend/tests/test_observation_limits_http.py`). |
@@ -75,16 +75,16 @@ until the work named in the last column exists.
 | observations_max_request_bytes | 12 MiB | Not carried on 5 Dec 2026: the intake sizes above bound what is cleaned and stored, and a JSON request carries that content inside an envelope, so a raw cap of the content ceiling would refuse valid content plus overhead. | The envelope, which counts the observations route against this value (`api/middleware.py`). | Closed 25 Dec 2026 |
 | raw_diagnostic_ttl_seconds | 30 days | Nothing read it on 5 Dec 2026. Enforced since 12 Dec 2026 by the maintenance pass (`maintenance.expire_raw_diagnostics`, `backend/tests/test_raw_diagnostics.py`); the state table above says what enforces it. | Done. | Closed 12 Dec 2026 |
 | audit_retention_days | 365 days | Read by the maintenance pass, which drops the whole month partitions of `audit_events` and `security_events` that end before this window (`maintenance.expire_audit_events`, `backend/tests/test_audit_partitions.py`), so retention holds at month granularity. What is still open is anything finer: no row inside a live partition is ever deleted, and what may be deleted at all is ADR-019's decision. | A row-level retention once ADR-019 sets what may be deleted. | Later |
-| model_calls_per_review | 12 | Enforced: the gateway charges every attempt to a shared review budget, and the 2026-12-06 live run spent one call of it (`live-runs/2026-12-06-live-run-specialist-completed.md`). | Done. The budget is the enforcement, and the budget tests pin the refusal. | Phase 1, closed |
+| model_calls_per_review | 12 | Enforced: the gateway charges every attempt to a shared review budget, and the 2026-12-06 live run spent one call of it (`docs/records/live-runs/2026-12-06-live-run-specialist-completed.md`). | Done. The budget is the enforcement, and the budget tests pin the refusal. | Phase 1, closed |
 | total_tokens_per_review | 24,000 | Enforced the same way: the gateway reserves tokens per attempt and reconciles against the provider's own usage, which the 2026-12-06 live run exercised (1,595 tokens charged). | Done. | Phase 1, closed |
-| model_eligible_file_bytes | 2 MiB | Enforced where a model request is built (`agents/models/scope.py`) and by the D5 context builder, and a live run has built one (`live-runs/2026-12-06-live-run-specialist-completed.md`). | Done. | Phase 1, closed |
+| model_eligible_file_bytes | 2 MiB | Enforced where a model request is built (`agents/models/scope.py`) and by the D5 context builder, and a live run has built one (`docs/records/live-runs/2026-12-06-live-run-specialist-completed.md`). | Done. | Phase 1, closed |
 
 The two retention values were set by the product owner on 2026-12-05: raw diagnostics 30 days and audit 365 days. Both
 are honoured: the audit window is read by the partition drop and the raw-diagnostic window by the maintenance pass.
 
-Enforcing the ones still declared needs work that does not exist yet: row-level audit retention,
-which needs a decision about what may be deleted rather than another sweep, and the Phase 2 intake for the OpenAPI and
-observation sizes. The wall-clock, heartbeat and queue-age bounds are read now; see `backend/tests/test_enforced_limits.py`.
+Enforcing the one still open needs work that does not exist yet: row-level audit retention, which needs a decision about
+what may be deleted rather than another sweep. The intake sizes are read now: `openapi_or_policy_bytes` by the contract
+and policy routes, and `observations_max_bytes` and `observations_max_records` by the observation import (E1.3). The wall-clock, heartbeat and queue-age bounds are read now; see `backend/tests/test_enforced_limits.py`.
 See [model gateway](../foundation/model-gateway.md) for budget behavior and worker integration status.
 
 ## Rate limiter (2026-12-02)

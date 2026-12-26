@@ -178,3 +178,97 @@ def test_the_fixture_digest_follows_the_fixture_contents(tmp_path: Path) -> None
     (tree / "app.js").write_text("two\n", encoding="utf-8")
     assert record.digest(tree) != before
     assert record.digest(tree) == record.digest(tree)
+
+
+def test_a_text_commit_is_refused_by_field_name_rather_than_crashing() -> None:
+    """A record written before the format can carry a string where an object belongs, and the reader names the field.
+
+    The Dec 6 intake record in `docs/records/live-runs/` does exactly this. Reading it as an object raised
+    AttributeError, so a maintainer running the reader got a traceback instead of the field the record is missing, and
+    the reader's whole purpose is to say which field a run forgot.
+    """
+    one = sample()
+    one["commit"] = "a text commit where the format wants the sha and the subject"
+    found = failures(one)
+    assert any(f.startswith("Commit: expected an object, found str") for f in found), found
+
+
+def test_a_record_with_no_agents_is_refused_by_field_name_rather_than_crashing(tmp_path: Path) -> None:
+    """A document that cannot be rendered is judged, not rendered: the reader answers the missing field.
+
+    The other pre-format record in `docs/records/live-runs/` has no `agents` at all. The page comparison called
+    `render()` first, which raised KeyError on the absent list before any field could be named.
+    """
+    one = sample()
+    del one["agents"]
+    found = failures(one)
+    assert any("is not in the record at all" in f for f in found), found
+
+    page = tmp_path / "2026-12-06-sample.md"
+    page.write_text(SAMPLE.with_suffix(".md").read_text(encoding="utf-8"), encoding="utf-8")
+    page.with_suffix(".json").write_text(json.dumps(one), encoding="utf-8")
+    checked = record.check(page)
+    assert any(f.startswith("Agents:") for f in checked), checked
+
+
+def test_the_landed_e2_2_record_pair_reads_clean() -> None:
+    """The record this work landed in docs/records/live-runs/ is one the reader accepts, page and document both.
+
+    A format proved only by a fixture under backend/tests/ is a format proved by a file the reader was written beside.
+    This reads the pair that was actually committed: if the page and the document have drifted since it was written, or
+    if a field the format requires was never filled in, the reader names the field and this fails.
+    """
+    landed = REPO / "docs" / "records" / "live-runs" / "2026-12-25-e2-2-two-agents.md"
+    document = landed.with_suffix(".json")
+    assert landed.is_file(), f"{landed} is not in the tree"
+    assert document.is_file(), f"{document} is not in the tree"
+    # The three facts this item asks the test to assert, here rather than in the CI step beside it: the record says it is
+    # a live run, the commit it names is a commit this repository holds, and the fixture digest is the digest of the bytes
+    # at the recorded path. `check` on its own would accept a synthetic record too, because both kinds are valid.
+    #
+    # Resolving the commit needs the object to be in the clone, and it is: the backend-tests job checks out with
+    # `fetch-depth: 0` in .github/workflows/ci.yml, so this is not the traceability job that has to fetch one commit by
+    # name. If that checkout is ever made shallow, this fails with the reason named rather than passing on less. There is
+    # no skip and no early return: a commit this repository does not hold has to fail here.
+    assert json.loads(document.read_text(encoding="utf-8"))["kind"] == "live"
+    assert record.check(landed, verify_objects=True) == [], record.check(landed, verify_objects=True)
+
+
+def _written(tmp_path: Path, record_dict: dict) -> Path:
+    """A page and its document, written where a check can read them, so the object checks run on a real pair."""
+    page = tmp_path / "sample-two-agents.md"
+    page.write_text(SAMPLE.with_suffix(".md").read_text(encoding="utf-8"), encoding="utf-8")
+    page.with_suffix(".json").write_text(json.dumps(record_dict), encoding="utf-8")
+    return page
+
+
+def test_a_record_naming_a_commit_this_repository_does_not_hold_is_refused(tmp_path: Path) -> None:
+    """Verifying objects means resolving the commit, not trusting forty hexadecimal characters.
+
+    Off by default, because a shallow clone cannot answer and an unanswerable check must not call a record wrong; with
+    the flag on, a commit that is not in this repository is named as the field that is wrong.
+    """
+    one = sample()
+    one["commit"]["sha"] = "0" * 40
+    page = _written(tmp_path, one)
+    plain = record.check(page)
+    assert not any("is not a commit in this repository" in f for f in plain), plain
+    found = record.check(page, verify_objects=True)
+    assert any(f.startswith("Commit:") and "is not a commit in this repository" in f for f in found), found
+
+
+def test_a_record_whose_fixture_digest_matches_no_bytes_is_refused(tmp_path: Path) -> None:
+    """The recorded digest is recomputed against the tree it names, so a digest nobody checked is caught."""
+    one = sample()
+    one["fixture"]["sha256"] = "f" * 64
+    page = _written(tmp_path, one)
+    found = record.check(page, verify_objects=True)
+    assert any(f.startswith("Fixture:") and "not the digest of the bytes" in f for f in found), found
+
+
+def test_a_fixture_that_is_not_in_the_tree_is_named_rather_than_passed(tmp_path: Path) -> None:
+    one = sample()
+    one["fixture"]["path"] = "a/tree/that/is/not/here"
+    page = _written(tmp_path, one)
+    found = record.check(page, verify_objects=True)
+    assert any("is not in this tree" in f for f in found), found

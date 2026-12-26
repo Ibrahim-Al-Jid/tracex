@@ -17,6 +17,7 @@ import { formatDate } from "../../../shared/utilities/date";
 import { describeDisplayError } from "../../../shared/utilities/errors";
 import { formatBytes } from "../validation/upload-validation";
 import { useAsset, useStoreContract } from "./hooks";
+import { CreateContractAsset } from "./CreateContractAsset";
 
 /**
  * The kind of refusal, as a label above the server's own sentence rather than a sentence of ours in front of it: the
@@ -79,16 +80,11 @@ export function ContractUploadPanel({ projectId, assetId }: { projectId: string;
       {asset.isError && <ErrorNotice className="mt-3 text-sm" message={describeDisplayError(asset.error)} />}
 
       {asset.isSuccess && asset.data === null && (
-        <EmptyState
-          icon={<FileWarning size={20} />}
-          title="No asset with this id"
-          line="This project has no asset with the id in this address. A contract belongs to one asset, so there is nothing to store it against."
-          action={
-            <Button variant="outline" size="sm" asChild>
-              <Link to={`/projects/${projectId}/intake/source`}>Go to Input</Link>
-            </Button>
-          }
-        />
+        <section aria-labelledby="no-asset-h" className="mt-3">
+          <h3 id="no-asset-h" className="text-sm font-semibold">No asset with this id yet</h3>
+          {/* 3-F01: the flow creates the asset rather than sending the reader elsewhere to make one. */}
+          <CreateContractAsset projectId={projectId} />
+        </section>
       )}
 
       {asset.isSuccess && asset.data !== null && asset.data.kind !== "openapi" && (

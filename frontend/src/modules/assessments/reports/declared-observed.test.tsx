@@ -9,7 +9,9 @@ import {
   DECLARED_STALE_NOTE,
   OBSERVED_NOTE,
   PREDATES_SECTIONS_SENTENCE,
+  REPORT_FOUR_KEYS,
   REPORT_PREDATES_SECTIONS,
+  REPORT_THREE_BODY,
   REPORT_WITH_DECLARED_ITEMS,
   REPORT_WITH_NOTHING_DECLARED,
 } from "./report-bodies.fixture";
@@ -37,14 +39,22 @@ function setup(body: unknown) {
 const timesShown = (sentence: string) => screen.queryAllByText(sentence).length;
 
 describe("the declared and observed sections (E1.4)", () => {
-  it("holds the base body equal to the real report-3 fixture", () => {
-    const withItems = REPORT_WITH_DECLARED_ITEMS as unknown as Record<string, unknown>;
-    for (const [key, value] of Object.entries(reportBody)) {
-      if (key === "schema_version") continue;
-      expect(withItems[key]).toEqual(value);
-    }
+  it("holds the report-3 base equal to the real fixture minus the four keys report-4 adds", () => {
+    // The fixture is what the projection writes today, which is report-4. The base is that body with the four keys
+    // report-4 adds removed and the version put back, which is what a body stored before them looks like when served.
+    const reportThree: Record<string, unknown> = { ...reportBody };
+    for (const key of REPORT_FOUR_KEYS) delete reportThree[key];
+    reportThree.schema_version = "report-3";
+    expect(reportBody.schema_version).toBe("report-4");
+    expect(reportThree).toEqual(REPORT_THREE_BODY);
+    // Exactly those four keys and no others: a fifth would be a change the base has not caught up with, and the base
+    // itself must carry none of them, or every body built from it would claim a section it does not have.
+    expect(Object.keys(reportBody).sort()).toEqual([...Object.keys(REPORT_THREE_BODY), ...REPORT_FOUR_KEYS].sort());
+    for (const key of REPORT_FOUR_KEYS) expect(Object.hasOwn(REPORT_THREE_BODY, key)).toBe(false);
     // The report-4 body adds the two sections and changes the version, and touches nothing else.
-    expect(Object.keys(withItems).sort()).toEqual([...Object.keys(reportBody), "declared", "observed"].sort());
+    expect(Object.keys(REPORT_WITH_DECLARED_ITEMS).sort()).toEqual(
+      [...Object.keys(REPORT_THREE_BODY), "declared", "observed"].sort(),
+    );
     // The only body that carries the predates sentence is the one the read path adds it to.
     expect(REPORT_PREDATES_SECTIONS.limitations).toEqual([...reportBody.limitations, PREDATES_SECTIONS_SENTENCE]);
     expect(REPORT_WITH_DECLARED_ITEMS.limitations).toEqual(reportBody.limitations);
@@ -109,7 +119,7 @@ describe("the declared and observed sections (E1.4)", () => {
   // than a missing test.
 
   it("renders Declared and no Observed when only declared is present", async () => {
-    setup({ ...reportBody, schema_version: "report-4", declared: REPORT_WITH_DECLARED_ITEMS.declared });
+    setup({ ...REPORT_THREE_BODY, schema_version: "report-4", declared: REPORT_WITH_DECLARED_ITEMS.declared });
     await screen.findByRole("heading", { name: "Review results" });
 
     expect(screen.getByRole("region", { name: "Declared" })).toBeInTheDocument();
@@ -118,7 +128,7 @@ describe("the declared and observed sections (E1.4)", () => {
 
   it("renders Observed and no Declared when only observed is present, and invents no sentence for the missing one", async () => {
     // No limitations sentence either, because the server did not send one: this body simply has no declared section.
-    setup({ ...reportBody, schema_version: "report-4", observed: REPORT_WITH_DECLARED_ITEMS.observed });
+    setup({ ...REPORT_THREE_BODY, schema_version: "report-4", observed: REPORT_WITH_DECLARED_ITEMS.observed });
     await screen.findByRole("heading", { name: "Review results" });
 
     const observed = within(screen.getByRole("region", { name: "Observed" }));
@@ -134,7 +144,7 @@ describe("the declared and observed sections (E1.4)", () => {
   });
 
   it("renders neither section when neither is present", async () => {
-    setup({ ...reportBody, schema_version: "report-4" });
+    setup({ ...REPORT_THREE_BODY, schema_version: "report-4" });
     await screen.findByRole("heading", { name: "Review results" });
 
     expect(screen.queryByRole("region", { name: "Declared" })).not.toBeInTheDocument();
@@ -153,7 +163,7 @@ describe("the declared and observed sections (E1.4)", () => {
 
   it("renders the unreadable sentence and still renders Observed when declared is not the contract's shape", async () => {
     // Present, not null, and not an object: the one state no server path produces and no body can describe.
-    setup({ ...reportBody, schema_version: "report-4", declared: "not a section", observed: REPORT_WITH_DECLARED_ITEMS.observed });
+    setup({ ...REPORT_THREE_BODY, schema_version: "report-4", declared: "not a section", observed: REPORT_WITH_DECLARED_ITEMS.observed });
     await screen.findByRole("heading", { name: "Review results" });
 
     expect(timesShown(UNREADABLE)).toBe(1);
@@ -179,7 +189,7 @@ describe("the declared and observed sections (E1.4)", () => {
   });
 
   it("treats a null declared section as absent, which the contract allows and the producer never emits", async () => {
-    setup({ ...reportBody, schema_version: "report-4", declared: null, observed: null });
+    setup({ ...REPORT_THREE_BODY, schema_version: "report-4", declared: null, observed: null });
     await screen.findByRole("heading", { name: "Review results" });
 
     // Absent means this component says nothing at all, and adds no sentence of its own in either direction.

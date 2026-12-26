@@ -10,11 +10,14 @@ conflict.
 from __future__ import annotations
 
 import hashlib
+import json as json_module
+import types
 
 from tests.test_api_flow import env, setup_project, zip_bytes  # noqa: F401  the API world
 
 from tracex.api.idempotency import REPLAYED_HEADER
 from tracex.core.limits import load_limits
+from tracex.modules.intake import documents
 
 CONTRACT = b'{"openapi": "3.1.0", "info": {"title": "acme", "version": "1"}, "paths": {}}'
 REMOTE = b'{"openapi": "3.1.0", "paths": {"/x": {"$ref": "https://elsewhere.example/x.json"}}}'
@@ -242,3 +245,24 @@ def test_a_chunked_body_under_the_cap_is_accepted(env) -> None:  # noqa: F811
     assert made.status_code == 201, made.text[:300]
     assert made.json()["size_bytes"] == len(document)
     assert made.json()["digest"] == hashlib.sha256(document).hexdigest()
+
+
+def test_a_decoder_recursion_is_refused_as_a_bad_document(env, monkeypatch) -> None:  # noqa: F811
+    """A decoder that recurses past the interpreter's limit is a refusal, not a 500.
+
+    The failure is mocked at the decoder rather than produced with a deeply nested body: the branch under test is the
+    exception mapping in documents.decode, and a crafted payload would say nothing more about it.
+    """
+    _eng, _store, login = env
+    cl, h = login("contract-recursion")
+    pid, _a, _c, _d = setup_project(cl, h, zip_bytes({"a.js": b"1"}))
+    asset = _asset(cl, h, pid)
+
+    def _too_deep(*_args, **_kwargs):  # noqa: ANN002, ANN003, ANN202
+        raise RecursionError("maximum recursion depth exceeded while decoding a JSON document")
+
+    monkeypatch.setattr(documents, "json", types.SimpleNamespace(loads=_too_deep,
+                                                                JSONDecodeError=json_module.JSONDecodeError))
+    refused = _post(cl, h, pid, asset, CONTRACT, "contract-key-recursion")
+    assert refused.status_code == 422, refused.text
+    assert "nested too deeply" in refused.text

@@ -31,6 +31,7 @@ from sqlalchemy.exc import IntegrityError
 
 from tracex.core.errors import Conflict, PayloadTooLarge, Unprocessable
 from tracex.core.ids import parse_id
+from tracex.core.pagination import decode_cursor, paginate, ts_key
 from tracex.security import audit
 
 #: One row is one record, so this is what the inherited column carries. ADR 056 described it as the number of records a
@@ -170,3 +171,28 @@ def audit_import(conn: Connection, *, project_id: Any, actor_id: Any, asset_id: 
     """
     audit.record(conn, event_type="observation.import", outcome="allowed", actor_id=actor_id, project_id=project_id,
                  target_id=str(asset_id), policy_version="e1.3")
+
+
+def page(conn: Connection, *, project_id: Any, asset_id: Any, size: int, cursor: str | None, secret: bytes
+         ) -> tuple[list[StoredRow], str | None]:
+    """One page of the observations imported against one asset, oldest capture first, with its cursor.
+
+    Ordered by ``(captured_at, id)`` rather than by when the row was written: the list answers what was observed, so the
+    source's own clock is what a reader sorts by, and the id breaks a tie between two records captured in the same
+    instant. The cursor is bound to this asset and this project, so a cursor from another asset's list is refused rather
+    than answered with rows the caller did not ask for. Content is not read here: a list is an index, and each row
+    carries the facts that say which observation a reader is looking at.
+    """
+    scope = f"observations:{project_id}:{asset_id}"
+    after = decode_cursor(secret, scope, cursor, 2) if cursor else None
+    rows = conn.execute(
+        text("SELECT id,source,captured_at,environment,record_count,content_bytes,content_digest,created_at "
+             "FROM imported_observations WHERE project_id=:p AND asset_id=:a "
+             "AND (CAST(:ts AS timestamptz) IS NULL OR (captured_at, id) > (CAST(:ts AS timestamptz), CAST(:id AS uuid))) "
+             "ORDER BY captured_at,id LIMIT :l"),
+        {"p": project_id, "a": asset_id, "l": size + 1, "ts": after[0] if after else None,
+         "id": after[1] if after else None}).all()
+    found = paginate(rows, size, secret, scope, lambda r: [ts_key(r.captured_at), str(r.id)])
+    return [StoredRow(id=r.id, source=r.source, captured_at=r.captured_at, environment=r.environment,
+                      record_count=r.record_count, content_bytes=r.content_bytes, content_digest=r.content_digest,
+                      created_at=r.created_at) for r in found.rows], found.next_cursor

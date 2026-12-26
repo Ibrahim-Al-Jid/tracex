@@ -69,6 +69,7 @@ fallback rather than an exception that loses the deterministic result ([ADR-037]
 | `findings` | finding identity, occurrences, evidence links, dispositions, the cross-review lifecycle |
 | `risk` | the assessment, the priority policy, the owner's override |
 | `model_connections` | the account's provider connections, verification, rotation, the model list |
+| `intake` | an OpenAPI contract, a policy document, a verified link between two artifact versions, and a sanitized imported observation: what each is, what is refused, and how it is stored |
 | `github_intake` | the installation, the repository and ref picker, the pinned fetch |
 | `maintenance` | the purge, the expiry of abandoned uploads and raw diagnostics, the audit partition drop |
 | `dependencies` | lockfile reading for the ecosystems the vocabulary names |

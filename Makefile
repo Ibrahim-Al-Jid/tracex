@@ -1,9 +1,11 @@
 # The checks that need no provider key, in one command, so nobody has to remember the list.
 #
-# CI runs the same commands on every push (.github/workflows/ci.yml) after `pip install -e "backend[dev]"` and
-# `npm ci`, so this target assumes both are done: the editable install is what makes `tracex` importable to the
-# OpenAPI check. The checks that do need a key are listed in docs/operations.md, which is also where a run
-# of one gets recorded.
+# CI runs the same commands in its pull-request run and on a push to `main` (.github/workflows/ci.yml) after
+# `pip install -e "backend[dev]"` and `npm ci`, so this target assumes both are done: the editable install is what
+# makes `tracex` importable to the OpenAPI check. `tree-facts`, `docs-paths`, `env-example` and `traceability` run on
+# both events; `change-size` is pull-request only, because it measures the diff under review and not a commit that has
+# already landed. The checks that do need a key are listed in docs/operations.md, which is also where a run of one
+# gets recorded.
 #
 # `export_openapi.py` builds a real app, and the application defaults to production, where a missing SMTP relay refuses
 # to start. CI sets TRACEX_ENVIRONMENT=development for the same check, so the target does too rather than requiring a

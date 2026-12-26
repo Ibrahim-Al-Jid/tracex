@@ -80,6 +80,7 @@ tests assert for a caller with no session and for a signed-in caller naming anot
 | DELETE | `/v1/projects/{project_id}` | Signed-in account | Project belongs to the caller and is active | Required | 401 | 404 | Mark a project for deletion |
 | GET | `/v1/projects/{project_id}` | Signed-in account | Project belongs to the caller and is active | - | 401 | 404 | Read one project |
 | PATCH | `/v1/projects/{project_id}` | Signed-in account | Project belongs to the caller and is active | Required | 401 | 404 | Rename a project |
+| GET | `/v1/projects/{project_id}/artifact-links` | Signed-in account | Project belongs to the caller (404 otherwise, the same answer a missing id gets) | - | 401 | 404 | List the links recorded in the project, one page at a time |
 | POST | `/v1/projects/{project_id}/artifact-links` | Signed-in account | Project belongs to the caller and both artifact versions belong to that project (404 for the project, 422 for a side that is absent, superseded or the same version twice) | Required | 401 | 404 | Record that one artifact version refers to another, verified against both stored digests |
 | GET | `/v1/projects/{project_id}/artifacts` | Signed-in account | Project belongs to the caller and is active | - | 401 | 404 | List artifact versions |
 | POST | `/v1/projects/{project_id}/artifacts/finalize` | Signed-in account | Project belongs to the caller and is active | Required | 401 | 404 | Validate and record the artifact |
@@ -88,7 +89,9 @@ tests assert for a caller with no session and for a signed-in caller naming anot
 | POST | `/v1/projects/{project_id}/assets` | Signed-in account | Project belongs to the caller and is active | Required | 401 | 404 | Register a source asset |
 | PATCH | `/v1/projects/{project_id}/assets/{asset_id}` | Signed-in account | Project belongs to the caller and is active | Required | 401 | 404 | Declare an asset's exposure and business criticality |
 | POST | `/v1/projects/{project_id}/assets/{asset_id}/contracts` | Signed-in account | Project belongs to the caller and the asset belongs to that project (404 otherwise) | Required | 401 | 404 | Store an OpenAPI document as an artifact version of kind openapi |
+| GET | `/v1/projects/{project_id}/assets/{asset_id}/observations` | Signed-in account | Project belongs to the caller and the asset belongs to that project (404 otherwise) | - | 401 | 404 | List the observations imported against one asset, one page at a time |
 | POST | `/v1/projects/{project_id}/assets/{asset_id}/observations` | Signed-in account | Project belongs to the caller and the asset belongs to that project (404 otherwise) | Required | 401 | 404 | Import an observation as rows on the natural key: one row per record, all or none |
+| GET | `/v1/projects/{project_id}/assets/{asset_id}/policies` | Signed-in account | Project belongs to the caller and the asset belongs to that project (404 otherwise) | - | 401 | 404 | List the policy versions stored against one asset, one page at a time |
 | POST | `/v1/projects/{project_id}/assets/{asset_id}/policies` | Signed-in account | Project belongs to the caller and the asset belongs to that project (404 otherwise) | Required | 401 | 404 | Store an internal policy as an artifact version of kind policy |
 | PUT | `/v1/projects/{project_id}/findings/{finding_id}/disposition` | Signed-in account | Project belongs to the caller and the finding belongs to that project (404 otherwise) | Required | 401 | 404 | Record the owner's decision about one finding: false positive, accepted risk, fixed, or open again |
 | PUT | `/v1/projects/{project_id}/findings/{finding_id}/override` | Signed-in account | Project belongs to the caller and the finding belongs to that project (404 otherwise) | Required | 401 | 404 | Set or remove the owner override of one finding's priority |
@@ -140,8 +143,8 @@ shares one bucket.
 - **Object storage.** Artifacts are reachable only through these routes. There is no signed URL and no route
   that takes an object key, so nothing in the store is addressable from outside.
 - **The worker.** It has no HTTP surface; it claims jobs from the database with leases.
-- **Routes that do not exist yet.** GitHub intake and every Phase 2 to Phase 4 route. When one is added, the drift check
-  in this file's test fails until it has a row.
+- **Routes that do not exist yet.** Every Phase 4 route: Ask TraceX, patch preview and draft pull requests. When one is
+  added, the drift check in this file's test fails until it has a row.
 
 <!-- /generated: authorization-matrix -->
 

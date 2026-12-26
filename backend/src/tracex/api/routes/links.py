@@ -18,12 +18,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import Connection
 
 from tracex.api.deps import Deps
+from tracex.core.pagination import page_size
 from tracex.modules.intake import links as link_service
 from tracex.security.authorization import Principal
 
@@ -53,8 +54,63 @@ class LinkOut(BaseModel):
     created_at: str | None = None
 
 
+class LinkListItem(BaseModel):
+    """One row of the list: the statement and its verdict, without the digests the single-link answer carries.
+
+    The list is a reader's index, so it carries the least it needs: which two versions, what the relation is, the verdict
+    and the reason, and when it was recorded. The digests are what the create route compared and answered for that one
+    pair; repeating them on every row is data the list does not use, and the shape here is deliberately its own rather
+    than the create route's model.
+    """
+
+    id: str
+    left_artifact_version_id: str
+    right_artifact_version_id: str
+    relation: str
+    state: str
+    reason: str | None = None
+    created_at: str | None = None
+
+
+class LinkListOut(BaseModel):
+    """One page of a project's links."""
+
+    items: list[LinkListItem]
+    next_cursor: str | None = Field(default=None, description="Absent on the last page.")
+
+
 def register(app: FastAPI, d: Deps) -> None:
-    project_for, principal_dep, conn_dep = d.project_for, d.principal_dep, d.conn_dep
+    project_for, principal_dep, conn_dep, limits = d.project_for, d.principal_dep, d.conn_dep, d.limits
+
+    @app.get("/v1/projects/{project_id}/artifact-links", response_model=LinkListOut,
+             description="One page of the links recorded in this project, oldest first, with the cursor that continues "
+                         "it. The same principal and the same project scoping the create route uses: a project that is "
+                         "not the caller's answers exactly what an id that never existed gets, so nothing is "
+                         "enumerated, and the cursor is bound to this list and this project.",
+             responses={
+                 404: {"description": "The project is not the caller's: the same answer an id that never existed gets, "
+                                      "so nothing is enumerated."},
+                 422: {"description": "The cursor is not one this list issued, for this project. It is refused as "
+                                      "malformed rather than answered with another list's rows."},
+             })
+    def list_links(project_id: str, p: Principal = Depends(principal_dep),
+                   conn: Connection = Depends(conn_dep, scope="function"),
+                   limit: int | None = Query(default=None, ge=1), cursor: str | None = None) -> LinkListOut:
+        """The links a project holds, one page at a time.
+
+        Read through the module that writes them, so a page is the stored verdicts as they stand: a pair re-verified
+        since it was linked carries the latest verdict, because that is what the row holds.
+        """
+        proj = project_for(conn, p, project_id)
+        rows, next_cursor = link_service.page(conn, project_id=proj.id, size=page_size(limits, limit), cursor=cursor,
+                                              secret=d.secret)
+        return LinkListOut(items=[LinkListItem(id=str(link.link_id),
+                                               left_artifact_version_id=str(link.left_artifact_version_id),
+                                               right_artifact_version_id=str(link.right_artifact_version_id),
+                                               relation=link.relation, state=link.state, reason=link.reason,
+                                               created_at=link.created_at.isoformat() if link.created_at else None)
+                                 for link in rows],
+                           next_cursor=next_cursor)
 
     @app.post("/v1/projects/{project_id}/artifact-links", status_code=201, response_model=LinkOut,
               description="Record that one artifact version refers to another, and answer the verdict the stored "
@@ -63,6 +119,14 @@ def register(app: FastAPI, d: Deps) -> None:
                           "writing a new audit event each time - it is never a cached replay of an earlier response, "
                           "which is why the route takes no Idempotency-Key.",
               responses={
+                  # The other half of what this route answers. 201 is the decorator's own status and carries the model;
+                  # a repeat of the same ordered pair is a fresh revalidation on the same row, so it answers 200 with
+                  # that model, and leaving it out would have the document promise 201 for a request that gets 200.
+                  200: {"model": LinkOut,
+                        "description": "The pair was already stored, so this request revalidated it: the same id, with "
+                                       "the verdict these digests gave. `state` is `verified` when both declared "
+                                       "digests matched the stored versions and `mismatch` otherwise, and a new audit "
+                                       "event records the second read."},
                   404: {"description": "The project is not the caller's: the same answer an id that never existed gets, "
                                        "so nothing is enumerated."},
                   422: {"description": "A side is not in this project, is superseded, is the same version twice, or a "

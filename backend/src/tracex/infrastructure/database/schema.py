@@ -67,6 +67,10 @@ ASSET_KINDS = ("source", "url", "openapi", "policy")
 #: declared (E1.2) and ``policy`` is an internal policy (P6.1), and both are declared rather than observed.
 ARTIFACT_KINDS = ("zip", "github", "openapi", "policy")
 
+#: What a review may pin: the two kinds that hold a source tree. The other two are declared intake artifacts, and a
+#: review that pinned one would spend an active-review slot and a scan rate-limit token to fail in the worker.
+SOURCE_ARTIFACT_KINDS = ("zip", "github")
+
 #: Whether a declared link between two artifact versions holds. ``verified`` means both sides exist and the digest on
 #: each side matches the stored version; ``unverified`` is a link nobody checked, and it takes a coverage record rather
 #: than a finding (P6.2); ``mismatch`` is a link whose recorded digest disagrees with the stored version.

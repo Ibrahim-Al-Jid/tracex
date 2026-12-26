@@ -546,7 +546,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List Links
+         * @description One page of the links recorded in this project, oldest first, with the cursor that continues it. The same principal and the same project scoping the create route uses: a project that is not the caller's answers exactly what an id that never existed gets, so nothing is enumerated, and the cursor is bound to this list and this project.
+         */
+        get: operations["list_links_v1_projects__project_id__artifact_links_get"];
         put?: never;
         /**
          * Create Link
@@ -693,7 +697,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List Observations
+         * @description One page of the observations imported against this asset, oldest capture first, with the cursor that continues it. The asset is in the path for the same reason the import puts it there: the ownership check is the one every other project route makes, and a foreign project or asset answers exactly what an id that never existed answers.
+         */
+        get: operations["list_observations_v1_projects__project_id__assets__asset_id__observations_get"];
         put?: never;
         /**
          * Import Observations
@@ -717,7 +725,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List Policies
+         * @description One page of the policy versions stored against this asset, oldest first, with the cursor that continues it. The asset is in the path for the same reason the create route puts it there: the ownership check is the one every other project route makes, so a foreign project or asset answers exactly what an id that never existed answers.
+         */
+        get: operations["list_policies_v1_projects__project_id__assets__asset_id__policies_get"];
         put?: never;
         /**
          * Store Policy
@@ -1713,6 +1725,44 @@ export interface components {
             right_digest: string;
         };
         /**
+         * LinkListItem
+         * @description One row of the list: the statement and its verdict, without the digests the single-link answer carries.
+         *
+         *     The list is a reader's index, so it carries the least it needs: which two versions, what the relation is, the verdict
+         *     and the reason, and when it was recorded. The digests are what the create route compared and answered for that one
+         *     pair; repeating them on every row is data the list does not use, and the shape here is deliberately its own rather
+         *     than the create route's model.
+         */
+        LinkListItem: {
+            /** Created At */
+            created_at?: string | null;
+            /** Id */
+            id: string;
+            /** Left Artifact Version Id */
+            left_artifact_version_id: string;
+            /** Reason */
+            reason?: string | null;
+            /** Relation */
+            relation: string;
+            /** Right Artifact Version Id */
+            right_artifact_version_id: string;
+            /** State */
+            state: string;
+        };
+        /**
+         * LinkListOut
+         * @description One page of a project's links.
+         */
+        LinkListOut: {
+            /** Items */
+            items: components["schemas"]["LinkListItem"][];
+            /**
+             * Next Cursor
+             * @description Absent on the last page.
+             */
+            next_cursor?: string | null;
+        };
+        /**
          * LinkOut
          * @description A stored link, as a caller sees it.
          */
@@ -1761,6 +1811,44 @@ export interface components {
             /** Items */
             items: string[];
         };
+        /**
+         * ObservationListItem
+         * @description One row of the list: which observation this is, and not its content.
+         *
+         *     The list is an index, so it carries the source, when the source captured it, the environment it came from, how many
+         *     records that row holds and when it was written. Content, its bytes and its digest are the import's answer for the
+         *     request that wrote them; a page that repeated them would be sending the observations themselves to render a list.
+         */
+        ObservationListItem: {
+            /**
+             * Captured At
+             * Format: date-time
+             */
+            captured_at: string;
+            /** Created At */
+            created_at?: string | null;
+            /** Environment */
+            environment: string;
+            /** Id */
+            id: string;
+            /** Record Count */
+            record_count: number;
+            /** Source */
+            source: string;
+        };
+        /**
+         * ObservationListOut
+         * @description One page of an asset's imported observations.
+         */
+        ObservationListOut: {
+            /** Items */
+            items: components["schemas"]["ObservationListItem"][];
+            /**
+             * Next Cursor
+             * @description Absent on the last page.
+             */
+            next_cursor?: string | null;
+        };
         /** OverrideIn */
         OverrideIn: {
             /** Priority */
@@ -1778,6 +1866,38 @@ export interface components {
             priority: string | null;
             /** Reason */
             reason: string;
+        };
+        /**
+         * PolicyListItem
+         * @description One row of the policy list: the version's identity, its label and when it was stored.
+         *
+         *     Chosen from what the screen shows rather than by taking the create answer apart. The screen lists versions by label
+         *     and date and needs an id to key a row by, so those are the fields; the digest and the size are the create answer's
+         *     for the request that stored those bytes, and no screen in the authorised interface consumes them from a list.
+         */
+        PolicyListItem: {
+            /** Created At */
+            created_at?: string | null;
+            /**
+             * Id
+             * @description The artifact version that holds the document.
+             */
+            id: string;
+            /** Label */
+            label: string;
+        };
+        /**
+         * PolicyListOut
+         * @description One page of the policy versions stored against an asset.
+         */
+        PolicyListOut: {
+            /** Items */
+            items: components["schemas"]["PolicyListItem"][];
+            /**
+             * Next Cursor
+             * @description Absent on the last page.
+             */
+            next_cursor?: string | null;
         };
         /**
          * PolicyOut
@@ -5418,6 +5538,88 @@ export interface operations {
             };
         };
     };
+    list_links_v1_projects__project_id__artifact_links_get: {
+        parameters: {
+            query?: {
+                limit?: number | null;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkListOut"];
+                };
+            };
+            /** @description No valid session: sign in and retry. */
+            401: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The project is not the caller's: the same answer an id that never existed gets, so nothing is enumerated. */
+            404: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The request was refused: a field is missing, malformed or out of range, or the request body is not JSON. */
+            422: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An unexpected failure. Nothing about the request is wrong that the caller can fix. */
+            500: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The service is busy; the request may be retried shortly. */
+            503: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     create_link_v1_projects__project_id__artifact_links_post: {
         parameters: {
             query?: never;
@@ -5433,6 +5635,17 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The pair was already stored, so this request revalidated it: the same id, with the verdict these digests gave. `state` is `verified` when both declared digests matched the stored versions and `mismatch` otherwise, and a new audit event records the second read. */
+            200: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkOut"];
+                };
+            };
             /** @description Successful Response */
             201: {
                 headers: {
@@ -6261,6 +6474,89 @@ export interface operations {
             };
         };
     };
+    list_observations_v1_projects__project_id__assets__asset_id__observations_get: {
+        parameters: {
+            query?: {
+                limit?: number | null;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObservationListOut"];
+                };
+            };
+            /** @description No valid session: sign in and retry. */
+            401: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The project or the asset is not the caller's: the same answer an id that never existed gets, so nothing is enumerated. */
+            404: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The request was refused: a field is missing, malformed or out of range, or the request body is not JSON. */
+            422: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An unexpected failure. Nothing about the request is wrong that the caller can fix. */
+            500: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The service is busy; the request may be retried shortly. */
+            503: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     import_observations_v1_projects__project_id__assets__asset_id__observations_post: {
         parameters: {
             query?: never;
@@ -6402,6 +6698,89 @@ export interface operations {
                 headers: {
                     /** @description `true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026). */
                     "Idempotency-Replayed"?: string;
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    list_policies_v1_projects__project_id__assets__asset_id__policies_get: {
+        parameters: {
+            query?: {
+                limit?: number | null;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyListOut"];
+                };
+            };
+            /** @description No valid session: sign in and retry. */
+            401: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The project or the asset is not the caller's: the same answer an id that never existed gets, so nothing is enumerated. */
+            404: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The request was refused: a field is missing, malformed or out of range, or the request body is not JSON. */
+            422: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An unexpected failure. Nothing about the request is wrong that the caller can fix. */
+            500: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The service is busy; the request may be retried shortly. */
+            503: {
+                headers: {
                     /** @description The id of this request, the same one a failure body carries and the log line records. */
                     "X-Request-Id"?: string;
                     [name: string]: unknown;
@@ -7531,6 +7910,17 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description The scan has no report to serve: `report_not_ready` while it is queued or running, `no_report` when it finished without one, and `report_storage_unsupported` when the stored body is in a shape this build cannot read. Nothing is served and nothing is recorded as exported. */
+            409: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description The request was refused: a field is missing, malformed or out of range, or the request body is not JSON. */
             422: {
                 headers: {
@@ -7817,6 +8207,17 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description The scan has no report to serve: `report_not_ready` while it is queued or running, `no_report` when it finished without one, and `report_storage_unsupported` when the stored body is in a shape this build cannot read. Nothing is served and nothing is recorded as exported. */
+            409: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description The request was refused: a field is missing, malformed or out of range, or the request body is not JSON. */
             422: {
                 headers: {
@@ -7881,6 +8282,17 @@ export interface operations {
             };
             /** @description No valid session: sign in and retry. */
             401: {
+                headers: {
+                    /** @description The id of this request, the same one a failure body carries and the log line records. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The scan has no report to serve: `report_not_ready` while it is queued or running, `no_report` when it finished without one, and `report_storage_unsupported` when the stored body is in a shape this build cannot read. Nothing is served and nothing is recorded as exported. */
+            409: {
                 headers: {
                     /** @description The id of this request, the same one a failure body carries and the log line records. */
                     "X-Request-Id"?: string;

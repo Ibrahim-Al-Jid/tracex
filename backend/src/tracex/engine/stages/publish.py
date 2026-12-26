@@ -173,9 +173,10 @@ def _declared_inputs(c: Connection, project_id: Any, asset_id: Any, scope_id: An
     """What the owner declared for this scope, and when the source version it was compared with was created.
 
     Two reads and no decision: the contracts and policies attached to the scope, and the imported observations recorded
-    for the asset. Today nothing writes either, so both come back empty and the report carries the two sections with
-    nothing in them, which is a different statement from a report that predates the sections. The source version's
-    creation time is what ``stale`` is measured against.
+    for the asset. Both are written now - the contract, policy and link routes attach the declared items, and the
+    observation import records the observations - so the two sections are empty only when nothing has been declared for
+    the scope, which is a different statement from a report that predates the sections. The source version's creation
+    time is what ``stale`` is measured against.
     """
     items: list[projection.DeclaredItem] = []
     for row in c.execute(text(

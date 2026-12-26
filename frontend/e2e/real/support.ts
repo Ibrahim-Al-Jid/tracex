@@ -16,6 +16,19 @@ export async function registerAccount(request: APIRequestContext, label: string)
 export { expect };
 
 /**
+ * The CSRF token this session's writes have to carry.
+ *
+ * The API refuses an unsafe method that arrives without it, and rightly: the token is bound to the session and the web
+ * client echoes it on every write. A spec's own setup writes therefore read it from the session endpoint, which is a
+ * GET, rather than the check being relaxed to let a spec through.
+ */
+export async function csrfToken(page: Page): Promise<string> {
+  const res = await page.request.get(`${API}/v1/session`);
+  expect(res.ok(), await res.text()).toBeTruthy();
+  return (await res.json()).csrf_token as string;
+}
+
+/**
  * One browser context for the whole file, signed in once. Every test in a file signs in as the same account, so a
  * context per test spent one login per test - about fifteen inside seventy seconds from one address - and the API's
  * login rule (a burst of ten, one token every six seconds) can refuse the last of them. The context keeps the session it

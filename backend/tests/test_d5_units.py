@@ -508,3 +508,17 @@ def test_lead_skips_the_dependency_specialist_when_the_plan_declared_no_lockfile
     skip = {s.agent_id: s for s in plan_tasks("r", "s", PROFILES, [], ran, reg.capabilities, total_calls=12,
                                               total_tokens=24000).skips}["AGT-002"]
     assert skip.reason == "no_advisory_matches"
+
+
+def test_every_registered_specialist_profile_has_a_display_name() -> None:
+    """A specialist the plan can dispatch must not read as "Review agent" in the activity panel.
+
+    The label map is what a person sees beside a task. AGT-004 was missing from it, so the one agent phase 3 added was
+    the one the run view could not name; this walks the profiles on disk instead of restating the list.
+    """
+    from tracex.modules.reviews.status import AGENT_NAMES
+
+    profiles = Path(__file__).resolve().parents[1] / "src" / "tracex" / "agents" / "profiles"
+    ids = {json.loads(path.read_text())["id"] for path in profiles.glob("*/profile.json")}
+    assert ids, "no specialist profiles found"
+    assert ids <= set(AGENT_NAMES), f"unlabelled specialist(s): {sorted(ids - set(AGENT_NAMES))}"

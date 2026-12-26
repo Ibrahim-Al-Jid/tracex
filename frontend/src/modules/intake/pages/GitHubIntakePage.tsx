@@ -9,17 +9,46 @@ import { describeDisplayError } from "../../../shared/utilities/errors";
 import { useProject } from "../../projects";
 import { ProjectTabs } from "../../projects";
 import { UploadPanel } from "../archive/UploadPanel";
+import { ArtifactLinks } from "../links/ArtifactLinks";
+import { ObservationsPanel } from "../observations/ObservationsPanel";
+import { PoliciesPanel } from "../policies/PoliciesPanel";
+import { NewAssetPanel } from "../assets/NewAssetPanel";
+import { CreateContractAsset } from "../contracts/CreateContractAsset";
 import { useAssets } from "../assets/hooks";
 import { GitHubAccountsPanel } from "../github/GitHubAccountsPanel";
 import { GitHubRepositoryForm } from "../github/GitHubRepositoryForm";
 import { useGitHubIntake } from "../github/useGitHubIntake";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
 
+/**
+ * The six input tabs, in one table rather than a boolean: the tab is the address, and every tab is a link that says
+ * which one is current. `/intake` stays the GitHub tab, because existing links and the project tabs' Input entry both
+ * point there. Contract sits between the two importers and the three statements because it is the third way content
+ * arrives: an OpenAPI document, with the asset it belongs to created as part of storing it.
+ */
+const INPUT_TABS = [
+  { key: "source", label: "Source code", path: "intake/source" },
+  { key: "github", label: "GitHub repositories", path: "intake" },
+  { key: "contract", label: "Contract", path: "intake/contract" },
+  { key: "observations", label: "Observations", path: "intake/observations" },
+  { key: "policies", label: "Policies", path: "intake/policies" },
+  { key: "links", label: "Artifact links", path: "intake/links" },
+] as const;
+
+type InputTab = (typeof INPUT_TABS)[number]["key"];
+
+/** Which tab the address names. A bare `/intake` is GitHub; anything else is the tab whose last segment it ends with. */
+function activeTab(pathname: string): InputTab {
+  if (pathname.endsWith("/intake")) return "github";
+  const found = INPUT_TABS.find((tab) => tab.key !== "github" && pathname.endsWith(`/${tab.key}`));
+  return found?.key ?? "source";
+}
+
 export function GitHubIntakePage() {
   const { projectId = "" } = useParams();
   const project = useProject(projectId);
   const { pathname } = useLocation();
-  const github = pathname.endsWith("/intake");
+  const active = activeTab(pathname);
   const base = `/projects/${projectId}`;
 
   if (project.isPending) return <LoadingBlock label="Loading the project…" rows={3} className="mt-4" />;
@@ -38,15 +67,49 @@ export function GitHubIntakePage() {
       <PageHeader title="Input" titleId="intake-h" />
       <ProjectTabs projectId={projectId} />
       <nav aria-label="Input types" className="mt-4 flex flex-wrap gap-2">
-        {[{ label: "Source code", path: "intake/source", active: !github },
-          { label: "GitHub repositories", path: "intake", active: github }].map((tab) => (
-          <Link key={tab.path} to={`${base}/${tab.path}`} aria-current={tab.active ? "page" : undefined}
-            className={cn("rounded-md px-3 py-2 text-sm font-medium", tab.active ? "bg-accent-soft text-fg" : "text-fg-muted hover:bg-surface-hover")}>
+        {INPUT_TABS.map((tab) => (
+          <Link key={tab.path} to={`${base}/${tab.path}`} aria-current={active === tab.key ? "page" : undefined}
+            data-testid={`intake-tab-${tab.key}`}
+            className={cn("rounded-md px-3 py-2 text-sm font-medium", active === tab.key ? "bg-accent-soft text-fg" : "text-fg-muted hover:bg-surface-hover")}>
             {tab.label}
           </Link>
         ))}
       </nav>
-      {github ? <GitHubRepositoryPanel key={projectId} projectId={projectId} /> : <SourceCodePanel projectId={projectId} />}
+      {active === "github" && <GitHubRepositoryPanel key={projectId} projectId={projectId} />}
+      {active === "source" && <SourceCodePanel projectId={projectId} />}
+      {active === "contract" && (
+        <div className="mt-5 max-w-2xl"><ContractTab key={projectId} projectId={projectId} /></div>
+      )}
+      {active === "observations" && (
+        <div className="mt-5 max-w-2xl"><ObservationsPanel key={projectId} projectId={projectId} /></div>
+      )}
+      {active === "policies" && (
+        <div className="mt-5 max-w-2xl"><PoliciesPanel key={projectId} projectId={projectId} /></div>
+      )}
+      {active === "links" && (
+        <div className="mt-5 max-w-2xl"><ArtifactLinks key={projectId} projectId={projectId} /></div>
+      )}
+    </section>
+  );
+}
+
+/**
+ * 3-F01: the way in a reader takes to store a contract. The asset is created here, of the kind the document needs, and
+ * the flow continues to that new asset's contract address, where the upload lives.
+ *
+ * It renders `CreateContractAsset` rather than a second form: the upload screen keeps the same component for the one
+ * other case it is needed - an address naming an asset that does not exist - and one create-and-navigate path cannot
+ * drift from itself.
+ */
+function ContractTab({ projectId }: { projectId: string }) {
+  return (
+    <section aria-labelledby="contract-tab-h" className="tx-panel p-5">
+      <h2 id="contract-tab-h" className="text-base font-semibold">Store an OpenAPI contract</h2>
+      <p className="mt-1 text-sm text-fg-muted">
+        The document is stored against an asset of kind openapi, and naming it here creates that asset and opens its
+        contract address.
+      </p>
+      <CreateContractAsset projectId={projectId} />
     </section>
   );
 }
@@ -57,6 +120,7 @@ function SourceCodePanel({ projectId }: { projectId: string }) {
   return (
     <div className="mt-5 max-w-2xl space-y-4">
       <UploadPanel key={projectId} projectId={projectId} />
+      <div className="mt-5 max-w-2xl"><NewAssetPanel projectId={projectId} /></div>
       {assets.isSuccess && (sources.length > 0 ? (
         <ul aria-label="Source inputs" className="tx-panel divide-y divide-border">
           {sources.map((asset) => <li key={asset.id} className="break-all px-4 py-3 text-sm">{asset.identifier}</li>)}

@@ -17,11 +17,14 @@ from typing import Any
 
 from fastapi import Depends, FastAPI, Query, Request
 from pydantic import BaseModel, Field
+from sqlalchemy import Connection
 
 from tracex.api import idempotency
 from tracex.api.deps import Deps
 from tracex.core.errors import PayloadTooLarge
+from tracex.core.pagination import page_size
 from tracex.modules.assets import service as assets
+from tracex.modules.ingestion import service as ingestion
 from tracex.modules.ingestion.spool import spool_body
 from tracex.modules.intake import documents
 from tracex.modules.intake import policies as policy_service
@@ -38,6 +41,26 @@ class PolicyOut(BaseModel):
                                     "this value.")
     size_bytes: int
     created_at: str | None = None
+
+
+class PolicyListItem(BaseModel):
+    """One row of the policy list: the version's identity, its label and when it was stored.
+
+    Chosen from what the screen shows rather than by taking the create answer apart. The screen lists versions by label
+    and date and needs an id to key a row by, so those are the fields; the digest and the size are the create answer's
+    for the request that stored those bytes, and no screen in the authorised interface consumes them from a list.
+    """
+
+    id: str = Field(description="The artifact version that holds the document.")
+    label: str
+    created_at: str | None = None
+
+
+class PolicyListOut(BaseModel):
+    """One page of the policy versions stored against an asset."""
+
+    items: list[PolicyListItem]
+    next_cursor: str | None = Field(default=None, description="Absent on the last page.")
 
 
 def register(app: FastAPI, d: Deps) -> None:
@@ -123,3 +146,33 @@ def register(app: FastAPI, d: Deps) -> None:
                 return answer
 
         return await asyncio.to_thread(write)
+
+    @app.get("/v1/projects/{project_id}/assets/{asset_id}/policies", response_model=PolicyListOut,
+             description="One page of the policy versions stored against this asset, oldest first, with the cursor "
+                         "that continues it. The asset is in the path for the same reason the create route puts it "
+                         "there: the ownership check is the one every other project route makes, so a foreign project "
+                         "or asset answers exactly what an id that never existed answers.",
+             responses={
+                 404: {"description": "The project or the asset is not the caller's: the same answer an id that never "
+                                      "existed gets, so nothing is enumerated."},
+                 422: {"description": "The cursor is not one this asset's policy list issued. It is refused as "
+                                      "malformed rather than answered with another list's rows."},
+             })
+    def list_policies(project_id: str, asset_id: str, p: Principal = Depends(verify_principal_dep),
+                      conn: Connection = Depends(d.conn_dep, scope="function"),
+                      limit: int | None = Query(default=None, ge=1), cursor: str | None = None) -> PolicyListOut:
+        """The policy versions this asset holds, one page at a time.
+
+        Read through the same module that wrote them: a policy is an artifact version of kind policy against the asset,
+        so the page comes from the listing that already knows how to page artifact versions, filtered to this asset and
+        that kind before the limit rather than after it.
+        """
+        proj = project_for(conn, p, project_id)
+        asset = assets.owned(conn, project_id=proj.id, asset_id=asset_id)
+        rows, next_cursor = ingestion.page_artifacts(conn, project_id=proj.id, size=page_size(limits, limit),
+                                                     cursor=cursor, secret=secret, kind="policy",
+                                                     asset_id=asset.asset_id)
+        return PolicyListOut(
+            items=[PolicyListItem(id=str(row.version_id), label=row.label,
+                                  created_at=row.created_at.isoformat() if row.created_at else None) for row in rows],
+            next_cursor=next_cursor)

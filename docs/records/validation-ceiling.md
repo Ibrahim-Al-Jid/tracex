@@ -116,7 +116,7 @@ options are built elsewhere or the middleware is imported under another name.
 ## What Phase 2 carries
 
 1. **E2: a live run that also exercises the conditional reviewer and the dependency specialist.** A specialist completing
-   and its claim validating was closed on 2026-12-06 (`live-runs/2026-12-06-live-run-specialist-completed.md`): the
+   and its claim validating was closed on 2026-12-06 (`docs/records/live-runs/2026-12-06-live-run-specialist-completed.md`): the
    source specialist executed and its interpretation sits on the claim the policy validated at E3. The reviewer still
    skips on that fixture, because the only candidate validates and `needs_reviewer` is false for it, and the
    dependency specialist skips because the fixture has no lockfile. E2 needs a fixture with a lockfile and a

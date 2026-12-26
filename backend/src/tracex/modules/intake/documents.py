@@ -2,8 +2,8 @@
 
 The two checks here are the ones the design settles without a table: a document is pinned by the digest of the bytes it
 arrived as, and a reference that leaves the document is refused rather than followed. Everything else about an intake -
-where the bytes are kept, which artifact version they become, what the report says about them - needs the schema this
-lane is waiting on.
+where the bytes are kept, which artifact version they become, what the report says about them - is settled by the schema
+migration 0046 added (`imported_observations`, `artifact_links`) and by the intake routes that write it.
 
 Nothing here resolves a reference or opens a connection. A caller that already holds the bytes hands them over, and the
 answer is either a refusal naming what is wrong or the parsed document.
@@ -17,9 +17,9 @@ from typing import Any
 
 from tracex.core.errors import PayloadTooLarge, Unprocessable
 
-#: The identifier a refusal quotes, and the name the configuration key will carry when the code that reads it lands
-#: (handoff H-3). Spelled once, here, so the message a caller sees does not change on the day the key arrives: the wiring
-#: commit passes a value to ``max_bytes`` and nothing else about the refusal moves.
+#: The identifier a refusal quotes. The key is read from `configs/limits.json` by the route and the envelope, which pass
+#: the value to ``max_bytes``; spelling it once here keeps the message a caller sees the same whatever the configured
+#: value is.
 LIMIT_NAME = "openapi_or_policy_bytes"
 
 #: The keys a reference can travel in. OpenAPI 3.0 uses ``$ref``; the two dynamic forms are read too, because a
@@ -79,6 +79,10 @@ def decode(body: bytes, *, max_bytes: int) -> Any:
         return json.loads(text)
     except json.JSONDecodeError as exc:
         raise Unprocessable(f"A document must be JSON: {exc.msg} at line {exc.lineno}.") from exc
+    except RecursionError as exc:
+        # The decoder recurses as it parses, so a document nested past the interpreter's limit raises here, before the
+        # depth guard in references() runs. It is the same refusal, said the same way, rather than a 500.
+        raise Unprocessable("A document is nested too deeply to read.") from exc
 
 
 def references(document: Any, *, _depth: int = 0) -> list[str]:

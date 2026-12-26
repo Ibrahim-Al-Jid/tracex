@@ -202,3 +202,81 @@ def test_a_replay_reuses_the_answer_and_a_changed_request_conflicts(env) -> None
     assert again.headers.get(REPLAYED_HEADER) == "true"
     assert changed.status_code == 409, changed.text
     assert len(_rows(eng, pid)) == 1
+
+
+def test_the_list_answers_a_page_of_what_was_imported_without_the_content(env) -> None:  # noqa: F811
+    """The list is an index: the facts that identify an observation, and none of the content it holds.
+
+    Asserted on the API's own output, because the decision is about the response shape: a client cannot show a field the
+    server does not send, and the absence is what has to hold.
+    """
+    eng, _store, login = env
+    cl, h = login("import-list")
+    pid, _a, _c, _d = setup_project(cl, h, zip_bytes({"a.js": b"1"}))
+    asset = _asset(cl, h, pid)
+    assert _post(cl, h, pid, asset, [_record(when="2026-12-20T10:00:00+00:00")], "list-key-0001").status_code == 201
+
+    answer = cl.get(f"/v1/projects/{pid}/assets/{asset}/observations", headers=h)
+
+    assert answer.status_code == 200, answer.text
+    body = answer.json()
+    assert body["next_cursor"] is None
+    assert len(body["items"]) == 1
+    row = body["items"][0]
+    assert set(row) == {"id", "source", "captured_at", "environment", "record_count", "created_at"}
+    assert row["source"] == "acme" and row["record_count"] == 1
+    assert "content" not in row and "content_digest" not in row
+
+
+def test_an_asset_with_no_imports_answers_an_empty_page(env) -> None:  # noqa: F811
+    eng, _store, login = env
+    cl, h = login("import-list-empty")
+    pid, _a, _c, _d = setup_project(cl, h, zip_bytes({"a.js": b"1"}))
+    asset = _asset(cl, h, pid)
+
+    answer = cl.get(f"/v1/projects/{pid}/assets/{asset}/observations", headers=h)
+
+    assert answer.status_code == 200, answer.text
+    assert answer.json() == {"items": [], "next_cursor": None}
+
+
+def test_the_list_pages_by_capture_time(env) -> None:  # noqa: F811
+    """Oldest capture first, and the cursor continues from the row the caller saw."""
+    eng, _store, login = env
+    cl, h = login("import-list-paged")
+    pid, _a, _c, _d = setup_project(cl, h, zip_bytes({"a.js": b"1"}))
+    asset = _asset(cl, h, pid)
+    early = _record(when="2026-12-20T09:00:00+00:00")
+    late = _record(when="2026-12-20T12:00:00+00:00")
+    assert _post(cl, h, pid, asset, [early], "paged-key-0001").status_code == 201
+    assert _post(cl, h, pid, asset, [late], "paged-key-0002").status_code == 201
+
+    first = cl.get(f"/v1/projects/{pid}/assets/{asset}/observations", params={"limit": 1}, headers=h)
+    assert first.status_code == 200, first.text
+    # The answer carries the instant in the server zone, so the assertion is on the instant, not on its spelling.
+    assert datetime.fromisoformat(first.json()["items"][0]["captured_at"]) == datetime(2026, 12, 20, 9, tzinfo=UTC)
+    cursor = first.json()["next_cursor"]
+    assert cursor
+
+    second = cl.get(f"/v1/projects/{pid}/assets/{asset}/observations",
+                    params={"limit": 1, "cursor": cursor}, headers=h)
+    assert second.status_code == 200, second.text
+    assert datetime.fromisoformat(second.json()["items"][0]["captured_at"]) == datetime(2026, 12, 20, 12, tzinfo=UTC)
+    assert second.json()["next_cursor"] is None
+
+
+def test_another_account_gets_the_same_answer_a_missing_asset_gets(env) -> None:  # noqa: F811
+    eng, _store, login = env
+    cl, h = login("import-list-owner")
+    pid, _a, _c, _d = setup_project(cl, h, zip_bytes({"a.js": b"1"}))
+    asset = _asset(cl, h, pid)
+    assert _post(cl, h, pid, asset, [_record()], "owner-key-0001").status_code == 201
+
+    other, other_headers = login("import-list-other")
+    theirs = other.get(f"/v1/projects/{pid}/assets/{asset}/observations", headers=other_headers)
+    missing = other.get(f"/v1/projects/{pid}/assets/{uuid.uuid4()}/observations", headers=other_headers)
+
+    assert theirs.status_code == 404, theirs.text
+    assert missing.status_code == 404, missing.text
+    assert theirs.json()["code"] == missing.json()["code"]
+    assert theirs.json()["message"] == missing.json()["message"]

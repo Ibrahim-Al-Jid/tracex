@@ -31,6 +31,9 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
+          # A test can hand this block a file list instead of a diff, so what a given change selects is executed rather
+          # than read. Nothing sets it on a real run: the diff or the push branch decides, as below.
+          AREA_FILES: ""
         run: |
           set -e
           python3 - <<'PYAREAS'
@@ -39,7 +42,10 @@ jobs:
 
           event = os.environ.get("EVENT", "")
           base = os.environ.get("BASE_REF", "")
-          if event == "pull_request" and base:
+          given = [f for f in os.environ.get("AREA_FILES", "").splitlines() if f]
+          if given:
+              files = given
+          elif event == "pull_request" and base:
               out = subprocess.run(["git", "diff", "--name-only", f"origin/{base}...HEAD"],
                                    capture_output=True, text=True, check=True).stdout
               files = [f for f in out.splitlines() if f]
@@ -56,10 +62,31 @@ jobs:
           # frontend-only diff skipped every backend job.
           NPM = ("frontend/package.json", "frontend/package-lock.json",
                  "docs/foundation/version-manifest.json", "configs/licence-policy.json")
+          # The corpus records the pipeline reads, as a directory and not a list of files. Three are read today:
+          # phase5-promotion-evidence.json by backend/tests/test_catalog_promotion.py, and near-miss-baseline.json and
+          # owasp-python-baseline.json by the same test and by the two corpus jobs, which compare their measured numbers
+          # against those files. All three are under docs/, so without this entry every edit to one is a docs-only change:
+          # the backend test never runs and corpus-near-miss and corpus-owasp-python are skipped, and the file under test
+          # is the one thing the skipped job would have read. A list of filenames would be stale the first time a record
+          # is added, so the directory is the unit: every record in it, and every record added later, is backend.
+          EVIDENCE = ("docs/records/corpus/",)
+          # The coverage page, on its own. scripts/generate_coverage_matrix.py --check compares the committed block in
+          # docs/security.md against the registry, and the only job that runs it, coverage-matrix, gates on the backend
+          # area; docs/security.md is under docs/, so an edit to the page was a documentation change and the check that
+          # guards it was skipped - including a hand-edit of the generated block, which is the drift it exists to catch.
+          # One file, not the docs rule: every other page under docs/ stays a documentation change.
+          #
+          # The cost, accepted: this over-triggers. A prose edit to docs/security.md, not only an edit to its generated
+          # block, also schedules the backend jobs that share this filter (the suites, the corpus jobs, the coverage
+          # page check). That is the price of the targeted fix - the alternative was the coverage job losing its `if`
+          # and installing the backend on every documentation pull request.
+          COVERAGE_PAGE = ("docs/security.md",)
 
           def area(name: str) -> str:
               if name.startswith(WHOLE_PIPELINE):
                   return "everything"
+              if name.startswith(EVIDENCE) or name.startswith(COVERAGE_PAGE):
+                  return "backend"
               if name.startswith(BACKEND):
                   return "backend"
               if name.startswith(FRONTEND):
@@ -114,10 +141,16 @@ jobs:
       - uses: actions/setup-python@v7
         with: {python-version: "3.12", cache: pip, cache-dependency-path: backend/requirements.lock}
       - run: pip install --require-hashes -r backend/requirements.lock
+      # The editable install writes backend/src/tracex.egg-info/ into the source tree; .gitignore covers *.egg-info/.
+      # The documentation-path checker reads this line as the declaration that the directory is generated output.
       - run: pip install --no-deps -e "backend[dev]"
       - run: ruff check backend loadtest
       - run: cd backend && mypy src
       - run: python backend/scripts/export_openapi.py --check
+      # The standalone checker for the generated authorization matrix, which the Makefile runs and the workflow
+      # did not: the parity was proved only by the backend suite's own test, so the command a maintainer is told
+      # to run before committing was never the command CI ran (1-F08). This job has the environment it needs.
+      - run: python backend/scripts/export_authorization_matrix.py --check
       - run: python scripts/version_manifest.py
       - run: python scripts/advisory_snapshot.py
       - run: TRACEX_SESSION_SECRET=0123456789012345678901234567890123456789 docker compose config -q
@@ -849,6 +882,10 @@ jobs:
       - name: Start the API and one worker
         run: |
           mkdir -p "$TRACEX_OBJECT_STORE_DIR" "$TRACEX_SECRET_STORE_DIR"
+          # The server-error journey makes this directory unwritable for the length of one test and restores it in a
+          # finally. A killed process skips the finally, so the mode is set here as well: a poisoned directory from an
+          # interrupted attempt must not survive into the next run, and `mkdir -p` alone would leave its mode alone.
+          chmod 700 "$TRACEX_SECRET_STORE_DIR"
           nohup uvicorn --factory tracex.api.main:create --host 127.0.0.1 --port 8000 > /tmp/api.log 2>&1 &
           nohup python -m tracex.worker.main > /tmp/worker.log 2>&1 &
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8000/v1/health > /dev/null && exit 0 || sleep 1; done
@@ -1171,7 +1208,6 @@ jobs:
   # advisory export has no capability that reads it, which is a snapshot paid for and not used. Standard library only,
   # so no install step.
   tree-facts:
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -1182,6 +1218,9 @@ jobs:
   # A pull request that adds far more files or bytes than a normal change fails here, before anything else reads it
   # (scripts/check_change_size.py). Deleting files never counts. A change that is large on purpose gets the
   # `large-change` label.
+  # Pull requests only, on purpose: what this measures is the size of the diff under review, not the size of a commit
+  # that has already landed on main after review. A green main run therefore covers the documentation, traceability,
+  # tree-facts and env-example gates and not this one.
   change-size:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
@@ -1198,7 +1237,6 @@ jobs:
   # 52 references at once, so this is the guard every later move is reviewed against. Standard library only, so no
   # install step: the check reads the tree it is standing in.
   docs-paths:
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -1211,7 +1249,6 @@ jobs:
   # settings class and the example file and fails on a difference in either direction (scripts/check_env_example.py).
   # Standard library only, so no install step: it compares the tree it is standing in.
   env-example:
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -1310,7 +1347,6 @@ jobs:
   # row claims a proof it does not have (scripts/check_traceability.py). A row names the module or the test file that
   # proves it, so a rename that leaves a row behind fails here instead of being found by a reader months later.
   traceability:
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -1318,6 +1354,35 @@ jobs:
       - uses: actions/setup-python@v7
         with: {python-version: "3.12"}
       - run: python scripts/check_traceability.py
+      # Every landed run record, read with its objects verified (3-F18): the commit it names has to be a commit this
+      # repository holds, and the fixture digest it records has to be the digest of the bytes at that path. Without this
+      # a record whose commit never existed reads as valid, because nothing ever resolved it.
+      #
+      # The commit is retrieved on its own, by name, one object deep. The job's checkout stays as shallow as it is and no
+      # history is fetched: if the named commit cannot be brought back, this step fails and names it rather than widening
+      # what the job clones to make the check pass.
+      - name: Every landed run record resolves its commit and its fixture digest
+        run: |
+          set -e
+          found=0
+          for document in docs/records/live-runs/*.json; do
+            # Only the run records: this directory also holds raw artifact dumps, which carry no record fields.
+            grep -q '"record_version": "run-record-1"' "$document" || continue
+            page="${document%.json}.md"
+            test -f "$page" || { echo "$document has no page beside it"; exit 1; }
+            sha=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["commit"]["sha"])' "$document")
+            if ! git cat-file -e "$sha^{commit}" 2>/dev/null; then
+              git fetch --no-tags --depth 1 origin "$sha"
+            fi
+            if ! git cat-file -e "$sha^{commit}" 2>/dev/null; then
+              echo "$page names commit $sha, which this repository does not hold"
+              exit 1
+            fi
+            python scripts/run_record.py check --verify-objects "$page"
+            found=$((found + 1))
+          done
+          echo "verified $found landed record pair(s)"
+          test "$found" -ge 1
 
   # The single check branch protection asks for. Every other job feeds it, so a job added to this pipeline is covered
   # the day it exists instead of the day someone remembers to add its name to a settings page, and a job that a path
@@ -1336,6 +1401,7 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
           NPM_CHANGED: ${{ needs.changes.outputs.npm }}
+          EVENT: ${{ github.event_name }}
         run: |
           python3 - <<'PYGATE'
           import json
@@ -1376,6 +1442,21 @@ jobs:
           if os.environ.get("NPM_CHANGED") == "true" and needs.get("backend-static", {}).get("result") == "skipped":
               print("::error title=ci-required::this change touches npm dependencies or the version manifest, so "
                     "backend-static had to run, and it was skipped")
+              sys.exit(1)
+          # The four documentation and traceability gates ran only on a pull request until 25 December 2026; since
+          # then they run on a push to main as well. None of them has an area condition,
+          # so a skip means the job did not happen rather than that the check was unnecessary, and the generic rule
+          # above would read it as "not needed". Refused by name, like the contract and security-catalog jobs.
+          for name in ("tree-facts", "docs-paths", "env-example", "traceability"):
+              if needs.get(name, {}).get("result") == "skipped":
+                  print(f"::error title=ci-required::{name} was skipped: it runs on every push to main and every pull "
+                        "request, so a skip means it did not happen, not that the check was unnecessary")
+                  sys.exit(1)
+          # change-size is the one expected skip: it is pull request only, so on a push to main it is skipped by
+          # design. On a pull request it has to run, and a skip there is the failure this gate exists to catch.
+          if os.environ.get("EVENT") == "pull_request" and needs.get("change-size", {}).get("result") == "skipped":
+              print("::error title=ci-required::change-size was skipped on a pull request, where it has no condition: "
+                    "a skip means it did not happen, not that the check was unnecessary")
               sys.exit(1)
           print(f"{len(ran)} job(s) ran and succeeded, {len(skipped)} skipped as not needed for this change")
           PYGATE

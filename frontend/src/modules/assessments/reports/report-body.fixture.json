@@ -44,6 +44,24 @@
       }
     ]
   },
+  "declared": {
+    "items": [
+      {
+        "artifact_version_id": "av-policy",
+        "captured_at": "2026-11-20T09:00:00+00:00",
+        "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "environment": null,
+        "kind": "policy",
+        "label": "engineering-standards.md",
+        "size_bytes": null,
+        "source": null,
+        "stale": true,
+        "stale_note": "Captured before the source version this review read, so it may describe an earlier state."
+      }
+    ],
+    "stale": true,
+    "stale_note": "Captured before the source version this review read, so it may describe an earlier state."
+  },
   "exclusions": [],
   "fallbacks": [
     {
@@ -82,6 +100,13 @@
     "stopped": false
   },
   "not_applicable": [],
+  "observed": {
+    "finding_count": 0,
+    "note": "Every finding in this report was observed in the reviewed tree; the entries are in `findings`.",
+    "scope_ids": [
+      "sc-fixture"
+    ]
+  },
   "partial": false,
   "project": {
     "id": "p-fixture",
@@ -89,7 +114,24 @@
   },
   "run_id": "r-fixture",
   "scan_id": "s-fixture",
-  "schema_version": "report-3",
+  "schema_version": "report-4",
+  "scope_comparison": {
+    "compared": false,
+    "note": "This review read one scope, so there is nothing to compare across scopes.",
+    "reason": "one_scope",
+    "scope_ids": [
+      "sc-fixture"
+    ]
+  },
+  "scope_rollup": {
+    "counts": [
+      {
+        "finding_count": 0,
+        "scope_id": "sc-fixture"
+      }
+    ],
+    "unassigned": 0
+  },
   "scopes": [
     {
       "asset_id": "a-fixture",

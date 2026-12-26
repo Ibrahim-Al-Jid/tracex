@@ -150,6 +150,22 @@ def render(record: dict) -> dict[str, str]:
     }
 
 
+def _object(value: object, label: str, found: list[str]) -> dict:
+    """The value as an object, or an empty one with the field named.
+
+    A record written before the format, or by hand, can put a string where the format wants an object: the Dec 6 intake
+    record carries a text `commit`. Reading that as an object raises AttributeError, and the reader would answer a
+    traceback where its whole job is to name the field. A missing key is left to the field-level check that follows, so
+    it is not reported twice.
+    """
+    if value is None:
+        return {}
+    if isinstance(value, dict):
+        return value
+    found.append(f"{label}: expected an object, found {type(value).__name__}")
+    return {}
+
+
 def problems(record: dict) -> list[str]:
     """Everything wrong with a record, each named by the field it is about. Empty means the record is well formed."""
     found: list[str] = []
@@ -159,40 +175,49 @@ def problems(record: dict) -> list[str]:
     if kind not in KINDS:
         found.append(f"Kind: expected one of {KINDS}, found {kind!r}")
 
-    run = record.get("run") or {}
+    run = _object(record.get("run"), "Run", found)
     if not str(run.get("id", "")).strip():
         found.append("Run: the run id is missing")
     if run.get("status") not in STATUSES:
         found.append(f"Status: expected one of {STATUSES}, found {run.get('status')!r}")
 
-    commit = record.get("commit") or {}
+    commit = _object(record.get("commit"), "Commit", found)
     if not COMMIT.fullmatch(str(commit.get("sha", ""))):
         found.append("Commit: the full 40-character commit sha is missing or malformed")
 
-    connection = record.get("connection") or {}
+    connection = _object(record.get("connection"), "Connection", found)
     if not str(connection.get("name", "")).strip():
         found.append("Connection: the connection name is missing")
 
-    model = record.get("model") or {}
+    model = _object(record.get("model"), "Model", found)
     if not str(model.get("provider", "")).strip():
         found.append("Model: the provider is missing")
     if not [m for m in model.get("models") or [] if str(m).strip()]:
         found.append("Model: no model is named")
 
-    fixture = record.get("fixture") or {}
+    fixture = _object(record.get("fixture"), "Fixture", found)
     if not str(fixture.get("path", "")).strip():
         found.append("Fixture: the fixture path is missing")
     if not SHA256.fullmatch(str(fixture.get("sha256", ""))):
         found.append("Fixture: the fixture digest is missing or malformed")
 
-    cost = record.get("cost") or {}
+    cost = _object(record.get("cost"), "Cost", found)
     for key, label in (("currency", "the currency"), ("amount", "the amount")):
         if not str(cost.get(key, "")).strip():
             found.append(f"Cost: {label} is missing")
     if not isinstance(cost.get("charged_tokens"), int):
         found.append("Cost: the charged token count is missing")
 
-    states = {str(a.get("id")): str(a.get("state")) for a in record.get("agents") or []}
+    entries = record.get("agents") or []
+    if not isinstance(entries, list):
+        found.append(f"Agents: expected a list, found {type(entries).__name__}")
+        entries = []
+    states = {}
+    for entry in entries:
+        if not isinstance(entry, dict):
+            found.append(f"Agents: an entry is {type(entry).__name__}, not an object with an id and a state")
+            continue
+        states[str(entry.get("id"))] = str(entry.get("state"))
     for agent in AGENTS:
         if agent not in states:
             found.append(f"Agents: {agent} is not in the record at all")
@@ -267,7 +292,28 @@ def write_record(record: dict, out: Path, *, title: str) -> tuple[Path, list[str
     return out, check(out)
 
 
-def check(page: Path) -> list[str]:
+def _commit_exists(sha: str) -> bool:
+    """Whether this repository holds that commit. Asked only when the caller asks for objects to be verified."""
+    done = subprocess.run(["git", "cat-file", "-e", f"{sha}^{{commit}}"], capture_output=True, text=True)
+    return done.returncode == 0
+
+
+def _repo_path(recorded: str) -> Path:
+    """A recorded path, resolved from the repository root rather than from wherever the reader was run.
+
+    A record names its fixture relative to the tree (``backend/tests/fixtures/...``), and the reader is run from the
+    repository root in CI and from ``backend/`` by anyone following the test instructions. Resolving against the working
+    directory would make the same record answer differently in those two places.
+    """
+    path = Path(recorded)
+    if path.is_absolute():
+        return path
+    done = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    root = Path(done.stdout.strip()) if done.returncode == 0 and done.stdout.strip() else Path.cwd()
+    return root / path
+
+
+def check(page: Path, *, verify_objects: bool = False) -> list[str]:
     """The reader: parse the page, compare every field with the document beside it, then judge the record."""
     document = page.with_suffix(".json")
     if not page.is_file():
@@ -279,6 +325,12 @@ def check(page: Path) -> list[str]:
     except json.JSONDecodeError as error:
         return [f"{document}: not JSON ({error})"]
     found = problems(record)
+    if found:
+        # A document that is not well formed cannot be rendered: naming the fields it is missing is the answer, and
+        # calling render() on it raises on the first absent key, which answers a traceback instead of the field. Two
+        # records in this folder predate the format and fail this way - one has no `agents`, the other a text `commit` -
+        # and they are kept as they were written, so the reader has to name what they lack.
+        return found
     printed = {m.group("name"): m.group("value").strip() for m in FIELD_LINE.finditer(page.read_text(encoding="utf-8"))}
     expected = render(record)
     for name in FIELDS:
@@ -289,6 +341,23 @@ def check(page: Path) -> list[str]:
     extra = sorted(set(printed) - set(FIELDS))
     if extra:
         found.append(f"the page carries fields the format does not define: {', '.join(extra)}")
+    if verify_objects:
+        # The record says which commit it ran on and what its fixture hashed to. Without resolving those two, a record
+        # whose commit never existed and whose digest matches no bytes reads as valid. It is opt-in because a shallow
+        # clone or a machine without the fixture cannot answer, and a reader that cannot answer must not claim a record
+        # is wrong.
+        commit = record.get("commit") or {}
+        sha = str(commit.get("sha", ""))
+        if COMMIT.fullmatch(sha) and not _commit_exists(sha):
+            found.append(f"Commit: {sha} is not a commit in this repository")
+        fixture = record.get("fixture") or {}
+        recorded = str(fixture.get("path", ""))
+        if recorded:
+            path = _repo_path(recorded)
+            if not path.exists():
+                found.append(f"Fixture: {recorded} is not in this tree, so its digest cannot be recomputed")
+            elif digest(path) != str(fixture.get("sha256", "")):
+                found.append(f"Fixture: the recorded digest is not the digest of the bytes at {recorded}")
     return found
 
 
@@ -310,7 +379,7 @@ def _write(args: argparse.Namespace) -> int:
 def _check(args: argparse.Namespace) -> int:
     failed = False
     for name in args.pages:
-        found = check(Path(name))
+        found = check(Path(name), verify_objects=getattr(args, "verify_objects", False))
         if found:
             failed = True
             print("\n".join(found), file=sys.stderr)
@@ -337,6 +406,12 @@ def main(argv: list[str] | None = None) -> int:
     write.set_defaults(run=_write)
     check_parser = commands.add_parser("check", help="read a record page and its document")
     check_parser.add_argument("pages", nargs="+")
+    check_parser.add_argument("--verify-objects", action="store_true",
+                              help="also resolve the recorded commit in this repository and recompute the fixture "
+                                   "digest, so a record naming a commit that never existed or a digest that matches no "
+                                   "bytes is refused rather than read as valid. Off by default: a shallow clone or a "
+                                   "machine without the fixture cannot answer, and an unanswerable check must not "
+                                   "claim a record is wrong")
     check_parser.set_defaults(run=_check)
     args = parser.parse_args(argv)
     return args.run(args)

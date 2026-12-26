@@ -1,3 +1,13 @@
+/**
+ * The screens that fail, with the failure supplied by a route handler in this file.
+ *
+ * These are intercepted checks. One of them answers 500 from a route handler; no browser check here produces a 500,
+ * and the real 5xx that has been produced is a 503 in `e2e/real/server-error.real.spec.ts`. The two codes this
+ * comment is about (`report_integrity` and `secret_store_denied`, mapped in `backend/src/tracex/api/errors.py`)
+ * answer a stored report whose bytes no longer match its digest and a secret store that refused access. What is
+ * proved about a 5xx here is the client's handling of one, and it is proved against a body in the contract's error
+ * shape rather than against the API.
+ */
 import { expect, test, type Page } from "@playwright/test";
 import { json } from "./support";
 

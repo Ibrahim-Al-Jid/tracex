@@ -1,4 +1,4 @@
-# Phase 1.3 model gateway
+# R1 phase 1.3 model gateway
 
 The API creates model connections with `POST /v1/model-connections`. Creation stores the credential and returns `pending_verification`. Call `POST /v1/model-connections/{connection_id}/verify` to verify the connection with an authenticated provider request. The response includes the final status, timestamp, elapsed milliseconds, and safe diagnostic metadata. An unsuccessful verification keeps the connection unusable. Rotate replaces the secret and returns the connection to `pending_verification`. Verification started against a previous secret cannot enable a rotated connection.
 
