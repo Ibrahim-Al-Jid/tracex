@@ -37,10 +37,21 @@ the full pipeline on a real upload is still the open item.
 
 ## Note on line 7 (added 2026-12-26, nothing above it changed)
 
-Line 7 names `rules/secrets/gitleaks.toml`. That path was not found in the commits examined: every commit reachable
-from all refs in a full local clone, 2174 commits, read with `git log --all --full-history --no-renames`, after fetching
-the nine branches the remote carries because the clone held only `origin/main`. This note records the scope of that
-examination and the absence of the path in it. It names no replacement path and no removal commit, it is not an
-exemption, and it is not an automatic pass for an explicit path. `rules/secrets/` itself carried fixtures on branch
-`dbf511da`, so the folder is not what is missing - the file is. The reference-level rule that would read this line is
-not set in CI; if it were, this reference would fail, and the conflict would be raised rather than silenced.
+Line 7 names `rules/secrets/gitleaks.toml`. That path was not found in examined history.
+
+The examination: every commit reachable from the 407 refs this clone carries - 4 local branches, the 8 branches the
+remote carries, `origin/HEAD`, and the 394 `refs/pull/*/head` refs that were fetched and read - 4282 commits, read with
+`git log --all --full-history --no-renames`; plus the trees of the 3813 commits present in the object store that no ref
+reaches, each read individually with `git ls-tree -r`.
+
+Not available to that examination, and therefore not examined: the remote advertises 395 pull-request refs and 394 were
+read, so the remaining one was not; and objects that are pruned or otherwise unavailable, including a commit that was
+force-pushed away and then pruned from the store.
+
+This note records the scope of that examination and the absence of the path in it. It does not claim the path was
+removed, and it does not claim it never existed. It names no replacement path and no removal commit, it is not an
+exemption, and it is not an automatic pass for an explicit path.
+
+`rules/secrets/` itself carried fixtures on branch `dbf511da`, so the folder is not what is missing - the file is. The
+reference-level rule that would read this line is not set in CI; if it were, this reference would fail, and the conflict
+would be raised rather than silenced.

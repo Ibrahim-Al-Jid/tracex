@@ -934,3 +934,25 @@ This branch carries four pieces of work that were separate pull requests and are
 - R1.2 rule packs (C2): `rules/configuration/` now holds four Express rules (WK-001, WK-014 HttpOnly false CWE-1004, WK-015 unconditional errorhandler CWE-215, WK-016 `cors` origin: true with credentials CWE-942), each with a weakness record, a capability pinned to the Semgrep version, a TypeScript and a JavaScript positive fixture and a clean fixture. Rule packs have a `manifest.json` (file digests, rule ids; `python scripts/rules_manifest.py` regenerates it). The registry rejects digest mismatches, unlisted or missing rule files, duplicate ids, wrong tool-version pins, missing fixtures and one-way references, and computes a capability digest that includes the tool version (stored as the tool run's config digest). All four checks are `experimental`. ADR-017 is still undecided: the packs assume Express only.
 - R1.2 applicability and exclusions (C6): checks are applicable only when the package they cover is declared in a `package.json` or imported; otherwise the coverage record is `not_applicable` with the reason. `node_modules` and minified bundles are excluded with a reason, listed in the report (`exclusions`, `not_applicable`). The old `not_executed` coverage state, which the schema does not allow, is now `failed`.
 - R1.2 ignored-settings fix (C6): the first version of the new test failed against the spike. A `.semgrepignore` inside the uploaded repository hid every file (zero files scanned, a clean-looking result) and a `nosemgrep` comment suppressed findings. Semgrep is now given each target file explicitly (the runner validates the list) and `--disable-nosem`; `.gitignore`, `.semgrep.yml`, `.semgrep/` and nested ignore files are covered by the same test.
+
+## Note on line 380 (added 2026-12-26, nothing above it changed)
+
+Line 380 names `docs/real-model-journey-run-records`. That path was not found in examined history.
+
+The examination: every commit reachable from the 407 refs this clone carries - 4 local branches, the 8 branches the
+remote carries, `origin/HEAD`, and the 394 `refs/pull/*/head` refs that were fetched and read - 4282 commits, read with
+`git log --all --full-history --no-renames`; plus the trees of the 3813 commits present in the object store that no ref
+reaches, each read individually with `git ls-tree -r`.
+
+Not available to that examination, and therefore not examined: the remote advertises 395 pull-request refs and 394 were
+read, so the remaining one was not; and objects that are pruned or otherwise unavailable, including a commit that was
+force-pushed away and then pruned from the store.
+
+This note records the scope of that examination and the absence of the path in it. It does not claim the path was
+removed, and it does not claim it never existed. It names no replacement path and no removal commit, it is not an
+exemption, and it is not an automatic pass for an explicit path.
+
+The line itself is untouched: this note is added at the end of the file rather than beside it, because inserting a line
+where it stands would move the line numbers this file's own entries are cited by. The reference-level rule that would
+read that line is not set in CI; if it were, this reference would fail, and the conflict would be raised rather than
+silenced.
