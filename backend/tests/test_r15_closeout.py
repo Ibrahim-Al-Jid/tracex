@@ -683,7 +683,7 @@ def test_an_agent_claim_the_policy_rejects_at_e0_is_stored_but_never_published(f
         methods = c.execute(text("SELECT d.method, d.status, d.evidence_level FROM validation_decisions d JOIN candidates k ON "
                                  "k.id=d.candidate_id WHERE k.origin='agent'")).all()
         occ = c.execute(text("SELECT count(*) FROM finding_occurrences")).scalar_one()
-    assert [(r.origin, r.disposition) for r in cands] == [("agent", "rejected"), ("rule", "needs_review")]
+    assert [(r.origin, r.disposition) for r in cands] == [("agent", "rejected"), ("rule", "validated")]
     assert [(m.method, m.status, m.evidence_level) for m in methods] == [("deterministic_policy", "rejected", "E0")]
     assert occ == 1
     assert calls["AGT-003"] == 0, "the only other finding is rule-origin, which the policy decides without the reviewer"

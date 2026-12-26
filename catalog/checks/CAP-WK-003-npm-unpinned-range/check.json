@@ -18,7 +18,8 @@
     ],
     "not_applicable_reason": "no package.json in the snapshot"
   },
-  "support_state": "implemented",
+  "support_state": "supported",
+  "proof_scan": "docs/records/live-runs/2026-12-26-phase3-promotion-scans.md",
   "evidence_requirements": [
     "file_and_line_locator"
   ],

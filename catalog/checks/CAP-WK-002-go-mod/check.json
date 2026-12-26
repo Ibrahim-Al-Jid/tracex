@@ -21,7 +21,8 @@
       "reason": "no go.mod found, so the dependency task was skipped"
     }
   },
-  "support_state": "implemented",
+  "support_state": "supported",
+  "proof_scan": "docs/records/live-runs/2026-12-26-phase3-promotion-scans.md",
   "evidence_requirements": [
     "lockfile_path_package_version_advisory_id"
   ],

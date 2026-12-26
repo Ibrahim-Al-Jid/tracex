@@ -107,8 +107,8 @@ def test_registry_declares_the_new_checks_consistently():
     # the state is named per capability, so a promotion moves one line here and the other two keep saying what they said
     for wk, cap, rule, state in [
             ("WK-017", "CAP-WK-017-npm-non-registry-dependency", "ic.npm.non-registry-dependency", "supported"),
-            ("WK-018", "CAP-WK-018-npm-insecure-lockfile-source", "ic.npm.insecure-lockfile-source", "implemented"),
-            ("WK-019", "CAP-WK-019-npm-insecure-npmrc", "ic.npm.insecure-npmrc", "implemented")]:
+            ("WK-018", "CAP-WK-018-npm-insecure-lockfile-source", "ic.npm.insecure-lockfile-source", "supported"),
+            ("WK-019", "CAP-WK-019-npm-insecure-npmrc", "ic.npm.insecure-npmrc", "supported")]:
         # WK-018 is shared with the Python lockfile check, so the refs are checked as members rather than as the whole list
         assert cap in reg.weaknesses[wk]["capability_refs"] and rule in reg.weaknesses[wk]["rule_refs"]
         c = reg.capabilities[cap]
@@ -120,8 +120,8 @@ def test_registry_declares_the_new_checks_consistently():
 
 @needs_tools
 @pytest.mark.parametrize("fixture,wk,line,path,expected_state", [("wk-017", "WK-017", 6, "package.json", "validated"),
-                                                         ("wk-018", "WK-018", 7, "package-lock.json", "needs_review"),
-                                                         ("wk-019", "WK-019", 2, ".npmrc", "needs_review")])
+                                                         ("wk-018", "WK-018", 7, "package-lock.json", "validated"),
+                                                         ("wk-019", "WK-019", 2, ".npmrc", "validated")])
 def test_positive_fixture_gives_one_finding_and_clean_gives_none(fresh_db_url, tmp_path, fixture, wk, line, path,
                                                                  expected_state):
     check = {"wk-017": "CAP-WK-017-npm-non-registry-dependency", "wk-018": "CAP-WK-018-npm-insecure-lockfile-source",
@@ -130,7 +130,8 @@ def test_positive_fixture_gives_one_finding_and_clean_gives_none(fresh_db_url, t
     assert state == "completed"
     findings = [f for f in _report(eng)["findings"] if f["weakness_id"] == wk]
     assert len(findings) >= 1 and findings[0]["locator"]["path"] == path and findings[0]["locator"]["start_line"] == line
-    assert findings[0]["validation_state"] == expected_state  # WK-017's capability is supported and reaches E3; the others wait
+    # all three capabilities are supported since 26 December 2026, so all three reach E3
+    assert findings[0]["validation_state"] == expected_state
     # the clean fixture of each capability runs in test_fixture_suite.py, which owns the two-database parity setup
 
 

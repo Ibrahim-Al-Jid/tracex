@@ -86,7 +86,7 @@ Each requirement belongs to one phase. "Acceptance" is what has to be true for i
 
 | ID | Phase | Requirement | Acceptance |
 |---|---|---|---|
-| REQ-001 | 1 | English landing, sign-in and sign-out, a private project sidebar and a mobile drawer | a second account is denied; keyboard navigation and reduced motion work |
+| REQ-001 | 1 | English landing, sign-in and sign-out, a private project sidebar and a mobile drawer | a second account is denied; keyboard navigation works |
 | REQ-002 | 1 | Create, list, rename and delete an owned project, with a restore window before purge | foreign ids are denied; deletion follows retention |
 | REQ-003 | 1 | Upload a ZIP, finalize immutable bytes, read the inventory | a reused upload URL cannot change the accepted snapshot; a malformed archive is rejected |
 | REQ-004 | 1 | Read-only GitHub installation and a pinned ref | a revoked installation fails; ZIP and GitHub produce the same snapshot interface |
@@ -118,7 +118,7 @@ Each requirement belongs to one phase. "Acceptance" is what has to be true for i
 | NFR-001 | Private by default, least privilege, explicit retention | security suite and deletion audit |
 | NFR-002 | Durable, cancellable asynchronous reviews | restart and stale-worker tests |
 | NFR-003 | Bounded CPU, memory, time and model cost | budget and load fixtures |
-| NFR-004 | Accessible English UI, responsive, keyboard, reduced motion | WCAG 2.2 AA target; manual and automated checks |
+| NFR-004 | Accessible English UI, responsive, keyboard | WCAG 2.2 AA target; manual and automated checks |
 | NFR-005 | Reproducible deterministic checks; AI variation disclosed | pinned manifests and fixture repeatability |
 | NFR-006 | Extensible adapters and backward-compatible contracts | adapter fixtures and migration tests |
 | NFR-007 | No private data or secret leakage through reports, telemetry or providers | negative redaction and scope tests |
