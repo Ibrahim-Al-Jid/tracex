@@ -44,6 +44,11 @@ jobs:
           fi
           python scripts/advisory_snapshot.py verify
           python scripts/exploit_signals.py verify
+      # The snapshot table in docs/tree-facts.md is generated from the files, so it moves when they move. Regenerating
+      # it here is what keeps the refresh commit self-contained: without it the tree facts still describe last week's
+      # exports and the push that carries the new data fails the tree-facts check instead of landing.
+      - name: Regenerate the tree facts
+        run: python scripts/generate_tree_facts.py
       - name: Publish the changed data
         id: publish
         env:
@@ -71,7 +76,7 @@ jobs:
             { echo "outcome=$outcome" >> "$GITHUB_OUTPUT"; } 2>/dev/null || true
             { echo "number=$number" >> "$GITHUB_OUTPUT"; } 2>/dev/null || true
           }
-          git add catalog/advisories/osv-snapshot catalog/advisories/exploit-signals/SIGNALS.json
+          git add catalog/advisories/osv-snapshot catalog/advisories/exploit-signals/SIGNALS.json docs/tree-facts.md
           if git diff --cached --quiet; then
             echo "Neither snapshot changed." >> "$GITHUB_STEP_SUMMARY"
             record unchanged

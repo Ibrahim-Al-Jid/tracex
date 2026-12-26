@@ -1,6 +1,7 @@
 # yarn lockfile v1
+# The fix for a vulnerable dependency is to stop depending on it. A version bump cannot be shown against the pinned snapshot, so what this fixture proves is the removal, not the upgrade. The capability's limitation records that.
 
 
-lodash@^4.18.1:
-  version "4.18.1"
-  resolved "https://registry.yarnpkg.com/lodash/-/lodash-4.18.1.tgz"
+example-tracex-fixture@^1.0.0:
+  version "1.0.0"
+  resolved "https://registry.yarnpkg.com/example-tracex-fixture/-/example-tracex-fixture-1.0.0.tgz"

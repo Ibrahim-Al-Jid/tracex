@@ -1,17 +1,13 @@
+# A placeholder package name: no advisory can name it, so this tree stays quiet whatever the snapshot carries. The tree
+# still holds a lockfile, so the scanner parses it and records that it read it - the quiet is the absence of a match, not
+# the absence of a manifest.
 [[package]]
-name = "django"
-version = "6.0.8"
-description = "A high-level Python web framework"
+name = "example-tracex-fixture"
+version = "1.0.0"
+description = "A placeholder package, not published anywhere"
 optional = false
 python-versions = ">=3.12"
-files = [{file = "Django-6.0.8-py3-none-any.whl", hash = "sha256:1111111111111111111111111111111111111111111111111111111111111111"}]
-
-[package.dependencies]
-asgiref = ">=3.8.1"
-
-[package.dependencies.sqlparse]
-version = ">=0.4.1"
-optional = true
+files = [{file = "example_tracex_fixture-1.0.0-py3-none-any.whl", hash = "sha256:1111111111111111111111111111111111111111111111111111111111111111"}]
 
 [metadata]
 lock-version = "2.0"
