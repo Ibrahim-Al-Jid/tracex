@@ -880,6 +880,10 @@ jobs:
       - name: Start the API and one worker
         run: |
           mkdir -p "$TRACEX_OBJECT_STORE_DIR" "$TRACEX_SECRET_STORE_DIR"
+          # The server-error journey makes this directory unwritable for the length of one test and restores it in a
+          # finally. A killed process skips the finally, so the mode is set here as well: a poisoned directory from an
+          # interrupted attempt must not survive into the next run, and `mkdir -p` alone would leave its mode alone.
+          chmod 700 "$TRACEX_SECRET_STORE_DIR"
           nohup uvicorn --factory tracex.api.main:create --host 127.0.0.1 --port 8000 > /tmp/api.log 2>&1 &
           nohup python -m tracex.worker.main > /tmp/worker.log 2>&1 &
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8000/v1/health > /dev/null && exit 0 || sleep 1; done
