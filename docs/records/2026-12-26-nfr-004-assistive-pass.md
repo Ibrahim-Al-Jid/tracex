@@ -129,3 +129,61 @@ Both screens **pass** every check that was run: one `main` landmark and one `h1`
 every field labelled, errors announced, no positive `tabindex`, every image accounted for, and a closed tab cycle that
 reaches every control. Three findings stand outside those checks and are left to the branch owner: F1 is the one that
 bears on the WCAG 2.2 AA claim, because 2.4.2 is Level A and no route has its own title.
+
+## The same checks again, after the three fixes (26 December 2026)
+
+F1, F2 and F3 were fixed on the same branch, `promotion/gate-and-restore`, in `09fb6a04`, and every check above was run
+again the same way: the dev server, Playwright 1.66.1 driving Chromium 161.0.8219.4 at 1366×900, the accessibility tree
+read over the DevTools protocol, the same fixed bodies, and a Tab walk of each screen (20 presses on sign-in, 58 on the
+project screen).
+
+**What changed.**
+
+- **F1.** `frontend/src/app/router/PageTitle.tsx` derives the title from the address. `PublicTitle` sits above the session
+  gate for the public pages and the not-found page; `WorkspaceTitle` sits in `AppLayout`, where the session and the
+  project's name are readable. The name is read from the cache the screen has already filled (`useCachedProject`, with
+  `enabled: false`), so a title costs no request. `frontend/src/app/accessibility.test.tsx` now walks the route tree and
+  fails if any declared address has no title, or if two addresses share one.
+- **F2.** `header.auth-header` in `AuthLayout` wraps its two links in `<nav aria-label="Site">`.
+- **F3.** `RouteTransition` focuses the heading when the page has one, and otherwise lands on the landmark and watches it
+  with a `MutationObserver` until a heading arrives, then moves the reader there. The observer disconnects on the first
+  heading, and also when the reader has moved focus themselves, whose choice wins. No timer is involved.
+
+**The numbers, after the fixes.**
+
+| | `/login` | `/projects/p1/overview` |
+|---|---|---|
+| `main` landmarks | 1 | 1 |
+| `navigation` landmarks | 1 (`Site`) | 3 (`Primary`, `Breadcrumb`, `Project sections`) |
+| `h1` | 1, "Sign in" | 1, "Alpha" |
+| controls the keyboard can reach | 9 | 23 |
+| controls with no name | 0 | 0 |
+| form fields, all with a label | 2 ("Username or email", "Password") | 1 ("Model connection") |
+| images without `alt` | 0 | 0 |
+| positive `tabindex` | none | none |
+| document title | `Sign in · TraceX` | `Alpha · TraceX` |
+| focus on arrival | document body | `h1` "Alpha" |
+
+The project screen reads 23 reachable controls rather than 25 because this pass counted only the nodes the browser hands
+to assistive technology; the two unnamed buttons in the mobile bar are marked ignored at this width, as before.
+
+**F1 is closed.** Every route now names itself: `Sign in · TraceX` on the sign-in screen, `Alpha · TraceX` on the project
+screen, `Home · TraceX` after the rail's Home link. The walk over the route tree covers all of them, including the ones
+this pass did not open.
+
+**F2 is closed.** The sign-in screen's landmark list is now banner, main, complementary and one navigation named `Site`,
+and both of its header links are inside it.
+
+**F3 is closed.** A cold load of `/projects/p1/overview` lands on the `h1` "Alpha" instead of the unnamed `main`. A
+client-side move still lands on the arriving page's heading: the rail's Home link put focus on the `h1` "Welcome to
+TraceX" with the title `Home · TraceX`, and Back put it on the `h1` "Alpha" with the title `Alpha · TraceX`.
+
+**Nothing new was found.** Both screens still pass every check that was run: one `main` landmark and one `h1` each, every
+reachable control named, every field labelled, errors announced, no positive `tabindex`, no image without `alt`, and a
+closed tab cycle that reaches every control. Errors on the sign-in screen still arrive as two `role="alert"` regions,
+"Enter your username or email." and "Enter your password.". The one thing unchanged from the pass above is the rail's
+`h2` "Recent projects", which still comes before the page's `h1` in the tree; it is a heading order this check reads but
+does not judge.
+
+The limits in "What it does not establish" still apply to this pass, and this pass read the same two screens at the same
+width.
