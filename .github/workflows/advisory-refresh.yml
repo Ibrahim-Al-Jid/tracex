@@ -90,20 +90,36 @@ jobs:
           # inside an `if` test, where a failure is not fatal, so a failed `gh pr list` fell through to `gh pr create`.
           # Empty here keeps that: the next test is false and the create is attempted exactly as before.
           open_pr="$(gh pr list --head "$branch" --state open --json number --jq '.[].number')" || open_pr=""
+          if [ -z "$open_pr" ]; then
+            if pr_url="$(gh pr create --base "$BASE_BRANCH" --head "$branch" --title "$title" --body "$body")"; then
+              open_pr="${pr_url##*/}"
+            fi
+          fi
+          # A refresh nobody merges is a refresh that did not happen: the data sat on the branch for three weeks because
+          # opening the pull request was the end of what this workflow did. Auto-merge is armed here instead, so the
+          # refresh lands on its own when the required check passes, and the branch goes with it - the next refresh then
+          # starts from main and updates the data main actually carries.
           if [ -n "$open_pr" ]; then
-            echo "Updated the open pull request on $branch." >> "$GITHUB_STEP_SUMMARY"
-            record updated-pull-request "$open_pr"
-            exit 0
+            armed="$(gh pr view "$open_pr" --json autoMergeRequest --jq '.autoMergeRequest != null')" || armed=""
+            if [ "$armed" = "true" ]; then
+              echo "Pull request #$open_pr is open on $branch and auto-merge is already armed." >> "$GITHUB_STEP_SUMMARY"
+              record updated-pull-request "$open_pr"
+              exit 0
+            fi
+            if gh pr merge "$open_pr" --auto --squash --delete-branch; then
+              echo "Armed auto-merge on pull request #$open_pr: it lands when the required check passes." >> "$GITHUB_STEP_SUMMARY"
+              record armed-auto-merge "$open_pr"
+              exit 0
+            fi
+            # Loud, because the data is on the branch and the pull request is open but nothing will land it. The summary
+            # carries the number, so a reader has the one thing needed to finish the job by hand.
+            record auto-merge-failed "$open_pr"
+            exit 1
           fi
-          if pr_url="$(gh pr create --base "$BASE_BRANCH" --head "$branch" --title "$title" --body "$body")"; then
-            record created-pull-request "${pr_url##*/}"
-            exit 0
-          fi
-          # The workflow token can push a branch but cannot open a pull request while this repository has
-          # Settings -> Actions -> General -> "Allow GitHub Actions to create and approve pull requests" off. The data
-          # is on the branch either way, so the refresh is not lost; an issue is the note that it is waiting, and it is
-          # commented on rather than duplicated.
-          note="The advisory snapshots changed and are on the branch \`$branch\`. Open the pull request from that branch: the workflow token cannot open one while \"Allow GitHub Actions to create and approve pull requests\" is off in this repository's Actions settings. That setting is the only thing standing between this workflow and the pull request it used to open."
+          # The fallback, not the path: reaching it means the token could not open the pull request, whatever the cause.
+          # The data is on the branch either way, so the refresh is not lost; an issue is the note that it is waiting,
+          # and it is commented on rather than duplicated.
+          note="The advisory snapshots changed and are on the branch \`$branch\`. Open the pull request from that branch: the workflow token could not open one. The data is on the branch and the branch is pushed, so nothing is lost - it only needs the pull request."
           echo "$note" >> "$GITHUB_STEP_SUMMARY"
           existing="$(gh issue list --state open --search 'in:title "Advisory snapshots refreshed"' --json number --jq '.[0].number // empty')"
           if [ -n "$existing" ]; then
