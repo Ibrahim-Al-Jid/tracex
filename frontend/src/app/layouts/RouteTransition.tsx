@@ -41,9 +41,29 @@ export function RouteTransition({ children }: { children: ReactNode }) {
     if (main === null) return;
     const active = document.activeElement;
     if (active !== null && active !== document.body && main.contains(active)) return;
-    const target = main.querySelector("h1") ?? main;
-    if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
-    target.focus();
+    const land = (target: HTMLElement) => {
+      if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+      target.focus();
+    };
+    const heading = main.querySelector("h1");
+    if (heading !== null) {
+      land(heading);
+      return;
+    }
+    // A screen that fetches before it renders has no heading yet on a cold load, so the reader would be left on the
+    // landmark and stay there. The landmark is where they land meanwhile, and the heading takes them the moment it
+    // arrives, which is what a person means by "the page opened". No timer: the heading appearing is the event.
+    land(main);
+    const observer = new MutationObserver(() => {
+      const appeared = main.querySelector("h1");
+      if (appeared === null) return;
+      observer.disconnect();
+      // The reader moved on themselves in the meantime, and that choice wins over this one.
+      if (document.activeElement !== main) return;
+      land(appeared);
+    });
+    observer.observe(main, { childList: true, subtree: true });
+    return () => observer.disconnect();
   }, [pathname]);
 
   // A reader who asked for less motion gets no transition at all: a view transition the browser runs is motion too, and

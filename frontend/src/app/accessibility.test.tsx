@@ -1,10 +1,12 @@
 import { QueryClient } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider } from "react-router";
 import { createApiClient } from "../modules/authentication/api";
 import { AppProviders, createQueryClient } from "./providers/providers";
-import { createTestRouter } from "./router/router.eager";
+import type { RouteObject } from "react-router";
+import { titleFor } from "./router/PageTitle";
+import { createTestRouter, testRoutes } from "./router/router.eager";
 import { json } from "../testing/http";
 
 /**
@@ -152,5 +154,74 @@ describe("what the shell gives a reader who is not using a mouse (NFR-004)", () 
     for (const link of links) {
       expect(accessibleName(link)).not.toBe("");
     }
+  });
+});
+
+/**
+ * Every address the router declares, with its parameters filled in. Walked from the tree rather than written out, so a
+ * route added without a title is a failing test and not a page that calls itself TraceX like every other page.
+ */
+function declaredPaths(routes: RouteObject[], parent = ""): string[] {
+  const out: string[] = [];
+  for (const route of routes) {
+    const path = route.path === undefined ? parent : route.path.startsWith("/") ? route.path : `${parent}/${route.path}`;
+    const sample = path
+      .replace(":projectId", "p1")
+      .replace(":scanId", "s1")
+      .replace(":findingId", "f1")
+      .replace(":assetId", "a1");
+    if (route.index === true) out.push(parent);
+    else if (route.path !== undefined) out.push(sample);
+    if (route.children !== undefined) out.push(...declaredPaths(route.children, path));
+  }
+  return out;
+}
+
+/** Addresses that move the reader somewhere else: their title is the title of where they land. */
+const ALIASES = [
+  "/projects",
+  "/projects/p1",
+  "/projects/p1/input",
+  "/projects/p1/findings",
+  "/projects/p1/results",
+  "/projects/p1/inventory",
+  "/projects/p1/scans/s1/report",
+  "/settings",
+];
+
+describe("what a title says (NFR-004, WCAG 2.2 2.4.2)", () => {
+  it("every declared address has a title of its own, and no two addresses share one", () => {
+    const paths = declaredPaths(testRoutes).filter((path) => path !== "" && !ALIASES.includes(path));
+    expect(paths.length, "the tree declares screens to title").toBeGreaterThan(10);
+    const titles = paths.map((path) => [path, titleFor(path, "Alpha")] as const);
+    const unnamed = titles.filter(([, title]) => title.trim() === "");
+    expect(unnamed, "an address with no title").toEqual([]);
+    const seen = new Map<string, string>();
+    const collisions: string[] = [];
+    for (const [path, title] of titles) {
+      const first = seen.get(title);
+      if (first !== undefined) collisions.push(`${first} and ${path} are both "${title}"`);
+      else seen.set(title, path);
+    }
+    expect(collisions, "two screens with the same title").toEqual([]);
+  });
+
+  it("a project screen's title names the project, and the document carries it", async () => {
+    setup("/projects/p1/overview");
+    await screen.findByRole("heading", { name: "Alpha" });
+    await waitFor(() => expect(document.title).toBe("Alpha · TraceX"));
+  });
+
+  it("the sign-in screen says which page it is, and its header links are a navigation landmark", () => {
+    setup("/login");
+    expect(document.title).toBe("Sign in · TraceX");
+    const nav = screen.getByRole("navigation", { name: "Site" });
+    expect(within(nav).getAllByRole("link").length).toBeGreaterThan(0);
+  });
+
+  it("a project screen that has to fetch first still opens on its heading", async () => {
+    setup("/projects/p1/overview");
+    const heading = await screen.findByRole("heading", { name: "Alpha" });
+    await waitFor(() => expect(document.activeElement).toBe(heading));
   });
 });
