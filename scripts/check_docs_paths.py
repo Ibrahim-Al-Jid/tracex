@@ -412,6 +412,24 @@ def declared_references(text: str) -> dict[str, tuple[str, str]]:
     return {token: (target, sha) for token, target, sha in DECLARATION.findall(text)}
 
 
+def reference_occurrences(text: str, token: str) -> int:
+    """How many times this record carries the reference, counted the way the check reads references.
+
+    A declaration binds one reference, so a token that occurs twice is two references and one declaration cannot say
+    which of them it is about. Counting them is the only way to know, and a declaration that approves an unknown number
+    of occurrences would be the page-wide exemption again under a smaller name.
+    """
+    count = 0
+    for _, line in prose_lines(text):
+        if DECLARATION.search(line):
+            continue
+        for span in INLINE_CODE.findall(line):
+            for piece in re.split(r"[\s,()\[\]]+", span):
+                if strip_decorations(piece) == token:
+                    count += 1
+    return count
+
+
 def declaration_problem(root: Path, token: str, target: str, sha: str) -> str | None:
     """Why a declaration does not bind or does not hold, or None when it does.
 
@@ -602,9 +620,13 @@ def check_file(root: Path, path: Path, *, strict_references: bool = False) -> li
                                 OPEN.append((rel, number, cleaned, "no repository root and no base declared"))
                             else:
                                 target, sha = declared
-                                why = declaration_problem(root, cleaned, target, sha)
-                                if why is None:
+                                seen = reference_occurrences(text, cleaned)
+                                why = (f"the reference occurs {seen} times in this record, so one declaration binds none"
+                                       if seen != 1 else declaration_problem(root, cleaned, target, sha))
+                                if seen == 1 and why is None:
                                     PROVED.append((rel, number, cleaned, sha))
+                                elif seen > 1:
+                                    OPEN.append((rel, number, cleaned, why))
                                 else:
                                     problems.append(Problem(rel, number, token, f"the declaration does not hold: {why}"))
                         continue
@@ -654,9 +676,8 @@ def check_file(root: Path, path: Path, *, strict_references: bool = False) -> li
             if "docs-paths:" in line and "reference" in line and not DECLARATION.search(line):
                 problems.append(Problem(rel, number, "docs-paths: reference",
                                         "the declaration is not in the accepted form"))
-    body = "\n".join(line for line in text.splitlines() if not DECLARATION.search(line))
     for token in declarations:
-        if token not in body:
+        if reference_occurrences(text, token) == 0:
             problems.append(Problem(rel, 0, token, "the declaration names a reference this record does not carry"))
     return problems
 

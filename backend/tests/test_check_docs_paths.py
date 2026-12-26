@@ -579,3 +579,21 @@ def test_a_declaration_naming_a_reference_the_record_lacks_is_a_failure(tree: Pa
           f"\n<!-- docs-paths: reference foundation/phase-boundary.md -> docs/foundation/phase-boundary.md removed-in {removed} -->\n")
     commit(tree, "the record without the reference its declaration names")
     assert run_strict(tree) == 1
+
+
+def test_a_declaration_binds_nothing_when_its_reference_occurs_twice(
+        tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """One declaration, two occurrences: it cannot say which one it is about, so it approves neither."""
+    _, _, removed = boundary_tree(tree)
+    write(tree, "CHANGELOG.md", """<!-- docs-paths: historical -->
+# Changelog
+
+- Moved `foundation/phase-boundary.md`.
+- And again `foundation/phase-boundary.md`.
+""" + f"\n<!-- docs-paths: reference foundation/phase-boundary.md -> docs/foundation/phase-boundary.md removed-in {removed} -->\n")
+    commit(tree, "the record naming it twice")
+    assert run_strict(tree) == 0
+    out = capsys.readouterr().out
+    assert out.count("OPEN CHANGELOG.md:") == 2
+    assert "the reference occurs 2 times in this record, so one declaration binds none" in out
+    assert "PROVED CHANGELOG.md" not in out
