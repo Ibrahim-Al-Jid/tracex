@@ -44,7 +44,7 @@ describe("the declared and observed sections (E1.4)", () => {
     // report-4 adds removed and the version put back, which is what a body stored before them looks like when served.
     const reportThree: Record<string, unknown> = { ...reportBody };
     for (const key of REPORT_FOUR_KEYS) delete reportThree[key];
-    delete reportThree.schema_version;
+    reportThree.schema_version = "report-3";
     expect(reportBody.schema_version).toBe("report-4");
     expect(reportThree).toEqual(REPORT_THREE_BODY);
     // Exactly those four keys and no others: a fifth would be a change the base has not caught up with, and the base

@@ -129,7 +129,7 @@ export const PREDATES_SECTIONS_SENTENCE =
 
 /** The sentence the producer puts in a declared section when one of its inputs is stale. */
 export const DECLARED_STALE_NOTE =
-  "A declaration below entered the system before the source version this review read, so what it describes may have changed since.";
+  "Captured before the source version this review read, so it may describe an earlier state.";
 
 /** What the producer puts in the observed section. */
 export const OBSERVED_NOTE = "Every finding in this report was observed in the reviewed tree; the entries are in `findings`.";

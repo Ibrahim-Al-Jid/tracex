@@ -60,9 +60,11 @@ test("records a decision on a real finding, and the API answers with it afterwar
   // The toast is asserted first because it is the only thing here with an expiry: it dismisses itself after eight
   // seconds. Its message is built from the state the API answered with, not the one that was selected, so this is the
   // round trip reaching the screen. Everything below it can take as long as the runner needs.
+  // The sentence, not the whole element: the toast's own Dismiss control sits inside the same role="status" element, so
+  // its text is the message followed by "Dismiss", and an exact match would fail on a toast that rendered correctly.
   await expect(
     page.getByRole("region", { name: "Notifications" }).getByRole("status"),
-  ).toHaveText("This finding is now recorded as Fixed.");
+  ).toContainText("This finding is now recorded as Fixed.");
   expect(saved.status(), await saved.text()).toBe(200);
 
   await expect(panel.getByTestId("decision-state")).toHaveText("Fixed");
