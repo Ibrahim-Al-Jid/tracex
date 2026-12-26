@@ -39,10 +39,26 @@ test("a real server error is shown to the reader, and the screen does not claim 
     await page.getByLabel("API key").fill("a-key-that-will-never-be-stored");
     await page.getByRole("button", { name: "Add connection" }).click();
 
-    // What the person sees: the server's own sentence and the reference beside it, in the alert the form renders.
+    // What the person sees, and why it is evidence of a real 5xx rather than of a plausible screen.
+    //
+    // The unwritable store makes a 5xx the only server error available on this request, and `save_key` answers that
+    // failure with `Unavailable`: code `unavailable`, status 503. The client holds a sentence for exactly that triple -
+    // this operation (`create`), that status, that code - and shows it with the reference that proves a real response
+    // arrived. The two together are the evidence: the fault fixes what the response must have been, the reference
+    // fixes that it came back. A journey that only matched the reference would pass on any status, and one that only
+    // matched the sentence would pass on a screen that invented it.
     const alert = page.getByRole("alert");
-    await expect(alert).toContainText("The model key could not be stored.");
+    await expect(alert).toContainText("The server could not save the model key just now. Try again in a moment.");
     await expect(alert).toContainText(/ref [0-9a-zA-Z-]+/);
+
+    // The negative half, which is what makes the positive one mean anything: neither the server's own sentence nor the
+    // generic fallback may appear. The server's text is what the client exists to keep away from a reader, and the
+    // fallback is what a code the client does not recognise would get - so seeing neither is what proves the mapping
+    // chose the recognised code's sentence rather than passing something through.
+    await expect(alert).not.toContainText("The model key could not be stored.");
+    await expect(alert).not.toContainText(
+      "The model connection could not be saved. Check the provider and key, then try again.",
+    );
 
     // And what the screen must not claim: that the connection exists. The form is still the form, the key field is
     // still there to be corrected, and no connection row was added.
