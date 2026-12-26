@@ -15,14 +15,14 @@ import uuid
 from pathlib import Path
 from types import SimpleNamespace
 
+from tests.helpers import stub_side
+
 from tracex.agents.models.budget import ReviewBudget
 from tracex.agents.runtime import R_BUDGET, AgentTask, RunModel, TaskOutcome
 from tracex.core.limits import load_limits
 from tracex.core.stop import StopSignal
 from tracex.engine.stages import specialist as analysis
 from tracex.seam import SpecialistSeam
-
-from tests.helpers import stub_side
 
 NOW = dt.datetime(2026, 1, 1, tzinfo=dt.UTC)
 LIMITS = load_limits()

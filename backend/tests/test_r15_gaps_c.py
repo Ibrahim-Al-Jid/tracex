@@ -14,12 +14,10 @@ from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
+from tests.helpers import stub_side
 
 from tracex.deterministic.adjudicate import validation
-from tracex.engine.stages import specialist
 from tracex.engine.stages import validation as analysis
-
-from tests.helpers import stub_side
 
 NOW = datetime(2026, 12, 3, tzinfo=UTC)
 STATES = {"fp-validated": "validated", "fp-rejected": "rejected", "fp-open-a": "needs_review", "fp-open-b": "needs_review"}

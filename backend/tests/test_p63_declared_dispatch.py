@@ -18,6 +18,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+from tests.helpers import stub_side
+
 from tracex.agents.lead import DECLARED_REVIEWER_ID, PolicyBudget, plan_tasks
 from tracex.agents.models.budget import ReviewBudget
 from tracex.agents.profiles import load_profiles
@@ -27,8 +29,6 @@ from tracex.core.limits import load_limits
 from tracex.core.stop import StopSignal
 from tracex.engine.stages import specialist as analysis
 from tracex.seam import SpecialistSeam
-
-from tests.helpers import stub_side
 
 NOW = dt.datetime(2026, 1, 1, tzinfo=dt.UTC)
 LIMITS = load_limits()

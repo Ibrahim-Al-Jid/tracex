@@ -20,10 +20,8 @@ from typing import Any
 from pydantic import SecretStr
 from sqlalchemy import text
 from tests.conftest import TOOL_ROOT
-from tests.helpers import make_world
+from tests.helpers import make_world, stub_side
 from tests.test_api_flow import NOW, env, setup_project, zip_bytes  # noqa: F401  (the shared PostgreSQL-backed fixture)
-from tests.helpers import stub_side
-from tracex.seam import agent_side
 
 from tracex.agents.context import _fact as declaration_fact
 from tracex.agents.context import build_context
@@ -36,11 +34,10 @@ from tracex.core.settings import Settings
 from tracex.deterministic.catalog import load_registry
 from tracex.deterministic.dispatch.runner import ToolResult
 from tracex.engine.run import Attempt, process_job
-from tracex.engine.stages import specialist as specialist_stage
 from tracex.engine.stages import static as static_stage
 from tracex.infrastructure.jobs import leases
 from tracex.modules.reviews import declared_observations as declared
-from tracex.seam import SpecialistSeam
+from tracex.seam import SpecialistSeam, agent_side
 from tracex.worker.main import run_once
 
 POLICY_LABEL = "security-policy.md"

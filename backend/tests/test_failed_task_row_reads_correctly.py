@@ -19,8 +19,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from sqlalchemy import Engine, text
-from tests.test_foundation_units import NOW
 from tests.helpers import stub_side
+from tests.test_foundation_units import NOW
 
 from helpers import make_world
 from tracex.agents import profiles as prof

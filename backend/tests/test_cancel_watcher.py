@@ -22,13 +22,12 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from tests.helpers import stub_side
 
 from tracex.agents.runtime import TaskOutcome
 from tracex.core.stop import StopSignal
 from tracex.engine import run as pipeline
 from tracex.engine.stages import specialist as analysis
-
-from tests.helpers import stub_side
 
 
 class _BlockingTask:

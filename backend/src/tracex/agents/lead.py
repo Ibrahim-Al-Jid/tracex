@@ -22,12 +22,19 @@ nothing here calls a model, a tool or the database.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
 from typing import Any
 
 from tracex.agents.profiles import AgentProfile, owner_of_tool
-from tracex.agents.tasks import AgentTask, EvidenceItem, evidence_ref
+from tracex.agents.tasks import AgentTask, EvidenceItem
 from tracex.deterministic.plan import ScanPlan
+from tracex.seam import (  # noqa: F401 - re-exported: the names moved to the seam
+    DECLARED_REVIEWER_ID,
+    BudgetShares,
+    LeadPlan,
+    PlannedSkip,
+    PolicyBudget,
+    evidence_item,
+)
 
 SKIP_NOTHING = "nothing_to_review"
 SKIP_NO_INPUT = "no_supported_input"
@@ -36,23 +43,6 @@ SKIP_NO_MATCHES = "no_advisory_matches"
 #: The observation kinds the policy specialist assesses (P6.3): a declared policy version, and a declared link between two
 #: artifact versions. Neither is a finding, and neither is produced by a tool.
 DECLARED_KINDS = frozenset({"declared_policy", "declared_link"})
-
-from tracex.seam import (  # noqa: F401 - re-exported: the names moved to the seam
-    DECLARED_REVIEWER_ID,
-    PlannedSkip,
-    LeadPlan,
-    evidence_item,
-    PolicyBudget,
-    BudgetShares,
-)
-
-
-
-
-
-
-
-
 
 
 def declared_item(obs: Mapping[str, Any]) -> EvidenceItem:

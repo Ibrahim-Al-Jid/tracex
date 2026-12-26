@@ -7,31 +7,22 @@ against the context it actually sent) and why; it has no publication authority, 
 
 from __future__ import annotations
 
-from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import Field, model_validator
+from pydantic import Field
 
 from tracex.core.contract import Contract
-from tracex.seam import ReviewerOutput, Text
-
 from tracex.seam import (  # noqa: F401 - re-exported: the names moved to the seam
     REF_PATTERN,
     WEAKNESS_PATTERN,
-    Ref,
-    SpanLocator,
     AgentCandidate,
     Interpretation,
+    Ref,
+    ReviewerOutput,
+    SpanLocator,
     SpecialistOutput,
+    Text,
 )
-
-
-
-
-
-
-
-
 
 
 class AgentUsage(Contract):

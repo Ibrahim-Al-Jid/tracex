@@ -16,13 +16,6 @@ import hashlib
 import json
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
-
-from pydantic import Field, model_validator
-
-from tracex.core.contract import Contract
-
-PROFILES_DIR = Path(__file__).resolve().parent / "profiles"
 
 from tracex.seam import (  # noqa: F401 - re-exported: the names moved to the seam
     AGENT_ID_PATTERN,
@@ -35,13 +28,7 @@ from tracex.seam import (  # noqa: F401 - re-exported: the names moved to the se
     ProfileLimits,
 )
 
-
-
-
-
-
-
-
+PROFILES_DIR = Path(__file__).resolve().parent / "profiles"
 
 
 class ProfileError(Exception):

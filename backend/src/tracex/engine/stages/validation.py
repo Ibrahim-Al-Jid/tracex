@@ -22,16 +22,6 @@ from typing import Any
 
 from sqlalchemy import Engine
 
-from tracex.seam import (
-    R_BUDGET,
-    AgentProfile,
-    AgentSide,
-    AgentTask,
-    BudgetShares,
-    ReviewBudget,
-    agent_side,
-    evidence_item,
-)
 from tracex.core.limits import Limits
 from tracex.core.snapshot import SnapshotFile
 from tracex.core.stop import StopSignal
@@ -56,6 +46,16 @@ from tracex.infrastructure.jobs import leases
 from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.findings.identity import Cluster, cluster_candidates_apart
 from tracex.modules.reviews.stages import VALIDATION
+from tracex.seam import (
+    R_BUDGET,
+    AgentProfile,
+    AgentSide,
+    AgentTask,
+    BudgetShares,
+    ReviewBudget,
+    agent_side,
+    evidence_item,
+)
 from tracex.seam import SpecialistSeam as SpecialistSeam
 
 

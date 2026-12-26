@@ -20,27 +20,19 @@ previous attempt failed; a duplicate of an in-flight or completed request is ref
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from decimal import Decimal
-from threading import Lock
-from typing import Any, Literal
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import Connection, Engine, text
 
 from tracex.seam import (  # noqa: F401 - re-exported: the names moved to the seam
     BudgetUsage,
-    Reservation,
-    RequestState,
     RefusalReason,
+    RequestState,
+    Reservation,
     ReviewBudget,
 )
-
-
-
-
-
-
 
 
 class SharedReviewBudget(ReviewBudget):

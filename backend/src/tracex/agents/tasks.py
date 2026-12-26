@@ -2,17 +2,10 @@
 
 from __future__ import annotations
 
-import hashlib
-import json
-from collections.abc import Mapping
-from dataclasses import dataclass
-from typing import Any
-
-
 from tracex.seam import (  # noqa: F401 - re-exported: the names moved to the seam
-    evidence_ref,
-    EvidenceItem,
     AgentTask,
+    EvidenceItem,
+    evidence_ref,
 )
 
 

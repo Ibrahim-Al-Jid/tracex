@@ -29,6 +29,16 @@ from typing import Any
 
 from sqlalchemy import Engine
 
+from tracex.core.limits import Limits
+from tracex.core.model_contracts import StaticFallback
+from tracex.core.snapshot import SnapshotFile
+from tracex.core.stop import StopSignal
+from tracex.deterministic.catalog import Registry
+from tracex.deterministic.plan import ScanPlan
+from tracex.engine.state import commit_outcome, load_committed, record_agent_run, record_skip, usage_for
+from tracex.infrastructure.jobs import leases
+from tracex.modules.code_intelligence.model import CodeIndex
+from tracex.modules.reviews.stages import SPECIALIST_ANALYSIS
 from tracex.seam import (
     DECLARED_REVIEWER_ID,
     R_BUDGET,
@@ -42,16 +52,6 @@ from tracex.seam import (
     TaskOutcome,
     agent_side,
 )
-from tracex.core.limits import Limits
-from tracex.core.model_contracts import StaticFallback
-from tracex.core.snapshot import SnapshotFile
-from tracex.core.stop import StopSignal
-from tracex.deterministic.catalog import Registry
-from tracex.deterministic.plan import ScanPlan
-from tracex.engine.state import commit_outcome, load_committed, record_agent_run, record_skip, usage_for
-from tracex.infrastructure.jobs import leases
-from tracex.modules.code_intelligence.model import CodeIndex
-from tracex.modules.reviews.stages import SPECIALIST_ANALYSIS
 from tracex.seam import SpecialistSeam as SpecialistSeam
 
 AGENT_RULE_PREFIX = "agent:"

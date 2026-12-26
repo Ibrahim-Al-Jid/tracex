@@ -19,14 +19,13 @@ from typing import Any
 
 from sqlalchemy import Connection, Engine, text
 
-from tracex.seam import AgentCandidate, Interpretation, ReviewBudget, SpecialistOutput, TaskOutcome
 from tracex.core.model_contracts import StaticFallback
 from tracex.engine import recovery
 from tracex.infrastructure.jobs import leases
 from tracex.modules.reviews import runs
 from tracex.modules.reviews import stages as stage_rows
 from tracex.modules.reviews.stages import SPECIALIST_ANALYSIS
-from tracex.seam import ReviewerOutput
+from tracex.seam import AgentCandidate, Interpretation, ReviewBudget, ReviewerOutput, SpecialistOutput, TaskOutcome
 
 # ---------- agent_runs: one row per (run, unit, attempt), outcomes with an immutable checkpoint ----------
 

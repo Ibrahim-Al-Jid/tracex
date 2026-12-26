@@ -15,6 +15,8 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from tests.helpers import stub_side
+
 from tracex.agents.lead import BudgetShares, LeadPlan
 from tracex.agents.models.budget import ReviewBudget
 from tracex.agents.profiles import load_profiles
@@ -24,8 +26,6 @@ from tracex.deterministic.catalog import load_registry
 from tracex.engine.stages import specialist as specialist_stage
 from tracex.engine.stages import validation as stage
 from tracex.modules.findings.identity import Cluster
-
-from tests.helpers import stub_side
 
 ROOT = Path(__file__).resolve().parents[2]
 
