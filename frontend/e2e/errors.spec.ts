@@ -1,3 +1,13 @@
+/**
+ * The screens that fail, with the failure supplied by a route handler in this file.
+ *
+ * These are intercepted checks. One of them answers 500 from a route handler; no request the app itself makes returns a
+ * 5xx from this API, so a real one cannot be produced from the browser. The two 5xx codes the server does have
+ * (`report_integrity` and `secret_store_denied`, mapped in `backend/src/tracex/api/errors.py`) answer a stored report
+ * that failed its digest and a secret store that refused access: each needs state on the server to be wrong, not a
+ * request to be made. What is proved about a 5xx here is the client's handling of one, and it is proved against a body in the
+ * contract's error shape rather than against the API.
+ */
 import { expect, test, type Page } from "@playwright/test";
 import { json } from "./support";
 

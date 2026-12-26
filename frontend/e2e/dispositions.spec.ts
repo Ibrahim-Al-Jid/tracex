@@ -1,3 +1,10 @@
+/**
+ * The decision panel, with every API answer supplied by a route handler in this file.
+ *
+ * These are intercepted checks: they prove what the screen does with the answer it is given, and they cannot prove that
+ * a decision is written. The write against a real server is `real/disposition.real.spec.ts`, which saves one decision
+ * through this panel and then reads it back from the API.
+ */
 import { expect, test, type Page } from "@playwright/test";
 import { json } from "./support";
 
