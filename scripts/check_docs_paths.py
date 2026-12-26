@@ -450,6 +450,110 @@ def declaration_problem(root: Path, token: str, target: str, sha: str) -> str | 
     return None
 
 
+#: Where a reference the repository cannot verify is approved, one occurrence at a time. The list is read from a trusted
+#: revision and never from the tree under review: a change that can extend the list is a change approving itself, which
+#: is the page-wide exemption again under a smaller name.
+UNVERIFIED_LIST = "docs/records/reviews/unverified-references.json"
+
+#: The five parts of a window, and nothing else. An entry with an extra key, a missing key or an empty part refuses the
+#: whole list rather than half of it: a list read partly is a list whose meaning nobody knows.
+UNVERIFIED_KEYS = ("record", "reference", "line", "above", "below")
+
+#: The references an approval covered, printed apart from the ones the checker verified, and the reason the list could
+#: not be used at all. The three are cleared per run the way PROVED and OPEN are.
+APPROVED_UNVERIFIED: list[tuple[Path, int, str, str]] = []
+APPROVALS: list[dict[str, str]] = []
+APPROVALS_ERROR: str | None = None
+
+
+def load_approvals(root: Path, rev: str) -> tuple[list[dict[str, str]], str | None]:
+    """The approvals at a trusted revision, or why they cannot be read.
+
+    Read with `git show`, so the copy that judges is the copy the base carries. A missing file, unreadable JSON, an
+    empty list or an entry that is not exactly the five parts of a window is a refusal, not a partial read.
+    """
+    shown = _git(root, "show", f"{rev}:{UNVERIFIED_LIST}")
+    if not shown.strip():
+        return [], f"{UNVERIFIED_LIST} cannot be read at {rev}"
+    try:
+        data = json.loads(shown)
+    except ValueError:
+        return [], f"{UNVERIFIED_LIST} at {rev} is not JSON"
+    entries = data.get("approved_unverified") if isinstance(data, dict) else None
+    if not isinstance(entries, list) or not entries:
+        return [], f"{UNVERIFIED_LIST} at {rev} carries no approved_unverified list"
+    loaded: list[dict[str, str]] = []
+    for entry in entries:
+        if not isinstance(entry, dict) or tuple(sorted(entry)) != tuple(sorted(UNVERIFIED_KEYS)):
+            return [], (f"an entry in {UNVERIFIED_LIST} at {rev} does not carry exactly "
+                        f"{', '.join(UNVERIFIED_KEYS)}")
+        if not all(isinstance(entry[key], str) and entry[key].strip() for key in UNVERIFIED_KEYS):
+            return [], f"an entry in {UNVERIFIED_LIST} at {rev} has an empty part"
+        loaded.append({key: entry[key] for key in UNVERIFIED_KEYS})
+    return loaded, None
+
+
+def window_positions(text: str, entry: dict[str, str]) -> list[int]:
+    """The 1-based line numbers in this record whose window matches the entry exactly.
+
+    A window is the reference line and its nearest nonblank neighbours above and below, matched literally and never by
+    line number, so a line that moves inside its own record keeps its approval and a line whose neighbours changed does
+    not. The list is what decides: one position approves that occurrence, more than one is ambiguity, none is stale.
+    """
+    lines = text.splitlines()
+    found: list[int] = []
+    for index, line in enumerate(lines):
+        if line != entry["line"] or entry["reference"] not in line:
+            continue
+        above = next((lines[i] for i in range(index - 1, -1, -1) if lines[i].strip()), "")
+        below = next((lines[i] for i in range(index + 1, len(lines)) if lines[i].strip()), "")
+        if above == entry["above"] and below == entry["below"]:
+            found.append(index + 1)
+    return found
+
+
+def approval_state(rel: Path, reference: str, text: str, number: int) -> tuple[str, str]:
+    """Whether an approval covers this occurrence of this reference, and what to say about it.
+
+    Approved needs one entry for this record and reference whose window matches exactly one line, and that line has to
+    be this one. A second occurrence of the same reference inherits nothing: it was never read by the approver, and a
+    form that let one window approve every occurrence would be the page-wide exemption under a smaller name.
+    """
+    if not APPROVALS:
+        return "none", ""
+    entries = [entry for entry in APPROVALS
+               if entry["record"] == rel.as_posix() and entry["reference"] == reference]
+    if not entries:
+        return "none", ""
+    positions = [(entry, window_positions(text, entry)) for entry in entries]
+    widest = max(len(found) for _, found in positions)
+    if widest > 1:
+        return "ambiguous", f"the approval's window matches {widest} places in this record"
+    for entry, found in positions:
+        if found == [number]:
+            return "approved", "approved unverified: the reference line and its two neighbours"
+    if all(not found for _, found in positions):
+        return "stale", "the approval's window no longer matches this record"
+    return "none", ""
+
+
+def _approval_or_problem(rel: Path, number: int, token: str, reference: str, text: str,
+                         problems: list[Problem], reason: str) -> None:
+    """Record an approval, or the failure the reference would have been without one.
+
+    An entry that no longer binds is a failure and not a quiet fallback: a stale approval is a person's decision that no
+    longer applies to anything, and treating it as a pass is how a list stops meaning what it says.
+    """
+    state, why = approval_state(rel, reference, text, number)
+    if state == "approved":
+        APPROVED_UNVERIFIED.append((rel, number, reference, why))
+        return
+    if state in ("ambiguous", "stale"):
+        problems.append(Problem(rel, number, token, f"the approval does not bind: {why}"))
+        return
+    problems.append(Problem(rel, number, token, reason))
+
+
 def is_historical(text: str) -> bool:
     """A document that opens with the marker is a record of what happened, before any prose of its own.
 
@@ -646,7 +750,8 @@ def check_file(root: Path, path: Path, *, strict_references: bool = False) -> li
                     if commit:
                         PROVED.append((rel, number, cleaned, commit))
                         continue
-                    problems.append(Problem(rel, number, token, "named path does not exist: no removal proof"))
+                    _approval_or_problem(rel, number, token, cleaned, text, problems,
+                                         "named path does not exist: no removal proof")
                     continue
                 if resolves(root, cleaned):
                     continue
@@ -656,7 +761,8 @@ def check_file(root: Path, path: Path, *, strict_references: bool = False) -> li
                 if cleaned.endswith(".md") and Path(cleaned).name in document_names(root):
                     continue
                 if is_checkable(token) or cleaned.endswith(".md"):
-                    problems.append(Problem(rel, number, token, "named path does not exist"))
+                    _approval_or_problem(rel, number, token, cleaned, text, problems,
+                                         "named path does not exist")
         # A document path in plain prose is the same claim as one in backticks, and the one this check used to miss.
         prose = LINK.sub(" ", LINK_DEFINITION.sub(" ", INLINE_CODE.sub(" ", line)))
         for token in BARE_DOC.findall(prose):
@@ -668,9 +774,11 @@ def check_file(root: Path, path: Path, *, strict_references: bool = False) -> li
                 if commit:
                     PROVED.append((rel, number, cleaned, commit))
                     continue
-                problems.append(Problem(rel, number, token, "named path does not exist (bare prose path): no removal proof"))
+                _approval_or_problem(rel, number, token, cleaned, text, problems,
+                                     "named path does not exist (bare prose path): no removal proof")
                 continue
-            problems.append(Problem(rel, number, token, "named path does not exist (bare prose path)"))
+            _approval_or_problem(rel, number, token, cleaned, text, problems,
+                                 "named path does not exist (bare prose path)")
     if strict_references:
         for number, line in prose_lines(text):
             if "docs-paths:" in line and "reference" in line and not DECLARATION.search(line):
@@ -735,11 +843,17 @@ def main(argv: list[str]) -> int:
     root = ROOT
     files: list[Path] = []
     strict_references = False
+    unverified_base: str | None = None
     args = list(argv)
     while args:
         arg = args.pop(0)
         if arg == "--strict-references":
             strict_references = True
+        elif arg == "--unverified-base":
+            if not args:
+                print("FAIL --unverified-base needs a revision")
+                return 2
+            unverified_base = args.pop(0)
         elif arg == "--root":
             if not args:
                 print("FAIL --root needs a directory")
@@ -753,11 +867,24 @@ def main(argv: list[str]) -> int:
     PROVED.clear()
     SETTLED.clear()
     OPEN.clear()
+    APPROVED_UNVERIFIED.clear()
+    APPROVALS.clear()
     # A run answers for the tree in front of it: the proofs and the abbreviation index are cached per process, so they
     # are cleared here rather than carried from a run that saw a different tree.
     removal_proof.cache_clear()
     abbreviation_candidates.cache_clear()
     declared_tool_output.cache_clear()
+    global APPROVALS_ERROR
+    APPROVALS_ERROR = None
+    if unverified_base is not None:
+        # Fail closed before reading a single document: a list that cannot be read is not an empty list, and running
+        # without it would turn every approved reference back into a failure the approver already ruled on - or worse,
+        # let a broken list read as a pass.
+        loaded, APPROVALS_ERROR = load_approvals(root, unverified_base)
+        if APPROVALS_ERROR is not None:
+            print(f"FAIL {APPROVALS_ERROR}")
+            return 1
+        APPROVALS.extend(loaded)
     targets = files or markdown_files(root)
     problems = [p for f in targets
                 for p in check_file(root, f if f.is_absolute() else root / f,
@@ -771,6 +898,8 @@ def main(argv: list[str]) -> int:
         # The whole-tree run of this repository is the one that can answer for the map: a single-file run checks that
         # file, and a `--root` at a test tree has no map to be complete.
         problems.extend(map_problems(root))
+    for rel, number, reference, why in APPROVED_UNVERIFIED:
+        print(f"UNVERIFIED {rel}:{number}: {reference} ({why})")
     for rel, number, reference, commit in PROVED:
         print(f"PROVED {rel}:{number}: {reference} was removed in {commit}")
     for rel, number, reference, why in SETTLED:
@@ -787,6 +916,12 @@ def main(argv: list[str]) -> int:
     if problems:
         print(f"{len(problems)} stale reference(s) in {len({p.path for p in problems})} file(s)")
         return 1
+    if APPROVALS and OPEN:
+        # With the form enabled, a reference nobody classified is an unresolved case, and an unresolved case is what
+        # decides the run. Reporting it as OPEN and passing would make "no unexpected unresolved references" untrue
+        # while the line still said ok.
+        print(f"{len(OPEN)} unresolved reference(s) left for a person, so this run does not pass")
+        return 1
     records = sum(record_block_count(as_path(f).read_text(encoding="utf-8", errors="replace")) for f in targets)
     print(f"ok: {len(targets)} document(s) and {len(sources)} source file(s), every repository path they name exists "
           f"(code spans read in every chapter; {historical} historical record(s) exempt, {closed} of them saying where "
@@ -794,7 +929,9 @@ def main(argv: list[str]) -> int:
           f"links read in all {len(targets)}; record blocks compared: {records}; "
           f"source comments and docstrings read in all {len(sources)}"
           + (f"; strict references: {len(PROVED)} proved removed, {len(SETTLED)} settled by a declared form, "
-             f"{len(OPEN)} left open)" if strict_references else ")"))
+             f"{len(OPEN)} left open)" if strict_references else "")
+          + (f"; {len(APPROVED_UNVERIFIED)} approved unverified, {len(PROVED) + len(SETTLED)} verified, "
+             f"{len(OPEN) + len(problems)} unresolved" if APPROVALS else ""))
     return 0
 
 

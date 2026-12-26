@@ -1,0 +1,32 @@
+{
+  "approved_unverified": [
+    {
+      "record": "CHANGELOG.md",
+      "reference": "docs/real-model-journey-run-records",
+      "line": "- The evidence, from the CI logs. The Actions logs are readable through the API here, unlike the earlier note. Three failures on 4 Dec 2026, 21:03 to 21:49 UTC (23:03 to 23:49 Cairo), each in a test whose only tool is Semgrep: `test_r15_reviewer_close.py::test_a_restart_after_a_resumed_reviewer...` failed in `backend-tests (4)` on `b7/browser-coverage` (run 47423817345, attempt 1, a re-run is why it is not in the failed list) with `AttributeError: 'NoneType' object has no attribute 'job_id'`, 1 failed and 385 passed, and that log carries no `run failed:` line and no runner facts, so the tool's exit code in that attempt is not known; `test_r15_last_proofs.py::test_a_real_stop_request_made_during_the_first_task_stops_the_second_task` failed in `backend-tests (1)` on `docs/real-model-journey-run-records` (run 47431664934) after `run failed: ToolFailure status=failed facts={'exit_code': 2, 'elapsed_ms': 24956, 'peak_rss_kb': 12544, 'memory_limit': 8589934592}` with `assert 'failed:tool_failed' == 'cancelled'`; and `test_fixture_suite.py::test_same_snapshot_gives_the_same_report[CAP-WK-016-cors-any-origin-credentials:clean]` failed in `backend-tests (2)` on `main` (run 47430565857) after `run failed: ToolFailure status=failed facts={'exit_code': 2, 'elapsed_ms': 23323, 'peak_rss_kb': 12608, 'memory_limit': 8589934592}`. **Still not proven.** Exit 2 after 23 to 25 s with a peak of about 12 MB does not match the 1 Dec signature (exit 2, empty stderr, about 2 s, reproduced by lowering the address-space ceiling). What would prove it: the next occurrence's log line now names the tool and keeps `stderr_class`, and a reproduction of exit 2 at about 24 s with a small peak is the fact still missing. A test that reads the tool's stderr is not possible without logging source text (Blueprint 06, TEST-012).",
+      "above": "- Flake: two changes and **not a proven fix**. `dispatcher.classify_failure` asks whether a stop was asked for before it reads a tool's exit code as a failure, so a tool a stop interrupted raises `ToolCancelled` and the run ends cancelled; `process_job`'s failure handler ends the run cancelled when the run's own row already says cancelled, whatever exception it caught. `leases.require_current` and `process_job` refuse a claim of `None` with `StaleLease` (\"no claimed job\", \"the queue returned none\") instead of failing later as `AttributeError: 'NoneType' object has no attribute 'job_id'`, and `ToolFailure` carries the tool id, so the failure log line names the tool that failed. `backend/tests/test_stop_and_job_states.py` (8 tests) pins both halves, including the other direction: a tool failure with no stop still fails the run. `_reclaim` in `test_d6_recovery.py` now says what the job and run rows hold when nothing was queued to reclaim.",
+      "below": "- Ran: `test_stop_and_job_states.py` 8 passed; `test_r15_last_proofs.py` 5; `test_r15_reviewer_close.py` with `test_pipeline_e2e.py` 14; `test_d6_recovery.py` with `test_r15_resume.py` 19; `test_tool_cancel.py` 3; `test_lease_reclaim.py` with `test_worker_attempts.py` 4; ruff clean on the changed files; mypy clean on `src` (133 files). Not run: the full backend suite, the browser jobs, the isolation job, and any real-model arm. The WK-019 measurement ran the check's own function over fetched file text, not the sandboxed tool end to end."
+    },
+    {
+      "record": "CHANGELOG.md",
+      "reference": "docs/real-model-journey-run-records",
+      "line": "Line 380 names `docs/real-model-journey-run-records`. That path was not found in examined history.",
+      "above": "## Note on line 380 (added 2026-12-26, nothing above it changed)",
+      "below": "The examination: every commit reachable from the 407 refs this clone carries - 4 local branches, the 8 branches the"
+    },
+    {
+      "record": "docs/records/live-runs/2026-12-07-gitleaks-secrets-check.md",
+      "reference": "rules/secrets/gitleaks.toml",
+      "line": "capabilities declare, with the pack config the sandbox binds (`rules/secrets/gitleaks.toml`).",
+      "above": "What ran: gitleaks 8.30.1, the binary and digest the worker image installs, on the two fixtures the secrets",
+      "below": "How it was obtained and checked: the release tarball from"
+    },
+    {
+      "record": "docs/records/live-runs/2026-12-07-gitleaks-secrets-check.md",
+      "reference": "rules/secrets/gitleaks.toml",
+      "line": "Line 7 names `rules/secrets/gitleaks.toml`. That path was not found in examined history.",
+      "above": "## Note on line 7 (added 2026-12-26, nothing above it changed)",
+      "below": "The examination: every commit reachable from the 407 refs this clone carries - 4 local branches, the 8 branches the"
+    }
+  ]
+}

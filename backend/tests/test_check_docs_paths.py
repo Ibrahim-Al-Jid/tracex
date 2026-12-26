@@ -597,3 +597,168 @@ def test_a_declaration_binds_nothing_when_its_reference_occurs_twice(
     assert out.count("OPEN CHANGELOG.md:") == 2
     assert "the reference occurs 2 times in this record, so one declaration binds none" in out
     assert "PROVED CHANGELOG.md" not in out
+
+
+# --- The approved-unverified form -------------------------------------------------------------------------------
+#
+# A reference the repository cannot verify is approved one occurrence at a time: the exact record, the literal
+# reference, the reference line and its nearest nonblank neighbours above and below. The list is read from a trusted
+# revision, never from the tree under review, so a change cannot approve itself. Two groups of tests: the window
+# semantics that are accepted, and the cases that must fail.
+
+APPROVALS = "docs/records/reviews/unverified-references.json"
+REFERENCE = "rules/secrets/gitleaks.toml"
+ABOVE = "- A line above the reference."
+REFERENCE_LINE = "- Deleted `rules/secrets/gitleaks.toml` from the pack."
+BELOW = "- A line below the reference."
+
+
+def approvals_file(entries: list[dict[str, str]]) -> str:
+    return json.dumps({"approved_unverified": entries}, indent=2) + "\n"
+
+
+def window(record: str = "CHANGELOG.md", reference: str = REFERENCE, line: str = REFERENCE_LINE,
+           above: str = ABOVE, below: str = BELOW) -> dict[str, str]:
+    return {"record": record, "reference": reference, "line": line, "above": above, "below": below}
+
+
+def record_body(extra_above: str = "", extra_below: str = "") -> str:
+    """The record, with the reference on line 5 and its two neighbours on 4 and 6."""
+    return ("<!-- docs-paths: historical -->\n# Changelog\n\n"
+            f"{extra_above}{ABOVE}\n{REFERENCE_LINE}\n{BELOW}\n{extra_below}")
+
+
+def approved_tree(tree: Path) -> Path:
+    git(tree, "init", "-q")
+    write(tree, "CHANGELOG.md", record_body())
+    write(tree, APPROVALS, approvals_file([window()]))
+    commit(tree, "the record and its approval")
+    return tree
+
+
+def run_approved(tree: Path, rev: str = "HEAD") -> int:
+    return docs.main(["--root", str(tree), "--strict-references", "--unverified-base", rev])
+
+
+def test_an_approved_reference_is_reported_unverified_and_never_verified(
+        tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """The whole point of the form: the label says approved, and it never says verified."""
+    approved_tree(tree)
+    assert run_approved(tree) == 0
+    out = capsys.readouterr().out
+    assert "UNVERIFIED CHANGELOG.md:5: rules/secrets/gitleaks.toml (approved unverified" in out
+    assert "1 approved unverified, 0 verified, 0 unresolved" in out
+    assert "PROVED CHANGELOG.md" not in out
+    assert "PASS CHANGELOG.md:5" not in out
+
+
+def test_an_unrelated_distant_edit_keeps_the_approval(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Why the window was chosen over the record's blob: these records are edited, and an edit elsewhere is not a move."""
+    approved_tree(tree)
+    write(tree, "CHANGELOG.md", record_body(extra_below="\n- An unrelated note further down the record.\n"))
+    assert run_approved(tree) == 0
+    assert "approved unverified" in capsys.readouterr().out
+
+
+def test_moving_the_intact_window_keeps_the_approval(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Window relocation accepted: the reference, its line and its neighbours arrive together somewhere else."""
+    approved_tree(tree)
+    write(tree, "CHANGELOG.md",
+          "<!-- docs-paths: historical -->\n# Changelog\n\n- Something else entirely.\n\n"
+          f"{ABOVE}\n{REFERENCE_LINE}\n{BELOW}\n")
+    assert run_approved(tree) == 0
+    out = capsys.readouterr().out
+    assert "UNVERIFIED CHANGELOG.md:7: rules/secrets/gitleaks.toml (approved unverified" in out
+
+
+def test_a_neighbour_edit_breaks_the_approval(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    approved_tree(tree)
+    write(tree, "CHANGELOG.md", record_body().replace(ABOVE, "- A line above the reference, reworded."))
+    assert run_approved(tree) == 1
+    assert ("the approval does not bind: the approval's window no longer matches this record"
+            in capsys.readouterr().out)
+
+
+def test_a_duplicated_window_is_ambiguous_and_approves_nothing(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    approved_tree(tree)
+    write(tree, "CHANGELOG.md", record_body() + f"\n{ABOVE}\n{REFERENCE_LINE}\n{BELOW}\n")
+    assert run_approved(tree) == 1
+    assert "the approval does not bind: the approval's window matches 2 places in this record" in capsys.readouterr().out
+
+
+def test_a_changed_reference_is_not_approved(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    approved_tree(tree)
+    write(tree, "CHANGELOG.md", record_body().replace(REFERENCE, "rules/secrets/other.toml"))
+    assert run_approved(tree) == 1
+    out = capsys.readouterr().out
+    assert "named path does not exist: no removal proof" in out
+    assert "UNVERIFIED" not in out
+
+
+def test_a_second_occurrence_needs_its_own_approval(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """One window approves one occurrence; the other occurrence inherits nothing and fails."""
+    approved_tree(tree)
+    write(tree, "CHANGELOG.md", record_body(extra_below=f"\n- Elsewhere, `{REFERENCE}` again.\n"))
+    assert run_approved(tree) == 1
+    out = capsys.readouterr().out
+    assert "UNVERIFIED CHANGELOG.md:5: rules/secrets/gitleaks.toml (approved unverified" in out
+    assert "CHANGELOG.md:8: rules/secrets/gitleaks.toml (named path does not exist: no removal proof)" in out
+
+
+def test_without_a_readable_list_the_run_fails_closed(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    git(tree, "init", "-q")
+    write(tree, "CHANGELOG.md", record_body())
+    commit(tree, "the record, with no list")
+    assert run_approved(tree) == 1
+    out = capsys.readouterr().out
+    assert f"FAIL {APPROVALS} cannot be read at HEAD" in out
+    assert "UNVERIFIED" not in out
+
+
+def test_the_base_copy_governs_and_not_the_working_tree(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """A change that could extend the list would be approving itself, so the committed copy is the one that counts."""
+    approved_tree(tree)
+    write(tree, APPROVALS, approvals_file([]))
+    assert run_approved(tree) == 0
+    assert "approved unverified" in capsys.readouterr().out
+
+    # The other direction: the base has no entry for this reference, and the working tree adding one changes nothing.
+    git(tree, "init", "-q")
+    write(tree, "CHANGELOG.md", record_body())
+    write(tree, APPROVALS, approvals_file([window(reference="rules/secrets/another.toml",
+                                                  line="- Deleted `rules/secrets/another.toml`.")]))
+    commit(tree, "a list that approves something else")
+    write(tree, APPROVALS, approvals_file([window()]))
+    assert run_approved(tree) == 1
+    assert "UNVERIFIED" not in capsys.readouterr().out
+
+
+def test_a_malformed_entry_refuses_the_whole_list(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    git(tree, "init", "-q")
+    write(tree, "CHANGELOG.md", record_body())
+    broken = window()
+    broken["why"] = "a reason the form does not carry"
+    write(tree, APPROVALS, approvals_file([broken]))
+    commit(tree, "a list with an entry the form does not accept")
+    assert run_approved(tree) == 1
+    assert "does not carry exactly record, reference, line, above, below" in capsys.readouterr().out
+
+
+def test_a_reference_line_moved_so_its_neighbours_differ_fails(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    approved_tree(tree)
+    write(tree, "CHANGELOG.md",
+          "<!-- docs-paths: historical -->\n# Changelog\n\n- Something else entirely.\n"
+          f"{REFERENCE_LINE}\n\n- A different line below.\n")
+    assert run_approved(tree) == 1
+    assert "the approval does not bind: the approval's window no longer matches this record" in capsys.readouterr().out
+
+
+def test_an_unclassified_reference_fails_when_the_form_is_enabled(
+        tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Unresolved decides the run: a reference nobody classified cannot print OPEN and still pass."""
+    approved_tree(tree)
+    write(tree, "CHANGELOG.md", record_body(extra_below="\n- A relative page, `live-runs/2026-12-06-x.md`.\n"))
+    assert run_approved(tree) == 1
+    out = capsys.readouterr().out
+    assert "unresolved reference(s) left for a person" in out
+    assert "ok:" not in out
