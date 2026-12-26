@@ -63,3 +63,53 @@ What that leaves open, and what keeps REQ-027 `partial`:
 `TRACEX_TEST_DATABASE_URL` wins over the embedded server, so the drill can run against a server that already exists;
 `--keep` leaves the scratch directory behind. The smoke script needs `pg_dump`, `pg_restore` and `psql` on `PATH` from
 the server's own version.
+
+## The same drill on the stack (26 December 2026)
+
+The first point above is now closed: the restore has been run on the stack. The `docker` job of the CI run on
+`promotion/gate-and-restore`, head `632a866a` ([run 51972847346](https://github.com/Ibrahim-Al-Jid/tracex/actions/runs/51972847346),
+job `docker` `160691914041`) builds the images, starts `compose.yaml`, runs one real review through it, and then runs
+`scripts/restore_drill_stack.sh http://localhost:8080`. The stack it ran against, from the job's own log:
+
+```
+stack: 2.38.2 on Ubuntu 24.04.5 LTS
+alerts running
+api running
+maintenance running
+postgres running
+web running
+worker running
+before: projects=1 scans=1 findings=2 reports=1 exports=0
+```
+
+The review in those counts is the one the job had just scanned through the stack: `scan 73e77df1-6168-49e1-bc82-e1a4fc2351f9
+queued` … `scan state: completed` … `SCAN SMOKE OK: completed with WK-001`. The drill then did three things:
+
+```
+dump tracex
+restore into tracex_restore_1798301869_135
+OK: 53 tables restored with identical row counts (dump 224788 bytes)
+objects: 5 files in tracex_data
+OK: projects=1 scans=1 findings=2 reports=1 exports=0, 5 object files archived and listed, readiness still green
+```
+
+- **The database.** `scripts/backup_restore_smoke.sh` runs inside the `postgres` service, which carries `pg_dump`,
+  `pg_restore` and `psql` at the server's own version. It dumped `tracex`, restored the dump into the scratch database
+  `tracex_restore_1798301869_135`, and compared every table's row count between the two: 53 tables, identical, from a
+  dump of 224,788 bytes.
+- **The object store.** Uploads live in the `data` volume, which the database knows nothing about. The volume held 5
+  files and the archive listed 5.
+- **The stack afterwards.** The counts were the same after the dump as before it, and readiness stayed green, so taking
+  the dump did not disturb the running product.
+
+What this closes and what it leaves:
+
+- **Closed: not the machine that runs the stack.** The drill now runs against the same `compose.yaml`, the same
+  services and the same review the rows belong to. It is the CI runner's stack and not the owner's host: same file,
+  same services, different machine, so a restore onto the owner's machine is still not recorded here.
+- **Still open: row counts are not meaning.** The comparison is counts, table by table. The objects were archived and
+  listed rather than unpacked into a second volume and read back through the product.
+- **Still open: one dataset and no failure path.** One project, one review, two findings, one report, five objects; and
+  the drill has not been run with a truncated dump, a wrong password or a database missing a migration.
+- **The evidence is a CI step, not a test.** The unit and integration suite runs neither script, so the row cannot name
+  a test that proves it: the proof is the job's log, linked above.
