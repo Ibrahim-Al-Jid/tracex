@@ -186,6 +186,39 @@ def test_a_marked_paragraph_does_not_exempt_the_next_one(tree: Path) -> None:
     assert run(tree) == 1
 
 
+def test_a_page_that_only_mentions_the_marker_in_prose_is_not_a_record(tree: Path) -> None:
+    """A page explaining the exemption is not exempt: the phrase in a sentence exempted the whole page, code spans and all."""
+    write(tree, "docs/page.md",
+          "# How the guard works\n\nA record opens with `<!-- docs-paths: historical -->` so its code spans are skipped.\n"
+          "\nWhat it holds now is `docs/gone/`.\n")
+    assert run(tree) == 1
+
+
+def test_a_record_that_says_where_it_ends_has_its_later_paths_read(tree: Path,
+                                                                  capsys: pytest.CaptureFixture[str]) -> None:
+    """A record can grow a section about this tree: past the marker it closes, its code spans are claims again."""
+    write(tree, "CHANGELOG.md",
+          "<!-- docs-paths: historical -->\n# Changelog\n\n- Deleted `rules/configuration`.\n"
+          "\n<!-- docs-paths: current -->\n\n## What this tree holds\n\nThe rules live in `rules/configuration`.\n")
+    assert run(tree) == 1
+    assert "CHANGELOG.md:10: rules/configuration" in capsys.readouterr().out
+    write(tree, "CHANGELOG.md",
+          "<!-- docs-paths: historical -->\n# Changelog\n\n- Deleted `rules/configuration`.\n"
+          "\n<!-- docs-paths: current -->\n\n## What this tree holds\n\nThe decisions are in `docs/adr/README.md`.\n")
+    assert run(tree) == 0
+
+
+def test_the_summary_counts_the_records_that_say_where_they_end(tree: Path,
+                                                               capsys: pytest.CaptureFixture[str]) -> None:
+    write(tree, "CHANGELOG.md",
+          "<!-- docs-paths: historical -->\n# Changelog\n\n- Deleted `rules/configuration`.\n"
+          "\n<!-- docs-paths: current -->\n\nNothing here names a deleted path.\n")
+    write(tree, "HISTORY.md", "<!-- docs-paths: historical -->\n# History\n\n- Deleted `apps/web`.\n")
+    assert run(tree) == 0
+    out = capsys.readouterr().out
+    assert "2 historical record(s) exempt, 1 of them saying where the record ends" in out
+
+
 def test_a_design_chapter_names_the_intended_layout(tree: Path) -> None:
     """A chapter's code spans are claims about this tree now: the exemption let a deleted test file sit in one."""
     write(tree, "TraceX_Blueprint/02-architecture.md", "The layout is `catalog/tools/` and `backend/tests/`.\n")

@@ -87,11 +87,17 @@ ROOTS = frozenset({
 PREFIX_ALIASES = {"tests": ("backend/tests",)}
 
 
-#: A file that opens with this is a record of what happened, not a claim about the tree.
+#: A file that opens with this is a record of what happened, not a claim about the tree. It counts only as an HTML
+#: comment of its own: the phrase in prose is a page talking about the marker, which is not the same as carrying it.
 HISTORICAL_MARKER = "docs-paths: historical"
 MARKER_SEARCH_LINES = 40
+#: The page-level marker, as a comment line. A document that opens with it is a record; a document that mentions it is not.
+MARKER_COMMENT = re.compile(r"^\s*<!--.*?docs-paths:\s*historical\b.*?-->\s*$")
 #: The same marker on a line of its own, marking the paragraph under it rather than the whole document.
 PARAGRAPH_MARKER = re.compile(r"^\s*<!--\s*docs-paths:\s*historical\s*-->\s*$")
+#: Where a record stops being one. A page that grows a section written about this tree says so here, and from that line
+#: its code spans are claims again instead of staying hidden behind the exemption at the top.
+CURRENT_MARKER = re.compile(r"^\s*<!--\s*docs-paths:\s*current\s*-->\s*$")
 
 #: The current record examples: a block between these markers is the record itself, not a copy kept by hand.
 RECORD_REGION = "record-blocks: current"
@@ -298,15 +304,25 @@ def resolves(root: Path, token: str) -> bool:
 def is_historical(text: str) -> bool:
     """A document that opens with the marker is a record of what happened, before any prose of its own.
 
+    The marker counts as an HTML comment line, not as a phrase: a page that explains the marker in its opening sentence
+    is a page about the exemption, and treating it as exempt hid its own code spans.
+
     The same marker after the document has started talking marks the paragraph under it instead, and only that
     paragraph: a living page is allowed to say which folders it folded without giving up its own code spans.
     """
     for line in text.splitlines()[:MARKER_SEARCH_LINES]:
-        if HISTORICAL_MARKER in line:
+        if MARKER_COMMENT.match(line):
             return True
         if line.strip() and not line.lstrip().startswith("#"):
             return False
     return False
+
+
+def exemption_closed(text: str) -> bool:
+    """A page-level exemption that ends partway: the record says where it stops being one."""
+    if not is_historical(text):
+        return False
+    return any(CURRENT_MARKER.match(line) for _, line in prose_lines(text))
 
 
 def _walk_records(text: str) -> tuple[list[tuple[int, str, int, str]], list[str]]:
@@ -413,6 +429,11 @@ def check_file(root: Path, path: Path) -> list[Problem]:
     for number, line in prose_lines(text):
         if PARAGRAPH_MARKER.match(line):
             marked_paragraph = True
+            continue
+        if CURRENT_MARKER.match(line):
+            # The record says where it stops being one, so the guard resumes here rather than at the end of the page.
+            spans_are_claims = True
+            marked_paragraph = False
             continue
         if not line.strip():
             marked_paragraph = False
@@ -528,12 +549,14 @@ def main(argv: list[str]) -> int:
         return f if f.is_absolute() else root / f
 
     historical = sum(1 for f in targets if is_historical(as_path(f).read_text(encoding="utf-8", errors="replace")))
+    closed = sum(1 for f in targets if exemption_closed(as_path(f).read_text(encoding="utf-8", errors="replace")))
     if problems:
         print(f"{len(problems)} stale reference(s) in {len({p.path for p in problems})} file(s)")
         return 1
     records = sum(record_block_count(as_path(f).read_text(encoding="utf-8", errors="replace")) for f in targets)
     print(f"ok: {len(targets)} document(s) and {len(sources)} source file(s), every repository path they name exists "
-          f"(code spans read in every chapter; {historical} historical record(s) exempt; "
+          f"(code spans read in every chapter; {historical} historical record(s) exempt, {closed} of them saying where "
+          f"the record ends; "
           f"links read in all {len(targets)}; record blocks compared: {records}; "
           f"source comments and docstrings read in all {len(sources)})")
     return 0
