@@ -8,10 +8,10 @@ finished review in it.
 
 ```
 cd backend
-python scripts/restore_drill.py
+python backend/scripts/restore_drill.py
 ```
 
-`scripts/restore_drill.py` builds the database with the product's own paths, not with inserts: it migrates a scratch
+`backend/scripts/restore_drill.py` builds the database with the product's own paths, not with inserts: it migrates a scratch
 database, creates an account, a project and an asset through the API, uploads the `positive` fixture archive, runs the
 scan to completion through `process_job`, and then hands the database and its object store to
 `scripts/backup_restore_smoke.sh`, which dumps it, restores the dump into a second database and compares the row count of
