@@ -223,6 +223,16 @@ describe("ApiClient", () => {
     });
   });
 
+  it("carries the download header's name back with the bytes, and null when the route sends none", async () => {
+    const f = vi.fn()
+      .mockResolvedValueOnce(new Response("x", { status: 200, headers: { "Content-Disposition": 'attachment; filename="tracex-r-42.sarif"' } }))
+      .mockResolvedValueOnce(new Response("x", { status: 200 }));
+    const c = createApiClient(f);
+    await expect(c.getDocumentWithName("/v1/projects/p/scans/s/report.sarif")).resolves.toMatchObject({ filename: "tracex-r-42.sarif" });
+    // The header is optional in the contract: a route that sends none is a document with no name, not a failure.
+    await expect(c.getDocumentWithName("/v1/projects/p/scans/s/report.sarif")).resolves.toMatchObject({ filename: null });
+  });
+
   it("falls back to the export copy when the failure body is not the error shape", async () => {
     const f = vi.fn().mockResolvedValue(new Response("not json", { status: 500 }));
     const c = createApiClient(f);
@@ -294,5 +304,56 @@ describe("ApiClient upload retry", () => {
     first.onload?.();
     await expect(sending).rejects.toMatchObject({ status: 413 });
     expect(FakeXhr.instances).toHaveLength(1);
+  });
+});
+
+describe("ApiClient.postDocument", () => {
+  const body = new Blob(['{"openapi":"3.0.3"}'], { type: "application/json" });
+  const path = "/v1/projects/p1/assets/a1/contracts?label=v1";
+
+  it("sends the blob as the body itself, with the CSRF token and a key, and answers with the parsed JSON", async () => {
+    const f = vi.fn()
+      .mockResolvedValueOnce(res(200, { csrf_token: "t" }))
+      .mockResolvedValue(res(201, { digest: "abc", size_bytes: 20 }));
+    const c = createApiClient(f);
+    await expect(c.postDocument(path, body)).resolves.toEqual({ digest: "abc", size_bytes: 20 });
+
+    const [, init] = f.mock.calls[1]!;
+    expect(init.method).toBe("POST");
+    // The bytes go out as they were read: a stringify here would change what the server digests.
+    expect(init.body).toBe(body);
+    expect(init.headers["Content-Type"]).toBe("application/json");
+    expect(init.headers["X-CSRF-Token"]).toBe("t");
+    expect(init.headers["Idempotency-Key"]).toMatch(/^[\w-]{8,128}$/);
+    expect(init.credentials).toBe("same-origin");
+  });
+
+  it("keeps the server's code, message and reference from a refusal", async () => {
+    const f = vi.fn()
+      .mockResolvedValueOnce(res(200, { csrf_token: "t" }))
+      .mockResolvedValue(res(413, { code: "too_large", message: "The document is larger than this server accepts.", request_id: "r9", retryable: false }));
+    const c = createApiClient(f);
+    await expect(c.postDocument(path, body)).rejects.toMatchObject({
+      status: 413, code: "too_large", message: "The document is larger than this server accepts.", requestId: "r9", retryable: false,
+    });
+  });
+
+  it("sends the document once more on a dropped connection, on the same key, and not after a refusal", async () => {
+    const dropped = vi.fn()
+      .mockResolvedValueOnce(res(200, { csrf_token: "t" }))
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValue(res(201, { digest: "abc" }));
+    await expect(createApiClient(dropped).postDocument(path, body)).resolves.toEqual({ digest: "abc" });
+    const attempts = dropped.mock.calls.filter((call) => call[0] !== "/v1/session");
+    expect(attempts).toHaveLength(2);
+    const keys = attempts.map((call) => (call[1].headers as Record<string, string>)["Idempotency-Key"]);
+    // One key for the logical operation, so the server replays the first answer instead of storing a second copy.
+    expect(keys[0]).toBe(keys[1]);
+
+    const refused = vi.fn()
+      .mockResolvedValueOnce(res(200, { csrf_token: "t" }))
+      .mockResolvedValue(res(422, { code: "validation_error", message: "Malformed.", request_id: "r1", retryable: false }));
+    await expect(createApiClient(refused).postDocument(path, body)).rejects.toMatchObject({ status: 422 });
+    expect(refused.mock.calls.filter((call) => call[0] !== "/v1/session")).toHaveLength(1);
   });
 });

@@ -31,6 +31,13 @@
   "fixtures": {
     "positive": "fixtures/positive",
     "clean": "fixtures/clean",
-    "no_lockfile": "fixtures/no_lockfile"
-  }
+    "no_lockfile": "fixtures/no_lockfile",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
+  },
+  "limitations": [
+    "Only the versions package-lock.json, npm-shrinkwrap.json, yarn.lock or pnpm-lock.yaml resolve are read, so a range in package.json is not this check's question.",
+    "The advisory match is offline against the pinned OSV npm snapshot, so an advisory or a version the snapshot does not carry produces no finding rather than a network lookup.",
+    "A dependency resolved from a git URL, a tarball or a local path carries no registry version, so no advisory is matched for it; the non-registry dependency check is the one that reports it."
+  ]
 }

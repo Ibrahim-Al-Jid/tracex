@@ -15,7 +15,7 @@
     ],
     "not_applicable_reason": "no Python source in the snapshot"
   },
-  "support_state": "implemented",
+  "support_state": "supported",
   "evidence_requirements": [
     "file_and_line_locator"
   ],
@@ -37,5 +37,6 @@
     "A Python file the check cannot parse is not read, so it is not counted as reviewed: it is named in a coverage limitation on the report, which says the check could not read that file.",
     "The fixtures, one at a time: positive/app.py fetches the URL the request named and reports; positive/scheme_only.py checks the URL's scheme only and reports; clean/app.py answers from a value it holds, makes no outbound call, and reports nothing; fixed/app.py is positive/app.py with the host of that same URL checked against an allow-list before the call, and reports nothing; near_miss/table.py lets the request pick a key out of a fixed table and calls out to the URL the table holds, and reports nothing.",
     "positive/scheme_only.py sits beside the positive rather than in the near-miss set, and that is a conflict with this catalogue's convention worth stating: a near-miss fixture is a shape the check must stay quiet on, and a scheme check is a shape it must report, so there is no honest near-miss slot for it. It is pinned as a reporting case instead, in the slot the catalogue does support."
-  ]
+  ],
+  "proof_scan": "docs/records/live-runs/2026-12-22-phase3-e33-promotion-scans.md"
 }

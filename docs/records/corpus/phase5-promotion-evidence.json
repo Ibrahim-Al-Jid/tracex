@@ -1,4 +1,100 @@
 {
+  "CAP-WK-001-django-cookie-secure": {
+    "fixtures": {
+      "clean": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-001-django-cookie-secure/fixtures/clean",
+        "reviewed_count": 1,
+        "snapshot_digest": "dd61c4263d9bd848ee4e3f0e77d1f0d2fa1a98940fe4e6cf5e75d13ce0dce174",
+        "state": "completed",
+        "tree_digest": "37ce983bc6d79ca6c164f3a2aa492622aca66e9ff4c6cb2411ace6526666955a"
+      },
+      "fixed": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-001-django-cookie-secure/fixtures/fixed",
+        "reviewed_count": 1,
+        "snapshot_digest": "dd61c4263d9bd848ee4e3f0e77d1f0d2fa1a98940fe4e6cf5e75d13ce0dce174",
+        "state": "completed",
+        "tree_digest": "37ce983bc6d79ca6c164f3a2aa492622aca66e9ff4c6cb2411ace6526666955a"
+      },
+      "near_miss": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-001-django-cookie-secure/fixtures/near_miss",
+        "reviewed_count": 1,
+        "snapshot_digest": "e857802eaabbf0b57f33df0b90bde208acd88cf63bb3cf678eb3e546c4fb0c4a",
+        "state": "completed",
+        "tree_digest": "db61f89879f29c56bb8d2b8f9a017e2e3728de2b81b0650140ddf9c9d154cd3a"
+      },
+      "positive": {
+        "own_rule_findings": 1,
+        "own_rule_validated": 1,
+        "path": "catalog/checks/CAP-WK-001-django-cookie-secure/fixtures/positive",
+        "reviewed_count": 1,
+        "snapshot_digest": "0c50709ddc14d5d2329ab85e4d861ed52e4c3616d7e8f7f929821b043b630fde",
+        "state": "completed",
+        "tree_digest": "e7a207230befda8a9c2b35850172ed37d1a5d4729f37747c9c9b2c125047ad22"
+      }
+    },
+    "near_miss_own_findings": 0,
+    "owasp_categories": {
+      "securecookie": {
+        "cases": 39,
+        "false_positive": 0,
+        "true_positive": 0
+      }
+    }
+  },
+  "CAP-WK-001-flask-cookie-secure": {
+    "fixtures": {
+      "clean": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-001-flask-cookie-secure/fixtures/clean",
+        "reviewed_count": 1,
+        "snapshot_digest": "e422738159ca9ba38215504decc2138471d6c94999593fedc7e175eb0cde2bd8",
+        "state": "completed",
+        "tree_digest": "8a514b791aa53adbe8c2a231c89b02b1503963937b6ae2448af61e67d539f80a"
+      },
+      "fixed": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-001-flask-cookie-secure/fixtures/fixed",
+        "reviewed_count": 1,
+        "snapshot_digest": "e422738159ca9ba38215504decc2138471d6c94999593fedc7e175eb0cde2bd8",
+        "state": "completed",
+        "tree_digest": "8a514b791aa53adbe8c2a231c89b02b1503963937b6ae2448af61e67d539f80a"
+      },
+      "near_miss": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-001-flask-cookie-secure/fixtures/near_miss",
+        "reviewed_count": 1,
+        "snapshot_digest": "1194ac7b1dc120b226d32e9c0c104c15c96eab7ff7d5df332a6dc49da2371b6a",
+        "state": "completed",
+        "tree_digest": "4e3e2c203d072041caf1298d2f1875a3acd2779d410ff3ae7debffdf4ecce530"
+      },
+      "positive": {
+        "own_rule_findings": 1,
+        "own_rule_validated": 1,
+        "path": "catalog/checks/CAP-WK-001-flask-cookie-secure/fixtures/positive",
+        "reviewed_count": 1,
+        "snapshot_digest": "6b80e97231ebd731604ba0e8874b2064a138db699839f5943e72b5e354c0307f",
+        "state": "completed",
+        "tree_digest": "e8ae54c4b20447786c956ff17bb57a31ef26d03da28db511b05290899e746d7c"
+      }
+    },
+    "near_miss_own_findings": 0,
+    "owasp_categories": {
+      "securecookie": {
+        "cases": 39,
+        "false_positive": 0,
+        "true_positive": 0
+      }
+    }
+  },
   "CAP-WK-014-django-cookie-httponly": {
     "fixtures": {
       "clean": {
@@ -204,6 +300,90 @@
         "snapshot_digest": "43b4bcd31c9143b63a6051ec1d8c38ef90354e0f6448199f4cb4bb416c088dd8",
         "state": "completed",
         "tree_digest": "1bd03350daef9ea58557c050e45317e17a2e564c275bd6531a346e40e491e272"
+      }
+    },
+    "near_miss_own_findings": 0,
+    "owasp_categories": {}
+  },
+  "CAP-WK-028-dockerfile-remote-add": {
+    "fixtures": {
+      "clean": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/fixtures/clean/dockerfile",
+        "reviewed_count": 1,
+        "snapshot_digest": "0586e80e51914d4113822d83f96207c52b8c675b62f5521eb0196d57ff249e6d",
+        "state": "completed",
+        "tree_digest": "4be251e9d5a4ba505bf5e693152daf524ba2f8452368ed5fc1e03ddc374696f4"
+      },
+      "fixed": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-028-dockerfile-remote-add/fixtures/fixed",
+        "reviewed_count": 1,
+        "snapshot_digest": "c4dca99b6d4831c12e9c9b115cd9079dd519428774f0b3cadd5a7f40a157505f",
+        "state": "completed",
+        "tree_digest": "fcf818d75894f0182a40fb79be1fca967bf666918d34e48f99f357bdb497163d"
+      },
+      "near_miss": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-028-dockerfile-remote-add/fixtures/near_miss",
+        "reviewed_count": 1,
+        "snapshot_digest": "dcd99942fbe182a58c904b2893205b7f7d3f822dbf13be1358da1465e68093a8",
+        "state": "completed",
+        "tree_digest": "3716e25b57fd975d09440e7c78f160cd0daac31be2c1e63fd4c141a995771dd1"
+      },
+      "positive": {
+        "own_rule_findings": 5,
+        "own_rule_validated": 5,
+        "path": "catalog/checks/CAP-WK-028-dockerfile-remote-add/fixtures/positive",
+        "reviewed_count": 1,
+        "snapshot_digest": "716c1021eadb018bf4df9217fa7ec5aa09109304a27e6bd578007fc8686110c3",
+        "state": "completed",
+        "tree_digest": "f851cf66262f08c10eb5bd437a9cfc7b33a436e72c7e32601aaf812e5598f503"
+      }
+    },
+    "near_miss_own_findings": 0,
+    "owasp_categories": {}
+  },
+  "CAP-WK-029-dockerfile-download-execute": {
+    "fixtures": {
+      "clean": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/fixtures/clean/dockerfile",
+        "reviewed_count": 1,
+        "snapshot_digest": "0586e80e51914d4113822d83f96207c52b8c675b62f5521eb0196d57ff249e6d",
+        "state": "completed",
+        "tree_digest": "4be251e9d5a4ba505bf5e693152daf524ba2f8452368ed5fc1e03ddc374696f4"
+      },
+      "fixed": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-029-dockerfile-download-execute/fixtures/fixed",
+        "reviewed_count": 1,
+        "snapshot_digest": "627d576c829347fdd60526ee70a8d1c579706b1221e6043b56846df859acefe9",
+        "state": "completed",
+        "tree_digest": "fbbaf6ebbb3b60749a489ae17357a3808699c0e2fa907b652db892e1b1695e2e"
+      },
+      "near_miss": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-029-dockerfile-download-execute/fixtures/near_miss",
+        "reviewed_count": 1,
+        "snapshot_digest": "a71ce0a1b69409b8b8ea226737729cf1aac18f0ca20753bf4c11fe3828c5684e",
+        "state": "completed",
+        "tree_digest": "d28eed37fdc66531178618632788da102424900b9694b4e34e1c8c5b58eb38a2"
+      },
+      "positive": {
+        "own_rule_findings": 5,
+        "own_rule_validated": 5,
+        "path": "catalog/checks/CAP-WK-029-dockerfile-download-execute/fixtures/positive",
+        "reviewed_count": 1,
+        "snapshot_digest": "37f449fc0c57bc1981e52571873f3394a96b2590973325c1e766446f384f669c",
+        "state": "completed",
+        "tree_digest": "fc0a0b389bbcdc49b0b83146dd4846bad3c82b0564fb465308c9b7e90fb84332"
       }
     },
     "near_miss_own_findings": 0,
@@ -624,6 +804,1008 @@
         "snapshot_digest": "13cc6057ed2bba18f30e167822a84cb123ad36324fa97d1682758cb51e7617b9",
         "state": "completed",
         "tree_digest": "795cc539436b993032eeadf8d60005a035a75708d2fbc61cd435016e1d900a4a"
+      }
+    },
+    "near_miss_own_findings": 0,
+    "owasp_categories": {}
+  },
+  "CAP-WK-041-shell-command-built-string": {
+    "fixtures": {
+      "clean": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-041-shell-command-built-string/fixtures/clean",
+        "reviewed_count": 1,
+        "snapshot_digest": "3b4d5d82c580d01044abecbe620be56d1d3fe0dc4b4e1e1493ce4d0fdd1be404",
+        "state": "completed",
+        "tree_digest": "0e93e280647c2a60cae5e5179e4cc18b175048809c8b0c7f4a8f2f7d9e7103f7"
+      },
+      "fixed": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-041-shell-command-built-string/fixtures/fixed",
+        "reviewed_count": 1,
+        "snapshot_digest": "4ba872e89325dcdae15626b96e78227325c83835796223fbd93326b1483aac12",
+        "state": "completed",
+        "tree_digest": "5bdab6134f6771cada614371ef1e821c1227b8ef3781a512a0c17d0f991d91fb"
+      },
+      "near_miss": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-041-shell-command-built-string/fixtures/near_miss",
+        "reviewed_count": 3,
+        "snapshot_digest": "fc161b7798f47cd5885a54acd71d148610f30a2e266a05483bdb2ff387ccb3bd",
+        "state": "completed",
+        "tree_digest": "e71841610c1276d6111e92852d2eff5c64044484742f42315c690932c248443e"
+      },
+      "positive": {
+        "own_rule_findings": 1,
+        "own_rule_validated": 1,
+        "path": "catalog/checks/CAP-WK-041-shell-command-built-string/fixtures/positive",
+        "reviewed_count": 1,
+        "snapshot_digest": "3a617974ff6a7924805b7a762c731da92ed3792afd2300d9764cb2dc31bb792e",
+        "state": "completed",
+        "tree_digest": "07caee3b7879eb3c61dbcd193f5f2d12ce6e8748ba6be29698e8c1d7f7a7021f"
+      }
+    },
+    "near_miss_own_findings": 0,
+    "owasp_categories": {
+      "cmdi": {
+        "cases": 20,
+        "false_positive": 0,
+        "true_positive": 0
+      }
+    }
+  },
+  "CAP-WK-042-code-evaluated-from-value": {
+    "fixtures": {
+      "clean": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-042-code-evaluated-from-value/fixtures/clean",
+        "reviewed_count": 1,
+        "snapshot_digest": "665a8c31164ce612749adb5ebe2439e8f0fd736fef6a33b5b38480df45cb6c75",
+        "state": "completed",
+        "tree_digest": "6ddb7cb150ab305676fe357e5b911d413636187210f1647896a7235e73326c09"
+      },
+      "fixed": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-042-code-evaluated-from-value/fixtures/fixed",
+        "reviewed_count": 1,
+        "snapshot_digest": "fd77ed4c873613c5597ee5a34a5dac6211956680e37bf2d9f320964eb8aba284",
+        "state": "completed",
+        "tree_digest": "f40a0e137fa25ac077ed0483ee7a7ce492b5a5133e323a46987f7b826246744c"
+      },
+      "near_miss": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-042-code-evaluated-from-value/fixtures/near_miss",
+        "reviewed_count": 2,
+        "snapshot_digest": "32b5b3d4f2a3fc2990602bfdcb94248eae36c09eff90500c71faa0879e5073ec",
+        "state": "completed",
+        "tree_digest": "d8b69a63528fd71350f48c6f22f20365e9c2c172422a00ce4778f0d2149fb778"
+      },
+      "positive": {
+        "own_rule_findings": 1,
+        "own_rule_validated": 1,
+        "path": "catalog/checks/CAP-WK-042-code-evaluated-from-value/fixtures/positive",
+        "reviewed_count": 1,
+        "snapshot_digest": "51aa1b19300bc17b205a04cfe402b702748b85a43bd21c557b2d08b54bd1a1c8",
+        "state": "completed",
+        "tree_digest": "562b5c167eb96e98facf4254bee15e0af89b291a5b7101c8224d8d08df8c1d3e"
+      }
+    },
+    "near_miss_own_findings": 0,
+    "owasp_categories": {}
+  },
+  "CAP-WK-043-sql-statement-built-strings": {
+    "fixtures": {
+      "clean": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-043-sql-statement-built-strings/fixtures/clean",
+        "reviewed_count": 1,
+        "snapshot_digest": "ada3591aae2e403a55e467c1a24d580bef4736534caaace415509dcd03d8eb52",
+        "state": "completed",
+        "tree_digest": "ec6abda002ca1208d4e497d83697e8719241e5186875c8dcb39d311b7cd95698"
+      },
+      "fixed": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-043-sql-statement-built-strings/fixtures/fixed",
+        "reviewed_count": 1,
+        "snapshot_digest": "f742d900e52110c49ae5a6957e88f8974b810ad3751a610a70d579940a679c71",
+        "state": "completed",
+        "tree_digest": "8203a70dd0a1a1765d20d6a4bddd304a0ce18e10f3b97d82c93adbda08bc96f4"
+      },
+      "near_miss": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-043-sql-statement-built-strings/fixtures/near_miss",
+        "reviewed_count": 2,
+        "snapshot_digest": "df01a08b4c914ff9b311dbacd1f04f6425fc4149956e104d0e578641f2ab47f4",
+        "state": "completed",
+        "tree_digest": "399eddebb3f713d9dee9dad72c8307e83e10ffe8fffbe648656b5d3c4e948ada"
+      },
+      "positive": {
+        "own_rule_findings": 1,
+        "own_rule_validated": 1,
+        "path": "catalog/checks/CAP-WK-043-sql-statement-built-strings/fixtures/positive",
+        "reviewed_count": 1,
+        "snapshot_digest": "7ae4db123af948f11ca9948c938733db479197b4d89475c7d2c4ce02ab518ea7",
+        "state": "completed",
+        "tree_digest": "067621127e0954e15ed426c0361e7bb8bb77c054a05a552e991c780a4cd87e05"
+      }
+    },
+    "near_miss_own_findings": 0,
+    "owasp_categories": {
+      "sqli": {
+        "cases": 16,
+        "false_positive": 0,
+        "true_positive": 0
+      }
+    }
+  },
+  "CAP-WK-044-html-response-unencoded": {
+    "fixtures": {
+      "clean": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-044-html-response-unencoded/fixtures/clean",
+        "reviewed_count": 1,
+        "snapshot_digest": "b409c18adc39ce80dbb97e2ce0802600ffe0614a907a8cec7e83ff20ae2e7488",
+        "state": "completed",
+        "tree_digest": "207fd690194155816be143d3da883ab2a4ec517b996a0971b09835bb24e79fa4"
+      },
+      "fixed": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-044-html-response-unencoded/fixtures/fixed",
+        "reviewed_count": 1,
+        "snapshot_digest": "4b5d3e3956a2f7da599ba483a4f8e668e709f31b9bffff5f7bd7a21216274988",
+        "state": "completed",
+        "tree_digest": "7a0ef0b8110c6078cbdcbf25244785d00168dbf70620db41050c474014bb0fd8"
+      },
+      "near_miss": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-044-html-response-unencoded/fixtures/near_miss",
+        "reviewed_count": 2,
+        "snapshot_digest": "488dbf57f15abfa21cfec9370fff98aeb55311e4147ff35b7647e8670f599d6c",
+        "state": "completed",
+        "tree_digest": "2ead5fe236032a0a30e83e440a55d64c129e4b5ec9ae96bb4f9c43305e45c33a"
+      },
+      "positive": {
+        "own_rule_findings": 1,
+        "own_rule_validated": 1,
+        "path": "catalog/checks/CAP-WK-044-html-response-unencoded/fixtures/positive",
+        "reviewed_count": 1,
+        "snapshot_digest": "f92f1be0e1d5c752f921339f481990d8ac75268369b6bcbd210bb66f4eacb733",
+        "state": "completed",
+        "tree_digest": "0a261ae0770a76c26d21d8c570180a498ec8234c48977002562bce9c2883b666"
+      }
+    },
+    "near_miss_own_findings": 0,
+    "owasp_categories": {
+      "xss": {
+        "cases": 89,
+        "false_positive": 0,
+        "true_positive": 0
+      }
+    }
+  },
+  "CAP-WK-045-archive-extract-entry-paths": {
+    "fixtures": {
+      "clean": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-045-archive-extract-entry-paths/fixtures/clean",
+        "reviewed_count": 1,
+        "snapshot_digest": "d26272f78c1c5523b92942ccf48166249abad04ce2efeabf97a034c35a511e52",
+        "state": "completed",
+        "tree_digest": "491079376c868a0ac3f3b3773c6aaf6b6f50fa7db16680f44255c1fcec25c4c8"
+      },
+      "fixed": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-045-archive-extract-entry-paths/fixtures/fixed",
+        "reviewed_count": 1,
+        "snapshot_digest": "f70b2b7b2c9e5ed4345ffd88c8617853c4fe9df4acd05fc65fe5d1fa4fc10848",
+        "state": "completed",
+        "tree_digest": "3a48fa25a22b2ea9511e163fb6020a03d3697d3f2bca45a323e065faaed3ff7e"
+      },
+      "near_miss": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-045-archive-extract-entry-paths/fixtures/near_miss",
+        "reviewed_count": 2,
+        "snapshot_digest": "a7d270519bc08e8115bd976d16d7ee341d0328d46da6c165098f5a6c9198002c",
+        "state": "completed",
+        "tree_digest": "95f4a4d139dacd0f54678e584d586f29b21d8f02b4a0baaada822930df45958a"
+      },
+      "positive": {
+        "own_rule_findings": 1,
+        "own_rule_validated": 1,
+        "path": "catalog/checks/CAP-WK-045-archive-extract-entry-paths/fixtures/positive",
+        "reviewed_count": 1,
+        "snapshot_digest": "58a43d38c4c9699d45f9e4d7c55e07969fc6854491e43ef5c973ce7686036e7c",
+        "state": "completed",
+        "tree_digest": "dc2664cad6c2e4c2d9409ddc021475f2c89f5452ed905303e133c2f2d925449a"
+      }
+    },
+    "near_miss_own_findings": 0,
+    "owasp_categories": {
+      "pathtraver": {
+        "cases": 168,
+        "false_positive": 9,
+        "true_positive": 4
+      }
+    }
+  },
+  "CAP-WK-046-upload-served-scriptable-ext": {
+    "fixtures": {
+      "clean": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-046-upload-served-scriptable-ext/fixtures/clean",
+        "reviewed_count": 1,
+        "snapshot_digest": "97b5367f73acca5ede5cd4ae3a916990db5a197eceb5af482a7cf66d7da549fa",
+        "state": "completed",
+        "tree_digest": "e5866de84967f080eb0482c502ace3f2ada67aa5614aa9dd477a288b10a4c684"
+      },
+      "fixed": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-046-upload-served-scriptable-ext/fixtures/fixed",
+        "reviewed_count": 1,
+        "snapshot_digest": "880d05f81024f03d1cf9ffe3822e508b6931d0875ca14da819cfd237db587b8d",
+        "state": "completed",
+        "tree_digest": "2d49ebb35473be73e5a6bfcfd35d66ca5a80408b7712399dc3d8a375f7e28426"
+      },
+      "near_miss": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-046-upload-served-scriptable-ext/fixtures/near_miss",
+        "reviewed_count": 2,
+        "snapshot_digest": "1837ff49a89055e5cc456caa24be55f98d9c56e4db1cf15da540f30537fc6365",
+        "state": "completed",
+        "tree_digest": "5b313d501c562eccc46f5f82a452a3d109f31d536bb6b4983d4fafe2c27a9d66"
+      },
+      "positive": {
+        "own_rule_findings": 1,
+        "own_rule_validated": 1,
+        "path": "catalog/checks/CAP-WK-046-upload-served-scriptable-ext/fixtures/positive",
+        "reviewed_count": 1,
+        "snapshot_digest": "80128de58d54bd95a4bbfb6f9d4f9d929b5e78b646bfc832fa94bbb88b14dac5",
+        "state": "completed",
+        "tree_digest": "0d6860008f45351dfe6e89b5774bb1c14c064cb481cefed4e3f5e6ac2a528408"
+      }
+    },
+    "near_miss_own_findings": 0,
+    "owasp_categories": {}
+  },
+  "CAP-WK-047-exception-detail-to-client": {
+    "fixtures": {
+      "clean": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-047-exception-detail-to-client/fixtures/clean",
+        "reviewed_count": 1,
+        "snapshot_digest": "cbfa9ab6d7d6d3a16ff9de0283a402d6f8cfd25c15575332a43c59af718e0439",
+        "state": "completed",
+        "tree_digest": "5dd3a436ac2cb07e484b1a630cd1e72edf0eefc1825569cf7fe1f7ab45a2fc18"
+      },
+      "fixed": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-047-exception-detail-to-client/fixtures/fixed",
+        "reviewed_count": 1,
+        "snapshot_digest": "b608e8fcb01132c0cd17f11edb6212ceaedaaa492ba6af4df3652104ef1daaf4",
+        "state": "completed",
+        "tree_digest": "27f125fa59c4e39c58fd645acb99ceeb7e72fda593c76d72663a8a51048829a0"
+      },
+      "near_miss": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-047-exception-detail-to-client/fixtures/near_miss",
+        "reviewed_count": 1,
+        "snapshot_digest": "30b987a23283d84157c1c21f321d95833c0c5b26b21f85a9d742e286e38b2b67",
+        "state": "completed",
+        "tree_digest": "f76849b441a46f4520e32f562a4f00404d616e164486a1d1fe65614d8bd3e208"
+      },
+      "positive": {
+        "own_rule_findings": 1,
+        "own_rule_validated": 1,
+        "path": "catalog/checks/CAP-WK-047-exception-detail-to-client/fixtures/positive",
+        "reviewed_count": 1,
+        "snapshot_digest": "f32ac50a703e6920ebedb470dc12846e1f36a7be16a77de2d52005df110e3d6e",
+        "state": "completed",
+        "tree_digest": "83089cb2d810a9735592c73b6a4c7bff58642824c801e25a788538e5b3347dc7"
+      }
+    },
+    "near_miss_own_findings": 0,
+    "owasp_categories": {}
+  },
+  "CAP-WK-048-failure-path-fails-open": {
+    "fixtures": {
+      "clean": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-048-failure-path-fails-open/fixtures/clean",
+        "reviewed_count": 1,
+        "snapshot_digest": "c2fdffba73ca597b3bd6ee9a36e9f8d67bd892de06e6aacc57a21466df9c8835",
+        "state": "completed",
+        "tree_digest": "42d1766b850c3e643cd3879306a14f0367e29a4b65058fd79b236af9a76dfb26"
+      },
+      "fixed": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-048-failure-path-fails-open/fixtures/fixed",
+        "reviewed_count": 1,
+        "snapshot_digest": "e17b0f03e04e850c5e729d30858e5347c04c5a949f7a556742d04bbade64839a",
+        "state": "completed",
+        "tree_digest": "e22badeed91270e29f15a57c884a3eb7dfacd588e2118b23a20255c865c6e8ac"
+      },
+      "near_miss": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-048-failure-path-fails-open/fixtures/near_miss",
+        "reviewed_count": 2,
+        "snapshot_digest": "0607dac24e55eaf438f027025a16495e8e76d5cdacad82c778148b9c70726063",
+        "state": "completed",
+        "tree_digest": "fea3546aca015a825d64e4a4a9d3fea488fe96dfdfdcc4e32640b7b9cfb2c81a"
+      },
+      "positive": {
+        "own_rule_findings": 1,
+        "own_rule_validated": 1,
+        "path": "catalog/checks/CAP-WK-048-failure-path-fails-open/fixtures/positive",
+        "reviewed_count": 1,
+        "snapshot_digest": "2de34d2076508fd8ba517418e426717c972c1ab9d0866190a9e213be681fd249",
+        "state": "completed",
+        "tree_digest": "3b1f2df15d740e6ce13d88b766e3ff40253b636ea8735fea47875d268efd2aaa"
+      }
+    },
+    "near_miss_own_findings": 0,
+    "owasp_categories": {}
+  },
+  "CAP-WK-049-request-path-built-filename": {
+    "fixtures": {
+      "clean": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-049-request-path-built-filename/fixtures/clean",
+        "reviewed_count": 1,
+        "snapshot_digest": "add246f27c4c7f8ce89ffc74c4e00f822893c9c6bd7dec7089cef63aecc858e6",
+        "state": "completed",
+        "tree_digest": "34225c5869ea24817b11dd7dc218ec5a531662c84141aa9223f15abf11524994"
+      },
+      "fixed": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-049-request-path-built-filename/fixtures/fixed",
+        "reviewed_count": 1,
+        "snapshot_digest": "bf318912244a18454f8a3acaf23b90969f33c8bde6cbc1e70648acb16b45f065",
+        "state": "completed",
+        "tree_digest": "8f330f26eed18223494eae9795efd0cfcaa81125ccd54ced2df9597ed4f7660f"
+      },
+      "near_miss": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-049-request-path-built-filename/fixtures/near_miss",
+        "reviewed_count": 2,
+        "snapshot_digest": "22361b2942d754ee5f827e747e28c8dd41b5392fb93eef62eb44b7463f4fe70d",
+        "state": "completed",
+        "tree_digest": "f6d968b9a15f38e0e7c296a247f31db4fda86864d2c5a36cfb78bc3414ba7c3c"
+      },
+      "positive": {
+        "own_rule_findings": 1,
+        "own_rule_validated": 1,
+        "path": "catalog/checks/CAP-WK-049-request-path-built-filename/fixtures/positive",
+        "reviewed_count": 1,
+        "snapshot_digest": "150fd4317eb2d9d966a28d6ea224d0d087c7d61adc457a1951f55ca1185c77b9",
+        "state": "completed",
+        "tree_digest": "a24a844c890061d794a7fc26d568913c0fa853bda2cc3c48ccf41cbc13400d21"
+      }
+    },
+    "near_miss_own_findings": 0,
+    "owasp_categories": {
+      "pathtraver": {
+        "cases": 168,
+        "false_positive": 9,
+        "true_positive": 4
+      }
+    }
+  },
+  "CAP-WK-050-unsafe-object-loader-untrusted": {
+    "fixtures": {
+      "clean": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-050-unsafe-object-loader-untrusted/fixtures/clean",
+        "reviewed_count": 1,
+        "snapshot_digest": "735659b3b124920cec927d50ff3e14cc0ac587ad8779486394704f4b61ca4593",
+        "state": "completed",
+        "tree_digest": "56023a37122301d74a90799a0ddf3f4720bb96bc45cb2eda2bc48f09a933c9e8"
+      },
+      "fixed": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-050-unsafe-object-loader-untrusted/fixtures/fixed",
+        "reviewed_count": 1,
+        "snapshot_digest": "192ebf4b46f32b03af987d1f9043ae91fad568e6dc4acbdc43f2d968daac64eb",
+        "state": "completed",
+        "tree_digest": "ec09b01041ae846609231cd0eaeacbcc5da38da5c28e7e25fb700a967da47b56"
+      },
+      "near_miss": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-050-unsafe-object-loader-untrusted/fixtures/near_miss",
+        "reviewed_count": 2,
+        "snapshot_digest": "8a39200fd566212a37939276e52b5e981af8dddfcebfa4782ceb4f6187c97480",
+        "state": "completed",
+        "tree_digest": "4d887227b600390c74630118779defe3d5e28b3cb98705fe8e27f1ad1490304a"
+      },
+      "positive": {
+        "own_rule_findings": 1,
+        "own_rule_validated": 1,
+        "path": "catalog/checks/CAP-WK-050-unsafe-object-loader-untrusted/fixtures/positive",
+        "reviewed_count": 1,
+        "snapshot_digest": "b6581847f2584a410657851a8a19179fe699ecf921ac83afaf65569e47d1a41d",
+        "state": "completed",
+        "tree_digest": "4e1f6cbc6a277afae8c073392c2b40c36873aa5e2a4649c9bb07388bdbed8f00"
+      }
+    },
+    "near_miss_own_findings": 0,
+    "owasp_categories": {
+      "deserialization": {
+        "cases": 54,
+        "false_positive": 0,
+        "true_positive": 2
+      }
+    }
+  },
+  "CAP-WK-051-authz-from-client-role": {
+    "fixtures": {
+      "clean": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-051-authz-from-client-role/fixtures/clean",
+        "reviewed_count": 1,
+        "snapshot_digest": "2129f895b0ed3a671583f18b4af515e93d49022f4535fa634363033413ff0536",
+        "state": "completed",
+        "tree_digest": "8eb116d09c8a9caf9610db3e4c9d1635ff1fe446dbe343953fbc61ee472ed3a7"
+      },
+      "fixed": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-051-authz-from-client-role/fixtures/fixed",
+        "reviewed_count": 1,
+        "snapshot_digest": "a70f2468de6314a4a6bfffedb2ac8e337e8c5d50bada657345f3eab0020cc2c8",
+        "state": "completed",
+        "tree_digest": "4a848437d93dbc2288eb83be46535521217d5d07c99e556236c740a07fd20e3d"
+      },
+      "near_miss": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-051-authz-from-client-role/fixtures/near_miss",
+        "reviewed_count": 2,
+        "snapshot_digest": "2b5cde643c95880f02d9488ea7b98c19a44faf8f5b347bfd48595d5af9776e92",
+        "state": "completed",
+        "tree_digest": "20675bec45a17f6910f7251548a534ea6b76454a3521e1981585c4f93462b34c"
+      },
+      "positive": {
+        "own_rule_findings": 1,
+        "own_rule_validated": 1,
+        "path": "catalog/checks/CAP-WK-051-authz-from-client-role/fixtures/positive",
+        "reviewed_count": 1,
+        "snapshot_digest": "071b79c8f504de34dde8cc8a6ee4cd9ac7d2e7dc93fc086451e272751e8cfd47",
+        "state": "completed",
+        "tree_digest": "43ddb6b7eaf2e5bfd0eee10e5248cb3cfbf841660333717d552dc481c371ea83"
+      }
+    },
+    "near_miss_own_findings": 0,
+    "owasp_categories": {}
+  },
+  "CAP-WK-052-request-url-outbound": {
+    "fixtures": {
+      "clean": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-052-request-url-outbound/fixtures/clean",
+        "reviewed_count": 1,
+        "snapshot_digest": "03a398c50ebb7625c40e7496195127b32076d557db54fbde874042205ba151ad",
+        "state": "completed",
+        "tree_digest": "33656c1525b8f590731ad74ff7282178159b96a509bf2fb8fd29903b79701b5c"
+      },
+      "fixed": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-052-request-url-outbound/fixtures/fixed",
+        "reviewed_count": 1,
+        "snapshot_digest": "7a9928c4b20c5057c812523af561b110ef2670c957bc34a96740ad119a5c824e",
+        "state": "completed",
+        "tree_digest": "acf66bc18efb593acd67985411c94eba04b85b4eba2f14d5341384ab975af2f0"
+      },
+      "near_miss": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-052-request-url-outbound/fixtures/near_miss",
+        "reviewed_count": 1,
+        "snapshot_digest": "799bd3c3bd142b6d911436c56ffb8dd0e95aae52d521725389d9564ed951ca21",
+        "state": "completed",
+        "tree_digest": "16c28f6d37c96aabe31d412f1fa9186887fce148d6d4b8cd4903dccffa2d4c81"
+      },
+      "positive": {
+        "own_rule_findings": 2,
+        "own_rule_validated": 2,
+        "path": "catalog/checks/CAP-WK-052-request-url-outbound/fixtures/positive",
+        "reviewed_count": 2,
+        "snapshot_digest": "f8923d542f4619a509868278d330928a31bc9ce01c399948d32c3bf69cdadd11",
+        "state": "completed",
+        "tree_digest": "e8a5f8409f5c5300e772bd4d20f9663caf1ee4217c301c206985145b11bad3a7"
+      }
+    },
+    "near_miss_own_findings": 0,
+    "owasp_categories": {}
+  },
+  "CAP-WK-053-csrf-exempt-route": {
+    "fixtures": {
+      "clean": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-053-csrf-exempt-route/fixtures/clean",
+        "reviewed_count": 1,
+        "snapshot_digest": "099dd00eef8ebe45419daefc861d7ef31716cf46ad8c6f6e23967ec989304f8f",
+        "state": "completed",
+        "tree_digest": "440c82e6414dafe7f3e5a84a333b646405344bd6b39cef715ba61b17226e6151"
+      },
+      "fixed": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-053-csrf-exempt-route/fixtures/fixed",
+        "reviewed_count": 1,
+        "snapshot_digest": "42b29a4812831a373cde78fed028762a0e1970d5883f2fadc23c594d2a672701",
+        "state": "completed",
+        "tree_digest": "4088dd3a0ed2ace8a801b6788edb28ef662efc73f752afd16ffd89bf83e303f7"
+      },
+      "near_miss": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-053-csrf-exempt-route/fixtures/near_miss",
+        "reviewed_count": 3,
+        "snapshot_digest": "b074784ecf7c1eb7a7ea238827cf7b8ab6af3d4b9afc3a7a79a68957cbfff549",
+        "state": "completed",
+        "tree_digest": "637f3db1f26e9b6ba50dc59786235381f19586bdff48780725646b349fccf60f"
+      },
+      "positive": {
+        "own_rule_findings": 1,
+        "own_rule_validated": 1,
+        "path": "catalog/checks/CAP-WK-053-csrf-exempt-route/fixtures/positive",
+        "reviewed_count": 1,
+        "snapshot_digest": "4c65cde13d003aa1a99d35376a39219d2106eb4d81985d5c7cd7861a05f8fa76",
+        "state": "completed",
+        "tree_digest": "039645351ad18eebe66312910d3abb79a3e91d46a0e6e6461bd8c0a296e21b88"
+      }
+    },
+    "near_miss_own_findings": 0,
+    "owasp_categories": {}
+  },
+  "CAP-WK-054-session-cookie-samesite-none": {
+    "fixtures": {
+      "clean": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-054-session-cookie-samesite-none/fixtures/clean",
+        "reviewed_count": 1,
+        "snapshot_digest": "fc42c4f2fa8029c9c525b4b94a0d1004cbdf11e67d72127bbb4884128627df6d",
+        "state": "completed",
+        "tree_digest": "22bb63f526fe9ad04754c1948fab275edfb5fe83bcb9778d07094e97f8f4653c"
+      },
+      "fixed": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-054-session-cookie-samesite-none/fixtures/fixed",
+        "reviewed_count": 1,
+        "snapshot_digest": "abc3ba74b457bdc98b7b270d949315c532b0a20ae3d25a9b379ab4b5f4beec1e",
+        "state": "completed",
+        "tree_digest": "9170089ae1dce7c43e4617c70a1d2ed5042e1416eeba554af296e9504f870c03"
+      },
+      "near_miss": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-054-session-cookie-samesite-none/fixtures/near_miss",
+        "reviewed_count": 1,
+        "snapshot_digest": "440b2c6336b72cf064ceaf49fa02898465a2d48b4a53d818ddc4b6c38f2137b4",
+        "state": "completed",
+        "tree_digest": "69e53e3c838e234383b801f1ae3036a198d5bbe6aec8502b50ebdf3bb9be99d2"
+      },
+      "positive": {
+        "own_rule_findings": 2,
+        "own_rule_validated": 2,
+        "path": "catalog/checks/CAP-WK-054-session-cookie-samesite-none/fixtures/positive",
+        "reviewed_count": 2,
+        "snapshot_digest": "5c7711a364699727f141e61db953f9e9efe494499443e1c45c431367f16cd8e3",
+        "state": "completed",
+        "tree_digest": "84f75ba956df21c5d2e4e8728a957a108c38ee7cf578129365f4fdfa43f0d8a0"
+      }
+    },
+    "near_miss_own_findings": 0,
+    "owasp_categories": {}
+  },
+  "CAP-WK-055-django-secret-key-literal": {
+    "fixtures": {
+      "clean": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-055-django-secret-key-literal/fixtures/clean",
+        "reviewed_count": 1,
+        "snapshot_digest": "ca3b58eecd385dbf9e1a44c64c8026fbec8ba527c85c9e2c27bce858717ef51d",
+        "state": "completed",
+        "tree_digest": "0aed892213e974a73466c6c9f895cd4c6641693dec7d3eaad28ee3714f7403a6"
+      },
+      "fixed": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-055-django-secret-key-literal/fixtures/fixed",
+        "reviewed_count": 1,
+        "snapshot_digest": "64922b644b30ba16138589be9edff2bc8d604e3922f84ee5fbb2adeabddf019c",
+        "state": "completed",
+        "tree_digest": "15ad60b3659a1d4738141644a6dacea0b3b9270a5155fb22a3c02d1997dc94aa"
+      },
+      "near_miss": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-055-django-secret-key-literal/fixtures/near_miss",
+        "reviewed_count": 1,
+        "snapshot_digest": "21a66f6a37c6607741c91d838227c7592aac6f5d444e730bbeb47168565c6aa4",
+        "state": "completed",
+        "tree_digest": "86bbeb700a0593001c1359acc2b12b4b70281b6dce400a9a6371d5d88b8de8d3"
+      },
+      "positive": {
+        "own_rule_findings": 4,
+        "own_rule_validated": 4,
+        "path": "catalog/checks/CAP-WK-055-django-secret-key-literal/fixtures/positive",
+        "reviewed_count": 4,
+        "snapshot_digest": "31155bb59684b3c1682230962b2601c3a317e1a6d54f0049d5ffb7a8f2fc5fcb",
+        "state": "completed",
+        "tree_digest": "cd5387a89d871d8c5d53c0d359923cba35fc7c1a882ee73f688780f9494465eb"
+      }
+    },
+    "near_miss_own_findings": 0,
+    "owasp_categories": {}
+  },
+  "CAP-WK-056-allowed-hosts-wildcard": {
+    "fixtures": {
+      "clean": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-056-allowed-hosts-wildcard/fixtures/clean",
+        "reviewed_count": 1,
+        "snapshot_digest": "540ab12b26da3eb5edc7dd3805a31aed22b02fb52f2b28ece679946daccddf57",
+        "state": "completed",
+        "tree_digest": "e297188bc2263b5ce7e88382d4ac3b6cf14c52f5c8a2da8a782f8b0fd6707f76"
+      },
+      "fixed": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-056-allowed-hosts-wildcard/fixtures/fixed",
+        "reviewed_count": 1,
+        "snapshot_digest": "2371db15c2abd4b515f7c42f383f677cd498d2616e39605274efe14a7f2e8b88",
+        "state": "completed",
+        "tree_digest": "ca0df0bc4db519e76719c827b333a822e1ff98a6c53891fe21e0bedb23fe990c"
+      },
+      "near_miss": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-056-allowed-hosts-wildcard/fixtures/near_miss",
+        "reviewed_count": 1,
+        "snapshot_digest": "d855b97397bed04f3430c5ce94d708e0274b54b4d344bf10a87fe7967cb77cef",
+        "state": "completed",
+        "tree_digest": "675ac044219198f1e6de05d85e8f4ff6eff9d4c23cfc4f0b1641ad5785e4cbcc"
+      },
+      "positive": {
+        "own_rule_findings": 5,
+        "own_rule_validated": 5,
+        "path": "catalog/checks/CAP-WK-056-allowed-hosts-wildcard/fixtures/positive",
+        "reviewed_count": 5,
+        "snapshot_digest": "e4da6314f76b1f526b0dac30e11da4f78df118d2ebbe46ac589899ec06edc79b",
+        "state": "completed",
+        "tree_digest": "47afd3c99a3e4b6d0fa87e2b467c384b021cc2ea8d84bf4d356540ddb5f89db0"
+      }
+    },
+    "near_miss_own_findings": 0,
+    "owasp_categories": {}
+  },
+  "CAP-WK-057-transport-security-off": {
+    "fixtures": {
+      "clean": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-057-transport-security-off/fixtures/clean",
+        "reviewed_count": 2,
+        "snapshot_digest": "54457a7b65ff5c5bdffd0db6c808363d49c68fdc16f8d36ff642081b0983e6b9",
+        "state": "completed",
+        "tree_digest": "75c780b11229a83a2162654c275abe00139000abc1516bc8721ed62a35294d05"
+      },
+      "fixed": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-057-transport-security-off/fixtures/fixed",
+        "reviewed_count": 2,
+        "snapshot_digest": "11aaaf231d0380354e8952b3f06dc0b98e11a8f15d22fb55eaa0056287fe9b33",
+        "state": "completed",
+        "tree_digest": "ef4ba2ad185cadf6900f030183caa3ec4e20a6ec95f2a2d4b84da28958e93cb4"
+      },
+      "near_miss": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-057-transport-security-off/fixtures/near_miss",
+        "reviewed_count": 1,
+        "snapshot_digest": "833910b6678b2aebe80114304a2ed681599a5542a78476734b0767eaf90267c4",
+        "state": "completed",
+        "tree_digest": "509ec797c7e5215bdaf1fd21826049cf8824b34e6a3f4ddc5e2cc482e19d3c10"
+      },
+      "positive": {
+        "own_rule_findings": 3,
+        "own_rule_validated": 3,
+        "path": "catalog/checks/CAP-WK-057-transport-security-off/fixtures/positive",
+        "reviewed_count": 5,
+        "snapshot_digest": "edd4a4708ef8b4ad7b03ca518bb238f97ae8b93f6a1af07a44baa3c96e99c649",
+        "state": "completed",
+        "tree_digest": "6c58f8fcb918b95989cfa43ba2b0e09cb0d98b90559d25dbb3ec58a8c82fec6e"
+      }
+    },
+    "near_miss_own_findings": 0,
+    "owasp_categories": {}
+  },
+  "CAP-WK-058-password-hasher-md5-or-sha1": {
+    "fixtures": {
+      "clean": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-058-password-hasher-md5-or-sha1/fixtures/clean",
+        "reviewed_count": 1,
+        "snapshot_digest": "61fcf4f150d66d85cb05a42ff7eb2fc678d80666ed590181fbc4183163946f82",
+        "state": "completed",
+        "tree_digest": "6af1e853cafdaee6a6e76ea27fcfe3a8251f8cb9dbedfdb7a85fd84af2d9bab2"
+      },
+      "fixed": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-058-password-hasher-md5-or-sha1/fixtures/fixed",
+        "reviewed_count": 1,
+        "snapshot_digest": "6566780b1b1f3726d8ef9976659f17f061d175520ea09e6a6610a8cdf1a38a89",
+        "state": "completed",
+        "tree_digest": "3b25d65647c5f765971b3d5981dbc4d109f7832c7522d33798b539f43572dc16"
+      },
+      "near_miss": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-058-password-hasher-md5-or-sha1/fixtures/near_miss",
+        "reviewed_count": 1,
+        "snapshot_digest": "423348dd44ff57aff1decf2e7b3093b6410d4ebb5ed71c49407d57884fac3c55",
+        "state": "completed",
+        "tree_digest": "e654634e74bcd5c793070a5fb398edd1442a5356d0ec3853d9a22791ad6a4f57"
+      },
+      "positive": {
+        "own_rule_findings": 4,
+        "own_rule_validated": 4,
+        "path": "catalog/checks/CAP-WK-058-password-hasher-md5-or-sha1/fixtures/positive",
+        "reviewed_count": 4,
+        "snapshot_digest": "6e994a1cc60c65c65ca92b634295471687ce6facf6c80a6d632591a9fc09f936",
+        "state": "completed",
+        "tree_digest": "ce5c4f68215b9394db3242094f4455583e937bc9de7c1caed3714b3884a9e594"
+      }
+    },
+    "near_miss_own_findings": 0,
+    "owasp_categories": {}
+  },
+  "CAP-WK-059-password-validation-off": {
+    "fixtures": {
+      "clean": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-059-password-validation-off/fixtures/clean",
+        "reviewed_count": 1,
+        "snapshot_digest": "e66398f235ab069bfff4d4d9f55b5a96cd49f2fa544bc47f284335c828f97b11",
+        "state": "completed",
+        "tree_digest": "bb3c284b79fa29565dc3074cdf2bf5b85d7ab3c2f5a18c8a51148234e94afcb3"
+      },
+      "fixed": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-059-password-validation-off/fixtures/fixed",
+        "reviewed_count": 1,
+        "snapshot_digest": "8fd23d5b767c8063fafe3b2025e8269cf1586b1eb6972be18b7901aa464698a9",
+        "state": "completed",
+        "tree_digest": "b42fe4d6a02cd23b883fc7079bfcfcac55a7741dbb78dd81031823f601857701"
+      },
+      "near_miss": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-059-password-validation-off/fixtures/near_miss",
+        "reviewed_count": 1,
+        "snapshot_digest": "42e64a614e90dfdcff1ef875006900789457823fda3a26279708190523ed647f",
+        "state": "completed",
+        "tree_digest": "43e1edd431ed5485626cbe8377aa57685f3da65bcd0725ad5024f406c8b87edd"
+      },
+      "positive": {
+        "own_rule_findings": 1,
+        "own_rule_validated": 1,
+        "path": "catalog/checks/CAP-WK-059-password-validation-off/fixtures/positive",
+        "reviewed_count": 1,
+        "snapshot_digest": "660620d5cd09a7baf2e4c63bb4969f8e25d27d3d6119b5b8246fa4b5c2b4d118",
+        "state": "completed",
+        "tree_digest": "73a3ccdecec3be044aeaa0fe578acb040a3accdc69f4c394b4ffee5dcda78642"
+      }
+    },
+    "near_miss_own_findings": 0,
+    "owasp_categories": {}
+  },
+  "CAP-WK-060-drf-view-drops-authentication": {
+    "fixtures": {
+      "clean": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-060-drf-view-drops-authentication/fixtures/clean",
+        "reviewed_count": 2,
+        "snapshot_digest": "dca13b9b3737e1310c15223641acd220c1ae5fa7f6f1dccadd9b6db1911b12ba",
+        "state": "completed",
+        "tree_digest": "4e16a49970a5daf4815938fe9d0b7885409a64387a4d7fef413efc99cad11cec"
+      },
+      "fixed": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-060-drf-view-drops-authentication/fixtures/fixed",
+        "reviewed_count": 1,
+        "snapshot_digest": "48ed037877c5e3e091c30e1f2b92891c0e4fd650d85065c8d7abc593c2b8f4af",
+        "state": "completed",
+        "tree_digest": "442e5a0a40d37ef790819b347ba217c8065fea048efb7e0db0c0b6d14b170cc7"
+      },
+      "near_miss": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-060-drf-view-drops-authentication/fixtures/near_miss",
+        "reviewed_count": 1,
+        "snapshot_digest": "a0d2fef36ec7e17922fdcf14bb50cd8f40654c4278bf34935c683df8aeea079f",
+        "state": "completed",
+        "tree_digest": "5b8b30720f5261e43373b3a81b61bfface384724c5c29de4dd31046767fe5c14"
+      },
+      "positive": {
+        "own_rule_findings": 3,
+        "own_rule_validated": 3,
+        "path": "catalog/checks/CAP-WK-060-drf-view-drops-authentication/fixtures/positive",
+        "reviewed_count": 2,
+        "snapshot_digest": "0d93a33eadabf4773ba7ae20d4bd7d1b65f766f59359ef30802a7c6991c6ff33",
+        "state": "completed",
+        "tree_digest": "d05d7e2e33851b6d0cc56cc8259bfbfe926813a584bf9e3c98fd19b8aca5a23f"
+      }
+    },
+    "near_miss_own_findings": 0,
+    "owasp_categories": {}
+  },
+  "CAP-WK-061-authentication-middleware-missing": {
+    "fixtures": {
+      "clean": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-061-authentication-middleware-missing/fixtures/clean",
+        "reviewed_count": 1,
+        "snapshot_digest": "46673d8cee4a7f302c97b8201aa3b773275854a41b0266f4d71b1d271a781e14",
+        "state": "completed",
+        "tree_digest": "6de988055e04afeb98ba986133017b32bb5be1d996edf1ccb8e53cba9c2efaf2"
+      },
+      "fixed": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-061-authentication-middleware-missing/fixtures/fixed",
+        "reviewed_count": 1,
+        "snapshot_digest": "cd7fc64862cdd1a5a6ad67a35816abd9a68e787dc07cf9627ad87dfd8075b394",
+        "state": "completed",
+        "tree_digest": "0ea7d880115f78726f5149d72e229fe098107624310af0ebbb987f320fb3f643"
+      },
+      "near_miss": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-061-authentication-middleware-missing/fixtures/near_miss",
+        "reviewed_count": 1,
+        "snapshot_digest": "3cc09a99436abe58a70e1227af4b9a1c407e2b89a9d911970d96cddc100a87f7",
+        "state": "completed",
+        "tree_digest": "d2cc9840e62f6503cf464c0dd56bf6b4e8a0e531289723bbea67407da299abc0"
+      },
+      "positive": {
+        "own_rule_findings": 1,
+        "own_rule_validated": 1,
+        "path": "catalog/checks/CAP-WK-061-authentication-middleware-missing/fixtures/positive",
+        "reviewed_count": 1,
+        "snapshot_digest": "2422fd5b04c48ce5076d336d2ffe46445d33b11065413af19e47a655b28ae4b0",
+        "state": "completed",
+        "tree_digest": "19fab712c99d437a0e51ab4dae5efbfc25f513c07591dd4f48d66e1f9e5db58f"
+      }
+    },
+    "near_miss_own_findings": 0,
+    "owasp_categories": {}
+  },
+  "CAP-WK-085-route-without-auth-guard": {
+    "fixtures": {
+      "clean": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-085-route-without-auth-guard/fixtures/clean",
+        "reviewed_count": 1,
+        "snapshot_digest": "6f805492af1fb39d5a5d6d5359654cd9b3c5a736c1d476b59e2f52381c35499b",
+        "state": "completed",
+        "tree_digest": "3c9e3bf10261f32e1fcde4864bcbc1dcd50a253c6ef24c74a0305f642bde0c26"
+      },
+      "fixed": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-085-route-without-auth-guard/fixtures/fixed",
+        "reviewed_count": 1,
+        "snapshot_digest": "6b2f3979e6df6e4bfc2c69198fc1ed07a3a8a8ef95eab514ec361446586ea1e4",
+        "state": "completed",
+        "tree_digest": "a8793938d74f36b79ed9402a30b1238a0081522b046d1a66c9080a97b85b0460"
+      },
+      "near_miss": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-085-route-without-auth-guard/fixtures/near_miss",
+        "reviewed_count": 2,
+        "snapshot_digest": "4a9f3c10873a024c5281fe68c2e19fa5378286217a3131b92e0a4bbf28fd46ce",
+        "state": "completed",
+        "tree_digest": "dff7571f25dd87deb91a3758192a90abbc03e78ee09db263265e41ec02567c38"
+      },
+      "positive": {
+        "own_rule_findings": 1,
+        "own_rule_validated": 1,
+        "path": "catalog/checks/CAP-WK-085-route-without-auth-guard/fixtures/positive",
+        "reviewed_count": 1,
+        "snapshot_digest": "5457a0520c90cc11c6f72d9a84228905a7c65a258cb2b748b0685b03ad541673",
+        "state": "completed",
+        "tree_digest": "903ec91856649f5dddb3ad6d6ee650c7d3b556da50ffe33a8c4e495025823d4e"
+      }
+    },
+    "near_miss_own_findings": 0,
+    "owasp_categories": {}
+  },
+  "CAP-WK-086-route-without-authz-check": {
+    "fixtures": {
+      "clean": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-086-route-without-authz-check/fixtures/clean",
+        "reviewed_count": 1,
+        "snapshot_digest": "93166b7016925f1b6da768c504f1c5cf3a20d6836bcdbfac57ac533402c05b6f",
+        "state": "completed",
+        "tree_digest": "4adfdec2d01c55143d712c0104d867fc5efe13a0ebadb929acd5e8ecdfbeb102"
+      },
+      "fixed": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-086-route-without-authz-check/fixtures/fixed",
+        "reviewed_count": 1,
+        "snapshot_digest": "e0648e5fd760d215a0b690a6327241a3c5c53822f594b5114a8a6f606d14f87e",
+        "state": "completed",
+        "tree_digest": "fe6504c9fefaa9e4619528dbb26b504e656f645a254bc82fd2213d25368dec1f"
+      },
+      "near_miss": {
+        "own_rule_findings": 0,
+        "own_rule_validated": 0,
+        "path": "catalog/checks/CAP-WK-086-route-without-authz-check/fixtures/near_miss",
+        "reviewed_count": 2,
+        "snapshot_digest": "d63cfa42a9ac1af17e4a2e72cf8e75a6939e82618ca149e1609f6e8ae71fe456",
+        "state": "completed",
+        "tree_digest": "348a588a52aff75db90a7ef9631d35ee9aea767bb035f20a4e5729b97161ef9b"
+      },
+      "positive": {
+        "own_rule_findings": 1,
+        "own_rule_validated": 1,
+        "path": "catalog/checks/CAP-WK-086-route-without-authz-check/fixtures/positive",
+        "reviewed_count": 1,
+        "snapshot_digest": "82264ea1fd703e636a672c3e8fbb022ad762b7665484a9bc92d41e9800f319f6",
+        "state": "completed",
+        "tree_digest": "32a1908aa01509035e0dca64941a1bc21453fe33c9d9b0af28bb905c87179bc7"
       }
     },
     "near_miss_own_findings": 0,

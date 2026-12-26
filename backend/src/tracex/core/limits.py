@@ -3,8 +3,9 @@
 Every value here is read by something: a limit in a validated schema reads as enforced, so a declared value that
 nothing reads is a claim the tree does not keep. Three did nothing and were removed rather than left to look enforced
 (IMP-17): ``openapi_or_policy_bytes``, ``observations_max_bytes`` and ``observations_max_records``. The intake that
-would read them is not built, and the gap is recorded in ``docs/gaps.md`` and ADR-016; when that intake is written, the
-values come back with the code that enforces them. The ``_unenforced`` note in the config file names what is left.
+would read them was not built then; it is built now (E1.3), so the two are back and the observation import reads them.
+``observations_max_request_bytes`` arrives with them: the raw entry cap that route's body needs at the envelope, which
+the configuration did not carry, and which must not be the content ceiling under another name.
 """
 
 from __future__ import annotations
@@ -53,6 +54,17 @@ class Limits(BaseModel):
     page_size_default: int = Field(gt=0)
     page_size_max: int = Field(gt=0)
     max_json_body_bytes: int = Field(gt=0)
+    observations_max_bytes: int = Field(gt=0)
+    observations_max_records: int = Field(gt=0)
+    observations_max_request_bytes: int = Field(gt=0)
+    openapi_or_policy_bytes: int = Field(gt=0)
+    # The policy review's own budget (P6.3): a per-declaration share and a per-review ceiling, separate from the
+    # specialist pool and the reviewer's third. Nothing here defaults them: a review that cannot read a value it
+    # plans against has a configuration fault, not a smaller budget.
+    policy_review_calls_per_declaration: int = Field(gt=0)
+    policy_review_tokens_per_declaration: int = Field(gt=0)
+    policy_review_calls_per_review: int = Field(gt=0)
+    policy_review_tokens_per_review: int = Field(gt=0)
 
 
 def repo_root() -> Path:

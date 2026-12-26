@@ -28,7 +28,9 @@
   ],
   "fixtures": {
     "positive": "fixtures/positive",
-    "clean": "fixtures/clean"
+    "clean": "fixtures/clean",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
   },
   "limitations": [
     "Django CORS settings allow every origin and credentials in the same settings file. Middleware installation and environment overrides are outside this check.",

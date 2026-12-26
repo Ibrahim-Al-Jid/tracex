@@ -22,9 +22,9 @@ findings anyone has seen, and the test tree's size says nothing about what the t
 
 ### The contract
 
-- 60 operations in `contracts/openapi/tracex.openapi.json`.
-- 46 name a response schema with `$ref`; 5 declare one inline; 9 answer with no JSON schema at all.
-- 27 mutating operations (`POST`, `PUT`, `PATCH`, `DELETE`), of which 17 declare `Idempotency-Key`.
+- 68 operations in `contracts/openapi/tracex.openapi.json`.
+- 53 name a response schema with `$ref`; 5 declare one inline; 10 answer with no JSON schema at all.
+- 31 mutating operations (`POST`, `PUT`, `PATCH`, `DELETE`), of which 20 declare `Idempotency-Key`.
 
 The operations whose 2xx answer names no schema, which is the set a client cannot type from the contract:
 
@@ -36,6 +36,7 @@ The operations whose 2xx answer names no schema, which is the set a client canno
 | `GET` | `/v1/health/live` | 200 | inline schema | application/json |
 | `GET` | `/v1/projects/{project_id}/scans/{scan_id}/export` | 200 | inline schema | application/json |
 | `GET` | `/v1/projects/{project_id}/scans/{scan_id}/report.pdf` | 200 | no JSON schema | application/pdf |
+| `GET` | `/v1/projects/{project_id}/scans/{scan_id}/report.sarif` | 200 | no JSON schema | application/sarif+json |
 | `GET` | `/v1/projects/{project_id}/scans/{scan_id}/tools/{tool_run_id}/output` | 200 | no JSON schema | text/plain |
 | `POST` | `/auth/login` | 204 | no JSON schema | - |
 | `POST` | `/auth/password-reset/confirm` | 204 | no JSON schema | - |
@@ -48,7 +49,7 @@ The operations whose 2xx answer names no schema, which is the set a client canno
 ### The registry
 
 - 78 capabilities over 50 weaknesses, with 7 tools at a pinned version.
-- Support states: 58 implemented, 20 supported.
+- Support states: 31 implemented, 47 supported.
 - 10 languages named across the records.
 
 ### The advisory snapshot
@@ -65,14 +66,14 @@ The operations whose 2xx answer names no schema, which is the set a client canno
 
 ### The test tree
 
-- 324 test modules and 2354 test functions under `backend/tests/`.
-- Modules imported from `tests.*`, and how many test modules import each: `test_api_flow` 65, `helpers` 58,
-  `conftest` 51, `test_foundation_units` 42, `test_pipeline_e2e` 22, `tool_requirements` 21, `test_d5_specialists` 8,
-  `test_d5_units` 7, `test_d6_recovery` 7, `test_status_contract` 7, `rule_integrity_tree` 6, `test_model_gateway` 5,
-  `test_dependency_scan` 4, `test_pagination` 4, `test_model_usage` 3, `test_r15_closeout` 3, `test_r15_resume` 3,
+- 352 test modules and 2707 test functions under `backend/tests/`.
+- Modules imported from `tests.*`, and how many test modules import each: `test_api_flow` 78, `conftest` 72,
+  `helpers` 68, `test_foundation_units` 43, `test_pipeline_e2e` 23, `tool_requirements` 22, `test_status_contract` 10,
+  `test_d5_specialists` 8, `test_d6_recovery` 8, `test_d5_units` 7, `rule_integrity_tree` 6, `test_model_gateway` 5,
+  `test_dependency_scan` 4, `test_pagination` 4, `test_r15_closeout` 4, `test_model_usage` 3, `test_r15_resume` 3,
   `test_worker_attempts` 3, `test_fixture_suite` 2, `test_r15_last_proofs` 2, `test_r15_proofs` 2,
   `registry_fingerprint` 1, `test_auth_password` 1, `test_authorization_matrix` 1, `test_github_intake` 1,
   `test_maintenance` 1, `test_project_purge` 1, `test_r15_usage` 1, `test_r16_live_opt_in_scan` 1, `test_r16_seam` 1,
-  `test_raw_diagnostics` 1, `test_report_contract` 1, `test_rule_packs_e2e` 1, `test_static_parallel_parity` 1,
-  `test_upload_hardening` 1.
+  `test_raw_diagnostics` 1, `test_report_contract` 1, `test_rule_packs_e2e` 1, `test_sarif_route` 1,
+  `test_static_parallel_parity` 1, `test_upload_hardening` 1.
 <!-- /generated: tree-facts -->

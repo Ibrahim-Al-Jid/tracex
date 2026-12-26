@@ -351,21 +351,24 @@
         "type": "object"
       },
       "AssetIn": {
+        "description": "The body that registers an asset.\n\nThe identifier is checked per kind, not once for all of them: a `url` asset is an http or https address, and every\nother kind is a name. The pattern the contract publishes is the union of the two shapes, because one JSON Schema\npattern cannot say \"this shape for that kind\"; the kind rule itself is enforced here and stated in the field's\ndescription, and a value that breaks it is a 422 naming the field, exactly as a broken pattern was before.\n\nThe URL is kept as data. Nothing normalises it - not a trailing slash, not the case of the host - so the same\nstring twice is the same asset and a conflict, while two strings that differ are two assets.",
         "properties": {
           "identifier": {
+            "description": "A name for a `source`, `openapi` or `policy` asset; an http or https URL for a `url` asset. Stored exactly as given: no normalisation is applied.",
             "maxLength": 200,
             "minLength": 1,
-            "pattern": "^[A-Za-z0-9._ /-]+$",
+            "pattern": "^(?:[A-Za-z0-9._ /-]+|https?://[^\\s]+)$",
             "title": "Identifier",
             "type": "string"
           },
           "kind": {
             "default": "source",
-            "description": "What this asset is. A repository tree is `source`, the only kind the pipeline reads today; `url` and `openapi` are declared for intake that is not built.",
+            "description": "What this asset is. A repository tree is `source`, the only kind the pipeline reads as code; `url` is an address kept as data; `openapi` is what a contract is stored against; `policy` is what a policy document is stored against.",
             "enum": [
               "source",
               "url",
-              "openapi"
+              "openapi",
+              "policy"
             ],
             "title": "Kind",
             "type": "string"
@@ -759,6 +762,53 @@
           "created_at"
         ],
         "title": "ConnectionVerification",
+        "type": "object"
+      },
+      "ContractOut": {
+        "description": "What a stored contract is, as a caller sees it. The bytes are not in the answer; the digest identifies them.",
+        "properties": {
+          "artifact_id": {
+            "title": "Artifact Id",
+            "type": "string"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "digest": {
+            "description": "SHA-256 of the accepted bytes, hex.",
+            "title": "Digest",
+            "type": "string"
+          },
+          "id": {
+            "description": "The artifact version that holds the document.",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "artifact_id",
+          "label",
+          "digest",
+          "size_bytes"
+        ],
+        "title": "ContractOut",
         "type": "object"
       },
       "CoverageOut": {
@@ -1214,6 +1264,53 @@
         "title": "FindingOut",
         "type": "object"
       },
+      "ImportIn": {
+        "description": "The request. An empty list is accepted and writes no row.",
+        "properties": {
+          "records": {
+            "description": "The records to import.",
+            "items": {
+              "$ref": "#/components/schemas/RecordIn"
+            },
+            "title": "Records",
+            "type": "array"
+          }
+        },
+        "required": [
+          "records"
+        ],
+        "title": "ImportIn",
+        "type": "object"
+      },
+      "ImportOut": {
+        "properties": {
+          "content_bytes_total": {
+            "description": "The sum of the canonical content bytes of every record in the request. The per-row field inside `records` is that row's own bytes.",
+            "title": "Content Bytes Total",
+            "type": "integer"
+          },
+          "record_count": {
+            "description": "How many records the request carried.",
+            "title": "Record Count",
+            "type": "integer"
+          },
+          "records": {
+            "description": "The rows this import wrote. Empty when the request carried none.",
+            "items": {
+              "$ref": "#/components/schemas/StoredRowOut"
+            },
+            "title": "Records",
+            "type": "array"
+          }
+        },
+        "required": [
+          "record_count",
+          "content_bytes_total",
+          "records"
+        ],
+        "title": "ImportOut",
+        "type": "object"
+      },
       "InstallationIn": {
         "properties": {
           "installation_id": {
@@ -1493,6 +1590,198 @@
         "title": "InventoryOut",
         "type": "object"
       },
+      "LinkIn": {
+        "description": "The pair and what the caller declares each side's digest to be.",
+        "properties": {
+          "left_artifact_version_id": {
+            "description": "The version that does the referring.",
+            "title": "Left Artifact Version Id",
+            "type": "string"
+          },
+          "left_digest": {
+            "description": "SHA-256 of the left version, as the caller believes it to be.",
+            "title": "Left Digest",
+            "type": "string"
+          },
+          "relation": {
+            "default": "references",
+            "description": "What the link means. Only `references` is defined today.",
+            "title": "Relation",
+            "type": "string"
+          },
+          "right_artifact_version_id": {
+            "description": "The version it refers to.",
+            "title": "Right Artifact Version Id",
+            "type": "string"
+          },
+          "right_digest": {
+            "description": "SHA-256 of the right version, as the caller believes it to be.",
+            "title": "Right Digest",
+            "type": "string"
+          }
+        },
+        "required": [
+          "left_artifact_version_id",
+          "right_artifact_version_id",
+          "left_digest",
+          "right_digest"
+        ],
+        "title": "LinkIn",
+        "type": "object"
+      },
+      "LinkListItem": {
+        "description": "One row of the list: the statement and its verdict, without the digests the single-link answer carries.\n\nThe list is a reader's index, so it carries the least it needs: which two versions, what the relation is, the verdict\nand the reason, and when it was recorded. The digests are what the create route compared and answered for that one\npair; repeating them on every row is data the list does not use, and the shape here is deliberately its own rather\nthan the create route's model.",
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "left_artifact_version_id": {
+            "title": "Left Artifact Version Id",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "relation": {
+            "title": "Relation",
+            "type": "string"
+          },
+          "right_artifact_version_id": {
+            "title": "Right Artifact Version Id",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "left_artifact_version_id",
+          "right_artifact_version_id",
+          "relation",
+          "state"
+        ],
+        "title": "LinkListItem",
+        "type": "object"
+      },
+      "LinkListOut": {
+        "description": "One page of a project's links.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LinkListItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Absent on the last page.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "LinkListOut",
+        "type": "object"
+      },
+      "LinkOut": {
+        "description": "A stored link, as a caller sees it.",
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "left_artifact_version_id": {
+            "title": "Left Artifact Version Id",
+            "type": "string"
+          },
+          "left_digest": {
+            "title": "Left Digest",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the link is not verified. Absent on a verified link.",
+            "title": "Reason"
+          },
+          "relation": {
+            "title": "Relation",
+            "type": "string"
+          },
+          "right_artifact_version_id": {
+            "title": "Right Artifact Version Id",
+            "type": "string"
+          },
+          "right_digest": {
+            "title": "Right Digest",
+            "type": "string"
+          },
+          "state": {
+            "description": "`verified` when both digests matched the stored versions, `mismatch` otherwise.",
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "left_artifact_version_id",
+          "right_artifact_version_id",
+          "left_digest",
+          "right_digest",
+          "state",
+          "relation"
+        ],
+        "title": "LinkOut",
+        "type": "object"
+      },
       "LoginIn": {
         "properties": {
           "email": {
@@ -1553,6 +1842,82 @@
           "free_items"
         ],
         "title": "ModelListOut",
+        "type": "object"
+      },
+      "ObservationListItem": {
+        "description": "One row of the list: which observation this is, and not its content.\n\nThe list is an index, so it carries the source, when the source captured it, the environment it came from, how many\nrecords that row holds and when it was written. Content, its bytes and its digest are the import's answer for the\nrequest that wrote them; a page that repeated them would be sending the observations themselves to render a list.",
+        "properties": {
+          "captured_at": {
+            "format": "date-time",
+            "title": "Captured At",
+            "type": "string"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "environment": {
+            "title": "Environment",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "record_count": {
+            "title": "Record Count",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "captured_at",
+          "environment",
+          "record_count"
+        ],
+        "title": "ObservationListItem",
+        "type": "object"
+      },
+      "ObservationListOut": {
+        "description": "One page of an asset's imported observations.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ObservationListItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Absent on the last page.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ObservationListOut",
         "type": "object"
       },
       "OverrideIn": {
@@ -1622,6 +1987,113 @@
           "applies_from"
         ],
         "title": "OverrideOut",
+        "type": "object"
+      },
+      "PolicyListItem": {
+        "description": "One row of the policy list: the version's identity, its label and when it was stored.\n\nChosen from what the screen shows rather than by taking the create answer apart. The screen lists versions by label\nand date and needs an id to key a row by, so those are the fields; the digest and the size are the create answer's\nfor the request that stored those bytes, and no screen in the authorised interface consumes them from a list.",
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "id": {
+            "description": "The artifact version that holds the document.",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "PolicyListItem",
+        "type": "object"
+      },
+      "PolicyListOut": {
+        "description": "One page of the policy versions stored against an asset.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyListItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Absent on the last page.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "PolicyListOut",
+        "type": "object"
+      },
+      "PolicyOut": {
+        "description": "What a stored policy is, as a caller sees it. The bytes are not in the answer; the digest identifies them.",
+        "properties": {
+          "artifact_id": {
+            "title": "Artifact Id",
+            "type": "string"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "digest": {
+            "description": "SHA-256 of the accepted bytes, hex. A reader that hashes the stored bytes gets this value.",
+            "title": "Digest",
+            "type": "string"
+          },
+          "id": {
+            "description": "The artifact version that holds the document.",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "artifact_id",
+          "label",
+          "digest",
+          "size_bytes"
+        ],
+        "title": "PolicyOut",
         "type": "object"
       },
       "ProbeOut": {
@@ -1770,6 +2242,43 @@
           "items"
         ],
         "title": "ProviderListOut",
+        "type": "object"
+      },
+      "RecordIn": {
+        "description": "One observation as the caller declares it: what it came from, when, where, and its content.",
+        "properties": {
+          "captured_at": {
+            "description": "When the source captured this record, with a timezone. A local time is refused: it names no instant.",
+            "format": "date-time",
+            "title": "Captured At",
+            "type": "string"
+          },
+          "content": {
+            "description": "The observation itself, stored as data. Nothing reads it for meaning and nothing executes it.",
+            "title": "Content"
+          },
+          "environment": {
+            "description": "Which environment it was captured in.",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Environment",
+            "type": "string"
+          },
+          "source": {
+            "description": "The system the observation came from.",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "captured_at",
+          "environment",
+          "content"
+        ],
+        "title": "RecordIn",
         "type": "object"
       },
       "RefsOut": {
@@ -1978,7 +2487,8 @@
               "not_applicable",
               "failed",
               "budget_limited",
-              "unclaimed"
+              "unclaimed",
+              "unverified"
             ],
             "title": "State",
             "type": "string"
@@ -1991,6 +2501,153 @@
           "reviewed_count"
         ],
         "title": "ReportCoverageRecordOut",
+        "type": "object"
+      },
+      "ReportDeclaredItemOut": {
+        "description": "One thing the owner declared: a contract, an imported observation, or an internal policy.\n\n``captured_at`` is when the declared thing entered the system, and it is what ``stale`` is measured from. For an\nimported observation that is the time the exporting system captured it; for a contract or a policy it is the time\nits artifact version was created, which is the same fact about a file the owner uploaded. A declaration that entered\nbefore the source version this review read may describe code that has since changed, so it is stale and\n``stale_note`` says so. An item with no time at all is not stale: nothing says it is old, and the flag is false and\nthe note is null rather than a guess.",
+        "properties": {
+          "artifact_version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Artifact Version Id"
+          },
+          "captured_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISO 8601 UTC, as the exporting system recorded it.",
+            "title": "Captured At"
+          },
+          "digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "sha256 of the declared bytes, when they were stored.",
+            "title": "Digest"
+          },
+          "environment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The environment an observation describes.",
+            "title": "Environment"
+          },
+          "kind": {
+            "enum": [
+              "openapi",
+              "observation",
+              "policy"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The size the declaration's version recorded for its bytes, when it recorded one.",
+            "title": "Size Bytes"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where an imported observation came from.",
+            "title": "Source"
+          },
+          "stale": {
+            "description": "Captured before the source version this review read, or its stored bytes did not match the digest recorded for it.",
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "stale_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sentence to show when `stale` is true.",
+            "title": "Stale Note"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "stale"
+        ],
+        "title": "ReportDeclaredItemOut",
+        "type": "object"
+      },
+      "ReportDeclaredOut": {
+        "description": "The `declared` section: what the owner says, kept apart from what the review observed.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReportDeclaredItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "stale": {
+            "description": "True when any item is stale.",
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "stale_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stale Note"
+          }
+        },
+        "required": [
+          "items",
+          "stale"
+        ],
+        "title": "ReportDeclaredOut",
         "type": "object"
       },
       "ReportEvidenceOut": {
@@ -2435,6 +3092,33 @@
         "title": "ReportNotObservedFindingOut",
         "type": "object"
       },
+      "ReportObservedOut": {
+        "description": "The `observed` section: where the findings were observed, and where their entries are.\n\nThe entries stay in `findings`; this section names the scopes and the count and says where to read them.",
+        "properties": {
+          "finding_count": {
+            "title": "Finding Count",
+            "type": "integer"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "scope_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scope Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "scope_ids",
+          "finding_count",
+          "note"
+        ],
+        "title": "ReportObservedOut",
+        "type": "object"
+      },
       "ReportProjectOut": {
         "description": "The names the review was scanned under, recorded at publish so a later rename cannot rewrite a report.",
         "properties": {
@@ -2461,6 +3145,57 @@
         "title": "ReportProjectOut",
         "type": "object"
       },
+      "ReportScopeComparisonOut": {
+        "description": "Whether the report compares its scopes to each other. It never does: a comparison is between two rounds of one\nasset, and two scopes are listed side by side instead.",
+        "properties": {
+          "compared": {
+            "title": "Compared",
+            "type": "boolean"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "scope_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scope Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "compared",
+          "reason",
+          "scope_ids",
+          "note"
+        ],
+        "title": "ReportScopeComparisonOut",
+        "type": "object"
+      },
+      "ReportScopeCountOut": {
+        "description": "One scope and how many findings it holds.",
+        "properties": {
+          "finding_count": {
+            "title": "Finding Count",
+            "type": "integer"
+          },
+          "scope_id": {
+            "title": "Scope Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope_id",
+          "finding_count"
+        ],
+        "title": "ReportScopeCountOut",
+        "type": "object"
+      },
       "ReportScopeOut": {
         "properties": {
           "asset_id": {
@@ -2482,6 +3217,28 @@
           "perspective"
         ],
         "title": "ReportScopeOut",
+        "type": "object"
+      },
+      "ReportScopeRollupOut": {
+        "description": "The per-scope counts. `unassigned` is a finding whose scope is not one of the report's, counted once and not\nfolded into a scope it does not belong to.",
+        "properties": {
+          "counts": {
+            "items": {
+              "$ref": "#/components/schemas/ReportScopeCountOut"
+            },
+            "title": "Counts",
+            "type": "array"
+          },
+          "unassigned": {
+            "title": "Unassigned",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "counts",
+          "unassigned"
+        ],
+        "title": "ReportScopeRollupOut",
         "type": "object"
       },
       "ReportSnippetLineOut": {
@@ -3041,6 +3798,64 @@
         "title": "StatusOut",
         "type": "object"
       },
+      "StoredRowOut": {
+        "properties": {
+          "captured_at": {
+            "format": "date-time",
+            "title": "Captured At",
+            "type": "string"
+          },
+          "content_bytes": {
+            "description": "The canonical bytes this row's content is digested as.",
+            "title": "Content Bytes",
+            "type": "integer"
+          },
+          "content_digest": {
+            "description": "SHA-256 of those bytes, hex.",
+            "title": "Content Digest",
+            "type": "string"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "environment": {
+            "title": "Environment",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "record_count": {
+            "title": "Record Count",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "captured_at",
+          "environment",
+          "record_count",
+          "content_bytes",
+          "content_digest"
+        ],
+        "title": "StoredRowOut",
+        "type": "object"
+      },
       "ToolRunListOut": {
         "properties": {
           "items": {
@@ -3096,7 +3911,7 @@
         "type": "object"
       },
       "TracexReport": {
-        "description": "The body ``GET /v1/projects/{project_id}/scans/{scan_id}/report`` serves: the stored report, unchanged.\n\nThe keys are the projection's, in the projection's names: ``build_payload`` records them when the report is\npublished, so a rename of a project or an asset does not rewrite a document already reviewed. Fields the projection\nadded after the first reports were published are optional, because an older stored body does not carry them and the\nroute answers what was stored rather than filling anything in.\n\nThis describes the body the projection writes today (``report-3``). A report published under an earlier schema is\nserved exactly as it was stored, so it may carry fewer fields than this schema names, and nothing here validates a\nserved report on the way out (ADR-050).",
+        "description": "The body ``GET /v1/projects/{project_id}/scans/{scan_id}/report`` serves: the stored report, unchanged.\n\nThe keys are the projection's, in the projection's names: ``build_payload`` records them when the report is\npublished, so a rename of a project or an asset does not rewrite a document already reviewed. Fields the projection\nadded after the first reports were published are optional, because an older stored body does not carry them and the\nroute answers what was stored rather than filling anything in.\n\nThis describes the body the projection writes today (``report-4``). A report published under an earlier schema is\nserved exactly as it was stored, so it may carry fewer fields than this schema names, and nothing here validates a\nserved report on the way out (ADR-050).",
         "properties": {
           "artifact_version_id": {
             "anyOf": [
@@ -3131,6 +3946,17 @@
           },
           "coverage": {
             "$ref": "#/components/schemas/ReportCoverageOut"
+          },
+          "declared": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportDeclaredOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Absent from reports published before the section existed (report-4)."
           },
           "exclusions": {
             "items": {
@@ -3201,6 +4027,17 @@
             "title": "Not Applicable",
             "type": "array"
           },
+          "observed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportObservedOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Absent from reports published before the section existed (report-4)."
+          },
           "partial": {
             "title": "Partial",
             "type": "boolean"
@@ -3225,9 +4062,31 @@
             "type": "string"
           },
           "schema_version": {
-            "description": "The report schema, e.g. `report-3` (ADR-050).",
+            "description": "The report schema, e.g. `report-4` (ADR-050).",
             "title": "Schema Version",
             "type": "string"
+          },
+          "scope_comparison": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportScopeComparisonOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Absent from reports published before the field existed (report-4)."
+          },
+          "scope_rollup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportScopeRollupOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Absent from reports published before the field existed (report-4)."
           },
           "scopes": {
             "items": {
@@ -8272,6 +9131,386 @@
         "summary": "Rename Project"
       }
     },
+    "/v1/projects/{project_id}/artifact-links": {
+      "get": {
+        "description": "One page of the links recorded in this project, oldest first, with the cursor that continues it. The same principal and the same project scoping the create route uses: a project that is not the caller's answers exactly what an id that never existed gets, so nothing is enumerated, and the cursor is bound to this list and this project.",
+        "operationId": "list_links_v1_projects__project_id__artifact_links_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkListOut"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No valid session: sign in and retry.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The project is not the caller's: the same answer an id that never existed gets, so nothing is enumerated.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The request was refused: a field is missing, malformed or out of range, or the request body is not JSON.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An unexpected failure. Nothing about the request is wrong that the caller can fix.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The service is busy; the request may be retried shortly.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "List Links"
+      },
+      "post": {
+        "description": "Record that one artifact version refers to another, and answer the verdict the stored digests give. A new pair is 201; the same ordered pair again is a fresh revalidation and answers 200 on the same row and the same id with the verdict this request produced, writing a new audit event each time - it is never a cached replay of an earlier response, which is why the route takes no Idempotency-Key.",
+        "operationId": "create_link_v1_projects__project_id__artifact_links_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkOut"
+                }
+              }
+            },
+            "description": "The pair was already stored, so this request revalidated it: the same id, with the verdict these digests gave. `state` is `verified` when both declared digests matched the stored versions and `mismatch` otherwise, and a new audit event records the second read.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkOut"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No valid session: sign in and retry.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The Origin or the CSRF token was refused.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The project is not the caller's: the same answer an id that never existed gets, so nothing is enumerated.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The request body is over the size bound.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The request was refused: a field is missing, malformed or out of range, or the request body is not JSON.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Too many attempts; the caller is over its budget for now.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An unexpected failure. Nothing about the request is wrong that the caller can fix.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The service is busy; the request may be retried shortly.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrfToken": [],
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Create Link"
+      }
+    },
     "/v1/projects/{project_id}/artifacts": {
       "get": {
         "description": "One page of a project's artifact versions.\n\n``order=newest`` with ``limit=1`` is the bounded read for \"the latest artifact\": the client no longer has to\nwalk every page of an oldest-first list to reach it (IMP-48). The response shape is the same in both orders.",
@@ -9404,6 +10643,1278 @@
           }
         ],
         "summary": "Declare Asset"
+      }
+    },
+    "/v1/projects/{project_id}/assets/{asset_id}/contracts": {
+      "post": {
+        "description": "Store the OpenAPI document in the body as an artifact version of kind ``openapi``.\n\nThe authorization and the asset read are one short transaction that commits before the first chunk arrives, so\nno connection sits idle inside a transaction for as long as the client takes to send. The write is a second\ntransaction, opened after the last chunk.\n\nThe idempotency fingerprint covers the asset, the digest of the bytes, their size and ``label``. Repeating the\nidentical request with the same ``Idempotency-Key`` replays the first answer, marked with\n``Idempotency-Replayed: true``; the same key with any of those four changed, ``label`` included, is a 409\nconflict and writes nothing.",
+        "operationId": "store_contract_v1_projects__project_id__assets__asset_id__contracts_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "title": "Asset Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "What this contract version is called.",
+            "in": "query",
+            "name": "label",
+            "required": true,
+            "schema": {
+              "description": "What this contract version is called.",
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Label",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+              "maxLength": 128,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "description": "The OpenAPI document itself, sent as JSON bytes and stored as the bytes that arrived. The digest in the answer is taken over exactly those bytes: nothing is re-encoded, re-serialised or normalised on the way in or out.",
+                "type": "object"
+              }
+            }
+          },
+          "description": "The document itself, not a field of an envelope. Streamed and refused with 413 above `openapi_or_policy_bytes`.",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractOut"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No valid session: sign in and retry.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The Origin or the CSRF token was refused.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The project or the asset is not the caller's: the same answer an id that never existed gets, so nothing is enumerated.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The same `Idempotency-Key` with a different request.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The request body is over the size bound.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The request was refused: a field is missing, malformed or out of range, or the request body is not JSON.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Too many attempts; the caller is over its budget for now.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An unexpected failure. Nothing about the request is wrong that the caller can fix.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The service is busy; the request may be retried shortly.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrfToken": [],
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Store Contract"
+      }
+    },
+    "/v1/projects/{project_id}/assets/{asset_id}/observations": {
+      "get": {
+        "description": "One page of the observations imported against this asset, oldest capture first, with the cursor that continues it. The asset is in the path for the same reason the import puts it there: the ownership check is the one every other project route makes, and a foreign project or asset answers exactly what an id that never existed answers.",
+        "operationId": "list_observations_v1_projects__project_id__assets__asset_id__observations_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "title": "Asset Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObservationListOut"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No valid session: sign in and retry.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The project or the asset is not the caller's: the same answer an id that never existed gets, so nothing is enumerated.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The request was refused: a field is missing, malformed or out of range, or the request body is not JSON.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An unexpected failure. Nothing about the request is wrong that the caller can fix.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The service is busy; the request may be retried shortly.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "List Observations"
+      },
+      "post": {
+        "description": "Import every record, all of them or none.\n\nThe whole request is validated and measured before the key is read, so a malformed or oversized request is\nrefused the same way whether or not it would have replayed. The write is one transaction: a duplicate, a\nconstraint or any other failure rolls every row back, and no path leaves a partial import.",
+        "operationId": "import_observations_v1_projects__project_id__assets__asset_id__observations_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "title": "Asset Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+              "maxLength": 128,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportOut"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No valid session: sign in and retry.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The Origin or the CSRF token was refused.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The project or the asset is not the caller's: the same answer an id that never existed gets, so nothing is enumerated.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A record duplicates one already imported or one in this request, or the same `Idempotency-Key` arrived with a different request. Nothing is written.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The request is over one of three ceilings, and the refusal names which and its value: the raw body over `observations_max_request_bytes`, refused before the body is parsed; the cleaned content over `observations_max_bytes`; or more records than `observations_max_records`.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The request was refused: a field is missing, malformed or out of range, or the request body is not JSON.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Too many attempts; the caller is over its budget for now.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An unexpected failure. Nothing about the request is wrong that the caller can fix.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The service is busy; the request may be retried shortly.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrfToken": [],
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Import Observations"
+      }
+    },
+    "/v1/projects/{project_id}/assets/{asset_id}/policies": {
+      "get": {
+        "description": "One page of the policy versions stored against this asset, oldest first, with the cursor that continues it. The asset is in the path for the same reason the create route puts it there: the ownership check is the one every other project route makes, so a foreign project or asset answers exactly what an id that never existed answers.",
+        "operationId": "list_policies_v1_projects__project_id__assets__asset_id__policies_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "title": "Asset Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyListOut"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No valid session: sign in and retry.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The project or the asset is not the caller's: the same answer an id that never existed gets, so nothing is enumerated.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The request was refused: a field is missing, malformed or out of range, or the request body is not JSON.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An unexpected failure. Nothing about the request is wrong that the caller can fix.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The service is busy; the request may be retried shortly.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "List Policies"
+      },
+      "post": {
+        "description": "Store the document in the body as an artifact version of kind ``policy``.\n\nThe authorization and the asset read are one short transaction that commits before the first chunk arrives, so\nno connection sits idle inside a transaction for as long as the client takes to send. The write is a second\ntransaction, opened after the last chunk.\n\nThe idempotency fingerprint covers the asset, the digest of the bytes, their size and ``label``. Repeating the\nidentical request with the same ``Idempotency-Key`` replays the first answer, marked with\n``Idempotency-Replayed: true``; the same key with any of those four changed, ``label`` included, is a 409\nconflict and writes nothing.",
+        "operationId": "store_policy_v1_projects__project_id__assets__asset_id__policies_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "title": "Asset Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "What this policy version is called.",
+            "in": "query",
+            "name": "label",
+            "required": true,
+            "schema": {
+              "description": "What this policy version is called.",
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Label",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "description": "Client-generated key, 8 to 128 characters. Reusing it with the same request replays the first result; reusing it with a different request is a 409 conflict.",
+              "maxLength": 128,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "description": "The policy document itself, sent as bytes and stored as the bytes that arrived. Nothing is parsed, re-encoded or normalised, and the digest in the answer is taken over exactly these bytes.",
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "description": "The document itself, not a field of an envelope. Streamed and refused with 413 above `openapi_or_policy_bytes`.",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyOut"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No valid session: sign in and retry.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The Origin or the CSRF token was refused.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The project or the asset is not the caller's: the same answer an id that never existed gets, so nothing is enumerated.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The same `Idempotency-Key` with a different request.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The request body is over the size bound.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The request was refused: a field is missing, malformed or out of range, or the request body is not JSON.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Too many attempts; the caller is over its budget for now.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An unexpected failure. Nothing about the request is wrong that the caller can fix.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The service is busy; the request may be retried shortly.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "`true` when this answer is the recorded result of the same key, replayed rather than done again (ADR-026).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrfToken": [],
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Store Policy"
       }
     },
     "/v1/projects/{project_id}/findings/{finding_id}/disposition": {
@@ -11309,6 +13820,24 @@
               }
             }
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The scan has no report to serve: `report_not_ready` while it is queued or running, `no_report` when it finished without one, and `report_storage_unsupported` when the stored body is in a shape this build cannot read. Nothing is served and nothing is recorded as exported.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/json": {
@@ -11865,6 +14394,24 @@
               }
             }
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The scan has no report to serve: `report_not_ready` while it is queued or running, `no_report` when it finished without one, and `report_storage_unsupported` when the stored body is in a shape this build cannot read. Nothing is served and nothing is recorded as exported.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/json": {
@@ -11926,6 +14473,154 @@
           }
         ],
         "summary": "Export Pdf"
+      }
+    },
+    "/v1/projects/{project_id}/scans/{scan_id}/report.sarif": {
+      "get": {
+        "operationId": "export_sarif_v1_projects__project_id__scans__scan_id__report_sarif_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "title": "Scan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/sarif+json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The stored report as a SARIF 2.1.0 document, named `tracex-<review id>.sarif`: the review id, so a saved file can be matched to the review it came from.",
+            "headers": {
+              "Content-Disposition": {
+                "description": "`attachment; filename=tracex-<review id>.sarif`: the review id, so a saved file can be matched to the review it came from.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No valid session: sign in and retry.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The scan has no report to serve: `report_not_ready` while it is queued or running, `no_report` when it finished without one, and `report_storage_unsupported` when the stored body is in a shape this build cannot read. Nothing is served and nothing is recorded as exported.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The request was refused: a field is missing, malformed or out of range, or the request body is not JSON.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An unexpected failure. Nothing about the request is wrong that the caller can fix.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The service is busy; the request may be retried shortly.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The id of this request, the same one a failure body carries and the log line records.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Export Sarif"
       }
     },
     "/v1/projects/{project_id}/scans/{scan_id}/status": {

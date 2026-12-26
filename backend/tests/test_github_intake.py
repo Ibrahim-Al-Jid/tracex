@@ -4,12 +4,12 @@ from __future__ import annotations
 import hashlib
 import io
 import zipfile
-from pathlib import Path
 
 import httpx
 import pytest
 from pydantic import SecretStr
 from sqlalchemy import text
+from tests.conftest import TOOL_ROOT
 from tests.helpers import KeyedClient
 from tests.test_api_flow import ORIGIN, SECRET, env, fixture_zip, needs_semgrep, zip_bytes  # noqa: F401
 from tests.test_foundation_units import NOW
@@ -199,7 +199,7 @@ def test_a_scan_of_a_github_import_matches_a_scan_of_the_same_upload(world):
                                store=store,
                                reg=load_registry(),
                                limits=load_limits(),
-                               tool_root=Path("/tmp/sg"),
+                               tool_root=TOOL_ROOT,
                                now=NOW,
                            )) == "completed"
         rep = cl.get(f"/v1/projects/{project}/scans/{sid}/report").json()

@@ -25,7 +25,7 @@ import pytest
 from alembic import command
 from sqlalchemy import create_engine, text
 from tests.conftest import TOOL_ROOT, _swap_db, alembic_config, run_attempt
-from tests.helpers import make_world
+from tests.helpers import make_world, relabel_ids, scope_labels
 from tests.tool_requirements import tool_reason
 
 from tracex.core.limits import repo_root
@@ -222,7 +222,9 @@ def parity_projection(payload: dict) -> dict:
     database with a freshly inserted project row and asset row, so the two bodies name different rows by construction.
     Those two ids are replaced with a placeholder rather than dropped, so the block still has to be there and a body
     that is missing it still fails: what is normalised is the value, not the structure. What has to match is the review
-    of the files.
+    of the files. The scope ids are the third kind, and they are replaced by position rather than by one placeholder,
+    because the rollup reports a count against each of them and the counts have to stay attached to the scope they
+    belong to.
     """
     out = dict(payload)
     for k in ("run_id", "scan_id", "scopes", "generated_at", "artifact_version_id"):
@@ -234,7 +236,7 @@ def parity_projection(payload: dict) -> dict:
     for f in out["findings"]:
         f.pop("occurrence_id", None)
         f["evidence"] = [{k: v for k, v in e.items() if k != "id"} for e in f["evidence"]]
-    return out
+    return relabel_ids(out, scope_labels(payload))
 
 
 TRIVY_NOTE = ("trivy: the tool reported no verdict for 12 registered checks and does not claim exhaustive reporting, "
@@ -306,6 +308,33 @@ PHASE5_PROMOTED = {
     "CAP-WK-037-private-key",
     "CAP-WK-038-connection-uri-password",
     "CAP-WK-039-aws-s3-block-public-acls",
+    "CAP-WK-001-django-cookie-secure",
+    "CAP-WK-001-flask-cookie-secure",
+    "CAP-WK-028-dockerfile-remote-add",
+    "CAP-WK-029-dockerfile-download-execute",
+    "CAP-WK-041-shell-command-built-string",
+    "CAP-WK-042-code-evaluated-from-value",
+    "CAP-WK-043-sql-statement-built-strings",
+    "CAP-WK-044-html-response-unencoded",
+    "CAP-WK-045-archive-extract-entry-paths",
+    "CAP-WK-046-upload-served-scriptable-ext",
+    "CAP-WK-047-exception-detail-to-client",
+    "CAP-WK-048-failure-path-fails-open",
+    "CAP-WK-049-request-path-built-filename",
+    "CAP-WK-050-unsafe-object-loader-untrusted",
+    "CAP-WK-051-authz-from-client-role",
+    "CAP-WK-052-request-url-outbound",
+    "CAP-WK-053-csrf-exempt-route",
+    "CAP-WK-054-session-cookie-samesite-none",
+    "CAP-WK-055-django-secret-key-literal",
+    "CAP-WK-056-allowed-hosts-wildcard",
+    "CAP-WK-057-transport-security-off",
+    "CAP-WK-058-password-hasher-md5-or-sha1",
+    "CAP-WK-059-password-validation-off",
+    "CAP-WK-060-drf-view-drops-authentication",
+    "CAP-WK-061-authentication-middleware-missing",
+    "CAP-WK-085-route-without-auth-guard",
+    "CAP-WK-086-route-without-authz-check",
 }
 E3_PROVEN |= PHASE5_PROMOTED
 

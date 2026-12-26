@@ -119,6 +119,13 @@ def _merge(spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
 
 def _fact(item: EvidenceItem) -> str:
     loc = item.locator
+    if "path" not in loc:
+        # A declaration - a policy version, or a link between two artifact versions - has no position in the snapshot:
+        # nothing about it is a file, so nothing is opened, no span is read and no path is invented for it. It is named
+        # by its kind and the stable reference the producer built from the row it came from, which is what a reader can
+        # take back to the report. A path here would tell a model the statement was found in a file it was not.
+        declared = quoted(item.payload.get("ref") or item.ref)
+        return f"- ref={item.ref} kind={quoted(item.kind)} declared={declared}"
     where = f"file={quoted(loc['path'])}"
     if "start_line" in loc:
         where += f" lines={loc['start_line']}-{loc['end_line']}"

@@ -7,6 +7,7 @@ property of the builder rather than of the order the pipeline happened to collec
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 from datetime import UTC, datetime
@@ -59,10 +60,11 @@ def test_the_body_is_the_canonical_serialisation_of_the_payload() -> None:
     assert projection.body_digest(body) == hashlib.sha256(body.encode()).hexdigest()
 
 
-def test_the_schema_version_stays_report_3() -> None:
-    """ADR-050 defers the report shapes for R1: a different body needs a versioned decision, not an edit here."""
-    assert projection.REPORT_SCHEMA == "report-3"
-    assert projection.build_payload(_inputs())["schema_version"] == "report-3"
+def test_the_schema_version_is_report_4() -> None:
+    """ADR-050: a different body needs a versioned decision, not an edit here. report-4 is that decision (E1.4): the
+    body carries the declared and observed sections, and a body published before them keeps saying report-3."""
+    assert projection.REPORT_SCHEMA == "report-4"
+    assert projection.build_payload(_inputs())["schema_version"] == "report-4"
 
 
 def test_findings_and_coverage_are_ordered_by_the_builder_not_by_the_caller() -> None:
@@ -91,3 +93,36 @@ def test_the_projection_carries_the_names_and_the_version_the_scan_used() -> Non
     assert payload["artifact_version_id"] == "av-1"
     assert payload["scopes"] == [{"scope_id": "scope-1", "asset_id": "asset-1", "perspective": "source"}]
     assert payload["generated_at"] == NOW.isoformat()
+
+
+def test_scopes_are_counted_once_each_and_never_compared() -> None:
+    """P6.4: a review that read two scopes keeps them apart.
+
+    Every finding is counted in the scope it carries and nowhere else, so the per-scope counts plus the ones that could
+    not be placed add up to the number of findings - a finding counted twice would make the total larger than the list.
+    The report also says plainly that it did not compare the scopes: a comparison is between two rounds of one asset.
+    """
+    def occurrence(scope: str) -> dict:
+        return {"scope_id": scope, "weakness_id": "WK-001", "locator": {"path": "src/a.js"}, "fingerprint": "fp"}
+
+    inputs = _inputs()
+    inputs = dataclasses.replace(
+        inputs, scopes=[{"scope_id": "sc-1"}, {"scope_id": "sc-2"}],
+        occurrences=[occurrence("sc-1"), occurrence("sc-2"), occurrence("sc-2")])
+    body = projection.build_payload(inputs)
+    counts = {row["scope_id"]: row["finding_count"] for row in body["scope_rollup"]["counts"]}
+    assert counts == {"sc-1": 1, "sc-2": 2}
+    assert body["scope_rollup"]["unassigned"] == 0
+    assert sum(counts.values()) == len(body["findings"])
+    assert body["scope_comparison"]["compared"] is False
+    assert body["scope_comparison"]["reason"] == "scopes_are_not_compared"
+    assert body["scope_comparison"]["scope_ids"] == ["sc-1", "sc-2"]
+
+
+def test_a_finding_from_a_scope_the_report_does_not_hold_is_counted_once_and_named_unassigned() -> None:
+    inputs = dataclasses.replace(_inputs(), scopes=[{"scope_id": "sc-1"}, {"scope_id": "sc-2"}],
+                                 occurrences=[{"scope_id": "sc-9", "weakness_id": "WK-001",
+                                               "locator": {"path": "src/a.js"}, "fingerprint": "fp"}])
+    body = projection.build_payload(inputs)
+    assert body["scope_rollup"]["unassigned"] == 1
+    assert sum(row["finding_count"] for row in body["scope_rollup"]["counts"]) + 1 == len(body["findings"])

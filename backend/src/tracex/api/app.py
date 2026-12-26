@@ -30,7 +30,11 @@ from tracex.api.routes import (
     scans,
     uploads,
 )
+from tracex.api.routes import contracts as contract_routes
 from tracex.api.routes import github as github_routes
+from tracex.api.routes import links as link_routes
+from tracex.api.routes import observations as observation_routes
+from tracex.api.routes import policies as policy_routes
 from tracex.bootstrap.services import build_services
 from tracex.core.limits import Limits
 from tracex.core.settings import Settings
@@ -58,6 +62,10 @@ def create_app(engine: Engine, settings: Settings, limits: Limits, clock: Callab
     auth.register(app, d, services.reset_delivery)
     projects.register(app, d)
     uploads.register(app, d)
+    contract_routes.register(app, d)
+    link_routes.register(app, d)
+    policy_routes.register(app, d)
+    observation_routes.register(app, d)
     scans.register(app, d, services.gateway)
     inventory.register(app, d)
     github_routes.register(app, d, services.github, d.verify_principal_dep, trusted_client=services.github_is_trusted)

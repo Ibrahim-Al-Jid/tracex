@@ -7,66 +7,35 @@ against the context it actually sent) and why; it has no publication authority, 
 
 from __future__ import annotations
 
-from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import Field, model_validator
+from pydantic import Field
 
 from tracex.core.contract import Contract
-from tracex.seam import ReviewerOutput, Text
+from tracex.seam import (
+    REF_PATTERN,
+    WEAKNESS_PATTERN,
+    AgentCandidate,
+    Interpretation,
+    Ref,
+    ReviewerOutput,
+    SpanLocator,
+    SpecialistOutput,
+    Text,
+)
 
-REF_PATTERN = r"^E-[0-9a-f]{12}$"
-WEAKNESS_PATTERN = r"^WK-\d{3}$"
-Ref = Annotated[str, Field(pattern=REF_PATTERN)]
-
-
-class SpanLocator(Contract):
-    path: str = Field(min_length=1, max_length=500)
-    start_line: int = Field(ge=1, le=10_000_000)
-    end_line: int = Field(ge=1, le=10_000_000)
-
-    @model_validator(mode="after")
-    def ordered(self) -> Self:
-        if self.end_line < self.start_line:
-            raise ValueError("end_line is before start_line")
-        return self
-
-
-class AgentCandidate(Contract):
-    weakness_id: str = Field(pattern=WEAKNESS_PATTERN)
-    claim: Text = Field(min_length=3, max_length=400)
-    evidence_refs: tuple[Ref, ...] = Field(min_length=1, max_length=8)
-    locator: SpanLocator
-    rationale: Text = Field(min_length=3, max_length=800)
-    limitations: tuple[Text, ...] = Field(default=(), max_length=5)
-
-
-class Interpretation(Contract):
-    evidence_ref: Ref
-    text: Text = Field(min_length=3, max_length=800)
-    limitations: tuple[Text, ...] = Field(default=(), max_length=5)
-
-
-class SpecialistOutput(Contract):
-    """``specialist-output-1``: what AGT-001 and AGT-002 answer."""
-
-    disposition: Literal["candidates", "abstain"]
-    candidates: tuple[AgentCandidate, ...] = Field(default=(), max_length=20)
-    interpretations: tuple[Interpretation, ...] = Field(default=(), max_length=50)
-    rationale: Text = Field(default="", max_length=800)
-    limitations: tuple[Text, ...] = Field(default=(), max_length=8)
-
-    @model_validator(mode="after")
-    def consistent(self) -> Self:
-        # An abstention is "I have no candidate to propose", not "I have nothing to say". What the specialist read in
-        # the context - that an observation looks real, and what the surrounding lines do not show - is exactly the
-        # context the rest of the run attaches to the deterministic findings, so an abstention may carry it. Candidates
-        # are still refused: proposing one is the other disposition.
-        if self.disposition == "abstain" and self.candidates:
-            raise ValueError("an abstention carries no candidates")
-        if self.disposition == "candidates" and not (self.candidates or self.interpretations):
-            raise ValueError("a disposition of candidates carries at least one candidate or interpretation")
-        return self
+#: The names this module used to define and now re-exports from the seam, so every existing importer keeps them.
+__all__ = [
+    "REF_PATTERN",
+    "WEAKNESS_PATTERN",
+    "AgentCandidate",
+    "Interpretation",
+    "Ref",
+    "ReviewerOutput",
+    "SpanLocator",
+    "SpecialistOutput",
+    "Text",
+]
 
 
 class AgentUsage(Contract):

@@ -66,6 +66,7 @@ class ArtifactVersion:
     artifact_id: Any
     asset_id: Any
     kind: str
+    label: str
     version_id: Any
     digest: str
     size_bytes: int
@@ -91,9 +92,10 @@ class RejectedArchiveTooLarge(PayloadTooLarge, CommitOnError):
 
 #: One page of artifact versions, oldest first by creation time and then version id: the listing's original order.
 _OLDEST_FIRST_PAGE = (
-    "SELECT a.id AS artifact_id, a.asset_id, a.kind, v.id AS version_id, v.digest, v.size_bytes, v.created_at "
+    "SELECT a.id AS artifact_id, a.asset_id, a.kind, a.label, v.id AS version_id, v.digest, v.size_bytes, v.created_at "
     "FROM artifacts a JOIN artifact_versions v ON v.project_id=a.project_id AND v.artifact_id=a.id "
-    "WHERE a.project_id=:p "
+    "WHERE a.project_id=:p AND (CAST(:asset AS uuid) IS NULL OR a.asset_id=CAST(:asset AS uuid)) "
+    "AND (CAST(:kind AS text) IS NULL OR a.kind=CAST(:kind AS text)) "
     "AND (CAST(:ts AS timestamptz) IS NULL OR (v.created_at, v.id) > (CAST(:ts AS timestamptz), CAST(:id AS uuid))) "
     "ORDER BY v.created_at, v.id LIMIT :l"
 )
@@ -101,16 +103,18 @@ _OLDEST_FIRST_PAGE = (
 #: The same page from the other end: the exact mirror of the order above, keyset predicate included, so a tie on the
 #: timestamp is broken by the version id in both directions rather than by whatever the database returns (IMP-48).
 _NEWEST_FIRST_PAGE = (
-    "SELECT a.id AS artifact_id, a.asset_id, a.kind, v.id AS version_id, v.digest, v.size_bytes, v.created_at "
+    "SELECT a.id AS artifact_id, a.asset_id, a.kind, a.label, v.id AS version_id, v.digest, v.size_bytes, v.created_at "
     "FROM artifacts a JOIN artifact_versions v ON v.project_id=a.project_id AND v.artifact_id=a.id "
-    "WHERE a.project_id=:p "
+    "WHERE a.project_id=:p AND (CAST(:asset AS uuid) IS NULL OR a.asset_id=CAST(:asset AS uuid)) "
+    "AND (CAST(:kind AS text) IS NULL OR a.kind=CAST(:kind AS text)) "
     "AND (CAST(:ts AS timestamptz) IS NULL OR (v.created_at, v.id) < (CAST(:ts AS timestamptz), CAST(:id AS uuid))) "
     "ORDER BY v.created_at DESC, v.id DESC LIMIT :l"
 )
 
 
 def page_artifacts(conn: Connection, *, project_id: Any, size: int, cursor: str | None, secret: bytes,
-                   newest_first: bool = False) -> tuple[list[ArtifactVersion], str | None]:
+                   newest_first: bool = False, kind: str | None = None,
+                   asset_id: object = None) -> tuple[list[ArtifactVersion], str | None]:
     """One page of a project's artifact versions, with the cursor that continues it.
 
     Oldest first by ``(created_at, version id)``, which is the order this listing has always had. ``newest_first``
@@ -119,14 +123,15 @@ def page_artifacts(conn: Connection, *, project_id: Any, size: int, cursor: str 
     than by whatever the database returns (IMP-48). The two orders have their own cursor scopes, because a cursor
     carries the sort key of the last row it saw and would otherwise be replayable in the other direction.
     """
-    scope = f"artifacts:{project_id}" + (":newest" if newest_first else "")
+    scope = (f"artifacts:{project_id}" + (":newest" if newest_first else "")
+             + (f":asset={asset_id}" if asset_id else "") + (f":kind={kind}" if kind else ""))
     after = decode_cursor(secret, scope, cursor, 2) if cursor else None
     rows = conn.execute(
         text(_NEWEST_FIRST_PAGE if newest_first else _OLDEST_FIRST_PAGE),
         {"p": project_id, "l": size + 1, "ts": after[0] if after else None,
-         "id": after[1] if after else None}).all()
+         "id": after[1] if after else None, "asset": asset_id, "kind": kind}).all()
     found = paginate(rows, size, secret, scope, lambda r: [ts_key(r.created_at), str(r.version_id)])
-    return [ArtifactVersion(artifact_id=r.artifact_id, asset_id=r.asset_id, kind=r.kind, version_id=r.version_id,
+    return [ArtifactVersion(artifact_id=r.artifact_id, asset_id=r.asset_id, kind=r.kind, label=r.label, version_id=r.version_id,
                             digest=r.digest, size_bytes=r.size_bytes, created_at=r.created_at)
             for r in found.rows], found.next_cursor
 

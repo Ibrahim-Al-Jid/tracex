@@ -22,8 +22,12 @@ REPO = Path(__file__).resolve().parents[2]
 WORKFLOW = REPO / ".github" / "workflows" / "ci.yml"
 
 
-def selected(event: str) -> dict[str, str]:
-    """The areas the workflow's own selection block writes for one event."""
+def selected(event: str, files: tuple[str, ...] = ()) -> dict[str, str]:
+    """The areas the workflow's own selection block writes for one event, or for one given list of changed files.
+
+    ``files`` is handed to the block through ``AREA_FILES``, the seam the block reads before it reaches for a diff, so
+    what a given change selects is the shipped code answering, not a copy of its rules kept here.
+    """
     text = WORKFLOW.read_text(encoding="utf-8")
     block = re.search(r"python3 - <<'PYAREAS'\n(.*?)\n\s*PYAREAS", text, re.S)
     assert block is not None, "the selection block is not where this test reads it"
@@ -31,7 +35,8 @@ def selected(event: str) -> dict[str, str]:
     try:
         subprocess.run([sys.executable, "-c", textwrap.dedent(block.group(1))], check=True,
                        cwd=str(REPO), capture_output=True, text=True,
-                       env={**os.environ, "EVENT": event, "BASE_REF": "", "GITHUB_OUTPUT": str(out)})
+                       env={**os.environ, "EVENT": event, "BASE_REF": "", "GITHUB_OUTPUT": str(out),
+                            "AREA_FILES": "\n".join(files)})
         written = out.read_text(encoding="utf-8")
     finally:
         out.unlink(missing_ok=True)
@@ -46,3 +51,40 @@ def test_a_push_to_main_selects_the_backend_and_the_frontend() -> None:
 def test_the_gate_main_is_held_to_needs_both_of_them() -> None:
     jobs = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]
     assert {"backend", "web"} <= set(jobs["ci-required"]["needs"])
+
+
+def test_a_corpus_record_selects_the_jobs_that_compare_it() -> None:
+    """Every record in the corpus directory is backend, because a job reads it and compares against it.
+
+    The two corpus jobs gate on the backend area and compare their measured numbers to near-miss-baseline.json and
+    owasp-python-baseline.json; test_catalog_promotion.py reads the promotion evidence and both baselines. Each file is
+    under docs/, so classified by its own path alone an edit to one is a documentation change: the jobs that would have
+    compared the edited file are skipped, and the number nobody has read yet is the number that lands. Asked of every
+    file in the directory, not one of them, so a record added later is covered without this test being edited.
+    """
+    corpus = REPO / "docs" / "records" / "corpus"
+    records = sorted(p.relative_to(REPO).as_posix() for p in corpus.iterdir() if p.is_file())
+    assert records, "the corpus directory holds no records, so this test would assert nothing"
+    for record in records:
+        areas = selected("pull_request", (record,))
+        assert areas["backend"] == "true", f"{record} does not schedule the backend jobs that read it"
+        assert areas["frontend"] == "false", f"{record} schedules the web jobs, which read no corpus record"
+
+
+def test_a_documentation_page_on_its_own_still_selects_only_the_documentation() -> None:
+    """The corpus entry above is a directory, not the whole of docs: a page no job compares stays a docs change."""
+    areas = selected("pull_request", ("docs/architecture.md",))
+    assert areas["backend"] == "false" and areas["frontend"] == "false"
+
+
+def test_the_coverage_page_selects_the_check_that_compares_it() -> None:
+    """docs/security.md is backend, because the only job that runs generate_coverage_matrix.py --check gates on it.
+
+    The page carries a block generated from the registry, and coverage-matrix compares the committed block with the
+    registry. The page is under docs/, so classified by its own path an edit to it was a documentation change and the
+    job that compares it was skipped - including a hand-edit of the generated block, which is the drift the check exists
+    to catch. Asked of the shipped block, so this is the classifier answering rather than a copy of its rules.
+    """
+    areas = selected("pull_request", ("docs/security.md",))
+    assert areas["backend"] == "true", "docs/security.md does not schedule the coverage check that compares it"
+    assert areas["frontend"] == "false", "docs/security.md schedules the web jobs, which read no part of it"

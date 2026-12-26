@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import text
+from tests.conftest import TOOL_ROOT
 from tests.test_api_flow import env, fixture_zip  # noqa: F401
 from tests.test_foundation_units import NOW
 from tests.test_status_contract import SEMGREP, _scan
@@ -31,12 +32,15 @@ from tracex.seam import ReviewerOutput, SpecialistSeam, WallClock
 # ---------- profiles ----------
 
 
-def test_three_profiles_load_and_each_tool_has_one_owner():
+def test_four_profiles_load_and_each_tool_has_one_owner():
     p = prof.load_profiles()
-    assert sorted(p) == ["AGT-001", "AGT-002", "AGT-003"]
+    # AGT-004 (P6.3) owns no tool: no tool produces a policy or link observation, so it is in the reviewed set without
+    # taking a tool from anyone.
+    assert sorted(p) == ["AGT-001", "AGT-002", "AGT-003", "AGT-004"]
     assert prof.owner_of_tool(p, "semgrep").id == "AGT-001" and prof.owner_of_tool(p, "osv-scanner").id == "AGT-002"
     assert prof.owner_of_tool(p, "no-such-tool") is None
     assert not p["AGT-003"].limits.may_propose_candidates and not p["AGT-002"].limits.may_propose_candidates
+    assert not p["AGT-004"].limits.may_propose_candidates and not p["AGT-004"].owns_tools
 
 
 def _copy_profiles(tmp_path: Path) -> Path:
@@ -193,7 +197,7 @@ def _run(env, script, key, seam_kw=None):  # noqa: F811
                             store=store,
                             reg=load_registry(),
                             limits=load_limits(),
-                            tool_root=Path("/tmp/sg"),
+                            tool_root=TOOL_ROOT,
                             now=NOW,
                             specialists=seam,
                         ))
@@ -265,7 +269,7 @@ def test_without_a_seam_the_specialist_stage_is_skipped_and_nothing_is_called(en
                            store=store,
                            reg=load_registry(),
                            limits=load_limits(),
-                           tool_root=Path("/tmp/sg"),
+                           tool_root=TOOL_ROOT,
                            now=NOW,
                        )) == "completed"
     st = a.get(f"/v1/projects/{pid}/scans/{sid}/status").json()
@@ -416,7 +420,7 @@ def test_a_review_whose_wall_clock_runs_out_mid_review_stops_before_the_next_cal
     seam = SpecialistSeam(_a_call_that_outlives_the_review(_a_candidate_the_reviewer_is_asked_about, seen, spent),
                           RunModel("fake", "m"), share_code=True, wall_clock=WallClock())
     state = process_job(Attempt(
-        engine=eng, job=job, store=store, reg=load_registry(), limits=limits, tool_root=Path("/tmp/sg"),
+        engine=eng, job=job, store=store, reg=load_registry(), limits=limits, tool_root=TOOL_ROOT,
         now=NOW, specialists=seam, clock=clock,
     ))
     assert state == "failed:review_wall_seconds_exceeded", state

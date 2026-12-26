@@ -23,7 +23,7 @@
       "settings/**/*.py"
     ]
   },
-  "support_state": "implemented",
+  "support_state": "supported",
   "evidence_requirements": [
     "file_and_line_locator"
   ],
@@ -37,5 +37,6 @@
     "SESSION_COOKIE_SAMESITE is read as an explicit None in a settings-shaped Python file, and in the two Flask forms an app usually writes: app.config[\"SESSION_COOKIE_SAMESITE\"] = None and app.config.update(SESSION_COOKIE_SAMESITE=None). A value computed at runtime, read from the environment, assembled in another module, or set through app.config.from_object or a config class is not read, and a project that sets the attribute to None in a module the scan does not see is not reported.",
     "Django defaults the setting to \"Lax\" and Flask leaves it unset, so the absent setting is not a finding and the near-miss tree is a settings module that never mentions it.",
     "Applicability is the settings file shape alone: a project that keeps a Django-shaped settings file without listing Django still gets this check, and its finding says so."
-  ]
+  ],
+  "proof_scan": "docs/records/live-runs/2026-12-22-phase3-e33-promotion-scans.md"
 }

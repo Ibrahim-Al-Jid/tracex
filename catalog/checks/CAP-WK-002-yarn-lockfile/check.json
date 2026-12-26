@@ -28,7 +28,9 @@
   "fixtures": {
     "positive": "fixtures/positive",
     "clean": "fixtures/clean",
-    "no_lockfile": "fixtures/no_lockfile"
+    "no_lockfile": "fixtures/no_lockfile",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
   },
   "limitations": [
     "Only the lockfile's resolved versions are read, so a dependency range in package.json is not this check's question.",

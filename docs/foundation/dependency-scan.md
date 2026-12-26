@@ -1,4 +1,4 @@
-# Dependency scan and second tool (Phase 1.2, tasks C4 and C3)
+# Dependency scan and second tool (R1 phase 1.2, tasks C4 and C3)
 
 ## Current scanner behavior
 
@@ -80,6 +80,26 @@ of about 300,000 scores reduced to the CVEs in the snapshot. `SIGNALS.json` reco
 score date and the EPSS model version, so a stale score set is visible rather than assumed current. KEV is CC0. The
 EPSS terms are not stated as a licence, so the report limitations carry the attribution FIRST asks for, the decision is
 recorded in `configs/licence-policy.json` and `licence-decisions.md`, and the gap is listed in `docs/gaps.md`.
+
+## Refreshing the snapshot
+
+The data is rebuilt by the refresh workflow, never by the worker or by CI: `.github/workflows/advisory-refresh.yml` runs
+weekly (Mondays 03:35 UTC) and on a manual dispatch, rebuilds both snapshots from the OSV export, verifies them against
+their manifests, and puts the changed data on the `advisory-refresh/pending` branch. It opens the pull request for that
+branch when the repository allows the workflow token to open one; when it does not, the branch is still pushed and the
+run opens an issue naming it, so the refresh is one click away rather than waiting in a green run nobody reads.
+
+A maintainer runs the manual dispatch and merges that pull request. The dated record of what a refresh changed is
+written by hand under `docs/records/live-runs/`, because the workflow can verify the archive against its manifest but
+cannot say what the refresh changed.
+
+The pin records its own date: every `catalog/advisories/osv-snapshot/SNAPSHOT*.json` carries `export_last_modified`, the
+`Last-Modified` of the OSV export it was built from, and [tree-facts](../tree-facts.md) prints it for each export. The
+refresh workflow itself also prints the age of each export into its run summary, in a step that runs before the rebuild
+so it measures the data the checkout carries. It compares the ages with a 30-day figure written in
+`scripts/advisory_age.py` as a proposal for review and not as policy: it reads and prints, it fails nothing, and it
+changes nothing. Nothing about the age is gated - no required check reports it. At the pin this page was written on, the five exports are 15 to 18 days old against a weekly cadence, so no
+refresh is outstanding by that proposal; the data itself has not been refreshed since those dates.
 
 ## Found while doing this
 

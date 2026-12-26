@@ -15,6 +15,8 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from tests.helpers import stub_side
+
 from tracex.agents.lead import BudgetShares, LeadPlan
 from tracex.agents.models.budget import ReviewBudget
 from tracex.agents.profiles import load_profiles
@@ -99,7 +101,7 @@ def _review(monkeypatch, clock):  # type: ignore[no-untyped-def]
     monkeypatch.setattr(stage, "record_skip", lambda *a, **k: None)
     monkeypatch.setattr(stage, "load_committed", lambda *a, **k: None)
     monkeypatch.setattr(stage, "commit_outcome", lambda *a, **k: None)
-    monkeypatch.setattr(stage, "build_context", lambda *a, **k: object())
+    stub_side(monkeypatch, build_context=lambda *a, **k: object())
     monkeypatch.setattr(stage, "_watched_run", watched)
     monkeypatch.setattr(stage, "clamped_share", lambda *_a: (4, 1000))
     monkeypatch.setattr(stage, "per_call", lambda _budget: 100)
@@ -156,7 +158,7 @@ def test_without_a_clock_the_stage_still_stamps_the_run_start(monkeypatch, tmp_p
     monkeypatch.setattr(stage, "record_skip", lambda *a, **k: None)
     monkeypatch.setattr(stage, "load_committed", lambda *a, **k: None)
     monkeypatch.setattr(stage, "commit_outcome", lambda *a, **k: None)
-    monkeypatch.setattr(stage, "build_context", lambda *a, **k: object())
+    stub_side(monkeypatch, build_context=lambda *a, **k: object())
     monkeypatch.setattr(stage, "_watched_run", watched)
     monkeypatch.setattr(stage, "clamped_share", lambda *_a: (4, 1000))
     monkeypatch.setattr(stage, "per_call", lambda _budget: 100)

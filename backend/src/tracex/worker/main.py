@@ -17,6 +17,7 @@ from sqlalchemy import Engine
 from tracex.agents.models import wiring
 from tracex.agents.models.gateway import ModelGateway
 from tracex.bootstrap import model_seam
+from tracex.bootstrap.agent_side import build_agent_side
 from tracex.bootstrap.storage import build_store
 from tracex.core.limits import Limits, load_limits
 from tracex.core.settings import Settings, get_settings
@@ -148,6 +149,7 @@ def run_once(engine: Engine, settings: Settings, limits: Limits, store: ObjectSt
                                           tool_root=Path(settings.analyzer_tool_root),
                                           now=now(),
                                           specialists=specialists,
+                                          side=build_agent_side(),
                                           clock=now,
                                           seam_for=seam_for,
                                           parallelism=settings.analyzer_parallelism,

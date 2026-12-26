@@ -76,7 +76,7 @@ disagree about that review. The file name of the PDF is stamped at publish and f
 | 1 | The review product: accounts, projects, sources, the review as the customer sees it, findings with evidence and risk, the report and its exports. |
 | 2 | The engine: the catalogue, the tools and the sandbox, evidence adjudication, coverage, the model layer and the three specialists. |
 | 3 | Evidence beyond the source tree: API assets, contracts, imported observations, policies and verified links; the engine's proof work; SARIF. |
-| 4 | The finding lifecycle and action: comparison, Ask TraceX, patch preview, an approved GitHub draft PR, the comparable recheck. |
+| 4 | The finding lifecycle and action: comparison, patch preview, an approved GitHub draft PR, the comparable recheck. |
 
 [Delivery](07-delivery.md) owns the work items and what done means for each phase.
 
@@ -98,7 +98,6 @@ Each requirement belongs to one phase. "Acceptance" is what has to be true for i
 | REQ-010 | 1 | JSON export, cursor pagination, and a private evidence explorer | the export is the saved report; a foreign export is denied |
 | REQ-011 | 3 | A URL asset, an OpenAPI contract and a sanitized imported observation | a URL alone is insufficient; remote references are blocked; a stale observation is labelled |
 | REQ-012 | 3 | An internal policy, link verification and mixed scopes | an incompatible deployment stays a separate scope |
-| REQ-013 | 4 | Ask TraceX answers about a selected report | it cites current evidence or abstains; it never writes |
 | REQ-014 | 1 | Finding dispositions with a reason, and a PDF export | the disposition is append-only and audited; the PDF and the JSON export agree |
 | REQ-016 | 4 | A supported patch preview, an approved copy and a recheck | an exact base and diff are required; the original is unchanged |
 | REQ-017 | 4 | An approved GitHub draft PR and its verification | revoke, stale base and retries are handled; merged and verified are distinguished |

@@ -17,6 +17,7 @@ export const loaders: Record<PageName, () => Promise<{ default: ComponentType }>
   projectOverview: () => import("../../modules/projects/pages/ProjectOverviewPage").then((m) => ({ default: m.ProjectOverviewPage })),
   projectSettings: () => import("../../modules/projects/pages/ProjectSettingsPage").then((m) => ({ default: m.ProjectSettingsPage })),
   intake: () => import("../../modules/intake/pages/GitHubIntakePage").then((m) => ({ default: m.GitHubIntakePage })),
+  contract: () => import("../../modules/intake/pages/ContractPage").then((m) => ({ default: m.ContractPage })),
   reviews: () => import("../../modules/assessments/pages/ReviewsPage").then((m) => ({ default: m.ReviewsPage })),
   reviewWorkspace: () => import("../../modules/assessments/pages/ReviewWorkspacePage").then((m) => ({ default: m.ReviewWorkspacePage })),
   findingsRedirect: () => import("./compatibility/FindingsRedirectPage").then((m) => ({ default: m.FindingsRedirectPage })),

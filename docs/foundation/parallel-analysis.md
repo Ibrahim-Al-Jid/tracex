@@ -1,4 +1,4 @@
-# Bounded parallel static analysis (Phase 1.6, F3)
+# Bounded parallel static analysis (R1 phase 1.6, F3)
 
 A review runs its static-analysis tools (Semgrep, and OSV-Scanner when there is a lockfile) through
 `backend/src/tracex/deterministic/dispatch/run_all.py`. Two forms exist and they must give the same result.

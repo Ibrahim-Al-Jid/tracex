@@ -38,7 +38,6 @@ from pathlib import Path
 from sqlalchemy import Connection, Engine, text
 from sqlalchemy.exc import NoResultFound
 
-from tracex.agents.models.budget import SharedReviewBudget
 from tracex.core.limits import Limits
 from tracex.core.stop import StopSignal
 from tracex.deterministic.catalog import Registry, require_valid
@@ -52,9 +51,9 @@ from tracex.engine.stages.publish import Publication
 from tracex.engine.state import close_open_agents
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.storage.objects import ObjectStore
-from tracex.modules.reviews import runs
+from tracex.modules.reviews import declared_observations, runs
 from tracex.modules.reviews import stages as stage_rows
-from tracex.seam import SpecialistSeam, WallClockExceeded
+from tracex.seam import AgentSide, ReviewBudget, SpecialistSeam, WallClockExceeded, agent_side
 
 log = logging.getLogger(__name__)
 
@@ -161,6 +160,8 @@ class Attempt:
     tool_root: Path
     now: datetime
     specialists: SpecialistSeam | None = None
+    #: The agent side this attempt uses. ``None`` takes the one the composition root installed.
+    side: AgentSide | None = None
     clock: Callable[[], datetime] | None = None
     seam_for: Callable[[leases.ClaimedJob], SpecialistSeam | None] | None = None
     parallelism: int = 1
@@ -190,6 +191,7 @@ def process_job(attempt: Attempt) -> str:
     engine, job, store, reg, limits, tool_root, now = (
         attempt.engine, attempt.job, attempt.store, attempt.reg, attempt.limits, attempt.tool_root, attempt.now)
     specialists, clock = attempt.specialists, attempt.clock
+    side = attempt.side or agent_side()
     seam_for, parallelism, tool_cache = attempt.seam_for, attempt.parallelism, attempt.tool_cache
     should_stop = attempt.should_stop
 
@@ -269,6 +271,11 @@ def process_job(attempt: Attempt) -> str:
             # them or resumed from them: one input, so a resumed run analyses exactly what a fresh run would.
             with engine.connect() as c:
                 known_obs = checkpoints.publishable_observations(reg, plan, files, checkpoints.result_rows(c, job))
+                # The declarations the review was created with, read before the dispatch and not reconstructed after
+                # it: the Analysis Lead can only route what it is given, so a policy that is not in this list is a
+                # policy no agent can be assigned. Built only when there is a dispatch to carry it into.
+                declared = (declared_observations.dispatch_entries(c, project_id=job.project_id, scope_id=scope.scope_id)
+                            if specialists is not None else [])
             with engine.begin() as c:
                 leases.require_current(c, job)
                 runs.require_not_cancelled(c, job.run_id)
@@ -282,10 +289,12 @@ def process_job(attempt: Attempt) -> str:
             _require_claim(should_stop)  # a claim lost during the static stage stops before the model work starts
             _require_within_wall_clock(deadline, clock)  # the model stages have budgets of their own; this is the envelope
             eligible = frozenset(pth for cp in plan.capabilities.values() for pth in cp.eligible)
-            budget = _restored_budget(engine, job, limits) if specialists is not None else None
-            spec = specialist.run_specialists(engine, job, specialists, budget, limits, reg=reg, plan=plan,
-                                              snap_root=snap.root, files=files, index=index, known_obs=known_obs,
-                                              now=clock(), stop=stop_signal)
+            budget = _restored_budget(engine, job, limits, side) if specialists is not None else None
+            # The dispatch input is the static observations plus the declarations. Validation is given the static ones
+            # alone: a declaration has no position in the snapshot, so it is not a finding and nothing clusters it.
+            spec = specialist.run_specialists(engine, job, specialists, budget, limits, side=side, reg=reg, plan=plan,
+                                              snap_root=snap.root, files=files, index=index,
+                                              known_obs=[*declared, *known_obs], now=clock(), stop=stop_signal)
             if spec.cancelled:
                 raise RunCancelled()
             with engine.begin() as c:
@@ -294,7 +303,7 @@ def process_job(attempt: Attempt) -> str:
                 _stage(c, job, stage_rows.SPECIALIST_ANALYSIS, spec.stage_state, clock(), spec.stage_reason)
                 _stage(c, job, stage_rows.VALIDATION, "running", clock())
             stage = stage_rows.VALIDATION  # the policy and the reviewer run here: their failures belong to it
-            analysis = validation_stage.validate(engine, job, specialists, budget, limits, spec, reg=reg,
+            analysis = validation_stage.validate(engine, job, specialists, budget, limits, spec, side=side, reg=reg,
                                                  snap_root=snap.root, files=files, index=index, known_obs=known_obs,
                                                  now=clock(), stop=stop_signal, eligible_paths=eligible, clock=clock)
             if analysis.cancelled:
@@ -305,6 +314,7 @@ def process_job(attempt: Attempt) -> str:
             _require_claim(should_stop)  # nothing is published on behalf of a claim somebody else now holds
             return _publish(engine, job, Publication(
                 ctx=scope, snap=snap, reg=reg, now=clock(), index=index, plan=plan, analysis=analysis,
+                store=store,
                 inventory_note=inventory_note, scanned=scanned,
                 model_enabled=specialists is not None, tool_notes=tool_notes,
                 tool_scanned=tool_scanned, tool_failures=tool_failures, advisory_notes=advisory_notes,
@@ -488,14 +498,32 @@ def _stop_asked_for(engine: Engine, job: leases.ClaimedJob) -> bool:
     except Exception:  # noqa: BLE001 - the exception being handled is the honest answer when this read fails too
         return False
 
-def _restored_budget(engine: Engine, job: leases.ClaimedJob, limits: Limits) -> SharedReviewBudget:
+def _budget_ceiling(limits: Limits) -> tuple[int, int]:
+    """The review's ceilings: the model budget the shares were always cut from, plus the policy review's allowance.
+
+    The allowance is added once, not scaled by how many declarations the scope holds, so a review with one declaration
+    and a review with eight have the same ceiling. It is a separate pot rather than a bigger one: the specialists'
+    shares and the reviewer's third are still cut from ``SpecialistSeam.totals(limits)``, which reads
+    ``model_calls_per_review`` and ``total_tokens_per_review`` and does not move, and a policy review task is clamped to
+    the allowance. So what the policy review spends can never come out of the twelve calls and twenty-four thousand
+    tokens the other agents were planned against, and what they spend cannot come out of its allowance.
+
+    Read from the limits and never restated here: the four values are ``policy_review_calls_per_review``,
+    ``policy_review_tokens_per_review``, ``model_calls_per_review`` and ``total_tokens_per_review`` (ADR-016).
+    """
+    return (limits.model_calls_per_review + limits.policy_review_calls_per_review,
+            limits.total_tokens_per_review + limits.policy_review_tokens_per_review)
+
+
+def _restored_budget(engine: Engine, job: leases.ClaimedJob, limits: Limits, side: AgentSide | None = None) -> ReviewBudget:
     """The review's one budget, seeded from what earlier attempts of the run durably spent (H1, M9).
 
     The budget itself lives in ``review_budgets`` and ``model_requests``, so the ceilings and the
     duplicate guard hold across processes and not only inside this one; see
     :class:`tracex.agents.models.budget.SharedReviewBudget`.
 
-    Built from ``limits.model_calls_per_review`` and ``limits.total_tokens_per_review`` and nothing a caller supplies.
+    Built from the limits and nothing a caller supplies: the review's model budget plus the policy review's allowance
+    (:func:`_budget_ceiling`), so the two pots are one ceiling here and two shares above.
     The ``model_usage`` rows are the account of dispatched calls (one row per call). Three things on top of them keep
     a crash from refunding spend: an agent row whose recorded usage is higher than its rows (a usage write that
     failed) is taken at the higher number; an agent row left open by a dead generation with no usage row at all is
@@ -503,9 +531,9 @@ def _restored_budget(engine: Engine, job: leases.ClaimedJob, limits: Limits) -> 
     attempt recorded is set again. A crash after a repair call of a task whose first call did write a row is not
     detectable and is documented as a gap.
     """
-    budget = SharedReviewBudget(engine, job.project_id, job.run_id, job.attempt,
-                               limits.model_calls_per_review, limits.total_tokens_per_review,
-                               lease=(job.job_id, job.generation))
+    side = side or agent_side()
+    calls_ceiling, tokens_ceiling = _budget_ceiling(limits)
+    budget = side.budget_for(engine, job, calls_ceiling, tokens_ceiling)
     with engine.begin() as c:
         tot = c.execute(
             text("SELECT count(*), COALESCE(sum(charged_tokens),0), COALESCE(sum(cost),0), count(cost) "

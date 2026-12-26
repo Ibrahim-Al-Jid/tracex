@@ -1,6 +1,6 @@
 """One source for the report schema version: the body's string, and the number the row stores.
 
-The body says ``report-3`` and the ``reports`` row stores 3. When the two were written down separately, a change to one
+The body says ``report-4`` and the ``reports`` row stores 4. When the two were written down separately, a change to one
 left the other behind, and a report whose row disagreed with its body is exactly what a reader would take as evidence
 that the body was not the published one.
 """
@@ -14,7 +14,7 @@ from tracex.modules.reviews import projection
 
 
 def test_the_row_number_is_derived_from_the_body_string(monkeypatch: pytest.MonkeyPatch) -> None:
-    assert projection.schema_number() == 3
+    assert projection.schema_number() == 4
     monkeypatch.setattr(projection, "REPORT_SCHEMA", "report-7")
     assert projection.schema_number() == 7
 

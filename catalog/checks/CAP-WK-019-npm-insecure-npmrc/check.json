@@ -24,7 +24,9 @@
   ],
   "fixtures": {
     "positive": "fixtures/positive",
-    "clean": "fixtures/clean"
+    "clean": "fixtures/clean",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
   },
   "limitations": [
     "Only .npmrc files inside the snapshot are read, not user or global npm configuration. Credentials in .npmrc are not reported here (secret findings are deferred, ADR-025)."

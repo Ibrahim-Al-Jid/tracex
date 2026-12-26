@@ -169,9 +169,9 @@ test("the server accepts the digest the client declares, and refuses a wrong one
   // The status above is this answer's own. The mismatch contract's code is asserted separately, by
   // `test_upload_digest_mismatch_and_bad_archive`, on its own response - not on this one.
 
-  // The screen is not the evidence here. The upload panel is rendered without a `key` (`GitHubIntakePage.tsx:59`), so
-  // its success state travels with the component instance across a project change and "Upload stored" can be on screen
-  // for a project that has nothing stored. The fact is the server's: the refused project has no artifact.
+  // The panel is keyed by the project it shows (`UploadPanel.tsx`), so its state belongs to that project rather than to
+  // the component instance. The fact this spec checks is still the server's, not the screen's: the refused project has
+  // no artifact, which is what the read below establishes.
   const stored = await page.request.get(`${API}/v1/projects/${second}/artifacts`);
   expect(stored.ok(), `listing the refused project's artifacts answered ${stored.status()}`).toBe(true);
   expect(((await stored.json()) as { items: unknown[] }).items, "a refused upload stored nothing").toHaveLength(0);

@@ -15,12 +15,62 @@
       "own_weakness": 0,
       "state": "completed"
     },
+    "CAP-WK-002-cargo-lockfile": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-002-go-mod": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-002-maven-pom": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-002-npm-lockfile": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-002-pnpm-lockfile": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-002-poetry-lockfile": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
     "CAP-WK-002-pypi-lockfile": {
       "other_findings": [],
       "own_weakness": 0,
       "state": "completed"
     },
+    "CAP-WK-002-yarn-lockfile": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-003-npm-lifecycle-script": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-003-npm-unpinned-range": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
     "CAP-WK-014-django-cookie-httponly": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-014-express-session-httponly": {
       "other_findings": [],
       "own_weakness": 0,
       "state": "completed"
@@ -35,6 +85,11 @@
       "own_weakness": 0,
       "state": "completed"
     },
+    "CAP-WK-015-errorhandler-unconditional": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
     "CAP-WK-015-flask-debug": {
       "other_findings": [],
       "own_weakness": 0,
@@ -45,7 +100,69 @@
       "own_weakness": 0,
       "state": "completed"
     },
+    "CAP-WK-016-django-cors": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-016-fastify-cors": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-016-flask-cors": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-016-koa-cors": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-016-nestjs-cors": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
     "CAP-WK-017-npm-non-registry-dependency": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-018-npm-insecure-lockfile-source": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-018-pypi-insecure-lockfile-source": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-019-npm-insecure-npmrc": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-020-pypi-insecure-index-url": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-021-pypi-install-hook": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-022-pypi-unpinned-range": {
+      "other_findings": [
+        "WK-002"
+      ],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-023-pypi-non-registry-dependency": {
       "other_findings": [],
       "own_weakness": 0,
       "state": "completed"
@@ -56,6 +173,11 @@
       "state": "completed"
     },
     "CAP-WK-025-generic-api-key": {
+      "other_findings": [],
+      "own_weakness": 0,
+      "state": "completed"
+    },
+    "CAP-WK-026-dockerfile-root-user": {
       "other_findings": [],
       "own_weakness": 0,
       "state": "completed"
@@ -277,5 +399,5 @@
     }
   },
   "own_weakness_total": 1,
-  "trees": 54
+  "trees": 78
 }

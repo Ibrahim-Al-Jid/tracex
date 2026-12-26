@@ -19,6 +19,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from sqlalchemy import Engine, text
+from tests.helpers import stub_side
 from tests.test_foundation_units import NOW
 
 from helpers import make_world
@@ -65,9 +66,10 @@ def _run(engine: Engine, monkeypatch):
                   {"p": world["project_id"], "r": world["run_id"], "s": world["scope_id"]})
         job = leases.claim_next(c, "w1", NOW, 60)
 
-    lead = SimpleNamespace(tasks=tasks, skips=[], reviewer_calls=2, reviewer_tokens=2000)
-    monkeypatch.setattr(analysis, "plan_tasks", lambda *a, **k: lead)
-    monkeypatch.setattr(analysis, "build_context", lambda *a, **k: BuiltContext("CTX", (), (), (), False))
+    lead = SimpleNamespace(tasks=tasks, skips=[], reviewer_calls=2, reviewer_tokens=2000,
+                            declared_tasks=(), not_assessed=())
+    stub_side(monkeypatch, plan_tasks=lambda *a, **k: lead)
+    stub_side(monkeypatch, build_context=lambda *a, **k: BuiltContext("CTX", (), (), (), False))
 
     def generate_for(_run_id, _budget):  # noqa: ANN001, ANN202
         async def generate(request, _request_id, _cancelled=None):  # noqa: ANN001, ANN202

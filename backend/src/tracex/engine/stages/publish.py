@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
 
@@ -25,6 +25,7 @@ from tracex.engine.stages.validation import Analysis
 from tracex.infrastructure.database.session import PUBLISH_STATEMENT_TIMEOUT_MS, widen_statement_timeout
 from tracex.infrastructure.jobs import leases
 from tracex.infrastructure.render.pdf.document import names_a_run_check
+from tracex.infrastructure.storage.objects import ObjectDigestMismatch, ObjectStore, ObjectStoreError
 from tracex.modules.assets import service as assets
 from tracex.modules.code_intelligence.model import CodeIndex
 from tracex.modules.code_intelligence.persist import persist_files
@@ -36,8 +37,10 @@ from tracex.modules.reviews import projection, report, runs
 from tracex.modules.reviews import stages as stage_rows
 from tracex.modules.reviews.coverage import (
     IncompleteReporting,
+    UnverifiedLink,
     compute_coverage,
     coverage_rows,
+    is_link_row,
     mark_unreported,
     measured_gaps,
     penalise_unreported,
@@ -53,6 +56,98 @@ REPORT_SCHEMA = projection.REPORT_SCHEMA  # the body itself is built in projecti
 StageMove = Callable[[Connection, leases.ClaimedJob, str, str, datetime, str | None], None]
 RunState = Callable[..., None]
 
+def check_state_counts(coverage_records: list[dict[str, Any]]) -> dict[str, int]:
+    """How many coverage rows each state holds, counted over the rows that are checks.
+
+    A link's row is not a check (ADR-057, H-2): it stays in the records the report carries, where its reason is read,
+    and it is left out here so ``checks_by_state`` never counts a link as a check that did not run.
+    """
+    counts: dict[str, int] = {}
+    for rec in coverage_records:
+        if is_link_row(rec["check_id"]):
+            continue
+        counts[rec["state"]] = counts.get(rec["state"], 0) + 1
+    return counts
+
+
+#: The reason a stored link's coverage row carries, by the state its last verification left it in (ADR-057).
+#: `unverified` is a link nobody has confirmed and `mismatch` is one that was checked and did not hold. A state this map
+#: does not name raises instead of taking a default: a default would tell a reader the link was never checked when the
+#: row says it was checked and disagreed, or the reverse, and both are worse than a publish that fails loudly. The other
+#: two codes in the vocabulary, `target_missing` and `target_superseded`, are refusals of a request (422, ADR-057) and
+#: never a state a stored link holds, so they have no entry here.
+LINK_STATE_REASONS: dict[str, str] = {
+    "unverified": "link.declared_unchecked",
+    "mismatch": "link.digest_mismatch",
+}
+
+
+def link_reason(link_state: str) -> str:
+    """The coverage reason a stored link's state maps to. An unmapped state is a bug, never a default."""
+    try:
+        return LINK_STATE_REASONS[link_state]
+    except KeyError:
+        raise ValueError(f"artifact_links.state {link_state!r} has no coverage reason") from None
+
+
+def _unverified_links(c: Connection, project_id: Any, scope_id: Any) -> list[UnverifiedLink]:
+    """The links this run's scope holds and could not confirm: one read, taken as the run's snapshot.
+
+    `scope_artifacts` is the membership source, and it is read without a role: a version is in this scope when the scope
+    recorded it, whatever it was recorded as, so a declared contract version and the source it describes are both
+    members. Both ends have to be in this scope, which is the attachment dependency and not a defect - a link with a
+    side the run did not analyse is a statement about artifacts outside this review, so there is nothing for this run
+    to have failed to confirm (ADR-057). A link stored in another project is not read at all.
+
+    The read happens inside the transaction that writes the rows, before the coverage records are computed, so the rows
+    and the report body are one answer: a verdict that changes after this point belongs to the next run, not to half of
+    this one.
+    """
+    rows = c.execute(text(
+        "SELECT al.left_artifact_version_id, al.right_artifact_version_id, al.state "
+        "FROM artifact_links al "
+        "WHERE al.project_id = :p AND al.state <> 'verified' "
+        "AND al.left_artifact_version_id IN (SELECT artifact_version_id FROM scope_artifacts WHERE scope_id = :s) "
+        "AND al.right_artifact_version_id IN (SELECT artifact_version_id FROM scope_artifacts WHERE scope_id = :s) "
+        "ORDER BY al.left_artifact_version_id, al.right_artifact_version_id"), {"p": project_id, "s": scope_id})
+    return [UnverifiedLink(left, right, link_reason(link_state)) for left, right, link_state in rows]
+
+
+def check_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The rows that are a check's: what the plain insert writes, and nothing else."""
+    return [row for row in rows if not is_link_row(row["check_id"])]
+
+
+def link_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The rows that are a link's: what the link statement writes, and nothing else.
+
+    Splitting the two here rather than inside one loop is what keeps a link one row: the check loop cannot see a link's
+    row, so it cannot write one, and the link statement cannot see a check's.
+    """
+    return [row for row in rows if is_link_row(row["check_id"])]
+
+
+#: The one write a link's coverage row gets. Its identity is the run, the scope, the pair and the snapshot, so a second
+#: verdict for the same pair lands on the row the first one wrote and carries the later reason; the plain insert the
+#: check loop runs would raise on the unique key instead, which is the wrong answer for a re-verification inside one run
+#: (ADR-057, H-2).
+_LINK_ROW = text(
+    "INSERT INTO coverage_records(project_id,run_id,scope_id,check_id,target,state,reason,eligible_count,"
+    "reviewed_count,config_path) VALUES (:p,:r,:s,:k,:t,:st,:re,:e,:rv,:cp) "
+    "ON CONFLICT (run_id,scope_id,check_id,target) DO UPDATE SET state=EXCLUDED.state, reason=EXCLUDED.reason, "
+    "eligible_count=EXCLUDED.eligible_count, reviewed_count=EXCLUDED.reviewed_count, "
+    "config_path=EXCLUDED.config_path")
+
+
+def _write_link_rows(c: Connection, project_id: Any, run_id: Any, scope_id: Any,
+                     rows: list[dict[str, Any]]) -> None:
+    """Write the links' coverage rows: one statement per row, each one replacing the row it names."""
+    for row in rows:
+        c.execute(_LINK_ROW, {"p": project_id, "r": run_id, "s": scope_id, "k": row["check_id"],
+                              "t": row["target"], "st": row["state"], "re": row["reason"],
+                              "e": row["eligible_count"], "rv": row["reviewed_count"], "cp": row["config_path"]})
+
+
 def _unnamed_coverage(coverage_records: list[dict[str, Any]], limitations: list[str]) -> list[str]:
     """Lines for every coverage record this run wrote that is not `executed` and that no limitation names yet.
 
@@ -67,7 +162,71 @@ def _unnamed_coverage(coverage_records: list[dict[str, Any]], limitations: list[
              if any(names_a_run_check(line, (rec["check_id"],)) for line in limitations)}
     return [f"check {rec['check_id']} was not reviewed: {rec['reason'] or rec['state']}"
             for rec in sorted(coverage_records, key=lambda x: x["check_id"])
-            if rec["state"] not in ("executed", "not_applicable") and rec["check_id"] not in named]
+            # A link's row is not a check, so it is not a check that was not reviewed: its reason belongs to the link
+            # the report already names, and a line here would call a link a check (ADR-057, H-2).
+            if not is_link_row(rec["check_id"])
+            and rec["state"] not in ("executed", "not_applicable") and rec["check_id"] not in named]
+
+
+def _declared_inputs(c: Connection, project_id: Any, asset_id: Any, scope_id: Any,
+                     source_artifact_version_id: Any) -> tuple[list[projection.DeclaredItem], Any]:
+    """What the owner declared for this scope, and when the source version it was compared with was created.
+
+    Two reads and no decision: the contracts and policies attached to the scope, and the imported observations recorded
+    for the asset. Both are written now - the contract, policy and link routes attach the declared items, and the
+    observation import records the observations - so the two sections are empty only when nothing has been declared for
+    the scope, which is a different statement from a report that predates the sections. The source version's creation
+    time is what ``stale`` is measured against.
+    """
+    items: list[projection.DeclaredItem] = []
+    for row in c.execute(text(
+        "SELECT a.kind, coalesce(a.label, a.kind) AS label, av.id AS av_id, av.digest, av.created_at, "
+        "av.object_key, av.object_version, av.size_bytes "
+        "FROM scope_artifacts sa "
+        "JOIN artifact_versions av ON av.id = sa.artifact_version_id "
+        "JOIN artifacts a ON a.id = av.artifact_id "
+        "WHERE sa.scope_id = :s AND a.kind IN ('openapi', 'policy') ORDER BY a.kind, label"
+    ), {"s": scope_id}):
+        items.append(projection.declared_from_artifact(row))
+    for row in c.execute(text(
+        "SELECT id, source, captured_at, environment, content_digest FROM imported_observations "
+        "WHERE project_id = :p AND asset_id = :a ORDER BY captured_at DESC, id"
+    ), {"p": project_id, "a": asset_id}):
+        items.append(projection.declared_from_observation(row))
+    created = c.execute(text("SELECT created_at FROM artifact_versions WHERE id = :v"),
+                        {"v": source_artifact_version_id}).scalar_one_or_none()
+    return items, created
+
+
+def _declared_bytes(store: ObjectStore, items: list[projection.DeclaredItem]) -> list[projection.DeclaredItem]:
+    """Read every declared policy's bytes back from the store and check them against the digest its version recorded.
+
+    A policy is a file the owner stored, and until now the report showed only what its row said about it: a label, a
+    digest, a date. This reads the bytes themselves through the store's verifying read, so a version whose object is
+    gone, or whose bytes no longer hash to the recorded digest, is a fact this run found instead of one a later reader
+    discovers. Nothing here decides what the report says: the outcome is on the item, and the projection turns each one
+    into a fixed sentence.
+
+    A mismatch is not an error and never fails the run. The item is reported as stale, with the sentence that says the
+    stored bytes did not match, and the rest of the report is published: losing a whole review because one declared file
+    was replaced under it would be the wrong trade, since the findings were observed in the code and do not depend on it.
+    """
+    checked: list[projection.DeclaredItem] = []
+    for item in items:
+        if item.kind != "policy" or item.object_key is None or item.object_version is None or item.digest is None:
+            checked.append(item)
+            continue
+        try:
+            store.get_verified(item.object_key, item.object_version, item.digest)
+        except ObjectDigestMismatch:
+            checked.append(replace(item, bytes_state=projection.DECLARED_BYTES_MISMATCH))
+        except ObjectStoreError:
+            # Not found, unreachable or refused: there are no bytes to check the digest against either way, and a store
+            # that is briefly down must not cost the run the report it was publishing.
+            checked.append(replace(item, bytes_state=projection.DECLARED_BYTES_UNREADABLE))
+        else:
+            checked.append(replace(item, bytes_state=projection.DECLARED_BYTES_VERIFIED))
+    return checked
 
 
 def _model_summary(c: Connection, project_id: Any, run_id: Any) -> dict[str, Any]:
@@ -103,6 +262,8 @@ class Publication:
     index: CodeIndex
     plan: ScanPlan
     analysis: Analysis
+    #: Where a declared policy's bytes are read back from, to check them against the digest their version recorded.
+    store: ObjectStore
     inventory_note: str | None
     scanned: set[str]
     model_enabled: bool
@@ -276,10 +437,14 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
                                 "evidence": sorted(ev_entries, key=lambda e: (json.dumps(e["locator"], sort_keys=True), e["id"])),
                                 "suggested_resolution": (reg.weaknesses.get(wk) or {}).get("remediation")})
         coverage_states: list[tuple[str, str | None]] = []
+        # The stored links this run's scope holds and could not confirm, read once, here, before the coverage records
+        # are computed: the read is the run's snapshot of what the owner declared, so the rows this transaction writes
+        # and the report body it stores are one answer (ADR-057, H-2).
+        unverified_links = _unverified_links(c, p, scope)
         records = compute_coverage(reg.capabilities, snap.files, scanned, plan,
                                    {str(m["specifier"]) for m in index.external_modules},
                                    tool_scanned=tool_scanned, tool_failures=tool_failures,
-                                   tool_configs=tool_configs)
+                                   tool_configs=tool_configs, unverified_links=unverified_links)
         # A check the tool never mentioned is one it gave no verdict for. That is not evidence it ran and not
         # evidence it did not, so it is omitted below rather than recorded either way (ERR-14).
         records = mark_unreported(records, unreported, reg.capabilities)
@@ -296,8 +461,11 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
                                     and not rec.declared else None))
         # One row per check per target, in the record's own six-state vocabulary: the target is what the check was
         # pointed at, so a lockfile reader that read two of three lockfiles writes three rows and says which
-        # (detection catalogue, step 0.3). The report itself reads the records above, one per check.
-        for row in coverage_rows(reg.capabilities, snap.files, records, tool_scanned, reg.tools):
+        # (detection catalogue, step 0.3). The report itself reads the records above, one per check. A link's row comes
+        # out of the same list and is written by the statement below instead: it is not a check, and its identity is
+        # what makes a second verdict replace the first rather than collide with it.
+        coverage_row_list = coverage_rows(reg.capabilities, snap.files, records, tool_scanned, reg.tools)
+        for row in check_rows(coverage_row_list):
             c.execute(
                 text("INSERT INTO coverage_records(project_id,run_id,scope_id,check_id,target,state,reason,"
                      "eligible_count,reviewed_count,config_path) VALUES (:p,:r,:s,:k,:t,:st,:re,:e,:rv,:cp)"),
@@ -334,6 +502,11 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
                      "VALUES (:p,:r,:s,:k,:st,:re,:e,:rv)"),
                 {"p": p, "r": r, "s": scope, "k": rec_ag["check_id"], "st": rec_ag["state"], "re": rec_ag["reason"],
                  "e": rec_ag["eligible_count"], "rv": rec_ag["reviewed_count"]})
+        # The links' rows, in their own statement: re-verification inside the same run replaces the verdict the earlier
+        # read wrote, while a check keeps the plain insert above, which raises when one run records the same check
+        # twice. The two are separate statements rather than one statement with a condition on the check id, so what a
+        # row is decides how it is written and neither writer can reach the other's rows.
+        _write_link_rows(c, p, r, scope, link_rows(coverage_row_list))
         executed_weaknesses = {reg.capabilities[rec.check_id]["weakness_id"] for rec in records
                                if rec.state == "executed" and rec.check_id in reg.capabilities}
         missing = lifecycle.record_missing(c, p, r, scope, history, {o["fingerprint"] for o in occurrences}, scanned,
@@ -406,9 +579,7 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
         unresolved = sum(1 for e in index.edges if e.state == "unresolved")
         if unresolved:
             limitations.append(f"code index: {unresolved} import, route or handler links could not be resolved inside the snapshot")
-        counts: dict[str, int] = {}
-        for rec_ in coverage_records:
-            counts[rec_["state"]] = counts.get(rec_["state"], 0) + 1
+        counts = check_state_counts(coverage_records)
         scan_id = runs.scan_id(c, r)
         # nothing had anything to run on: every registered check was not applicable, or declared its own skip (no
         # lockfile). An `unsupported` framework record (ADR-017) is not a check that could have run, so it does not turn
@@ -449,6 +620,8 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
         # degraded, with the fixed safe message and the model accounting of the failed request. The specialists and
         # the reviewer carry theirs here, and a reader of the report must be told that a model was unreachable and
         # that the deterministic findings are what stand.
+        declared, source_created_at = _declared_inputs(c, p, ctx.asset_id, scope, ctx.av_id)
+        declared = _declared_bytes(pub.store, declared)
         body = projection.build_body(projection.ReportInputs(
             run_id=str(r), scan_id=str(scan_id), project_id=str(p), project_name=project_name,
             asset_id=str(ctx.asset_id), asset_name=asset_name, artifact_version_id=str(ctx.av_id),
@@ -457,6 +630,7 @@ def publish(engine: Engine, job: leases.ClaimedJob, pub: Publication, *, move_st
             inapplicable=inapplicable, exclusions=plan.exclusions + list(snap.exclusions),
             comparison=comparison, limitations=limitations, code_index=index.summary(),
             manifest=manifest_ref, fallbacks=fallbacks, model=_model_summary(c, p, r),
+            declared=declared, source_created_at=source_created_at,
         ))
         digest = projection.body_digest(body)
         # The name a downloaded report gets is fixed here, not at download time: the day the body says it was

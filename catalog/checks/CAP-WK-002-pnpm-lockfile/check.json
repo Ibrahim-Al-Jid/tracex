@@ -28,7 +28,9 @@
   "fixtures": {
     "positive": "fixtures/positive",
     "clean": "fixtures/clean",
-    "no_lockfile": "fixtures/no_lockfile"
+    "no_lockfile": "fixtures/no_lockfile",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
   },
   "limitations": [
     "Only the resolved versions are read, from the importers and packages blocks of the v9 layout and the packages block of the v6 layout.",

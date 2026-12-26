@@ -15,13 +15,19 @@ Priority journeys: authentication and project isolation; ZIP/GitHub parity; sour
 `.github/workflows/ci.yml` lists its jobs. `changes` decides which areas a pull request touches and every other job runs
 or skips on that answer; a change to `.github/workflows/` itself counts as "everything", so the whole pipeline runs.
 `ci-required` is the single check branch protection asks for: it asks every other job for its result, refuses a job that
-ran and did not succeed, refuses a run where every job was skipped, and refuses a skip by name for the two jobs that must
-not skip (`contract` has no condition, and `backend-static` has to run when the npm dependencies or the version manifest
-changed).
+ran and did not succeed, refuses a run where every job was skipped, and refuses a skip by name for the jobs that must
+not skip (`contract`, `security-catalog`, `docs-paths`, `env-example`, `tree-facts` and `traceability` have no
+condition, and `backend-static` has to run when the npm dependencies or the version manifest changed).
+
+The selection is a pull-request rule. A push to main has no pull request to have run the pipeline, and a merge commit is
+not the head that was tested, so on main the `changes` job selects the backend and the frontend and every job gated on
+them runs; `ci-required` gates main on `backend` and `web`. One job is pull-request only on purpose: `change-size`
+measures the diff under review, which a push no longer has. A green main run therefore covers the documentation,
+traceability, tree-facts and env-example gates and not the size gate.
 
 | Job | What a green run proves |
 |---|---|
-| `backend-static` | ruff, mypy over `backend/src`, the OpenAPI export matches the app, the version manifest agrees with the lock files, the advisory snapshot is current, the compose file parses, the workflow and compose files lint, the shell scripts pass shellcheck |
+| `backend-static` | ruff, mypy over `backend/src`, the OpenAPI export matches the app, the authorization matrix agrees with the policy table and the running app (the same command the Makefile runs), the version manifest agrees with the lock files, the advisory snapshot is current, the compose file parses, the workflow and compose files lint, the shell scripts pass shellcheck |
 | `backend-tests` (four shards) | the backend suite, split by test id across four machines, with the pinned analyzer binaries and a real PostgreSQL |
 | `backend` | the static job and all four shards passed, and the shards together ran exactly the ids a full collection finds, each once |
 | `tool-e2e` (two parts) | every test file that asks for a real binary, with semgrep, osv-scanner, gitleaks and trivy at their pinned versions; a skip that does not name a credential fails the part |
@@ -34,6 +40,12 @@ changed).
 | `security-catalog` | the generated web catalogue (`frontend/src/generated/security-catalog.ts`) matches the registry; it has no condition, so a skip means the check did not happen rather than that it was not needed |
 | `corpus-owasp-python`, `corpus-near-miss`, `coverage-patch`, `dependency-audit` | the two corpora score what they scored before; a patch's coverage is measured; the dependency audit reports what it finds |
 | `skip-report` | nothing: it prints every skip with its class, says how many shard and tool lists it read, and exits zero |
+
+Two coverage thresholds exist, and they measure different things. `scripts/patch_coverage.py` requires 90% of the
+executable lines a change adds in `backend/src/` and `scripts/` to be covered by the tests that change adds, which is
+the `coverage-patch` job and says nothing about the backend as a whole. The frontend has a suite-wide threshold in
+`frontend/vite.config.ts` (87% statements, 81% branches, 87% functions, 90% lines over `src/**`). There is no
+whole-backend coverage baseline, and nothing here claims one.
 
 The shard split is by test id, not by file. `backend/tests/conftest.py` sorts the collected ids and keeps every n-th one,
 and each shard writes the ids it ran to a file that the aggregate compares with its own full collection. A file can
@@ -53,6 +65,14 @@ the analyzer binaries that some modules want, is in the [README](../README.md).
 
 ### What a green run does not prove
 
+- **A green documentation-only pull request is evidence of the jobs it selected, not of the suites it skipped.** A change
+  that touches only `docs/` selects neither the backend nor the frontend area, so `backend`, `web`, `web-e2e` and the
+  rest are skipped, and `ci-required` treats a skip as "not needed for this change" and passes. That run proves the
+  documentation gates - `docs-paths`, `env-example`, `tree-facts`, `traceability`, `security-catalog`, `contract` - and
+  nothing about the backend or the frontend. It does not show that the suites pass at that head, so a row in
+  [requirements-traceability.md](requirements-traceability.md) that claims a suite's proof has to sit on a head whose
+  own run executed it. This is a pull-request property only: a push to main runs the backend and frontend jobs, as the
+  section above says, and the separate event-gated skip on main is `change-size`.
 - **A skip is only as good as the gate that reads it.** `scripts/check_skips.py` fails a shard when a skip reason's class
   is `tool` or `unexplained`, and it takes that class from `scripts/report_skips.py` rather than keeping a list of its
   own, so the gate and the report cannot read one skip two ways. `tool` is an install that broke; `unexplained` is a
@@ -76,6 +96,20 @@ the analyzer binaries that some modules want, is in the [README](../README.md).
   does is make a skip reason name which of the four things was missing - the tool root, a binary in it, bubblewrap, or a
   credential - instead of blaming bubblewrap for a missing tool root.
 
+### What proves REQ-029
+
+REQ-029 is proved by the SARIF export agreeing with the JSON export of the same review, and the evidence has to be a
+hosted run at the head that carries the claim, not a local one. `backend/tests/test_s1_3_sarif_parity.py` compares the
+two exports field by field, validates the document against the vendored OASIS SARIF 2.1.0 schema, and requires the
+document to be byte-identical after the live findings and occurrence rows are changed, so the document is invariant to
+the rows a row-reading renderer would have consulted; `backend/tests/test_sarif_route.py` holds the route's access
+answers. `backend-tests` runs both, and `traceability` and `docs-paths` hold the row and the links that point at them.
+What it does not prove: that the screen's button is reached in a browser, which is `web-e2e`'s, and nothing about a
+document rendered from a body other than the one the review stored. One consequence worth stating, because it is how a
+claim can end up unsupported: the job list is chosen from the paths a change touches, and a change that touches only
+`docs/` schedules no backend job at all, so a row that claims this proof has to sit on a head whose own run executed
+these tests.
+
 ## Grouping the test suite by domain: the plan, with the moves held
 
 The restructure's plan asks for the test files grouped by domain. This batch does not move them: BE-03 is adding files
@@ -85,7 +119,9 @@ The eight domains are the plan's own: API, auth and authorization; limits, rate 
 runtime and worker; model and agent; report and security; persistence and retention; frontend integration (which lives in
 `frontend/e2e/`, not here).
 
-**Grouping by file name does not work.** A pass with name patterns put 81 of the 166 files in at least one domain and
+**Grouping by file name does not work.** Both counts in this section are from the branch that made the pass, not from
+the tree today: [tree-facts.md](tree-facts.md) carries the test tree's current size. A pass with name patterns put 81 of
+the 166 files in at least one domain and
 left 85 matching none. `test_r15_*` (14 files) is the R1.5 review work spread over every domain, `test_upload_*` is
 intake and limits at once, and `test_check_*.py` tests the scripts in `scripts/`. The mapping has to be built from what a
 file imports and exercises, file by file, with the eight domains as the only allowed answers.
@@ -203,7 +239,8 @@ named here are the two suite runs described in the previous sections, plus the n
 - [x] Real-backend journeys, Chromium: `e2e/real/reset.real.spec.ts` (an unknown reset token is refused and signs nobody in), `e2e/real/evidence.real.spec.ts` (a real review's stored evidence is read and one row opened) and `e2e/real/inventory.real.spec.ts` (a real snapshot's inventory is read and its files listed). CI's `web-e2e-real` job runs them; they were not run on the author's machine, which has no PostgreSQL server, no Semgrep and no worker.
 - [x] Accessibility pass on the new screens: recorded screen by screen in this document under "Screens added after this audit", with the two faults it found fixed in code.
 - [ ] No screen reader session was run on the new screens, and no automatic accessibility check runs (both out of scope by the earlier decision, unchanged here).
-- [x] The inventory view (`/projects/:projectId/inventory`) is on this branch: unit tests in `frontend/src/modules/assessments/coverage/coverage-files.test.tsx`, a mocked journey in `frontend/e2e/coverage.spec.ts`, and its row in the accessibility record.
+- [x] The coverage and files view is `/projects/:projectId/coverage`, and `/projects/:projectId/inventory` is its
+  compatibility address, kept so an old link still lands somewhere true. It is on this branch: unit tests in `frontend/src/modules/assessments/coverage/coverage-files.test.tsx`, a mocked journey in `frontend/e2e/coverage.spec.ts`, and its row in the accessibility record.
 - [ ] The rename, delete and restore journeys run against a mocked API only; there is no real-backend twin for them, because the delete path in a real stack needs a purged project to be cleaned up afterwards and this branch does not add that fixture.
 - [ ] Restore is reachable only from the tab that deleted the project. The delete notes the restore window in that tab (`frontend/src/modules/projects/restore-window.ts`), because a deleted project answers 404 to every read and the API cannot list one. After a reload, in another tab, or on another machine the project is out of reach until it is purged; this is a limit of the app, not an oversight in the delete screen.
 

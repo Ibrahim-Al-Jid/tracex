@@ -34,6 +34,7 @@ Rules that hold for every table:
 | Budget | `review_budgets`, `model_requests` | the ceilings are enforced by the statement that spends a call; the duplicate guard is unique per run, attempt and request id |
 | Analysis | `observations`, `evidence`, `evidence_links`, `candidates`, `candidate_evidence`, `validation_decisions`, `coverage_records` | an evidence locator resolves in the snapshot it names; a validation decision is append-only; a coverage row is per check and per target |
 | Findings | `findings`, `finding_occurrences`, `finding_evidence`, `risk_assessments`, `finding_overrides`, `finding_dispositions` | a finding is identified by a fingerprint stable across runs; an occurrence pins one run and one scope; a disposition is append-only and the newest row is in force |
+| Intake | `imported_observations`, `artifact_links` | an imported observation is its own record, never a run observation with a flag (ADR-056); a link names two artifact versions and is verified against both stored digests (ADR-057) |
 | Reports | `reports`, `exports` | a report body is immutable and versioned; an export records what was produced and its digest |
 | Platform | `audit_events`, `idempotency_records`, `rate_limit_buckets`, `model_connections`, `model_connection_verification_history` | audit is append-only and partitioned by month; an idempotency key is unique per actor and action; a rate-limit bucket is shared across API processes |
 
@@ -68,7 +69,7 @@ its scope.
 | Errors | `{code, message, request_id, retryable}`. 400 malformed, 401 unauthenticated, 403 forbidden, 404 inaccessible, 409 conflicting or stale, 413 over a limit, 422 schema or unsupported, 429 quota, 503 transient. |
 | Foreign objects | A foreign id and a nonexistent one answer the same 404, so the API never confirms that someone else's id exists. |
 | Mutations | A signed-in mutation carries an `Origin` on the allow list and a CSRF token bound to the session. |
-| Idempotency | Every side-effect mutation requires `Idempotency-Key`; the same key with a different payload is a 409 ([ADR-026](../adr/026-idempotency-keys.md)). |
+| Idempotency | A mutation that can write twice on a retry requires `Idempotency-Key`, and the same key with a different payload is a 409 ([ADR-026](../adr/026-idempotency-keys.md)). Not every mutation is keyed: the `/v1` mutations that are exempt, with the reason each needs none, and the pre-session `/auth` mutations the rule does not reach, are named one by one in [the idempotency reference](../foundation/idempotency.md), and `backend/tests/test_openapi_contract.py` holds that list to the committed contract in both directions. |
 | Lists | Cursor pagination with a bounded page size ([ADR-022](../adr/022-cursor-pagination.md)). |
 | Time and shape | UTC ISO timestamps, snake_case JSON, opaque ids serialized from UUIDs. |
 | Documents | The report body, its JSON export and its PDF are documents, not JSON models; they carry their own content type and digest ([ADR-050](../adr/050-the-report-body-stays-a-versioned-document-for-r1.md)). |

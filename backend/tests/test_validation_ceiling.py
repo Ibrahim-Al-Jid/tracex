@@ -1,13 +1,11 @@
 """The validation ceiling: which capabilities can reach `validated` today (docs/records/validation-ceiling.md).
 
-`validated` needs evidence level E3, and E3 needs every capability behind the candidate to be `supported`. Five have
-been promoted: CAP-WK-001-express-session on 6 December 2026, so a rule-backed WK-001 candidate now reaches E3 and is
-published `validated`, CAP-WK-002-pypi-lockfile on 7 December 2026, on the pinned PyPI snapshot,
-CAP-WK-025-aws-access-token on 7 December 2026, on its own rule, CAP-WK-017-npm-non-registry-dependency on
-7 December 2026, on its own check, and CAP-WK-016-cors-any-origin-credentials on 7 December 2026, on its own rule.
-The detection catalogue added fifteen more on recorded scan evidence. Every remaining capability is still
-`implemented`. This test pins the exact promoted set so a further promotion cannot happen silently: it fails, and whoever
-promotes a capability updates the record with it.
+`validated` needs evidence level E3, and E3 needs every capability behind the candidate to be `supported`. Forty-seven
+are: five promoted on 6 and 7 December 2026 (CAP-WK-001-express-session, CAP-WK-002-pypi-lockfile,
+CAP-WK-025-aws-access-token, CAP-WK-017-npm-non-registry-dependency, CAP-WK-016-cors-any-origin-credentials), fifteen
+more on the recorded scans of 10 December 2026, and twenty-seven on the E3.3 scans of 22 December 2026. The remaining
+thirty-one capabilities are still `implemented`. This test pins the exact promoted set so a further promotion cannot
+happen silently: it fails, and whoever promotes a capability updates the record with it.
 """
 from __future__ import annotations
 
@@ -45,6 +43,33 @@ PROMOTED.update({cap: "supported" for cap in (
     "CAP-WK-037-private-key",
     "CAP-WK-038-connection-uri-password",
     "CAP-WK-039-aws-s3-block-public-acls",
+    "CAP-WK-001-django-cookie-secure",
+    "CAP-WK-001-flask-cookie-secure",
+    "CAP-WK-028-dockerfile-remote-add",
+    "CAP-WK-029-dockerfile-download-execute",
+    "CAP-WK-041-shell-command-built-string",
+    "CAP-WK-042-code-evaluated-from-value",
+    "CAP-WK-043-sql-statement-built-strings",
+    "CAP-WK-044-html-response-unencoded",
+    "CAP-WK-045-archive-extract-entry-paths",
+    "CAP-WK-046-upload-served-scriptable-ext",
+    "CAP-WK-047-exception-detail-to-client",
+    "CAP-WK-048-failure-path-fails-open",
+    "CAP-WK-049-request-path-built-filename",
+    "CAP-WK-050-unsafe-object-loader-untrusted",
+    "CAP-WK-051-authz-from-client-role",
+    "CAP-WK-052-request-url-outbound",
+    "CAP-WK-053-csrf-exempt-route",
+    "CAP-WK-054-session-cookie-samesite-none",
+    "CAP-WK-055-django-secret-key-literal",
+    "CAP-WK-056-allowed-hosts-wildcard",
+    "CAP-WK-057-transport-security-off",
+    "CAP-WK-058-password-hasher-md5-or-sha1",
+    "CAP-WK-059-password-validation-off",
+    "CAP-WK-060-drf-view-drops-authentication",
+    "CAP-WK-061-authentication-middleware-missing",
+    "CAP-WK-085-route-without-auth-guard",
+    "CAP-WK-086-route-without-authz-check",
 )})
 
 def test_the_promoted_set_is_exactly_this() -> None:

@@ -5,7 +5,6 @@ import asyncio
 import hashlib
 import logging
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 from threading import Event
 from unittest.mock import AsyncMock
 
@@ -14,6 +13,7 @@ import openai
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
+from tests.conftest import TOOL_ROOT
 from tests.test_api_flow import env, fixture_zip, setup_project, zip_bytes  # noqa: F401
 from tests.test_foundation_units import NOW
 
@@ -175,7 +175,7 @@ def test_export_requires_finished_scan(env):  # noqa: F811
     assert cl.get(f"/v1/projects/{pid}/scans/{sid}/findings/not-an-id").status_code == 404
 
 
-@pytest.mark.skipif(not Path("/tmp/sg/bin/semgrep").exists(), reason="needs semgrep at /tmp/sg")
+@pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists(), reason="needs semgrep at /tmp/sg")
 def test_findings_evidence_export_after_real_scan(env):  # noqa: F811
     eng, store, login = env
     a, ha = login("a")
@@ -190,7 +190,7 @@ def test_findings_evidence_export_after_real_scan(env):  # noqa: F811
                            store=store,
                            reg=load_registry(),
                            limits=load_limits(),
-                           tool_root=Path("/tmp/sg"),
+                           tool_root=TOOL_ROOT,
                            now=NOW,
                        )) == "completed"
     items = a.get(f"/v1/projects/{pid}/scans/{sid}/findings").json()["items"]
@@ -203,7 +203,7 @@ def test_findings_evidence_export_after_real_scan(env):  # noqa: F811
     assert a.get(f"/v1/projects/{pid}/scans/{sid}/findings/{f['finding_id']}").json() == f
     exp = a.get(f"/v1/projects/{pid}/scans/{sid}/export")
     assert exp.status_code == 200 and "attachment" in exp.headers["content-disposition"]
-    assert exp.json()["format"] == "tracex-export-4"
+    assert exp.json()["format"] == "tracex-export-5"
     pdf = a.get(f"/v1/projects/{pid}/scans/{sid}/report.pdf")
     assert pdf.status_code == 200 and pdf.headers["content-type"] == "application/pdf"
     assert "attachment" in pdf.headers["content-disposition"] and pdf.content.startswith(b"%PDF-1.7")
@@ -221,7 +221,7 @@ def test_findings_evidence_export_after_real_scan(env):  # noqa: F811
         assert b.get(f"/v1/projects/{pid}/scans/{sid}/{path}").status_code == 404
 
 
-@pytest.mark.skipif(not Path("/tmp/sg/bin/semgrep").exists(), reason="needs semgrep at /tmp/sg")
+@pytest.mark.skipif(not (TOOL_ROOT / "bin" / "semgrep").exists(), reason="needs semgrep at /tmp/sg")
 def test_worker_entrypoint_run_once(env):  # noqa: F811
     from pydantic import SecretStr
 
@@ -229,7 +229,7 @@ def test_worker_entrypoint_run_once(env):  # noqa: F811
     from tracex.worker.main import run_once
     eng, store, login = env
     cl, h = login("a")
-    settings = Settings(session_secret=SecretStr("y" * 40), analyzer_tool_root=Path("/tmp/sg"))
+    settings = Settings(session_secret=SecretStr("y" * 40), analyzer_tool_root=TOOL_ROOT)
     assert run_once(eng, settings, load_limits(), store, "w1", lambda: NOW) is None
     pid, aid, _, _ = setup_project(cl, h, fixture_zip("positive"))
     sid = cl.post(f"/v1/projects/{pid}/scans", json={"asset_id": aid}, headers={**h, "Idempotency-Key": "key-wk-0001"}).json()["scan_id"]
@@ -278,7 +278,7 @@ def _publish_and_ordinal(env, cl, h, project_id: str, asset_id: str, key: str) -
     cl.post(f"/v1/projects/{project_id}/scans", json={"asset_id": asset_id}, headers={**h, "Idempotency-Key": key})
     with eng.begin() as c:
         job = leases.claim_next(c, "w1", NOW, 60)
-    process_job(Attempt(engine=eng, job=job, store=store, reg=reg, limits=limits, tool_root=Path("/tmp/sg"), now=NOW))
+    process_job(Attempt(engine=eng, job=job, store=store, reg=reg, limits=limits, tool_root=TOOL_ROOT, now=NOW))
     with eng.connect() as c:
         return c.execute(text("SELECT ordinal FROM reports WHERE run_id=:r"), {"r": job.run_id}).scalar_one()
 

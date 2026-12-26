@@ -51,6 +51,7 @@ FAMILIES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Session and account", ("/v1/session", "/v1/account", "/v1/logout")),
     ("Projects", ("/v1/projects/{project_id}/restore",)),
     ("Assets, uploads and artifacts", ("/v1/projects/{project_id}/assets", "/v1/projects/{project_id}/artifacts",
+                                       "/v1/projects/{project_id}/artifact-links",
                                        "/v1/projects/{project_id}/upload-intents")),
     ("Scans", ("/v1/projects/{project_id}/scans",)),
     ("Findings and evidence", ("/v1/projects/{project_id}/scans/{scan_id}/findings",
@@ -168,7 +169,7 @@ NEGATIVE_PATHS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("Historical export parity",
      "A stored report body keeps its shape and version, two runs whose ids differ project the same, and the export "
      "document keeps the shape a consumer was promised.",
-     ("tests/test_report_projection.py::test_the_schema_version_stays_report_3",
+     ("tests/test_report_projection.py::test_the_schema_version_is_report_4",
       "tests/test_report_identity.py::test_two_runs_whose_ids_differ_still_project_the_same",
       "tests/test_report_body_contract.py::test_the_export_document_has_the_recorded_shape")),
     ("No production credentials or external data",
@@ -334,7 +335,7 @@ B_ROWS: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
      "refuted: the policy is written in this tree at `docs/blueprint/04-detection.md` lines 23 and 39 (deterministic "
      "only for the tools with no specialist, optional AI for the rest), and the planner assigns only observations whose "
      "tool has a specialist owner",
-     ("tests/test_d5_specialists.py::test_three_profiles_load_and_each_tool_has_one_owner",
+     ("tests/test_d5_specialists.py::test_four_profiles_load_and_each_tool_has_one_owner",
       "tests/test_authorization_matrix.py::test_matrix_covers_every_registered_route")),
     ("B20", "Isolation checks and limits are described but never proved on a deployment host",
      "confirmed as unproven here: no rootless sandbox, no real tool binaries and no deployment host exist in this "

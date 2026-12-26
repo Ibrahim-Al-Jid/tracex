@@ -1,0 +1,49 @@
+{
+  "agents": [
+    {
+      "id": "AGT-001",
+      "state": "executed"
+    },
+    {
+      "id": "AGT-002",
+      "state": "executed"
+    },
+    {
+      "id": "AGT-003",
+      "state": "executed"
+    }
+  ],
+  "claims": [
+    "E2.2"
+  ],
+  "commit": {
+    "sha": "40382d2857337d09b00268b3aea743156cf7480f",
+    "subject": "E2.2: the tree the live record's run scanned, committed so the record's path resolves"
+  },
+  "connection": {
+    "name": "openrouter free endpoint (development no-ZDR path)"
+  },
+  "cost": {
+    "amount": "0.0000",
+    "charged_tokens": 4604,
+    "currency": "USD"
+  },
+  "fixture": {
+    "path": "backend/tests/fixtures/run-record/two-agent-tree",
+    "sha256": "cf5daa168376a4393745b2f50099ef8928163d04b71be0db9f24576a260c413b"
+  },
+  "kind": "live",
+  "model": {
+    "calls": 3,
+    "models": [
+      "particle-ai/particle-1:free"
+    ],
+    "provider": "openrouter"
+  },
+  "record_version": "run-record-1",
+  "run": {
+    "finished_at": "2026-12-25T16:06:56.362167+00:00",
+    "id": "6be4c733-f22b-49ae-9e53-8bdc33a07ac9",
+    "status": "completed"
+  }
+}

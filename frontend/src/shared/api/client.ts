@@ -1,5 +1,6 @@
 import { ApiError } from "./errors";
 import { assertSameOrigin } from "./origin";
+import { filenameFromDisposition } from "./download";
 import { putUpload } from "./upload";
 
 const SAFE = new Set(["GET", "HEAD", "OPTIONS"]);
@@ -77,11 +78,74 @@ export class ApiClient {
     }
   }
 
+  /**
+   * A document sent as the body itself rather than as a field of an envelope, with the answer parsed as JSON.
+   *
+   * `request` cannot carry this: it `JSON.stringify`s whatever it is given, so a document posted through it arrives as a
+   * re-serialised parse and the digest the server answers with is the digest of different bytes than the file's.
+   * `upload` keeps the bytes but answers nothing, so it cannot hand back the record the route returns. This path keeps
+   * the caller's Blob exactly as read, and keeps the same CSRF and Idempotency-Key discipline as every other mutation:
+   * one key for the intent, sent again by the one retry, so a repeat the server cannot tell from the first is replayed
+   * rather than stored twice (ADR-026).
+   */
+  async postDocument<T>(path: string, body: Blob, contentType = "application/json"): Promise<T> {
+    assertSameOrigin(path);
+    const signal = this.sessionSignal;
+    signal.throwIfAborted();
+    const headers: Record<string, string> = {
+      Accept: "application/json",
+      "Content-Type": contentType,
+      "X-CSRF-Token": await this.ensureCsrf(signal),
+      "Idempotency-Key": newIdempotencyKey(),
+    };
+    const send = () => this.fetchImpl(path, {
+      method: "POST", headers, signal, credentials: "same-origin", redirect: "error", body,
+    });
+
+    let res: Response;
+    let payload: unknown;
+    for (let attempt = 1; ; attempt += 1) {
+      const retry = attempt === 1;
+      try {
+        res = await send();
+      } catch (error) {
+        signal.throwIfAborted();
+        // The connection dropped before an answer arrived: the first attempt may have landed, so the retry carries its
+        // key. A refusal the server did answer, such as a 409 or a 422, is final and is not sent again.
+        if (retry) continue;
+        throw error;
+      }
+      signal.throwIfAborted();
+      payload = await res.json().catch(() => null);
+      signal.throwIfAborted();
+      if (retry && res.status === 503 && (payload as Record<string, unknown> | null)?.retryable === true) continue;
+      break;
+    }
+    if (!res.ok) {
+      if (res.status === 401) this.csrf = null;
+      // The refusal keeps the server's own code, message and request id, because 409, 413 and 422 are the answers this
+      // screen has to show and a generic line would hide which one it was.
+      const p = (payload ?? {}) as Record<string, unknown>;
+      throw new ApiError(
+        res.status,
+        typeof p.code === "string" ? p.code : "unknown_error",
+        typeof p.message === "string" ? p.message : "Something went wrong.",
+        typeof p.request_id === "string" ? p.request_id : res.headers.get("X-Request-Id"),
+        p.retryable === true,
+      );
+    }
+    return payload as T;
+  }
+
   get<T>(path: string, signal?: AbortSignal): Promise<T> {
     return this.request<T>("GET", path, undefined, {}, false, signal);
   }
 
-  async getDocument(path: string, accept = "application/json"): Promise<Blob> {
+  /**
+   * A document read, with the name the route asked the browser to save it under. The download header is optional in the
+   * contract, so a route that sends none is not a failure: the name is null and the caller names the file itself.
+   */
+  async getDocumentWithName(path: string, accept = "application/json"): Promise<{ blob: Blob; filename: string | null }> {
     assertSameOrigin(path);
     const signal = this.sessionSignal;
     const res = await this.fetchImpl(path, { credentials: "same-origin", redirect: "error", headers: { Accept: accept }, signal });
@@ -102,7 +166,11 @@ export class ApiClient {
     }
     const blob = await res.blob();
     signal.throwIfAborted();
-    return blob;
+    return { blob, filename: filenameFromDisposition(res.headers.get("Content-Disposition")) };
+  }
+
+  async getDocument(path: string, accept = "application/json"): Promise<Blob> {
+    return (await this.getDocumentWithName(path, accept)).blob;
   }
 
   /** `anonymous` requests (sign in, register, reset) have no session and so no CSRF token; the browser sends Origin. */

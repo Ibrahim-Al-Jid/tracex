@@ -43,10 +43,14 @@ Dated, and meant to grow. Each file is named with the day it was written and say
   the two records of the capability-promotion programme, which is phase 3 work.
 - [records/2026-12-12-team-roles-ended.md](records/2026-12-12-team-roles-ended.md): the owner's decision that ended team
   roles and the role matrix, and the five requirements and three stories the blueprint no longer declares.
+- [records/2026-12-26-e4-semgrep-shard-measurement.md](records/2026-12-26-e4-semgrep-shard-measurement.md): the
+  pre-registered Semgrep shard measurement, counted to 300.
 
 ## Testing pages
 
-- [testing/skip-guards.md](testing/skip-guards.md): what a green run skips, and what guards each skip.
+- [testing/skip-guards.md](testing/skip-guards.md): one dated green run's skips and what guards each one. It is a
+  record of that run at that commit, not a description of the pipeline's current shape; the CI job table in
+  `.github/workflows/ci.yml` is where the current shard count lives.
 - [testing/validation-families.md](testing/validation-families.md): how the validation families are pinned.
 
 ## Subsystem pages
@@ -59,17 +63,17 @@ file.
 - [foundation/contributing-notes.md](foundation/contributing-notes.md): the rules for changing this repository. Read it
   before a first commit.
 - [foundation/dependency-scan.md](foundation/dependency-scan.md): the OSV-Scanner path, the pinned advisory snapshot and
-  the second tool (Phase 1.2).
+  the second tool (R1 phase 1.2, the retired plan's numbering, not the four-phase model's).
 - [foundation/model-gateway.md](foundation/model-gateway.md): the provider adapters, the secret store, verification,
-  pricing and the budget (Phase 1.3).
+  pricing and the budget (R1 phase 1.3).
 - [foundation/exposure-rule-check.md](foundation/exposure-rule-check.md): exposure escalation from a declaration, what is
   checked and what cannot be (ADR-036).
 - [foundation/github-intake.md](foundation/github-intake.md): the read-only GitHub App intake, and the one-click install
-  flow that replaced typing an installation id (Phase 1.5).
+  flow that replaced typing an installation id (R1 phase 1.5).
 - [foundation/idempotency.md](foundation/idempotency.md): the behaviour of `Idempotency-Key` on every side-effect
   mutation.
 - [foundation/parallel-analysis.md](foundation/parallel-analysis.md): bounded parallel static analysis and what it
-  measured (Phase 1.6).
+  measured (R1 phase 1.6).
 - [foundation/review-activity.md](foundation/review-activity.md): persisted review activity, checkpoints and partial
   recovery.
 - [records/validation-ceiling.md](records/validation-ceiling.md): what the validation ceiling was, and what lifted

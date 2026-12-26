@@ -8,9 +8,11 @@ from __future__ import annotations
 
 import uuid
 
+import pytest
 from sqlalchemy import text
 
 from helpers import make_world
+from tracex.core.errors import Unprocessable
 from tracex.core.limits import load_limits
 from tracex.modules.reviews import service
 
@@ -78,3 +80,32 @@ def test_the_run_reads_the_pinned_version_and_not_the_newest_one(engine) -> None
         run_id = c.execute(text("SELECT id FROM review_runs WHERE review_id=:r"), {"r": review}).scalar_one()
         scope = runs.pinned_scope(c, run_id)
     assert str(scope.av_id) == str(world["artifact_version_id"])
+
+
+def test_a_declared_intake_artifact_is_refused_before_a_slot_or_a_token_is_spent(engine) -> None:  # type: ignore[no-untyped-def]
+    """An OpenAPI contract or a policy is not source: the request is refused, and neither quota moves.
+
+    The refusal has to come before the rate limiter and the active-review count, or a request that cannot produce a
+    review spends a scan token and holds a slot until the worker rejects the archive.
+    """
+    world = make_world(engine, with_artifact_version=True)
+    with engine.begin() as c:
+        c.execute(text("UPDATE review_runs SET state='completed', ended_at=now() WHERE id=:r"), {"r": world["run_id"]})
+        c.execute(text("UPDATE artifacts SET kind='openapi' WHERE asset_id=:a"), {"a": world["asset_id"]})
+    spent: list[tuple[str, str]] = []
+
+    class _Counting:
+        def check(self, action: str, key: str) -> None:
+            spent.append((action, key))
+
+    with pytest.raises(Unprocessable), engine.begin() as c:
+        service.create(c, account_id=world["account_id"], project_id=world["project_id"],
+                       asset_id=world["asset_id"], limits=load_limits(), limiter=_Counting(),
+                       digest="d", key=uuid.uuid4().hex)
+
+    assert spent == [], "a refused request must not spend a rate-limit token"
+    with engine.begin() as c:
+        assert c.execute(text("SELECT count(*) FROM reviews WHERE project_id=:p"),
+                         {"p": world["project_id"]}).scalar_one() == 1
+        assert c.execute(text("SELECT count(*) FROM review_runs WHERE project_id=:p"),
+                         {"p": world["project_id"]}).scalar_one() == 1

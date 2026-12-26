@@ -28,8 +28,8 @@ import json
 import re
 import uuid
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field, replace
-from typing import Any, Literal
+from dataclasses import dataclass, replace
+from typing import Any
 
 from pydantic import ValidationError
 
@@ -37,10 +37,22 @@ from tracex.agents.context import BuiltContext
 from tracex.agents.contracts import AgentCandidate, Interpretation, SpecialistOutput
 from tracex.agents.profiles import AgentProfile
 from tracex.agents.tasks import AgentTask
-from tracex.core.model_contracts import GenerationRequest, GenerationResponse, Message, StaticFallback
+from tracex.core.model_contracts import GenerationRequest, GenerationResponse, Message
 from tracex.infrastructure.observability.logging import scrub
 from tracex.infrastructure.secrets.store import UnclassifiedStoreFault
-from tracex.seam import ReviewerOutput
+from tracex.seam import (
+    R_BUDGET,
+    ReviewerOutput,
+    TaskOutcome,
+)
+
+#: The names this module used to define and now re-exports from the seam, so every existing importer
+#: keeps them.
+__all__ = [
+    "R_BUDGET",
+    "ReviewerOutput",
+    "TaskOutcome",
+]
 
 GenerateFn = Callable[[GenerationRequest, uuid.UUID, asyncio.Event | None], Awaitable[GenerationResponse]]
 _NS = uuid.UUID("6f1f0d6e-4d0a-5d0e-9d0b-7a5c8c1c5a11")
@@ -49,7 +61,6 @@ _FENCED = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.DOTALL)
 # Public reason codes this module produces. Each has a fixed customer message in modules/reviews/status.py.
 R_UNAVAILABLE = "model_unavailable"
 R_REJECTED = "model_rejected"
-R_BUDGET = "budget_exhausted"
 R_INVALID = "invalid_model_output"
 # A task that stopped on a fault of ours rather than on anything the model or the provider did. Not a new public code:
 # it is the code this module's caller already stored for an unexplained failure, so a reader's reason_code is unchanged.
@@ -66,24 +77,6 @@ class RunModel:
     model: str | None = None
 
 
-@dataclass(frozen=True)
-class TaskOutcome:
-    state: Literal["completed", "failed", "cancelled"]
-    reason: str | None
-    coverage: Literal["executed", "failed", "budget_limited"]
-    specialist: SpecialistOutput | None = None
-    reviewer: ReviewerOutput | None = None
-    candidates: tuple[AgentCandidate, ...] = ()
-    interpretations: tuple[Interpretation, ...] = ()
-    rejected: tuple[str, ...] = ()  # one code per item the evidence gate dropped
-    model_calls: int = 0
-    charged_tokens: int = 0
-    fallback: StaticFallback | None = None
-    reviewed_refs: tuple[str, ...] = field(default=())
-    attempts: int = 0
-    eligible: int = 0  # observations assigned to the task
-    shown: int = 0  # observations whose context the builder actually showed the model
-    omissions: tuple[tuple[str, str], ...] = ()  # (path, reason) the context builder left out
 
 
 def parse_json(content: str) -> Any:  # noqa: ANN401

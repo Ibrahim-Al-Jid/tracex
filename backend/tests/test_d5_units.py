@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 from sqlalchemy import text
+from tests.conftest import TOOL_ROOT
 from tests.test_api_flow import env, fixture_zip, setup_project, zip_bytes  # noqa: F401
 from tests.test_d5_specialists import _generate_for, _interp
 from tests.test_foundation_units import NOW
@@ -208,7 +209,7 @@ def test_provider_rejection_preserves_the_static_report(env):  # noqa: F811
                             store=store,
                             reg=load_registry(),
                             limits=load_limits(),
-                            tool_root=Path("/tmp/sg"),
+                            tool_root=TOOL_ROOT,
                             now=NOW,
                             specialists=seam,
                         ))
@@ -413,7 +414,7 @@ def test_a_failing_specialist_stage_closes_the_agent_row_and_fails_the_run(env, 
                             store=store,
                             reg=load_registry(),
                             limits=load_limits(),
-                            tool_root=Path("/tmp/sg"),
+                            tool_root=TOOL_ROOT,
                             now=NOW,
                             specialists=seam,
                         ))
@@ -447,7 +448,7 @@ def _run_dep(env, fixture, key):  # noqa: F811
                             store=store,
                             reg=load_registry(),
                             limits=load_limits(),
-                            tool_root=Path("/tmp/sg"),
+                            tool_root=TOOL_ROOT,
                             now=NOW,
                             specialists=seam,
                         ))
@@ -507,3 +508,17 @@ def test_lead_skips_the_dependency_specialist_when_the_plan_declared_no_lockfile
     skip = {s.agent_id: s for s in plan_tasks("r", "s", PROFILES, [], ran, reg.capabilities, total_calls=12,
                                               total_tokens=24000).skips}["AGT-002"]
     assert skip.reason == "no_advisory_matches"
+
+
+def test_every_registered_specialist_profile_has_a_display_name() -> None:
+    """A specialist the plan can dispatch must not read as "Review agent" in the activity panel.
+
+    The label map is what a person sees beside a task. AGT-004 was missing from it, so the one agent phase 3 added was
+    the one the run view could not name; this walks the profiles on disk instead of restating the list.
+    """
+    from tracex.modules.reviews.status import AGENT_NAMES
+
+    profiles = Path(__file__).resolve().parents[1] / "src" / "tracex" / "agents" / "profiles"
+    ids = {json.loads(path.read_text())["id"] for path in profiles.glob("*/profile.json")}
+    assert ids, "no specialist profiles found"
+    assert ids <= set(AGENT_NAMES), f"unlabelled specialist(s): {sorted(ids - set(AGENT_NAMES))}"

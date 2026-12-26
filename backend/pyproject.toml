@@ -24,6 +24,7 @@ dependencies = [
   "boto3",
   "httpx",
   "httpx2",
+  "rfc8785==0.1.4",
 ]
 
 [project.optional-dependencies]
@@ -33,6 +34,7 @@ dev = [
   "pytest-timeout",
   "ruff",
   "mypy",
+  "jsonschema",
   "pgserver",
   "types-psycopg2",
   "types-PyYAML",

@@ -5,9 +5,9 @@ ADR-001 to 009 come from the design Blueprint. ADR-010 onward record decisions m
 The web application moved to `frontend/` on 7 December 2026. The ADRs that name the old location keep it, because they record what was true when they were written; this line is the index's note of the move.
 
 <!-- docs-paths: historical -->
-**Vacant numbers: 006, 018, 020 and 039.** All four were written and then deleted; none of them was skipped. `006-independent-evaluation-repository.md` and `020-benchmark-dataset-and-licences.md` came in with stage zero (`6c64f7c`), `039-r1-4-corpus-feasibility-decision.md` in `de467c5`, and the phase restructure removed all three on 5 December 2026 (`e32bdff2`) together with the evaluation and release work they governed: an independent evaluation repository, the benchmark dataset and its licences, and the R1.4 corpus feasibility decision. `018-hosted-deployment-and-scheduling.md` was deleted on 19 December 2026, with the hosting work it described.
+**Vacant numbers: 006, 018, 020, 039 and 054.** All five were written and then deleted; none of them was skipped. `006-independent-evaluation-repository.md` and `020-benchmark-dataset-and-licences.md` came in with stage zero (`6c64f7c`), `039-r1-4-corpus-feasibility-decision.md` in `de467c5`, and the phase restructure removed all three on 5 December 2026 (`e32bdff2`) together with the evaluation and release work they governed: an independent evaluation repository, the benchmark dataset and its licences, and the R1.4 corpus feasibility decision. `018-hosting-and-cost.md` was deleted on 19 December 2026, with the hosting work it described. `054` was deleted on 26 December 2026, with the Phase 4 panel it governed, which the owner removed from the open work.
 
-The numbers stay vacant rather than being reused, so a reference to ADR-020 in an old commit still means what it meant, and nothing is renumbered to close a gap. Nothing in the tree cites them now; the restructure and this note are the record of why they are gone, and the next decision takes 056, since 055 is the highest written.
+The numbers stay vacant rather than being reused, so a reference to ADR-020 in an old commit still means what it meant, and nothing is renumbered to close a gap. Nothing in the tree cites them now; the restructure and this note are the record of why they are gone, and the next decision takes 058, since 057 is the highest written.
 
 - [001 Modular monolith with isolated workers](001-modular-monolith.md)
 - [002 React SPA + Vite, FastAPI same-origin API](002-react-spa--vite.md)
@@ -58,5 +58,6 @@ The numbers stay vacant rather than being reused, so a reference to ADR-020 in a
 - [051 A finding can be dispositioned by the person who owns the project](051-a-finding-can-be-dispositioned.md)
 - [052 The owner can read the raw output a tool produced](052-the-owner-can-read-a-tool-s-raw-output.md)
 - [053 The four-phase model is the roadmap](053-the-four-phase-model.md)
-- [054 Ask TraceX spends from its own budget, keyed to the conversation](054-ask-tracex-spends-from-its-own-budget.md)
 - [055 The write grant is recorded per installation and per repository, and checked before each action](055-the-write-grant-is-per-repository-and-checked-before-each-action.md)
+- [056 An imported observation is its own table, `imported_observations`](056-an-imported-observation-is-its-own-table.md)
+- [057 A refused link is an error with its reason, not a coverage record](057-a-refused-link-is-an-error-not-a-coverage-record.md)

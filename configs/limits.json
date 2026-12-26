@@ -1,7 +1,7 @@
 {
   "_comment": "Starting values, decided in ADR-016 with reasoning. They are not measured on production workloads. Change a value only with an ADR update.",
-  "_unenforced": "Declared but NOT enforced yet: nothing. Three values were removed on 2026-12-20 rather than left looking enforced: openapi_or_policy_bytes, observations_max_bytes and observations_max_records (IMP-17). The intake that would read them is E1 work and not built, so the keys come back with the code that enforces them, and docs/gaps.md and ADR-016 record the gap in the meantime. raw_diagnostic_ttl_seconds is read: the maintenance pass deletes tool output past the window through maintenance.expire_raw_diagnostics (backend/tests/test_raw_diagnostics.py). audit_retention_days is read: the pass drops the whole month partitions of audit_events that end outside the window (maintenance.expire_audit_events), and drops nothing below the 30-day floor. The two retention values were set on 2026-12-05 by Ibrahim Hamdy: audit_retention_days 365 and raw_diagnostic_ttl_seconds 30 days. They are starting values chosen that day, not measured, and changing one is an ADR update.",
-  "version": "2026-12-04.starting-5",
+  "_unenforced": "Nothing: every value below is read by something. The three observation intake sizes are read by the observation import (E1.3): observations_max_request_bytes bounds that route's raw stream at the envelope, observations_max_bytes the cleaned canonical content the writer measures, and observations_max_records the number of records in the request (backend/tests/test_observation_limits_http.py). openapi_or_policy_bytes is read and enforced: the contract and policy routes bound their own stream with it and the envelope counts them against it, so a document up to the configured cap is accepted and one past it is refused 413 naming this key (backend/tests/test_contract_route.py). The four policy_review_* keys are read too: policy_review_calls_per_review and policy_review_tokens_per_review by engine/run.py::_budget_ceiling, which adds the policy allowance to the run's budget once and leaves every other agent's share alone, and policy_review_calls_per_declaration and policy_review_tokens_per_declaration by the policy-review planning in agents/lead.py, which clamps one declared statement to them.",
+  "version": "2026-12-25.starting-6",
   "zip_max_compressed_bytes": 52428800,
   "zip_max_expanded_bytes": 262144000,
   "zip_max_entries": 10000,
@@ -29,7 +29,15 @@
   "page_size_default": 50,
   "page_size_max": 200,
   "max_json_body_bytes": 1048576,
+  "observations_max_bytes": 10485760,
+  "observations_max_records": 10000,
+  "observations_max_request_bytes": 12582912,
   "dead_session_grace_seconds": 604800,
   "export_retention_days": 30,
-  "verification_history_per_connection": 20
+  "verification_history_per_connection": 20,
+  "openapi_or_policy_bytes": 5242880,
+  "policy_review_calls_per_declaration": 2,
+  "policy_review_tokens_per_declaration": 4000,
+  "policy_review_calls_per_review": 16,
+  "policy_review_tokens_per_review": 32000
 }

@@ -70,3 +70,4 @@ def test_the_limits_are_on_added_files_only() -> None:
     assert size.check([("a", 1)] * 3, max_files=3, max_bytes=10) == []
     assert size.check([("a", 1)] * 4, max_files=3, max_bytes=10) != []
     assert size.check([("a", 11)], max_files=3, max_bytes=10) != []
+

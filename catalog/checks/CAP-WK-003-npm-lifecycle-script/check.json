@@ -24,6 +24,13 @@
   ],
   "fixtures": {
     "positive": "fixtures/positive",
-    "clean": "fixtures/clean"
-  }
+    "clean": "fixtures/clean",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
+  },
+  "limitations": [
+    "Only the three install-time script names are read: preinstall, install and postinstall. prepare, prepack, postpack and every other script name are not reported, and an empty string under one of the three still counts.",
+    "The record points at the line of the script key, not at the command it runs, so a harmless and a destructive install hook read the same.",
+    "Only package.json files in the uploaded tree are read, with node_modules and .git skipped, so a dependency's own install hook is not seen unless that package is vendored into the tree."
+  ]
 }

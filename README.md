@@ -82,11 +82,15 @@ port 8000.
 3. Add source: upload a ZIP, or connect the GitHub App and pick a repository and commit.
 4. Start a review. A model connection is optional: without one the deterministic checks still run, and with one the
    account has to have turned code sharing on.
-5. Watch it run. A review moves from queued through preparing, running, validating and publishing to completed or
-   partial, and a partial run names what failed.
-6. Read the result at `/projects/<id>/findings`, `/evidence` and `/coverage`, then the report page at
-   `/projects/<id>/scans/<scan id>/report`, which exports the PDF that
-   `GET /v1/projects/<project id>/scans/<scan id>/report.pdf` returns.
+5. Watch it run. The state the API reports moves from `queued` to `running` and then to `completed`, `partial`,
+   `failed` or `cancelled`, and a partial run names what failed. While it runs, the review screen shows the stages it is
+   passing through (prepare source, static analysis, specialist analysis, validating findings, publish report); those
+   stages are internal and are not run states.
+6. Read the result in the review workspace at `/projects/<id>/reviews/<scan id>`, which is where the evidence, the
+   coverage and the PDF export live. Older addresses still land somewhere true: `/projects/<id>/findings` and
+   `/projects/<id>/scans/<scan id>/report` both redirect to the review workspace, and `/projects/<id>/inventory`
+   redirects to `/projects/<id>/coverage`. The PDF itself is
+   `GET /v1/projects/<project id>/scans/<scan id>/report.pdf`.
 
 ## What it checks for
 
@@ -114,7 +118,7 @@ commands and more:
 | Check | What it refuses |
 |---|---|
 | generated OpenAPI and TypeScript types | a committed contract, or generated types, that no longer match the app |
-| documentation paths | a document naming a repository path that does not exist |
+| documentation paths | a document naming a repository path that does not exist, where the path starts at a repository root; a root-less module or folder name (`worker/purge.py`) is not read |
 | requirements traceability | a Blueprint requirement with no row, or a row naming a file that does not exist |
 | coverage matrix | a committed coverage page that disagrees with the registry |
 | change size | a change far larger than a normal one, unless it carries the `large-change` label |
@@ -124,7 +128,11 @@ commands and more:
 | image scan | nothing yet: it reports the HIGH and CRITICAL findings that have a fix, and fails only when its gate is switched on |
 
 `ci-required` is the one required check: a job that ran and failed blocks a merge, a job skipped because the change did
-not touch its area does not, and a run where every job was skipped fails. [docs/quality.md](docs/quality.md) says what
+not touch its area does not, and a run where every job was skipped fails. The documentation, traceability, tree-facts and
+env-example checks run on a push to `main` as well as on a pull request, so a green `main` run covers them, and a skip
+of any of the four fails the gate because none of them is conditional on which area changed. Change-size is the one
+pull-request-only check, because what it measures is the size of the diff under review and not the size of a commit that
+has already landed; its skip on a push is expected, and its skip on a pull request fails the gate. [docs/quality.md](docs/quality.md) says what
 the tests prove, and [.github/workflows/ci.yml](.github/workflows/ci.yml) is the pipeline itself.
 
 ## Where things are
@@ -202,9 +210,10 @@ log so a reset can be finished locally; it is off by default.
 bucket. If the proxy runs on the same host or in the same network namespace as the API, also start uvicorn with
 `--no-proxy-headers`: uvicorn's default rewrites the caller's address from `X-Forwarded-For` before the API reads it,
 which would let a caller choose the bucket the login and reset limits count against.
-[docs/operations.md](docs/operations.md) has the detail. The compose stack in this repository already does both: nginx is
-a separate container on the network the variable names, so the API's socket peer is that container's address and not
-loopback.
+[docs/operations.md](docs/operations.md) has the detail. The compose stack in this repository sets the variable
+(`compose.yaml:39`) and does not pass the flag: nginx is a separate container on the network the variable names, so the
+API's socket peer is that container's address and not loopback, and there is no forwarded header for uvicorn to rewrite
+the caller's address from.
 
 ## Licence and security
 

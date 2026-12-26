@@ -36,6 +36,11 @@ from tracex.deterministic.vocabulary import ecosystems, languages
 UNPLANNED_STATES = ("planned", "unsupported")
 MAX_READ_BYTES = 2 * 1024 * 1024  # a larger source file is still analysed; it is just not read for import detection
 MINIFIED = re.compile(r"\.min\.(js|mjs|cjs)$", re.IGNORECASE)
+#: How many paths one gap clause names, and the ceiling on that clause in characters. A reason can carry two of these
+#: clauses after the sentence that states the answer, so the bound is on one clause and not on the whole reason; the
+#: ceiling is what keeps one long path from growing the sentence a path at a time (UNC-06).
+NAMED_GAP_PATHS = 3
+GAP_CLAUSE_CHARS = 240
 
 # reason codes: stable, machine-readable, shown in coverage and exclusions
 EXCL_DEPENDENCY_DIR = "dependency_directory"
@@ -65,6 +70,30 @@ def exclusion_reason(path: str) -> str | None:
     if MINIFIED.search(pure.name):
         return EXCL_MINIFIED
     return None
+
+
+def _gap_subject(shown: Sequence[str], total: int, noun: str) -> str:
+    """The subject of a gap sentence: the paths it may name, then how many it does not."""
+    if not shown:
+        return f"{total} {noun}{'s' if total > 1 else ''}"
+    rest = total - len(shown)
+    return ", ".join(shown) + (f" and {rest} more" if rest else "")
+
+
+def _gap_clause(paths: Sequence[str], noun: str, template: str) -> str:
+    """One sentence about unread paths, bounded to NAMED_GAP_PATHS paths and GAP_CLAUSE_CHARS characters.
+
+    The ceiling is measured on what a reader sees: `template` is formatted with the subject and the result is the whole
+    sentence, so neither a large tree nor a long path can grow it. Whatever is left out is counted rather than listed,
+    and the template carries no threshold and no mechanism: it says what was not read and what that leaves out.
+    """
+    shown: list[str] = []
+    for path in paths[:NAMED_GAP_PATHS]:
+        candidate = [*shown, path]
+        if len(template.format(subject=_gap_subject(candidate, len(paths), noun))) > GAP_CLAUSE_CHARS:
+            break  # a path too long to name on its own leaves the subject counting instead
+        shown = candidate
+    return template.format(subject=_gap_subject(shown, len(paths), noun))
 
 
 def file_matches(capability: dict[str, Any], file: Any) -> bool:
@@ -149,6 +178,13 @@ def plan_scan(reg: Registry, files: list[Any], root: Path, modules: set[str] | N
     for f in analysable:
         if f.language != "python" and wanted - imported:
             imported |= _imported(root, f.path, wanted - imported)
+    #: The evidence the dependency answer below did not read, named so that answer does not read as a statement about
+    #: the whole project (UNC-06): a manifest the planner did not open, and a file it did not read for imports. Both are
+    #: the same defect as an unreadable manifest - a dependency called absent on evidence nobody read - and both are
+    #: named rather than turned into a different state, because the answer for the rest of the tree is still correct.
+    unread_manifests = sorted({f.path for f in files
+                               if PurePosixPath(f.path).name == "package.json" and exclusion_reason(f.path) is not None})
+    unread_imports = sorted({f.path for f in analysable if f.language != "python" and f.size > MAX_READ_BYTES})
     targets: set[str] = set()
     vocabulary = languages()
     read_only = set(vocabulary.declared) - set(vocabulary.analysed) - {ANY_LANGUAGE}
@@ -185,6 +221,21 @@ def plan_scan(reg: Registry, files: list[Any], root: Path, modules: set[str] | N
                     f"{' or '.join(deps)} is declared could not be established", ())
             else:
                 absent_dependency = f"{' or '.join(deps)} is neither declared in a package.json nor imported by a source file"
+                gaps = []
+                if unread_manifests:
+                    many = len(unread_manifests) > 1
+                    gaps.append(_gap_clause(
+                        unread_manifests, "manifest",
+                        f"{{subject}} {'were' if many else 'was'} not read because "
+                        f"{'they are' if many else 'it is'} in an excluded directory"))
+                if unread_imports:
+                    many = len(unread_imports) > 1
+                    gaps.append(_gap_clause(
+                        unread_imports, "file",
+                        f"{{subject}} {'were' if many else 'was'} not read, so "
+                        f"{'their' if many else 'its'} imports are not part of this answer"))
+                if gaps:
+                    absent_dependency += "; the evidence is incomplete: " + "; ".join(gaps)
                 plan.capabilities[cap_id] = CapabilityPlan(cap_id, "not_applicable", absent_dependency, ())
         else:
             plan.capabilities[cap_id] = CapabilityPlan(cap_id, "applicable", None, eligible)

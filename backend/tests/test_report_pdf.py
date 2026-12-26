@@ -113,6 +113,10 @@ def test_public_report_and_both_exports_withhold_sensitive_code(tmp_path: Path, 
                        evidence_digest=hashlib.sha256(source.encode()).hexdigest())
         attach_snippets(tmp_path, [finding])
     stored = json.dumps(_body(findings=[finding]))
+    # A current body carries the two sections report-4 added, so nothing is derived for it at serve time and the served
+    # bytes are the stored bytes.
+    stored = json.dumps({**json.loads(stored), "declared": {"items": [], "stale": False, "stale_note": None},
+                         "observed": {"scope_ids": ["sc-1"], "finding_count": 1, "note": "observed"}})
     stored_digest = hashlib.sha256(stored.encode()).hexdigest()
     conn = MagicMock()
     conn.execute.return_value.first.return_value.payload_ref = "inline:" + stored

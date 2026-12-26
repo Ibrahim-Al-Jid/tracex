@@ -13,20 +13,19 @@ fails here instead of quietly passing.
 from __future__ import annotations
 
 import json
-import os
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
-from tests.tool_requirements import DEFAULT_TOOL_ROOT, tool_reason
+from tests.conftest import TOOL_ROOT
+from tests.tool_requirements import tool_reason
 
 from tracex.core.limits import repo_root
 
 ROOT = repo_root()
 IGNORE = ROOT / ".gitleaksignore"
 CONFIG = ROOT / ".gitleaks.toml"
-TOOL_ROOT = Path(os.environ.get("TRACEX_ANALYZER_TOOL_ROOT", str(DEFAULT_TOOL_ROOT)))
 BINARY = TOOL_ROOT / "bin" / "gitleaks"
 
 #: The commit that introduced the two fixtures, and the two findings gitleaks reports in it. A fingerprint is

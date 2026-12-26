@@ -28,7 +28,9 @@
   "fixtures": {
     "positive": "fixtures/positive",
     "clean": "fixtures/clean",
-    "no_lockfile": "fixtures/no_lockfile"
+    "no_lockfile": "fixtures/no_lockfile",
+    "fixed": "fixtures/fixed",
+    "near_miss": "fixtures/near_miss"
   },
   "limitations": [
     "The Go extractor reads go.mod as the package source and the versions from the go.sum beside it; go.sum on its own is not a package source the scanner accepts, so a module tree with no go.mod is not this check's finding.",

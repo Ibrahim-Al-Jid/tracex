@@ -9,10 +9,10 @@ No bubblewrap and no real tool here: the start itself is what is under test, so 
 from __future__ import annotations
 
 import errno
-from pathlib import Path
 from typing import Any
 
 import pytest
+from tests.conftest import TOOL_ROOT
 
 from tracex.core.limits import load_limits, repo_root
 from tracex.deterministic.catalog import load_registry
@@ -70,7 +70,7 @@ def test_the_retry_reaches_the_registered_tool_entry_point(monkeypatch, tmp_path
     monkeypatch.setattr(runner.subprocess, "Popen", always_fails)
     reg = load_registry()
     with pytest.raises(ToolFailure) as caught:
-        runner.run_registered_tool(reg, "semgrep", tmp_path, Path("/tmp/sg"), load_limits(),
+        runner.run_registered_tool(reg, "semgrep", tmp_path, TOOL_ROOT, load_limits(),
                                        targets=["app.py"])
     assert caught.value.status == "sandbox_unavailable"
     assert caught.value.tool == "" or caught.value.tool == "semgrep"
@@ -98,6 +98,6 @@ def test_a_tool_that_started_and_failed_is_not_retried(monkeypatch, tmp_path):
     monkeypatch.setattr(runner.subprocess, "Popen", starts_once)
     reg = load_registry()
     with pytest.raises(ToolFailure):
-        runner.run_registered_tool(reg, "semgrep", tmp_path, Path("/tmp/sg"), load_limits(),
+        runner.run_registered_tool(reg, "semgrep", tmp_path, TOOL_ROOT, load_limits(),
                                        targets=["app.py"])
     assert len(calls) == 1  # started once, failed once, never restarted

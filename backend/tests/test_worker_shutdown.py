@@ -10,10 +10,10 @@ import threading
 import time
 import uuid
 from datetime import UTC, datetime
-from pathlib import Path
 
 import pytest
 from sqlalchemy import text
+from tests.conftest import TOOL_ROOT
 from tests.test_api_flow import env, setup_project, zip_bytes  # noqa: F401  the API world the run-once case drives
 
 from tracex.core.limits import load_limits
@@ -47,7 +47,7 @@ def test_a_worker_without_its_analyzer_root_exits_naming_the_setting(monkeypatch
     with pytest.raises(SystemExit) as exited:
         worker.main()
     assert "TRACEX_ANALYZER_TOOL_ROOT" in str(exited.value.code)
-    worker.require_configuration(Settings(analyzer_tool_root=Path("/tmp/sg")))  # a configured worker starts
+    worker.require_configuration(Settings(analyzer_tool_root=TOOL_ROOT))  # a configured worker starts
 
 
 def test_a_transient_claim_fault_is_retried_instead_of_ending_the_worker() -> None:
@@ -162,7 +162,7 @@ def test_a_claim_lost_inside_the_attempt_carries_its_job_out(env, monkeypatch, t
 
     monkeypatch.setattr(worker, "process_job", lost)
     with pytest.raises(leases.StaleLease) as refused:
-        worker.run_once(eng, Settings(analyzer_tool_root=Path("/tmp/sg")), load_limits(), store, "w1",
+        worker.run_once(eng, Settings(analyzer_tool_root=TOOL_ROOT), load_limits(), store, "w1",
                         now=lambda: datetime(2026, 1, 1, tzinfo=UTC))
     assert refused.value.job_id is not None, "the attempt did not name the job the lost claim was for"
     with eng.connect() as c:

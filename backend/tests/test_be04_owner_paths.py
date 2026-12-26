@@ -49,6 +49,10 @@ from tracex.security.rate_limit import DEFAULT_RULES, RateLimiter
 
 PAYLOAD = zip_bytes({"walk/app.js": b"x = 1;\n"})
 
+#: The smallest document the contract route accepts: JSON, and every reference inside it. The walk stores it against a
+#: `url` asset, which is what a contract describes, and reads back a 201.
+CONTRACT = b'{"openapi": "3.0.3", "info": {"title": "walk", "version": "1"}, "paths": {}}'
+
 #: What each walked route answers the account that owns it. Every value here was read off a run of this module
 #: against the tree it was committed on; none of them is a guess, and a route whose answer changes fails this table.
 EXPECTED: dict[tuple[str, str], int] = {
@@ -81,12 +85,17 @@ EXPECTED: dict[tuple[str, str], int] = {
     # Assets, uploads and artifacts
     ("POST", "/v1/projects/{project_id}/assets"): 201,
     ("PATCH", "/v1/projects/{project_id}/assets/{asset_id}"): 200,
+    ("POST", "/v1/projects/{project_id}/assets/{asset_id}/contracts"): 201,
     ("GET", "/v1/projects/{project_id}/assets"): 200,
     ("GET", "/v1/projects/{project_id}/artifacts"): 200,
     ("GET", "/v1/projects/{project_id}/artifacts/{artifact_version_id}/inventory"): 200,
     ("POST", "/v1/projects/{project_id}/upload-intents"): 201,
     ("PUT", "/v1/projects/{project_id}/upload-intents/{intent_id}/content"): 204,
     ("POST", "/v1/projects/{project_id}/artifacts/finalize"): 201,
+    ("POST", "/v1/projects/{project_id}/assets/{asset_id}/policies"): 201,
+    ("POST", "/v1/projects/{project_id}/assets/{asset_id}/observations"): 201,
+    # 201 on a first record; the same pair re-verified answers 200 (tests/test_artifact_link_route.py).
+    ("POST", "/v1/projects/{project_id}/artifact-links"): 201,
     # Scans
     ("POST", "/v1/projects/{project_id}/scans"): 202,
     ("GET", "/v1/projects/{project_id}/scans"): 200,
@@ -94,6 +103,7 @@ EXPECTED: dict[tuple[str, str], int] = {
     ("POST", "/v1/projects/{project_id}/scans/{scan_id}/cancel"): 202,
     ("GET", "/v1/projects/{project_id}/scans/{scan_id}/report"): 200,
     ("GET", "/v1/projects/{project_id}/scans/{scan_id}/report.pdf"): 200,
+    ("GET", "/v1/projects/{project_id}/scans/{scan_id}/report.sarif"): 200,
     ("GET", "/v1/projects/{project_id}/scans/{scan_id}/export"): 200,
     ("GET", "/v1/projects/{project_id}/scans/{scan_id}/evidence"): 200,
     ("GET", "/v1/projects/{project_id}/scans/{scan_id}/evidence/{evidence_id}"): 200,
@@ -121,6 +131,14 @@ EXPECTED: dict[tuple[str, str], int] = {
 
 #: Rows whose normal path needs a second party this module cannot stand up, and the test that does drive them.
 COVERED_ELSEWHERE: dict[tuple[str, str], str] = {
+    # The list the panel reads back through: the BE-04 walk drives the write path, and the route's own tests cover
+    # the page it answers.
+    ("GET", "/v1/projects/{project_id}/artifact-links"):
+        "tests/test_artifact_link_route.py::test_a_recorded_link_is_listed_with_the_verdict_the_row_holds",
+    ("GET", "/v1/projects/{project_id}/assets/{asset_id}/observations"):
+        "tests/test_observation_import.py::test_the_list_answers_a_page_of_what_was_imported_without_the_content",
+    ("GET", "/v1/projects/{project_id}/assets/{asset_id}/policies"):
+        "tests/test_policy_route.py::test_the_policy_versions_of_an_asset_are_listed_with_the_create_route_s_own_shape",
     ("GET", "/v1/github/install/start"):
         "tests/test_github_install_flow.py::test_start_sends_the_browser_to_github_with_a_state_this_session_keeps",
     ("GET", "/v1/github/install/callback"):
@@ -183,6 +201,7 @@ def _run_walk(w: World) -> dict[tuple[str, str], int]:
 
     def send(client: TestClient, method: str, template: str, *, who: str | None = "a",
              body: dict[str, Any] | None = None, content: bytes | None = None,
+             params: dict[str, str] | None = None,
              overrides: dict[str, str] | None = None) -> Any:
         url = template.format(**{**fmt, **(overrides or {})})
         headers: dict[str, str] = w.headers(who) if who is not None else {"Origin": ORIGIN}
@@ -193,6 +212,8 @@ def _run_walk(w: World) -> dict[tuple[str, str], int]:
             kwargs["json"] = body
         if content is not None:
             kwargs["content"] = content
+        if params is not None:
+            kwargs["params"] = params
         response = client.request(method, url, **kwargs)
         recorded[(method, template)] = response.status_code
         return response
@@ -216,6 +237,7 @@ def _run_walk(w: World) -> dict[tuple[str, str], int]:
                      "/v1/projects/{project_id}/scans/{scan_id}/status",
                      "/v1/projects/{project_id}/scans/{scan_id}/report",
                      "/v1/projects/{project_id}/scans/{scan_id}/report.pdf",
+                     "/v1/projects/{project_id}/scans/{scan_id}/report.sarif",
                      "/v1/projects/{project_id}/scans/{scan_id}/export",
                      "/v1/projects/{project_id}/scans/{scan_id}/evidence",
                      "/v1/projects/{project_id}/scans/{scan_id}/evidence/{evidence_id}",
@@ -240,6 +262,34 @@ def _run_walk(w: World) -> dict[tuple[str, str], int]:
                         overrides={"project_id": project}), "id")
     send(owner, "PATCH", "/v1/projects/{project_id}/assets/{asset_id}", body={"exposure": "internet"},
          overrides={"project_id": project, "asset_id": asset})
+    # A contract describes an API, so the walk declares a `url` asset for it and stores the document against that one.
+    api_asset = _field(send(owner, "POST", "/v1/projects/{project_id}/assets",
+                            body={"kind": "url", "identifier": "https://api.walk.test/openapi.json"},
+                            overrides={"project_id": project}), "id")
+    left_contract = send(owner, "POST", "/v1/projects/{project_id}/assets/{asset_id}/contracts", content=CONTRACT,
+                         params={"label": "walk contract"}, overrides={"project_id": project, "asset_id": api_asset})
+    # A second API asset, so the link below has two stored versions in one project to name.
+    second_api = _field(send(owner, "POST", "/v1/projects/{project_id}/assets",
+                             body={"kind": "url", "identifier": "https://api2.walk.test/openapi.json"},
+                             overrides={"project_id": project}), "id")
+    right_contract = send(owner, "POST", "/v1/projects/{project_id}/assets/{asset_id}/contracts", content=CONTRACT,
+                          params={"label": "walk contract two"},
+                          overrides={"project_id": project, "asset_id": second_api})
+    send(owner, "POST", "/v1/projects/{project_id}/artifact-links",
+         body={"left_artifact_version_id": _field(left_contract, "id"),
+               "right_artifact_version_id": _field(right_contract, "id"),
+               "left_digest": left_contract.json()["digest"], "right_digest": right_contract.json()["digest"]},
+         overrides={"project_id": project})
+    # A policy asset, so the policy route has the one kind of asset it stores against.
+    policy_asset = _field(send(owner, "POST", "/v1/projects/{project_id}/assets",
+                               body={"kind": "policy", "identifier": "walk-policy"},
+                               overrides={"project_id": project}), "id")
+    send(owner, "POST", "/v1/projects/{project_id}/assets/{asset_id}/policies", content=b'{"version": 1}',
+         params={"label": "walk policy"}, overrides={"project_id": project, "asset_id": policy_asset})
+    send(owner, "POST", "/v1/projects/{project_id}/assets/{asset_id}/observations",
+         body={"records": [{"source": "walk", "captured_at": "2026-12-20T10:00:00+00:00", "environment": "production",
+                            "content": {"hosts": ["a"]}}]},
+         overrides={"project_id": project, "asset_id": policy_asset})
     intent = _field(send(owner, "POST", "/v1/projects/{project_id}/upload-intents",
                          body={"asset_id": asset, "expected_size": len(PAYLOAD),
                                "expected_digest": hashlib.sha256(PAYLOAD).hexdigest()},

@@ -133,6 +133,31 @@ def seed_report(conn: Any, project_id: Any, run_id: Any, payload: dict[str, Any]
     return digest
 
 
+def scope_labels(payload: dict[str, Any]) -> dict[str, str]:
+    """Each scope's generated id, named by the position the body lists that scope in.
+
+    A scope id is a per-run value: each run inserts its own scope row, so two runs of one snapshot name different rows
+    by construction. The sections that repeat the id - ``scope_rollup``, ``scope_comparison`` and ``observed`` - would
+    therefore differ between two runs for no reason but the row's name. Replacing the value with its position keeps
+    what the parity tests are for: two scopes still have to be listed as two, in the same order, with the same count
+    each, so a body that dropped a scope or moved a count from one scope to another still fails.
+    """
+    ids = [str(s["scope_id"]) for s in payload.get("scopes") or []
+           if isinstance(s, dict) and s.get("scope_id") is not None]
+    return {scope_id: f"<scope {n}>" for n, scope_id in enumerate(ids, start=1)}
+
+
+def relabel_ids(value: Any, labels: dict[str, str]) -> Any:
+    """The same document with every string that is one of the labels' keys replaced by its label, at any depth."""
+    if isinstance(value, dict):
+        return {k: relabel_ids(v, labels) for k, v in value.items()}
+    if isinstance(value, list):
+        return [relabel_ids(v, labels) for v in value]
+    if isinstance(value, str):
+        return labels.get(value, value)
+    return value
+
+
 def gateway_response(*, code: str | None = None, outage: bool = False) -> Any:
     """One answer from the model layer, completed or failed, with the fixed words the gateway would use.
 
@@ -156,3 +181,22 @@ def gateway_response(*, code: str | None = None, outage: bool = False) -> Any:
     return GenerationResponse(provider="fake", model="m1", status="error", duration_seconds=1.5,
                               error=GatewayError(code=code, message=message, retryable=retryable),
                               model_calls=3, charged_tokens=6048, fallback=fb)
+
+
+def stub_side(monkeypatch, **overrides):
+    """The agent side a test runs with: the real one, with the named calls replaced.
+
+    The engine reaches the agent side through ``tracex.seam`` and names no agent module, so a test that used to patch
+    ``build_context`` or ``plan_tasks`` on the stage module patches the side the stage resolves instead. The keywords
+    are the five fields of :class:`tracex.seam.AgentSide`, and an attempt that carries no side of its own uses the one
+    installed here for the length of the test.
+    """
+    from dataclasses import replace
+
+    from tracex import seam
+    from tracex.bootstrap.agent_side import build_agent_side
+
+    current = seam._default_side or build_agent_side()
+    side = replace(current, **overrides)
+    monkeypatch.setattr("tracex.seam._default_side", side)
+    return side

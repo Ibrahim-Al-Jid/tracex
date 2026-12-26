@@ -59,12 +59,14 @@ changing what an attempt means, or making a cancel idempotent means editing the 
 disagreement shows up as a run that looks queued while nothing runs it. One module owning the vocabulary and the
 transitions, called from both sides, removes that class of bug.
 
-**b. The pipeline writes its own SQL for the finding lifecycle.** `_publish` inserts observations, evidence,
-candidates, validation decisions, findings, occurrences, evidence links, risk assessments and coverage records. This is
-why the two performance fixes in this queue (#40, #44) both landed inside that function: it is the only place that
-knows the shape of those writes. It also means the report reads the same tables by a different path, and a rule about
-findings (what counts as one instance, when a finding is reopened) can be implemented in one place and missed in the
-other. Extraction is the single biggest structural improvement available.
+**b. The finding lifecycle's SQL has moved out of the pipeline.** `_publish` used to insert observations, evidence,
+candidates, validation decisions, findings, occurrences, evidence links, risk assessments and coverage records itself,
+which is why the two performance fixes in this queue (#40, #44) both landed inside that function. The finding tables'
+writes now live in `modules/findings/service.py` (see row 2 above: findings, occurrences and their evidence links, then
+candidates with their evidence roles and validation decision, then the risk assessment of each occurrence), so a rule
+about findings is implemented in one place rather than in the pipeline and in the report's own read path. Coverage stays
+in the pipeline, because it is about what was looked at rather than about a finding, and the observation and evidence
+writes stay with it.
 
 **c. The generated contract files are committed, and CI checks them.** `contracts/openapi/tracex.openapi.json` is
 checked in CI by `backend/scripts/export_openapi.py --check`, and `frontend/src/generated/schema.d.ts` by
@@ -116,7 +118,7 @@ are a starting point to argue with; the useful output is the shape of the curve 
 1. The status endpoint reads the coverage rows, not the report body. The route asks `coverage_records` for the
    run's rows and builds coverage from them; it reads and parses the stored body only when a run has no coverage rows,
    which is the case for a report published before those rows were written. The poll's own cost is measured in
-   [status-poll-cost.md](operations.md): 6 statements per poll at every size when measured, 8 now that the route also
+   [the status poll's cost](operations.md): 6 statements per poll at every size when measured, 8 now that the route also
    reads agents and activity (still flat across sizes, under the cap of 10). The body's parse cost, 0.07 ms at 24 KB,
    1.02 ms at 346 KB and 4.08 ms at 1.38 MB, is paid only on that fallback, so a large report does not tax every poll;
    if the fallback ever matters, `reports` gains a `coverage` column written beside the digest and it disappears.
@@ -129,7 +131,7 @@ are a starting point to argue with; the useful output is the shape of the curve 
 3. The rate limiter and the idempotency records are already shared, so a second API process neither doubles a bucket
    nor replays a mutation: buckets are `rate_limit_buckets` spent with one atomic statement per check (migration 0006),
    and keys are `idempotency_records` under a transaction-scoped advisory lock. What they cost is measured in
-   [scale-budget.md](operations.md): one statement and 0.147 ms per check, and a second connection held while the
+   [the per-check budget](operations.md): one statement and 0.147 ms per check, and a second connection held while the
    request's own is open.
 4. The findings list reads evidence per occurrence on the page; on a page of 200 findings that is 200 extra queries.
    Same fix as #40, applied to the list.
@@ -150,11 +152,11 @@ The four moves this list used to carry are done, and section 1 records each of t
 (finding 2a), the errors split, the response models, and the findings service. What is left:
 
 1. Run the load test against whatever the budget settles at. The harness is in [`loadtest/`](../loadtest/README.md)
-   and the status poll's own cost is measured ([status-poll-cost.md](operations.md)); the run is what
+   and the status poll's own cost is measured ([the status poll's cost](operations.md)); the run is what
    turns it into a latency number.
 
 ## Agents and orchestration
 
-The code-based Analysis Lead routes deterministic observations to bounded specialists; AGT-001 source/configuration, AGT-002 dependency, AGT-003 conditional reviewer. Context is scoped and redacted; code sharing is opt-in. Which languages a model request may contain is data: the `model_visible` flag on each language in the engine folder's `languages.json`, read by `agents/models/scope.py`, javascript and typescript today, with the module's own set kept as the answer for a file that does not carry the flag yet and for a tree that does not carry the file at all, and a file that is present and wrong stopping the service rather than being read past. The scanner side of the same file records `analysed`, which decides the extension-to-language map of the inventory and which languages the planner analyses as source, so a language is added to the vocabulary and not to two modules. The worker uses a pinned model connection and shared review budget. The reviewer cannot turn unsupported model assertions into confirmed evidence. See [ADR-031](adr/031-specialists-lead-validation-reviewer.md), [ADR-037](adr/037-model-connection-selection-and-the-review-seam.md), [activity](foundation/review-activity.md) and [gateway](foundation/model-gateway.md).
+The code-based Analysis Lead routes deterministic observations to bounded specialists; AGT-001 source/configuration, AGT-002 dependency, AGT-003 conditional reviewer, and AGT-004 policy reviewer for a declared policy or a declared link (`backend/src/tracex/agents/profiles/policy_reviewer/`, `agents/lead.py` `DECLARED_KINDS`, `docs/records/p63-policy-specialist.md`). Context is scoped and redacted; code sharing is opt-in. Which languages a model request may contain is data: the `model_visible` flag on each language in the engine folder's `languages.json`, read by `agents/models/scope.py`, javascript and typescript today, with the module's own set kept as the answer for a file that does not carry the flag yet and for a tree that does not carry the file at all, and a file that is present and wrong stopping the service rather than being read past. The scanner side of the same file records `analysed`, which decides the extension-to-language map of the inventory and which languages the planner analyses as source, so a language is added to the vocabulary and not to two modules. The worker uses a pinned model connection and shared review budget. The reviewer cannot turn unsupported model assertions into confirmed evidence. See [ADR-031](adr/031-specialists-lead-validation-reviewer.md), [ADR-037](adr/037-model-connection-selection-and-the-review-seam.md), [activity](foundation/review-activity.md) and [gateway](foundation/model-gateway.md).
 
-Functional checks: route source and dependency tasks based on applicability; skip inapplicable tasks explicitly; persist observations and handoffs; validate structured responses; recover after failure without duplicate writes; combine valid findings in one report. The recorded real-model run did not exercise all three successfully. Future API and policy specialists are design work, not current capabilities.
+Functional checks: route source and dependency tasks based on applicability; skip inapplicable tasks explicitly; persist observations and handoffs; validate structured responses; recover after failure without duplicate writes; combine valid findings in one report. The recorded real-model run did not exercise all three successfully. A future API specialist is design work, not a current capability.

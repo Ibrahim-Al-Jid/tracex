@@ -229,7 +229,8 @@ the decision document for both, with the numbers. It changes no code.
 The limiter and the idempotency records are not per process. The buckets are a table (`rate_limit_buckets`, UNLOGGED,
 migration 0006) spent with one atomic statement per check, and `api/app.py` wires `PostgresRateLimiter`. An
 `Idempotency-Key` is a row in `idempotency_records`, serialised by a transaction-scoped advisory lock. So the premise
-in structure.md 3.3 ("a second API instance doubles every bucket and can replay a mutation") was true when it was
+in the retired structure.md 3.3, whose content now lives in [architecture.md](architecture.md) ("a second API
+instance doubles every bucket and can replay a mutation") was true when it was
 written and is not true now.
 
 What that sharing costs a request, measured by `backend/tests/test_shared_limit_cost.py`:
@@ -246,9 +247,10 @@ limiter's transaction is separate from the request's on purpose (a rolled-back f
 ### The pool as it actually is
 
 As measured for this note, before the budget below was applied (it has landed since, in `make_engine`), `api/main.py`,
-`worker/main.py` and `worker/purge.py` each built their engine with `create_engine(url,
+`worker/main.py` and the purge entrypoint (then `worker/purge.py`, now
+`backend/src/tracex/modules/projects/purge.py`, run by the maintenance pass) each built their engine with `create_engine(url,
 pool_pre_ping=True)` and no pool arguments, so each took SQLAlchemy's defaults: `pool_size=5`, `max_overflow=10`,
-`pool_timeout=30` seconds. That was **15 connections per process**, not the 5 + 5 that structure.md 3.2 states; the
+`pool_timeout=30` seconds. That was **15 connections per process**, not the 5 + 5 that the retired structure.md 3.2 states; the
 5 + 5 lives in `infrastructure/database/session.py:make_engine`, which nothing in `src` calls.
 
 `compose.yaml` sets no `max_connections`, so Postgres 16 uses its default of 100, three of them reserved for
