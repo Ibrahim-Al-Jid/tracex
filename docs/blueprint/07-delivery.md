@@ -41,8 +41,8 @@ phase of its own, and the reference slice is not proof of every phase 1 feature.
 **Done means** a person can register, create a project, add a ZIP or a GitHub revision, run a review, watch it, and read a
 report whose every finding points at a file, a line and a digest, with the coverage saying what was not read. It is proven
 by the real-backend journeys in `frontend/e2e/` and by the traceability rows for REQ-001 to REQ-010 and REQ-022 to
-REQ-028. Two of those rows are `partial` rather than `proved`, and the phase's acceptance carries that limit: REQ-001's
-component path is unproven for reduced motion, and REQ-027's restore has not been run against populated data.
+REQ-028. One of those rows is `partial` rather than `proved`, and the phase's acceptance carries that limit: REQ-027's
+restore has been run against a populated database but not on the machine that runs the stack.
 
 ## Phase 2 — the engine
 
