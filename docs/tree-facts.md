@@ -56,11 +56,11 @@ The operations whose 2xx answer names no schema, which is the set a client canno
 
 | File | Ecosystem | Packages | Records | Export last modified | Bytes | Reader |
 |---|---|---|---|---|---|---|
-| `SNAPSHOT-crates.io.json` | `crates.io` | 1760 | 3177 | Sun, 20 Dec 2026 22:33:37 GMT | 83294 | `CAP-WK-002-cargo-lockfile` |
-| `SNAPSHOT-Go.json` | `Go` | 1681 | 10062 | Mon, 21 Dec 2026 09:33:35 GMT | 237589 | `CAP-WK-002-go-mod` |
-| `SNAPSHOT-Maven.json` | `Maven` | 3324 | 7207 | Mon, 21 Dec 2026 07:33:29 GMT | 195299 | `CAP-WK-002-maven-pom` |
-| `SNAPSHOT.json` | `npm` | 3805 | 7951 | Mon, 21 Dec 2026 10:33:27 GMT | 215379 | `CAP-WK-002-npm-lockfile` |
-| `SNAPSHOT-PyPI.json` | `PyPI` | 1738 | 14480 | Mon, 21 Dec 2026 08:33:27 GMT | 355546 | `CAP-WK-002-pypi-lockfile` |
+| `SNAPSHOT-crates.io.json` | `crates.io` | 1769 | 3207 | Mon, 28 Dec 2026 10:48:39 GMT | 84048 | `CAP-WK-002-cargo-lockfile` |
+| `SNAPSHOT-Go.json` | `Go` | 1688 | 10077 | Fri, 25 Dec 2026 14:18:48 GMT | 237994 | `CAP-WK-002-go-mod` |
+| `SNAPSHOT-Maven.json` | `Maven` | 3336 | 7269 | Fri, 25 Dec 2026 22:04:12 GMT | 196973 | `CAP-WK-002-maven-pom` |
+| `SNAPSHOT.json` | `npm` | 3820 | 8003 | Mon, 28 Dec 2026 11:33:28 GMT | 216783 | `CAP-WK-002-npm-lockfile` |
+| `SNAPSHOT-PyPI.json` | `PyPI` | 1745 | 14515 | Mon, 28 Dec 2026 06:18:33 GMT | 356491 | `CAP-WK-002-pypi-lockfile` |
 
 - 5 exports in `catalog/advisories/osv-snapshot/`, and the two npm-compatible formats (`yarn`, `pnpm`) resolve to npm package names, so every ecosystem in `catalog/ecosystems.json` is answered by one.
 
