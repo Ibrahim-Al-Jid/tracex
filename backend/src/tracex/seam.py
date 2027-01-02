@@ -557,6 +557,33 @@ class ReviewBudget:
         self._open.discard(reservation.serial)
         return True
 
+    def resume_dispatches(self) -> bool:
+        """Return True if durable reservations already account for this review's dispatches.
+
+        A process-local budget loses its reservations on restart and needs the worker's usage-based seed.
+        """
+        return False
+
+    def unreserved_dispatches(self) -> int:
+        """How many calls an earlier attempt dispatched and left with no usage row.
+
+        A process-local budget keeps no ledger, so it has nothing to report and the worker's usage-based
+        seed is the only account there is.
+        """
+        return 0
+
+    def presume(self, calls: int, tokens: int) -> None:
+        """Charge a call an earlier attempt is presumed to have made, additively.
+
+        The worker died before it could record the call. The charge is added to whatever the budget already
+        holds, because the account it is added to is the one that survived the crash.
+        """
+        if calls < 0 or tokens < 0:
+            raise ValueError("a presumed charge cannot be negative")
+        with self._lock:
+            self._calls += calls
+            self._charged += tokens
+
     def restore(self, calls: int, charged_tokens: int, cost: Decimal | None = None, costed_calls: int = 0,
                 stopped: bool = False) -> None:
         """Seed the counters from the durable ``model_usage`` rows of earlier attempts of the same review.

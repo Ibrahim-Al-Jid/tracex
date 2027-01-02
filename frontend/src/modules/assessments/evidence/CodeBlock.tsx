@@ -21,14 +21,14 @@ export function CodeBlock({ snippet, status }: { snippet: ReportSnippet | null |
     const code = status ?? "";
     const reason = REASONS[code] ?? (code === "" ? "The report kept no block for this finding." : `The report recorded "${code}" for this block.`);
     return (
-      <p className="mt-2 rounded-lg border border-border bg-surface p-4 text-sm text-fg-muted">
+      <p className="mt-2 tx-panel p-4 text-sm text-fg-muted">
         {reason}
         {code !== "" && <span className="mt-1 block font-mono text-xs text-fg-subtle">{code}</span>}
       </p>
     );
   }
   if (snippet.verification !== "digest_verified") {
-    return <p className="mt-2 rounded-lg border border-border bg-surface p-4 text-sm text-fg-muted">
+    return <p className="mt-2 tx-panel p-4 text-sm text-fg-muted">
       Code is unavailable because the report could not verify the block against the scan.
     </p>;
   }

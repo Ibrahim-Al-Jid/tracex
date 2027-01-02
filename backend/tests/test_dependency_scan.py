@@ -52,6 +52,30 @@ def test_malformed_or_unsupported_lockfile_is_an_error_not_an_empty_inventory(ba
         parse_npm_lock("p", bad)
 
 
+@pytest.mark.parametrize("doc", [
+    {}, {"lockfileVersion": True}, {"lockfileVersion": 2, "packages": [], "dependencies": {}},
+    {"lockfileVersion": 3, "dependencies": {}},
+    {"lockfileVersion": 3, "packages": {"node_modules/lib": {"name": ["lib"], "version": "1"}}},
+    {"lockfileVersion": 3, "packages": {"node_modules/lib": {"name": 4, "version": "1"}}},
+    {"lockfileVersion": 3, "packages": {"node_modules/lib": {"version": {}}}},
+    {"dependencies": {"a": {"version": "1", "dependencies": []}}},
+    # A package entry that is not a record, and the two ways a legacy record is unusable.
+    {"lockfileVersion": 3, "packages": {"node_modules/lib": "1.0.0"}},
+    {"lockfileVersion": 1, "dependencies": {"a": "1.0.0"}},
+    {"lockfileVersion": 1, "dependencies": {"a": {"version": 1}}},
+])
+def test_incomplete_npm_inventory_is_reported_as_a_lockfile_error(doc):
+    with pytest.raises(LockfileError):
+        parse_npm_lock("package-lock.json", json.dumps(doc))
+
+
+def test_empty_package_maps_and_legacy_v2_tree_are_still_valid():
+    for doc in ({"dependencies": {}}, {"lockfileVersion": 3, "packages": {"": {}}}):
+        assert parse_npm_lock("package-lock.json", json.dumps(doc)).packages == ()
+    legacy = {"lockfileVersion": 2, "dependencies": {"a": {"version": "1.0"}}}
+    assert parse_npm_lock("package-lock.json", json.dumps(legacy)).packages == (("a", "1.0"),)
+
+
 def test_lockfile_detection_ignores_vendored_copies():
     paths = ["package-lock.json", "web/yarn.lock", "node_modules/x/package-lock.json", "pnpm-lock.yaml", "src/a.js"]
     assert find_lockfiles(paths) == ["package-lock.json", "pnpm-lock.yaml", "web/yarn.lock"]

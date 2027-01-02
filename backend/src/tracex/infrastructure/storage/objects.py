@@ -88,6 +88,7 @@ class ObjectStore(Protocol):
     def get_stream(self, key: str, version: str) -> Iterator[bytes]: ...
     def get_verified(self, key: str, version: str, expected_digest: str) -> bytes: ...
     def head(self, key: str, version: str) -> StoredObject: ...
+    def delete_version(self, key: str, version: str) -> None: ...
     def delete_all_versions(self, key: str) -> int: ...
     def list_keys(self, prefix: str) -> list[str]: ...
 
@@ -196,6 +197,15 @@ class LocalObjectStore:
         """
         size = self._file(key, version).stat().st_size
         return StoredObject(key, version, size, "")
+
+    def delete_version(self, key: str, version: str) -> None:
+        """An earlier sweep can only unlink its own version, even if the key has since been refreshed."""
+        try:
+            path = self._file(key, version)
+            path.chmod(0o640)  # Windows cannot unlink a read-only version.
+            path.unlink()
+        except (ObjectNotFound, FileNotFoundError):
+            return
 
     def delete_all_versions(self, key: str) -> int:
         """Remove every version of one key, and count the versions this call actually removed.

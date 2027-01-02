@@ -6,9 +6,7 @@ misconfiguration, an identity string that carried the line number. The new code 
 same problem would come back as a new finding, and the owner's disposition, priority override and previous-run history
 would stay on a row nobody reads. That is the whole reason a finding has a stable identity, so the rows move with it.
 
-**How a row is re-keyed.** The new key is computed by the code that will use it: this migration imports
-``cluster_observations`` rather than re-implementing the clustering, so a row's new fingerprint is exactly the one the
-next run computes for the same observations. A finding is matched to the cluster that holds the evidence its occurrences
+**How a row is re-keyed.** This revision freezes fingerprint generation 3. A finding is matched to the cluster that holds the evidence its occurrences
 point at - same run, same weakness and path, and a span containing the evidence line. A finding whose evidence matches
 no cluster, or more than one, keeps its old fingerprint as its identity and is recorded in ``finding_rekey_0044`` with a
 null new fingerprint: guessing would silently move somebody's disposition onto the wrong finding.
@@ -23,12 +21,14 @@ fingerprint is still there to restore.
 Nothing is migrated outside a test database by this pull request; the migration is written and tested, not run.
 """
 
-from __future__ import annotations
+import hashlib
+from dataclasses import dataclass, field
+from typing import Any
 
 import sqlalchemy as sa
 from alembic import op
 
-from tracex.modules.findings.identity import FP_VERSION, cluster_observations
+FP_VERSION = 3
 
 revision = "0044"
 down_revision = "0043"
@@ -36,6 +36,115 @@ branch_labels = None
 depends_on = None
 
 SIDE = "finding_rekey_0044"
+
+
+# Frozen fp3 semantics. A later detector upgrade cannot change the replay of this revision.
+@dataclass
+class Cluster:
+    """One finding's observations. ``start_line`` and ``end_line`` are zero when the tool reported no span at all.
+
+    A check that is not about one line - a Dockerfile's image user, a Pod's missing security context - reports the file
+    and nothing else, and its locator carries no line keys. Zero is the span for that finding, as it already is for a
+    dependency advisory: the report names the file and no line, and no reader has to invent a place the tool never
+    pointed at.
+    """
+
+    weakness_id: str
+    path: str
+    start_line: int
+    end_line: int
+    observations: list[dict[str, Any]] = field(default_factory=list)
+    #: The analyzer's own id for what it reported, taken from the observation's ``rule_id``. It replaces the code-unit
+    #: anchor in the fingerprint: the anchor was built from an identity string that carried the line number for secrets
+    #: and misconfigurations, so the same problem became a new finding when a line above it moved (ERR-17).
+    rule: str = ""
+    #: The finding's rank among the findings with the same weakness, path and rule, ordered by line. A line that shifts
+    #: does not change it, and two findings only swap when they cross.
+    ordinal: int = 0
+
+    @property
+    def fingerprint(self) -> str:
+        return fingerprint(self.weakness_id, self.path, self.rule, self.ordinal)
+
+
+def fingerprint(weakness_id: str, path: str, rule: str, ordinal: int) -> str:
+    return hashlib.sha256(f"fp{FP_VERSION}|{weakness_id}|{path}|{rule}|{ordinal}".encode()).hexdigest()
+
+
+def canonical_identity(observation: dict[str, Any]) -> str:
+    """The identity an observation is grouped by, with the advisory's other names folded in (detection catalogue, step 0.4).
+
+    A dependency advisory arrives with one id as its identity and the rest of its names in ``payload.aliases``: the
+    same advisory is GHSA-xxxx to one engine and CVE-yyyy to another, and a second scan can name it the other way
+    round. Grouping on the id alone would make those two findings for one problem, so the group is the smallest name
+    the observation carries, which is stable whichever engine reported it first. The package part of the identity is
+    kept: two advisories on two packages are two problems even when they share a CVE.
+    """
+    identity = str(observation["identity"])
+    recorded = (observation.get("payload") or {}).get("aliases") or []
+    aliases: list[str] = [alias for alias in recorded if isinstance(alias, str) and alias]
+    if not aliases:
+        return identity
+    package, separator, advisory = identity.rpartition("|")
+    if not separator:
+        return min([identity, *aliases])
+    return f"{package}|{min([advisory, *aliases])}"
+
+
+def cluster_observations(observations: list[dict[str, Any]], index: None) -> list[Cluster]:
+    """Merge observations that overlap on the same weakness and file; keep other root causes separate.
+
+    Each observation needs ``weakness_id`` and ``locator`` (path, start_line, end_line). Output order is deterministic.
+    """
+    # An observation with an ``identity`` (a dependency advisory on a package version, a secret, a failing
+    # misconfiguration) is its own finding: its anchor is the identity, so it is stable when the lockfile is reordered
+    # or the same secret appears again. It keeps the line the tool pointed at: a dependency advisory has none and stays
+    # at zero, while a secret or a misconfiguration carries the range a reader needs to open the file.
+    keyed = [o for o in observations if o.get("identity")]
+    observations = [o for o in observations if not o.get("identity")]
+    ordered = sorted(observations, key=lambda o: (o["weakness_id"], o["locator"]["path"],
+                                                  o["locator"].get("start_line") or 0,
+                                                  o["locator"].get("end_line") or 0, o.get("rule_id", "")))
+    clusters: list[Cluster] = []
+    for o in ordered:
+        loc = o["locator"]
+        start, end = loc.get("start_line") or 0, loc.get("end_line") or 0
+        last = clusters[-1] if clusters else None
+        if last and last.weakness_id == o["weakness_id"] and last.path == loc["path"] and start <= last.end_line:
+            last.observations.append(o)
+            last.end_line = max(last.end_line, end)
+            continue
+        clusters.append(Cluster(o["weakness_id"], loc["path"], start, end, [o], rule=str(o.get("rule_id") or "")))
+    # The four rules of the merge, in the order they apply (detection catalogue, step 0.4): an alias collapses into the one name
+    # the group shares, an exact tuple is one observation reported twice, two engines on the same weakness and code
+    # unit are one finding holding both, and two weaknesses never merge however close their lines are - the clusters
+    # above are keyed on the weakness first, so a second concept on the same line opens a second cluster.
+    #
+    # One cluster per canonical identity, which is what keeps two advisories on one package apart, and never keyed on
+    # the identity string itself: that string carried the line for a secret and for a misconfiguration, so the same
+    # problem became a new finding when a line above it moved (ERR-17). The rule and the ordinal separate them now.
+    grouped: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+    for o in sorted(keyed, key=lambda o: (o["weakness_id"], o["locator"]["path"], canonical_identity(o))):
+        grouped.setdefault((o["weakness_id"], o["locator"]["path"], canonical_identity(o)), []).append(o)
+    for (_weakness, _path, _ident), identity_group in grouped.items():
+        first = identity_group[0]
+        loc = first["locator"]
+        clusters.append(Cluster(first["weakness_id"], loc["path"], loc.get("start_line") or 0,
+                                max(o["locator"].get("end_line") or 0 for o in identity_group), identity_group,
+                                rule=str(first.get("rule_id") or "")))
+    # The ordinal is the finding's rank among the findings of its rule in its file, ordered by line: a line that shifts
+    # does not change it, and two findings only swap when they cross (ERR-17). Ties on a line are broken by the
+    # canonical identity, so the rank never depends on the order the observations arrived in.
+    by_key: dict[tuple[str, str, str], list[Cluster]] = {}
+    for c in clusters:
+        by_key.setdefault((c.weakness_id, c.path, c.rule), []).append(c)
+    for same_key in by_key.values():
+        same_key.sort(key=lambda cluster: (cluster.start_line, cluster.end_line,
+                                           canonical_identity(cluster.observations[0])
+                                           if cluster.observations[0].get("identity") else ""))
+        for rank, cluster in enumerate(same_key):
+            cluster.ordinal = rank
+    return clusters
 
 
 def _observation_groups(conn: sa.Connection) -> dict[tuple[str, str], list[dict[str, object]]]:
@@ -139,8 +248,7 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     conn = op.get_bind()
-    rows = conn.execute(sa.text("SELECT finding_id, old_fingerprint FROM finding_rekey_0044 "
-                                "WHERE new_fingerprint IS NOT NULL")).all()
+    rows = conn.execute(sa.text("SELECT finding_id, old_fingerprint FROM finding_rekey_0044")).all()
     for row in rows:
         conn.execute(sa.text("UPDATE findings SET fingerprint = :o, fingerprint_version = :v WHERE id = :i"),
                      {"o": row.old_fingerprint, "v": FP_VERSION - 1, "i": row.finding_id})

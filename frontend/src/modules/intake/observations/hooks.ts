@@ -1,5 +1,5 @@
 import { projectKey } from "../../../shared/lib/query-keys";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useApiClient } from "../../../shared/api/useApiClient";
 import { useSession } from "../../authentication";
 import { importObservations, listObservations, type ObservationBody } from "./api";
@@ -12,9 +12,11 @@ export function observationKeys(account: string, projectId: string, assetId: str
 export function useObservations(projectId: string, assetId: string | null) {
   const client = useApiClient();
   const { account_id } = useSession();
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: observationKeys(account_id, projectId, assetId ?? ""),
-    queryFn: ({ signal }) => listObservations(client, projectId, assetId ?? "", null, signal),
+    queryFn: ({ pageParam, signal }) => listObservations(client, projectId, assetId ?? "", pageParam, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.next_cursor,
     enabled: assetId !== null && assetId !== "",
   });
 }

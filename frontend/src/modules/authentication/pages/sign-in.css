@@ -60,11 +60,14 @@
   justify-content: center;
   padding: clamp(1.75rem, 4vw, 4rem);
   border-radius: 0 1.2rem 1.2rem 0;
+  /* The panel follows the appearance setting: every value here is a light-dark() token, so a reader who chose light
+     gets a light panel rather than a navy slab. The tint is the accent, not a second palette. */
   background:
-    radial-gradient(ellipse at 85% 8%, #303979 0, transparent 75%),
-    repeating-linear-gradient(0deg, transparent 0 31px, #8398ff16 31px 32px),
-    repeating-linear-gradient(90deg, transparent 0 31px, #8398ff16 31px 32px), #121a32;
-  color: #f1f3ff;
+    radial-gradient(ellipse at 85% 8%, var(--color-accent-soft) 0, transparent 75%),
+    repeating-linear-gradient(0deg, transparent 0 31px, var(--color-border) 31px 32px),
+    repeating-linear-gradient(90deg, transparent 0 31px, var(--color-border) 31px 32px),
+    var(--color-surface-raised);
+  color: var(--color-fg);
 }
 
 .auth-context-icon {
@@ -72,10 +75,10 @@
   width: 2.75rem;
   height: 2.75rem;
   place-items: center;
-  border: 1px solid #727eb7;
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-lg);
-  background: #222d54;
-  color: #cbd4ff;
+  background: var(--color-surface-secondary);
+  color: var(--color-accent);
 }
 
 .auth-context h2 {
@@ -83,18 +86,18 @@
   font-size: clamp(1.65rem, 3.4vw, 3rem);
   font-weight: 670;
   line-height: 1.1;
-  letter-spacing: -.05em;
+  letter-spacing: var(--tracking-display);
 }
 
-.auth-context ul { display: grid; gap: 1rem; color: #d5ddf7; font-size: var(--text-sm); }
+.auth-context ul { display: grid; gap: 1rem; color: var(--color-fg-muted); font-size: var(--text-sm); }
 .auth-context li { display: flex; align-items: start; gap: .6rem; }
-.auth-context li svg { flex: none; margin-top: .15rem; color: #b1bfff; }
+.auth-context li svg { flex: none; margin-top: .15rem; color: var(--color-accent); }
 
 .auth-title {
   font-size: clamp(1.85rem, 3.5vw, 2.65rem);
   font-weight: 730;
   line-height: 1.12;
-  letter-spacing: -.045em;
+  letter-spacing: var(--tracking-display);
 }
 
 .auth-description { margin-top: .65rem; color: var(--color-fg-muted); font-size: var(--text-sm); }

@@ -711,6 +711,16 @@ check(coverage_records, "counts_nonnegative", "eligible_count >= 0 AND reviewed_
 check(coverage_records, "reviewed_within_eligible", "reviewed_count <= eligible_count")
 check(coverage_records, "non_executed_has_reason", "state = 'executed' OR reason IS NOT NULL")
 
+pending_object_deletions = sa.Table(
+    "pending_object_deletions", metadata,
+    sa.Column("project_id", UUID, sa.ForeignKey("projects.id", ondelete="RESTRICT"), primary_key=True),
+    sa.Column("object_ref", sa.Text, primary_key=True),
+    c("kind", sa.Text),
+    c("queued_at", TS, default="now()"),
+    c("last_attempt_at", TS, default="now()"),
+    sa.Index("ix_pending_object_deletions_kind_attempt", "kind", "last_attempt_at"),
+)
+
 cache_entries = table(
     "cache_entries", c("key_digest", sa.Text), c("output_ref", sa.Text), c("versions", JSONB), c("expires_at", TS),
 )

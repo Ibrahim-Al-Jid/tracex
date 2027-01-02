@@ -7,8 +7,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends bubblewrap ca-c
     && rm -rf /var/lib/apt/lists/*
 COPY catalog/tools/tool-pins.env /tmp/tool-pins.env
 # The tool root the sandbox binds read-only: bin/semgrep and bin/osv-scanner (TRACEX_ANALYZER_TOOL_ROOT).
+COPY backend/analyzers.lock /tmp/analyzers.lock
 RUN . /tmp/tool-pins.env && python -m venv /opt/sg \
-    && /opt/sg/bin/pip install --no-cache-dir "semgrep==${SEMGREP_VERSION}"
+    && /opt/sg/bin/python -m pip install --no-cache-dir --require-hashes -r /tmp/analyzers.lock \
+    && /opt/sg/bin/python -m pip check \
+    && /opt/sg/bin/semgrep --version | grep -Fx "${SEMGREP_VERSION}"
 # OSV-Scanner, Gitleaks and Trivy: each downloaded from the record's own URL and checked against the record's digest
 # before it is installed, so a pin that moves in the record moves here and a download that does not match fails the build.
 RUN . /tmp/tool-pins.env \

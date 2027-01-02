@@ -48,7 +48,7 @@ class Capture:
 class Unavailable:
     """A store that cannot delete, so the warning under test is the one that fires."""
 
-    def delete_all_versions(self, _key: str) -> int:
+    def delete_version(self, _key: str, _version: str) -> None:
         raise ObjectUnavailable("object store call failed: SlowDown")
 
     def list_keys(self, _prefix: str) -> list[str]:
@@ -72,6 +72,15 @@ def test_a_raw_diagnostic_that_could_not_be_removed_is_named_in_the_line(engine,
     line = [row for row in captured.lines() if "could not be removed" in str(row.get("msg"))]
     assert line, captured.stream.getvalue()
     assert line[-1]["key"] == key
+    with engine.connect() as c:
+        assert c.execute(text("SELECT object_ref FROM pending_object_deletions")).scalar_one() == ref
+
+    # A fresh pass has no owner row to select. Its queued task must still find only the original version.
+    newer = store.put(key, b"new diagnostic")
+    assert maintenance.expire_raw_diagnostics(engine, store, load_limits(), later) == 0
+    with engine.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM pending_object_deletions")).scalar_one() == 0
+    assert store.get(key, newer.version) == b"new diagnostic"
 
 
 def test_the_reference_is_committed_before_the_diagnostic_object_is_deleted(engine, tmp_path) -> None:
@@ -88,9 +97,9 @@ def test_the_reference_is_committed_before_the_diagnostic_object_is_deleted(engi
     events: list[str] = []
 
     class Recording:
-        def delete_all_versions(self, key: str) -> int:
+        def delete_version(self, key: str, version: str) -> None:
             events.append("delete")
-            return store.delete_all_versions(key)
+            store.delete_version(key, version)
 
         def list_keys(self, prefix: str) -> list[str]:
             return store.list_keys(prefix)

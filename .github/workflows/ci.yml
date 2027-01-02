@@ -69,7 +69,7 @@ jobs:
           # the backend test never runs and corpus-near-miss and corpus-owasp-python are skipped, and the file under test
           # is the one thing the skipped job would have read. A list of filenames would be stale the first time a record
           # is added, so the directory is the unit: every record in it, and every record added later, is backend.
-          EVIDENCE = ("docs/records/corpus/",)
+          EVIDENCE = ("docs/records/corpus/", "docs/records/live-runs/")
           # The coverage page, on its own. scripts/generate_coverage_matrix.py --check compares the committed block in
           # docs/security.md against the registry, and the only job that runs it, coverage-matrix, gates on the backend
           # area; docs/security.md is under docs/, so an edit to the page was a documentation change and the check that
@@ -202,9 +202,9 @@ jobs:
         id: pins
         run: |
           python3 scripts/tool_pins.py --print >> "$GITHUB_ENV"
-          # The cache key is the pins file's own digest, so changing a pin in the record invalidates the cache without
+          # Both the catalog pins and the transitive analyzer lock invalidate the cache without
           # anyone remembering to edit a key.
-          echo "key=$(sha256sum catalog/tools/tool-pins.env | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          echo "key=$(cat catalog/tools/tool-pins.env backend/analyzers.lock | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with:
           path: |
@@ -215,10 +215,9 @@ jobs:
         run: |
           set -e
           mkdir -p /tmp/sg/bin /tmp/dl
-          if [ ! -x /tmp/sg/bin/semgrep ]; then
-            /usr/bin/python3 -m venv /tmp/sg
-            /tmp/sg/bin/pip install "semgrep==${SEMGREP_VERSION}"
-          fi
+          /usr/bin/python3 -m venv /tmp/sg
+          /tmp/sg/bin/python -m pip install --require-hashes -r backend/analyzers.lock
+          /tmp/sg/bin/python -m pip check
           if [ ! -s /tmp/dl/osv-scanner ]; then
             curl -fsSL -o /tmp/dl/osv-scanner "${OSV_SCANNER_URL}"
           fi
@@ -425,7 +424,7 @@ jobs:
         id: pins
         run: |
           python3 scripts/tool_pins.py --print >> "$GITHUB_ENV"
-          echo "key=$(sha256sum catalog/tools/tool-pins.env | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          echo "key=$(cat catalog/tools/tool-pins.env backend/analyzers.lock | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with:
           path: |
@@ -438,10 +437,9 @@ jobs:
         run: |
           set -e
           mkdir -p /tmp/sg/bin /tmp/dl
-          if [ ! -x /tmp/sg/bin/semgrep ]; then
-            /usr/bin/python3 -m venv /tmp/sg
-            /tmp/sg/bin/pip install "semgrep==${SEMGREP_VERSION}"
-          fi
+          /usr/bin/python3 -m venv /tmp/sg
+          /tmp/sg/bin/python -m pip install --require-hashes -r backend/analyzers.lock
+          /tmp/sg/bin/python -m pip check
           fetch() {  # url digest dest
             if [ ! -s "$3" ]; then curl -fsSL -o "$3" "$1"; fi
             echo "$2  $3" | sha256sum -c -
@@ -562,7 +560,7 @@ jobs:
         id: pins
         run: |
           python3 scripts/tool_pins.py --print >> "$GITHUB_ENV"
-          echo "key=$(sha256sum catalog/tools/tool-pins.env | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          echo "key=$(cat catalog/tools/tool-pins.env backend/analyzers.lock | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with:
           path: |
@@ -573,10 +571,9 @@ jobs:
         run: |
           set -e
           mkdir -p /tmp/sg/bin /tmp/dl
-          if [ ! -x /tmp/sg/bin/semgrep ]; then
-            /usr/bin/python3 -m venv /tmp/sg
-            /tmp/sg/bin/pip install "semgrep==${SEMGREP_VERSION}"
-          fi
+          /usr/bin/python3 -m venv /tmp/sg
+          /tmp/sg/bin/python -m pip install --require-hashes -r backend/analyzers.lock
+          /tmp/sg/bin/python -m pip check
           fetch() {  # url digest dest
             if [ ! -s "$3" ]; then curl -fsSL -o "$3" "$1"; fi
             echo "$2  $3" | sha256sum -c -
@@ -624,7 +621,7 @@ jobs:
         id: pins
         run: |
           python3 scripts/tool_pins.py --print >> "$GITHUB_ENV"
-          echo "key=$(sha256sum catalog/tools/tool-pins.env | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          echo "key=$(cat catalog/tools/tool-pins.env backend/analyzers.lock | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with:
           path: |
@@ -635,10 +632,9 @@ jobs:
         run: |
           set -e
           mkdir -p /tmp/sg/bin /tmp/dl
-          if [ ! -x /tmp/sg/bin/semgrep ]; then
-            /usr/bin/python3 -m venv /tmp/sg
-            /tmp/sg/bin/pip install "semgrep==${SEMGREP_VERSION}"
-          fi
+          /usr/bin/python3 -m venv /tmp/sg
+          /tmp/sg/bin/python -m pip install --require-hashes -r backend/analyzers.lock
+          /tmp/sg/bin/python -m pip check
           fetch() {  # url digest dest
             if [ ! -s "$3" ]; then curl -fsSL -o "$3" "$1"; fi
             echo "$2  $3" | sha256sum -c -
@@ -858,7 +854,7 @@ jobs:
         id: pins
         run: |
           python3 scripts/tool_pins.py --print >> "$GITHUB_ENV"
-          echo "key=$(sha256sum catalog/tools/tool-pins.env | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          echo "key=$(cat catalog/tools/tool-pins.env backend/analyzers.lock | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with:
           path: |
@@ -869,10 +865,9 @@ jobs:
         run: |
           set -e
           mkdir -p /tmp/sg/bin /tmp/dl
-          if [ ! -x /tmp/sg/bin/semgrep ]; then
-            /usr/bin/python3 -m venv /tmp/sg
-            /tmp/sg/bin/pip install "semgrep==${SEMGREP_VERSION}"
-          fi
+          /usr/bin/python3 -m venv /tmp/sg
+          /tmp/sg/bin/python -m pip install --require-hashes -r backend/analyzers.lock
+          /tmp/sg/bin/python -m pip check
           if [ ! -s /tmp/dl/osv-scanner ]; then
             curl -fsSL -o /tmp/dl/osv-scanner "${OSV_SCANNER_URL}"
           fi
@@ -1074,7 +1069,7 @@ jobs:
           docker compose down --volumes --remove-orphans
       - run: docker compose up --detach --wait
       - name: "Full HTTP smoke (scripts/smoke.sh: liveness, readiness, headers, request id, 401, foreign origin)"
-        run: scripts/smoke.sh http://localhost:8080
+        run: SMOKE_WEB=1 scripts/smoke.sh http://localhost:8080
       - name: Smoke test through the web proxy (health, register, sign in, session)
         run: |
           set -e
@@ -1111,8 +1106,16 @@ jobs:
       - name: The rebuild left no changed source file behind
         if: always()
         run: git diff --exit-code -- frontend/src
+      # A failed smoke test has to say what failed inside the stack, and one `compose logs` for every service at once
+      # produced nothing here while the scan itself failed: the step below asks for each service by name, and never lets
+      # a missing container turn the diagnostic into a second failure that hides the first.
       - if: failure()
-        run: docker compose ps -a; docker compose logs --no-color | tail -200
+        run: |
+          docker compose ps -a || true
+          for service in worker api maintenance web; do
+            echo "===== $service ====="
+            docker compose logs --no-color --tail=200 "$service" || true
+          done
       - if: always()
         run: docker compose down --volumes --remove-orphans
   # Scans the whole git history and the working tree for committed secrets (gitleaks, pinned by version and sha256).
@@ -1145,10 +1148,13 @@ jobs:
       - name: Audit the Python environment and the npm lock, then decide
         run: |
           set -o pipefail
-          # Both auditors exit non-zero when they find something; what the gate decides is below, from their JSON.
-          pip-audit --path /tmp/locked --format json --progress-spinner off > /tmp/pip-audit.json || true
-          (cd frontend && npm audit --json --package-lock-only > /tmp/npm-audit.json) || true
-          python scripts/dependency_audit.py --pip-json /tmp/pip-audit.json --npm-json /tmp/npm-audit.json
+          # Only complete reports with a matching clean or findings exit code can pass.
+          pip_status=0
+          npm_status=0
+          pip-audit --path /tmp/locked --format json --progress-spinner off > /tmp/pip-audit.json || pip_status=$?
+          (cd frontend && npm audit --json --package-lock-only > /tmp/npm-audit.json) || npm_status=$?
+          python scripts/dependency_audit.py --pip-json /tmp/pip-audit.json --npm-json /tmp/npm-audit.json \
+            --pip-status "$pip_status" --npm-status "$npm_status"
   secret-scan:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -1291,6 +1297,12 @@ jobs:
           trap 'rm -f scripts/check_docs_paths_base.py' EXIT
           git show "$BASE_SHA:scripts/check_docs_paths.py" > scripts/check_docs_paths_base.py
           python scripts/check_docs_paths_base.py --strict-references --unverified-base "$BASE_SHA"
+      # The other half of the same problem: a path that exists but a fact that is typed twice. A page outside
+      # docs/tree-facts.md that types a count it generates, or a page outside 07-delivery.md that says what state a
+      # phase is in, is a second copy that goes stale on the next change to the tree (scripts/check_doc_facts.py).
+      # Standard library only, and it reads the tree it is standing in, so it runs beside the reference check.
+      - name: No page types a count or a phase state another page owns
+        run: python scripts/check_doc_facts.py
   # `.env.example` says every setting the code reads appears in it, and six did not: the two worker settings an operator
   # could not discover, and the four test-only e2e switches the file's claim did not carve out. The check reads the
   # settings class and the example file and fails on a difference in either direction (scripts/check_env_example.py).

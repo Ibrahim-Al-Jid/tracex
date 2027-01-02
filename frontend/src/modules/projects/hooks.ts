@@ -3,7 +3,7 @@ import { ApiError } from "../../shared/api/errors";
 import { createProject, deleteProject, getProject, listProjects, renameProject, restoreProject } from "./api";
 import type { Project } from "./api";
 import { useApiClient } from "../../shared/api/useApiClient";
-import { readEveryPage } from "../../shared/api/pagination";
+import { readUpTo } from "../../shared/api/pagination";
 import { useSession } from "../authentication";
 import { forgetDelete, forgetRefusal, rememberDelete, rememberRefusal } from "./restore-window";
 import { accountKey } from "../../shared/lib/query-keys";
@@ -19,7 +19,12 @@ export function useProjects() {
   const { account_id } = useSession();
   return useQuery({
     queryKey: projectKeys.all(account_id),
-    queryFn: async ({ signal }) => ({ items: await readEveryPage((cursor) => listProjects(client, cursor, signal)), next_cursor: null }),
+    // A capped read rather than every page: the list filters and sorts on the client, so it needs the rows, not every
+    // row that will ever exist. `truncated` is what the screen says when it left some out.
+    queryFn: async ({ signal }) => {
+      const { items, truncated } = await readUpTo((cursor) => listProjects(client, cursor, signal));
+      return { items, next_cursor: null, truncated };
+    },
   });
 }
 

@@ -41,7 +41,8 @@ Labels are bounded by construction rather than by convention: `metrics.py` refus
 `python -m tracex.worker.stats` prints one JSON report from `stage_runs`, `resource_usage`, `model_usage`, `jobs` and `review_runs` (read only to date the scan request for time to first usable result, so queue wait counts): stage timing, resource and model use, job outcomes, and that time to first usable result. It only reads. Run it on demand or from the same scheduler as the alerts. It reports what the tables hold, tool cache hits, misses and hit rate per tool included, from the `cache_hit:` and `cache_miss:` rows a review writes when the cache is on.
 
 ### Smoke test
-`scripts/smoke.sh <base-url>` creates nothing and its last line says how many checks it ran: six HTTP status checks, then the request id, the three security headers and the malformed-id replacement. This page carries no separate count to drift. The request id check accepts any well-formed id, because the web proxy sets its own; a server that echoes a malformed id still fails. The script was reviewed with shellcheck and run against a stand-in server in four modes (echoing, proxy-style, echoing everything, no id); it has not run against the real nginx here. CI runs it in the `docker` job against `http://localhost:8080`.
+`scripts/smoke.sh <base-url>` checks API health, authentication rejection, request ids and response headers.
+Set `SMOKE_WEB=1` when testing the web proxy to include the SPA and bundle checks. The last line prints the count.
 
 ### Backup and restore
 `scripts/backup_restore_smoke.sh 'postgresql://user:pass@host:5432/tracex' /data/objects` dumps the database, restores it into a scratch database beside it, compares the row count of every public table and checks the object archive, then drops the scratch database. It never writes to the live database. Use the `pg_dump` that matches the server's major version (a mismatch is refused by pg_dump). It handles table names with spaces (an earlier version split them on spaces and failed). Row counts are only stable on a quiet database: a busy one can differ between the dump and the check. CI now runs it in `migration-rollback` against the migrated schema (an empty database, so it proves the mechanics and the schema, not production data); that step's first run is on a PR. Row counts show that data came back, not that it is correct. Nothing creates or prunes backups on a schedule: the script is what exists, and running it is the owner's call.
@@ -62,13 +63,44 @@ Labels are bounded by construction rather than by convention: `metrics.py` refus
 docker compose logs api     # when something fails
 ```
 `start.sh` and `stop.sh` are the same scripts for macOS, Linux, WSL and Git Bash (`./stop.sh --delete-data`).
-`start.ps1` creates `.env` with a random `TRACEX_SESSION_SECRET` once and never overwrites it.
+Both start commands create a private local environment file on first use if no file or exported session secret exists.
+A blank required setting stops startup. Supply it in the existing file and rerun. Keep that file out of shared folders.
+To troubleshoot, use `docker compose ps --all`, then `docker compose logs --tail 80` for the affected service.
+The migration service should exit successfully. Run `SMOKE_WEB=1 bash scripts/smoke.sh http://localhost:8080`
+to check the served HTML, a deep link, a static asset and the API. The default stop keeps data. An explicit
+volume reset requires typing the case-sensitive word DELETE and keeps the session file.
+
+The API service alone receives SMTP settings. Configure the host, port, account, password and TLS mode together.
+The default local link uses the web proxy. For a hosted environment set the public HTTPS reset URL, secure cookies
+and matching origins. Leave token logging disabled outside an isolated development session.
+
+### Maintenance and rollback at revision 0048
+
+Before upgrading, take and verify a database backup and the matching object-store snapshot. Stop old maintenance
+writers, upgrade the schema first, then roll out the new services. An expired reference and its exact storage version
+are recorded in the same transaction. The maintenance pass retries failed deletions without removing a replacement
+version. Check the backlog and oldest outstanding work with this read-only database query.
+
+```sql
+SELECT kind, count(*), min(queued_at) FROM pending_object_deletions GROUP BY kind;
+```
+
+If rows persist, check storage availability and permissions, then run another maintenance pass. Reconcile pre-upgrade
+unreferenced objects against a read-only inventory and backups. Never infer that a file is disposable from its age alone.
+Stop new writers before rollback. Keep maintenance running until the queue drains, then stop it. A downgrade to 0047
+refuses queued deletions. Revision 0046 also refuses to drop populated intake tables. Keep the newer schema if either
+guard refuses. A downgrade cannot recover removed bytes. Restore those from a verified backup on a separate stack.
+
+Drain active reviews before reverting model accounting. Shared dispatch reservations survive a restart even when a
+usage record is missing. Provider charges for an unknown outcome can still be unknown. When changing an analyzer pin,
+rebuild the worker and refresh the hashed lock with Python 3.12 on Linux. The effective sandbox profile and all runner
+limits participate in cache identity. For a cache incident, disable tool caching temporarily and expect more cold scans.
 
 ### Trusted proxy network
 The API believes `X-Forwarded-For` only from the proxies named in `TRACEX_TRUSTED_PROXIES`, and `compose.yaml` names the `edge` network (172.30.0.0/24) that only the web container reaches the API from. That is what keeps rate-limit buckets per client instead of per proxy: with nothing trusted the API keys every login on nginx's own address, so one bucket would be shared by every client, and with everything trusted any client could pick its own bucket. One more thing decides whether that list can do its job: uvicorn rewrites `request.client` from the same header when its socket peer is loopback, before the API reads it. Here the peer is the web container on the `edge` network, not loopback, so uvicorn leaves the peer alone and the API's own list decides.
 
 ### Verified in CI (Linux runner)
-The `docker` job in `.github/workflows/ci.yml` exercises the stack end to end on every pull request and push:
+The `docker` job in `.github/workflows/ci.yml` exercises the stack on pushes to main and pull requests selected for image checks:
 
 1. `docker compose build` for the API image and the web image (Dockerfile steps, the Python install from the lockfile, `npm ci` and the web build inside the image, the nginx config).
 2. `docker compose up --detach --wait`: PostgreSQL healthy, the `migrate` one-shot exits 0, the API starts under uvicorn and passes its healthcheck, nginx serves the web app.
@@ -152,71 +184,12 @@ carry, and `TRACEX_TEST_ALLOW_NO_ZDR=1` builds the adapter for that run without 
 The application has a separate development-only path for the real-model journey, with its own `TRACEX_E2E_*` names:
 [real-model-journey.md](foundation/real-model-journey.md).
 
-### Recorded runs
+### Recorded runs, and what was checked without a key
 
-- [2026-12-04, OpenRouter gateway](records/live-runs/2026-12-04-openrouter.md): run by Ibrahim's side with their own key. An
-  inference key verifies with the committed code, and generation, the bounded budget and the duplicate guard work
-  against a real endpoint; free endpoints needed the zero-data-retention requirement off, which is why the record says
-  what it took to run.
-- [2026-12-04, OpenRouter gateway, on PR #155](records/live-runs/2026-12-04-openrouter-gateway.md): the same checks rerun by
-  Ibrahim's side against `e56320d`, all three passing on `nvidia/nemotron-3-ultra-550b-a55b:free` with the test-only
-  opt-out above: key verification, a bounded generation with usage recorded, and the duplicate refusal making one call.
-- [2026-12-04, OpenRouter live retry, three runs](records/live-runs/2026-12-04-openrouter-live-429-retry-pr160.md):
-  the same four cases three times on PR #160 with `nvidia/nemotron-3-ultra-550b-a55b:free` and the test-only opt-out;
-  runs 1 and 2 are in the same file. No 429 arrived, so the
-  wait was never exercised live and its rule is tested with a fake clock instead. Two of the three runs failed one
-  case with `malformed_response`: the model reasons before it writes, and a 16-token ceiling left empty content with
-  `finish_reason=length`, which is the test's ceiling and not the adapter's answer. The live prompt now asks for 256
-  tokens.
-- [2026-12-04, PR #160 on `70d9c10`, three nemotron runs](records/live-runs/2026-12-04-pr160-70d9c10-nemotron.md): all
-  four cases passed in each of three consecutive runs (5.20 s, 4.69 s, 7.61 s) on
-  `nvidia/nemotron-3-ultra-550b-a55b:free`, which is what the 256-token prompt above was changed for;
-  runs 2 and 3 are in the same file. The test-only no-ZDR opt-out was on
-  in all three, as a free endpoint requires, so they prove the adapter and the cases against a real endpoint and say
-  nothing about the policy the product ships with.
-- [2026-12-04, PR #160 on `036b7c1`, gemma run](records/live-runs/2026-12-04-pr160-gemma-run1.md): the one run that met real
-  429s, on `google/gemma-4-31b-it:free`. Verification and the wait passed; generation and the duplicate refusal ended
-  `rate_limited` after the wait spent about 43 s per case and reached its one-minute deadline without the pool
-  freeing. So the wait was exercised against a real 429 and did not hang, but it was not observed recovering: the
-  attempt count is inferred from the timing, not printed. One run of one free model is a small sample, and a retry
-  that recovers under contention is still unobserved.
-
-### What was checked without a key
-
-- **Catalogue ids, 4 Dec 2026.** Each id was checked against the provider's own documentation rather than a reseller
-  or an aggregator: `gpt-5.4-mini` is the model id on
-  [OpenAI's model page](https://platform.openai.com/docs/models/gpt-5.4-mini) (default snapshot
-  `gpt-5.4-mini-2026-03-17`, Responses endpoint supported); `claude-haiku-5-5` is the Claude API ID on
-  [Anthropic's models overview](https://platform.claude.com/docs/en/models/overview); `gemini-3.5-flash-lite` is the
-  model code on [Google's model list](https://ai.google.dev/gemini-api/docs/models), and
-  [the thinking guide](https://ai.google.dev/gemini-api/docs/thinking) lists `minimal` for it, which is the catalogue's
-  `thinking_level`; `openai/gpt-5.4-mini` is served on
-  [OpenRouter](https://openrouter.ai/openai/gpt-5.4-mini) with OpenAI as a listed upstream, which is the catalogue's
-  `openrouter_upstream`. Prices came from the same providers' pricing pages on the same day; see
-  [model-gateway.md](foundation/model-gateway.md). This is a documentation check, not a live one: it proves the ids exist and are
-  spelled as the provider spells them, not that a key can reach them, which is what the catalogue check above does.
-- **Catalogue prices, 4 Dec 2026.** Each rate in [the catalogue](../configs/model-profiles.json) was read from the
-  provider's own pricing page rather than a reseller or an aggregator. [OpenAI's pricing
-  page](https://platform.openai.com/docs/pricing) lists `gpt-5.4-mini` at $0.75 in / $4.50 out per million for short
-  context (up to 272,000 input tokens; the flex and priority tiers are cheaper and dearer, and the catalogue carries
-  the standard rate). [Anthropic's pricing
-  page](https://platform.claude.com/docs/en/about-claude/pricing) lists Claude Haiku 5.5 at $0.10 / $0.50 per MTok for
-  prompts up to 100,000 tokens and $0.50 / $2.50 above that; the catalogue carries the up-to-100k rate, and a prompt
-  that crossed the threshold would cost more than the recorded cost says. [Google's pricing
-  page](https://ai.google.dev/gemini-api/docs/pricing) lists `gemini-3.5-flash-lite` at $0.30 in / $2.50 out, output
-  including thinking tokens. [OpenRouter's model page](https://openrouter.ai/openai/gpt-5.4-mini) lists $0.75 / $4.50
-  and OpenAI among the providers it routes to, which is the catalogue's `openrouter_upstream`; its Azure route is
-  $0.825 / $4.95 and is not the one the catalogue pins. No rate here is marked unverified: each was read on the page
-  named on the date named. A provider that changes a rate is a catalogue edit, not a code change.
-- **AWS store error shapes.** The mapping is pinned against stubbed Secrets Manager answers in
-  `backend/tests/test_aws_secret_store.py`: a secret scheduled for deletion and an unknown reference read as permanent
-  misses, an `AccessDeniedException` reads as a refused permission, and anything else reads as an outage. What the real
-  service answers is unverified until the live check runs.
-- **Running the ones that need no key.** `make no-key-checks` runs the checks above that need no credential (ruff,
-  mypy, the OpenAPI contract and the web types) in one command, which is the same set CI runs on every push. The
-  checks that need a key stay manual, and each one is recorded with `scripts/record_live_check.py`.
-- **What no check here covers.** The scan check needs Semgrep and `bwrap` on the host as well as a key, and neither
-  this host's test run nor CI supplies a key, so nothing in this repository has run a real scan with a real model.
+A run's own numbers belong in a record, so the index of recorded runs and the narrative of what was checked on
+4 December 2026 without a key are in
+[records/live-runs/2026-12-04-live-check-index.md](records/live-runs/2026-12-04-live-check-index.md). This page keeps the
+table above, which is what an operator needs before running one.
 
 ## The connection budget, and the shared limiter
 

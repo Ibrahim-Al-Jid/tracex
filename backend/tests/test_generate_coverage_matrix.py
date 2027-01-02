@@ -61,8 +61,10 @@ def test_the_rows_are_sorted_by_weakness_then_check() -> None:
 
 def test_the_summary_counts_what_the_rows_carry() -> None:
     page = matrix.render(_registry())
-    assert "- 3 checks over 2 weaknesses, using 1 tool." in page
-    assert "- Support states: implemented 2, supported 1." in page
+    # One bullet carries the counts, and the support states sit in it: a second bullet restating the same
+    # numbers was a second place to drift, which is what the summary was reduced from.
+    assert ("- 3 capabilities over 2 weaknesses, using 1 tool, in these support states: implemented 2, supported 1."
+            in page)
     assert "- Languages: javascript 1, json 1, python 2." in page
     assert "- Tools: semgrep 3." in page
     # A weakness with no check is said out loud rather than dropped from the page.

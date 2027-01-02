@@ -61,3 +61,21 @@ The numbers stay vacant rather than being reused, so a reference to ADR-020 in a
 - [055 The write grant is recorded per installation and per repository, and checked before each action](055-the-write-grant-is-per-repository-and-checked-before-each-action.md)
 - [056 An imported observation is its own table, `imported_observations`](056-an-imported-observation-is-its-own-table.md)
 - [057 A refused link is an error with its reason, not a coverage record](057-a-refused-link-is-an-error-not-a-coverage-record.md)
+
+## The retired numbering, and where it is mapped
+
+[ADR-053](053-the-four-phase-model.md) retired the earlier plan's phases, and its numbers still appear in prose: "R1
+phase 1.2", "step 1.7". They name a batch of work in a plan that no longer exists, not a phase of the four-phase model.
+The phase an item belongs to is the phase whose table carries it in
+[07-delivery](../blueprint/07-delivery.md), and this is the only place the old numbers are mapped:
+
+| Retired number | Page | What it named |
+|---|---|---|
+| R1 phase 1.2 | [foundation/dependency-scan.md](../foundation/dependency-scan.md) | the OSV-Scanner path and the second tool |
+| R1 phase 1.3 | [foundation/model-gateway.md](../foundation/model-gateway.md) | the model gateway: adapters, secrets, verification, budget |
+| R1 phase 1.5 | [foundation/github-intake.md](../foundation/github-intake.md) | the read-only GitHub App intake |
+| R1 phase 1.6 | [foundation/parallel-analysis.md](../foundation/parallel-analysis.md) | bounded parallel static analysis |
+| step 1.7 | [foundation/measuring-jobs.md](../foundation/measuring-jobs.md) | how a job is measured, and the numbers a run leaves |
+
+A page that carries one of these numbers in its title is not claiming a phase. A page that uses one to place work in the
+roadmap is wrong, and the correction is the item row in 07-delivery.

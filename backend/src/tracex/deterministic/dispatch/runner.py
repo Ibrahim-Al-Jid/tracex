@@ -95,7 +95,8 @@ def _stop(proc: subprocess.Popen[str]) -> None:
     except ProcessLookupError:
         return
     try:
-        proc.wait(timeout=5)
+        # The sandbox stops its own session and, for Podman, waits up to 30s for container removal.
+        proc.wait(timeout=35 if os.environ.get("TRACEX_ANALYZER_BACKEND") == "podman" else 5)
     except subprocess.TimeoutExpired:
         if hasattr(os, "killpg"):
             os.killpg(os.getpgid(proc.pid), signal.SIGKILL)

@@ -13,11 +13,13 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import signal
 import socket
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -156,6 +158,30 @@ def test_host_listener_is_unreachable(dirs, listener) -> None:
     assert hits == []  # nothing connected to the listener from the sandbox
 
 
+def test_cancelling_a_live_tool_removes_its_session_and_container(dirs, tmp_path) -> None:
+    _, _, out = dirs
+    request_path = tmp_path / "cancel.json"
+    request_path.write_text(json.dumps(base(dirs, env={"PROBE_MODE": "sleep"})))
+    with subprocess.Popen([sys.executable, str(RUNNER), "--request", str(request_path)],
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                          env={**os.environ, "TRACEX_ANALYZER_BACKEND": BACKEND}, start_new_session=True) as proc:
+        try:
+            deadline = time.monotonic() + 60
+            while not (out / "started").exists():
+                assert proc.poll() is None and time.monotonic() < deadline, "probe never started"
+                time.sleep(0.05)
+            os.killpg(proc.pid, signal.SIGTERM)
+            stdout, stderr = proc.communicate(timeout=35 if PODMAN else 5)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+    assert proc.returncode == 0, stderr
+    res = json.loads(stdout)
+    assert res["status"] == "killed", res  # the stop killed the tool; the run itself is recorded as cancelled
+    _assert_gone(res, tmp_path)
+
+
 def test_wall_clock_timeout_kills_process_tree(dirs, tmp_path) -> None:
     res = run_runner(base(dirs, env={"PROBE_MODE": "sleep"}, limits={"wall_seconds": 2}))
     # The client's deadline decides the answer: Podman's own --timeout sits seconds past it, so a run that ends
@@ -165,6 +191,10 @@ def test_wall_clock_timeout_kills_process_tree(dirs, tmp_path) -> None:
     # milliseconds, on a loaded host. What this checks is that a 2-second limit does not wait out the probe's
     # hour-long sleep, so the bound is generous and the sleep is the thing it is far away from.
     assert res["elapsed_ms"] < (60_000 if PODMAN else 10_000), res
+    _assert_gone(res, tmp_path)
+
+
+def _assert_gone(res, tmp_path) -> None:
     if PODMAN:
         # Named by the run itself, so a container left over from another test cannot answer for this one.
         survivors = subprocess.run(["podman", "container", "exists", str(res["container"])], capture_output=True)

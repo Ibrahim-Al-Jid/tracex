@@ -50,7 +50,7 @@ export function CoverageFiles({ report, inventory }: {
             Eligibility is not a result: a file can be eligible for a check that never ran, so the checks table above is
             what says whether it ran.
           </p>
-          <div className="mt-2 overflow-x-auto rounded-lg border border-border bg-surface">
+          <div className="mt-2 overflow-x-auto tx-panel">
             <table className="tx-data-table w-full text-left text-xs">
               <caption className="sr-only">Every file this review read, and which checks it was eligible for</caption>
               <thead>

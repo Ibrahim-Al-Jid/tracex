@@ -15,6 +15,17 @@ import pytest
 from tracex.engine.stages import static
 
 
+def test_a_malformed_name_does_not_hide_a_second_lockfile(tmp_path) -> None:
+    paths = ["package-lock.json", "web/package-lock.json"]
+    (tmp_path / "web").mkdir()
+    (tmp_path / paths[0]).write_text('{"lockfileVersion":3,"packages":{"node_modules/a":{"name":["a"],"version":"1"}}}')
+    (tmp_path / paths[1]).write_text('{"dependencies":{"b":{"version":"1"}}}')
+    snapshot = SimpleNamespace(root=tmp_path, files=[SimpleNamespace(path=p) for p in paths])
+    assert static._inventory_note(snapshot) == (
+        "dependency inventory: 1 resolved packages from 1 lockfile(s); 1 lockfile(s) could not be parsed"
+    )
+
+
 def test_a_recorded_note_is_reused_without_reading_anything(monkeypatch) -> None:
     def fail(_snap):  # noqa: ANN001, ANN202 - the point is that it is never called
         raise AssertionError("the lockfiles were read again on a resumed attempt")

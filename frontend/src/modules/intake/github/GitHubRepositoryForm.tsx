@@ -7,9 +7,7 @@ import { Label } from "../../../shared/ui/forms/label";
 import { GitHubImportSummary } from "./GitHubImportSummary";
 import type { useGitHubIntake } from "./useGitHubIntake";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
-
-const selectClass =
-  "tx-native-select block h-9 w-full px-2 text-sm focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent disabled:opacity-50";
+import { Select } from "../../../shared/ui/forms/select";
 
 export function GitHubRepositoryForm({ projectId, state }: { projectId: string; state: ReturnType<typeof useGitHubIntake> }) {
   const { active, chosen, connectionId, repository, ref, repositoryList, repositoryProblem, refs, resolved,
@@ -32,24 +30,24 @@ export function GitHubRepositoryForm({ projectId, state }: { projectId: string; 
         {active.length > 1 && (
           <div className="max-w-md">
             <Label htmlFor="intake-installation">GitHub account</Label>
-            <select
+            <Select
               id="intake-installation"
-              className={selectClass}
+              className="block w-full"
               value={connectionId ?? ""}
               onChange={(e) => selectConnection(e.target.value)}
             >
               {active.map((i) => (
                 <option key={i.id} value={i.id}>{nameFor(i.installation_id)}</option>
               ))}
-            </select>
+            </Select>
           </div>
         )}
 
         <div className="max-w-md">
           <Label htmlFor={repositorySelectId}>Repository</Label>
-          <select
+          <Select
             id={repositorySelectId}
-            className={selectClass}
+            className="block w-full"
             value={repository}
             onChange={(e) => selectRepository(e.target.value)}
             disabled={chosen === null || repositoryList.isPending}
@@ -67,7 +65,7 @@ export function GitHubRepositoryForm({ projectId, state }: { projectId: string; 
                 {r.full_name}{r.private ? " (private)" : ""}
               </option>
             ))}
-          </select>
+          </Select>
           {chosen !== null && repositoryList.isSuccess && repositoryList.data.items.length === 0 && (
             <p className="mt-1 text-xs text-fg-subtle">This installation can read no repositories. Grant it access on GitHub, then reconnect.</p>
           )}
@@ -76,9 +74,9 @@ export function GitHubRepositoryForm({ projectId, state }: { projectId: string; 
 
         <div className="max-w-md">
           <Label htmlFor={refId}>Branch or tag</Label>
-          <select
+          <Select
             id={refId}
-            className={selectClass}
+            className="block w-full"
             value={ref}
             onChange={(e) => setRef(e.target.value)}
             disabled={importRepository.isPending || selectedRepository === null || refs.isPending}
@@ -93,7 +91,7 @@ export function GitHubRepositoryForm({ projectId, state }: { projectId: string; 
             {(refs.data?.tags ?? []).map((t) => (
               <option key={`tag-${t}`} value={`refs/tags/${t}`}>tag {t}</option>
             ))}
-          </select>
+          </Select>
           <p id={`${refId}-hint`} className="mt-1 text-xs text-fg-subtle">The branch or tag to read. The commit it names is resolved before anything is imported.</p>
           {refs.isError && <ErrorNotice className="mt-1 text-xs" message={describeDisplayError(refs.error)} />}
           {selectedRepository !== null && resolved.isPending && (

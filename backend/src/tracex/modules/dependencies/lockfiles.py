@@ -40,34 +40,48 @@ def find_lockfiles(paths: list[str]) -> list[str]:
 def parse_npm_lock(path: str, text: str) -> Inventory:
     try:
         doc = json.loads(text)
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         raise LockfileError(f"{path}: not valid JSON") from exc
     if not isinstance(doc, dict):
         raise LockfileError(f"{path}: unexpected top level")
     version = doc.get("lockfileVersion", 1)
-    if version not in (1, 2, 3):
+    if type(version) is not int or version not in (1, 2, 3):
         raise LockfileError(f"{path}: unsupported lockfileVersion {version!r}")
     found: set[tuple[str, str]] = set()
-    if version in (2, 3) and isinstance(doc.get("packages"), dict):
+    if version in (2, 3) and "packages" in doc:
+        if not isinstance(doc["packages"], dict):
+            raise LockfileError(f"{path}: expected a packages map")
         for key, info in doc["packages"].items():
-            if not key or not isinstance(info, dict) or info.get("link"):
+            if not isinstance(info, dict):
+                raise LockfileError(f"{path}: expected a package record")
+            if not key or info.get("link") or "node_modules/" not in key:
                 continue  # "" is the root project; links point at workspace folders
-            name = info.get("name") or key.rsplit("node_modules/", 1)[-1]
-            if isinstance(info.get("version"), str) and "node_modules/" in key:
+            name = info.get("name", key.rsplit("node_modules/", 1)[-1])
+            if not isinstance(name, str) or not name.strip():
+                raise LockfileError(f"{path}: invalid package name")
+            if "version" in info and not isinstance(info["version"], str):
+                raise LockfileError(f"{path}: invalid package version")
+            if info.get("version"):
                 found.add((name, info["version"]))
-    else:  # v1, and v2 files that also carry the v1 tree
-        _walk_v1(doc.get("dependencies"), found)
+    elif version in (1, 2) and "dependencies" in doc:
+        _walk_v1(doc["dependencies"], found)
+    else:
+        raise LockfileError(f"{path}: missing package inventory")
     return Inventory(path, version, tuple(sorted(found)))
 
 
 def _walk_v1(deps: object, found: set[tuple[str, str]]) -> None:
     if not isinstance(deps, dict):
-        return
+        raise LockfileError("expected a dependencies map")
     for name, info in deps.items():
-        if isinstance(info, dict):
-            if isinstance(info.get("version"), str):
-                found.add((name, info["version"]))
-            _walk_v1(info.get("dependencies"), found)
+        if not name.strip() or not isinstance(info, dict):
+            raise LockfileError("invalid dependency record")
+        if "version" in info and not isinstance(info["version"], str):
+            raise LockfileError("invalid dependency version")
+        if info.get("version"):
+            found.add((name, info["version"]))
+        if "dependencies" in info:
+            _walk_v1(info["dependencies"], found)
 
 
 def parse_lockfile(path: str, text: str) -> Inventory:

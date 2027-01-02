@@ -34,6 +34,16 @@ def test_the_committed_pins_match_the_records() -> None:
     assert finished.returncode == 0, finished.stderr
 
 
+def test_semgrep_lock_tracks_the_catalogue_and_all_installers_use_it() -> None:
+    version = json.loads((ROOT / "catalog/tools/semgrep.json").read_text())["version"]
+    lock = (ROOT / "backend/analyzers.lock").read_text()
+    assert f"semgrep=={version} " in lock
+    for name in ("Makefile", ".github/workflows/ci.yml", "backend/Dockerfile.worker"):
+        text = (ROOT / name).read_text()
+        assert "--require-hashes" in text and "analyzers.lock" in text
+        assert "semgrep==" not in text
+
+
 def test_no_consumer_restates_a_pinned_version() -> None:
     records = [json.loads(path.read_text(encoding="utf-8")) for path in sorted(RECORDS.glob("*.json"))]
     # A record with a ``binary`` names an external tool the consumers download; the TraceX-authored checks carry a

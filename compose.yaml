@@ -26,11 +26,7 @@ services:
       TRACEX_OBJECT_STORE_DIR: /data/objects
       TRACEX_SECRET_STORE_DIR: /data/secrets
       TRACEX_MODEL_VERIFICATION_TIMEOUT_SECONDS: "${TRACEX_MODEL_VERIFICATION_TIMEOUT_SECONDS:-10}"
-      TRACEX_SMTP_HOST: "${TRACEX_SMTP_HOST:-}"
-      TRACEX_SMTP_PORT: "${TRACEX_SMTP_PORT:-587}"
-      TRACEX_MAIL_FROM: "${TRACEX_MAIL_FROM:-no-reply@localhost}"
-      TRACEX_RESET_LINK_BASE: "${TRACEX_RESET_LINK_BASE:-https://localhost/reset/confirm}"
-      TRACEX_ENVIRONMENT: development   # enables the dev-only reset-token log line (ADR-015); never set in production
+      TRACEX_ENVIRONMENT: development   # local HTTP stack only
       TRACEX_COOKIE_SECURE: "false"   # local http only; must be true behind https
       TRACEX_ALLOWED_ORIGINS: '["http://localhost:8080"]'
       # The edge network below is the only thing that can reach the API, so its addresses are the trusted proxies whose
@@ -45,6 +41,17 @@ services:
     command: ["uvicorn", "--factory", "tracex.api.main:create", "--host", "0.0.0.0", "--port", "8000"]
     environment:
       <<: *backend-env
+      TRACEX_SMTP_HOST: "${TRACEX_SMTP_HOST:-}"
+      TRACEX_SMTP_PORT: "${TRACEX_SMTP_PORT:-587}"
+      TRACEX_SMTP_USERNAME: "${TRACEX_SMTP_USERNAME:-}"
+      TRACEX_SMTP_PASSWORD: "${TRACEX_SMTP_PASSWORD:-}"
+      TRACEX_SMTP_STARTTLS: "${TRACEX_SMTP_STARTTLS:-true}"
+      TRACEX_SMTP_SSL: "${TRACEX_SMTP_SSL:-false}"
+      TRACEX_SMTP_TIMEOUT_SECONDS: "${TRACEX_SMTP_TIMEOUT_SECONDS:-10}"
+      TRACEX_MAIL_FROM: "${TRACEX_MAIL_FROM:-no-reply@localhost}"
+      TRACEX_MAIL_FROM_NAME: "${TRACEX_MAIL_FROM_NAME:-TraceX}"
+      TRACEX_RESET_LINK_BASE: "${TRACEX_RESET_LINK_BASE:-http://localhost:8080/reset/confirm}"
+      TRACEX_DEV_LOG_RESET_TOKEN: "${TRACEX_DEV_LOG_RESET_TOKEN:-false}"
       TRACEX_GITHUB_APP_ID: "${TRACEX_GITHUB_APP_ID:-}"
       TRACEX_GITHUB_APP_KEY_REF: "${TRACEX_GITHUB_APP_KEY_REF:-}"
       TRACEX_GITHUB_APP_SLUG: "${TRACEX_GITHUB_APP_SLUG:-}"
@@ -146,7 +153,12 @@ services:
     ports: ["127.0.0.1:8080:80"]
     networks: [edge]
     depends_on:
-      api: {condition: service_healthy}
+      api: {condition: service_healthy, restart: true}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/v1/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
 
 networks:
   # A fixed subnet so the API can name the proxy network as trusted rather than trusting every private address.

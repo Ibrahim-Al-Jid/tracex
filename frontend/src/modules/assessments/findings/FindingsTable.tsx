@@ -22,7 +22,7 @@ export function FindingsTable({ rows, selectedId, pick, decisions }: {
   decisions?: DecisionColumn;
 }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-border bg-surface">
+    <div className="overflow-x-auto tx-panel">
       <table aria-labelledby="findings-h" className="tx-data-table w-full text-left text-sm">
         <thead>
           <tr>

@@ -51,7 +51,8 @@ def _revision(engine) -> str:  # type: ignore[no-untyped-def]
 
 
 def _head(fresh_db_url: str):  # type: ignore[no-untyped-def]
-    _at(fresh_db_url, "head")
+    # Stay at the revision under test: unrelated later rollbacks must not affect the collision check.
+    _at(fresh_db_url, "0047")
     engine = create_engine(fresh_db_url, future=True)
     return engine, make_world(engine)
 

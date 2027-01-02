@@ -97,7 +97,7 @@
         "Only the literal secure: false setting is detected, inside a session(...) options object or in an options object declared in the same file and passed to session(config). Options built in another file or by a function, and the middleware imported under another name, are not detected."
       ],
       "rule_files": {
-        "wk-001-session-cookie-secure.yml": "59704d280fe56f16a6aed16167a7c5a6828c804c1d32ec5699a75df754910102"
+        "wk-001-session-cookie-secure.yml": "3adc73720929d5c550f69cf1ee5893cce103867f84c6922ca818465c6fe03922"
       },
       "rule_id": "tracex.wk-001.session-cookie-secure-false",
       "support_state": "supported",

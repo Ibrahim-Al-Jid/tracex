@@ -5,6 +5,17 @@
 **/*.pyc
 .venv
 .env
+**/.env
+**/.env.*
+# Except a catalogue fixture, which may be named `.env` on purpose: CAP-WK-038's positive tree is a file called
+# `.env`, and the registry refuses to load without it. Dropping it from the build context took the whole worker down
+# with "fixture is empty" while every other job stayed green, because only the worker loads the registry.
+!catalog/checks/**/fixtures/**
+**/.local-secrets
+**/.local-objects
+**/.local-data
+loadtest/.data
+work/
 **/.pytest_cache
 **/.mypy_cache
 **/.ruff_cache

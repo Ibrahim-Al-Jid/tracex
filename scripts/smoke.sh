@@ -42,6 +42,25 @@ if [[ "$rid" =~ ^[A-Za-z0-9_.-]{8,64}$ ]]; then pass "request id present"; else 
 has nosniff '^x-content-type-options: nosniff'
 has "frame deny" '^x-frame-options: deny'
 has no-store '^cache-control: no-store'
+if [ "${SMOKE_WEB:-0}" = 1 ]; then
+  for page in / /index.html /login; do
+    hdrs="$(curl -fsS --max-time 10 -D - -o /dev/null "$base$page" | tr -d '\r')"
+    has "$page CSP" "^content-security-policy: .*frame-ancestors 'none'"
+    has "$page frame" '^x-frame-options: deny$'
+    has "$page referrer" '^referrer-policy: no-referrer$'
+    has "$page nosniff" '^x-content-type-options: nosniff$'
+    has "$page cache" '^cache-control: no-cache$'
+  done
+  asset="$(curl -fsS --max-time 10 "$base/" | grep -oE '/assets/[A-Za-z0-9._-]+\.(js|css)' | sed -n '1p')"
+  if [ -n "$asset" ]; then
+    check "static bundle" 200 "$(code "$base$asset")"
+    hdrs="$(curl -fsS --max-time 10 -D - -o /dev/null "$base$asset" | tr -d '\r')"
+    has "bundle nosniff" '^x-content-type-options: nosniff$'
+    if grep -qi '^cache-control: no-cache' <<<"$hdrs"; then flunk "bundle cache"; else pass "bundle cache"; fi
+  else
+    flunk "SPA bundle reference"
+  fi
+fi
 bad="$(hdr x | rid_of)"
 if [ "$bad" != "x" ] && [ -n "$bad" ]; then pass "malformed request id replaced"; else flunk "malformed request id replaced"; fi
 

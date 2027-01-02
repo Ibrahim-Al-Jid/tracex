@@ -13,7 +13,7 @@ export function AgentActivity({ agents }: { agents: readonly ScanAgent[] }) {
       <p className="mt-1 text-xs text-fg-subtle">The runs behind the analysis stage.</p>
       <ul className="mt-3 grid gap-2">
         {agents.map((agent) => (
-          <li key={agent.agent_id} className="rounded-lg border border-border bg-surface px-4 py-3">
+          <li key={agent.agent_id} className="tx-panel px-4 py-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-medium">{agent.name}</span>
               <span className="font-mono text-xs text-fg-subtle">{agent.agent_id}</span>

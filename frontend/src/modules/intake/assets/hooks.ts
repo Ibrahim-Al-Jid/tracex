@@ -1,3 +1,4 @@
+import { readEveryPage } from "../../../shared/api/pagination";
 import { projectKey } from "../../../shared/lib/query-keys";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useApiClient } from "../../../shared/api/useApiClient";
@@ -11,7 +12,13 @@ export function assetKeys(account: string, projectId: string) {
 export function useAssets(projectId: string) {
   const client = useApiClient();
   const { account_id } = useSession();
-  return useQuery({ queryKey: assetKeys(account_id, projectId), queryFn: ({ signal }) => listAssets(client, projectId, null, signal) });
+  return useQuery({
+    queryKey: assetKeys(account_id, projectId),
+    queryFn: async ({ signal }) => ({
+      items: await readEveryPage((cursor) => listAssets(client, projectId, cursor, signal)),
+      next_cursor: null,
+    }),
+  });
 }
 
 /**

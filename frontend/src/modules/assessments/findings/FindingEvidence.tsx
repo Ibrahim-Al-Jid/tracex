@@ -16,7 +16,7 @@ export function FindingEvidence({ evidence, projectId, scanId }: {
       </p>
 
       {groups.length === 0 ? (
-        <p className="mt-3 rounded-lg border border-border bg-surface p-4 text-sm text-fg-muted">
+        <p className="mt-3 tx-panel p-4 text-sm text-fg-muted">
           This finding carries no evidence rows, so there is no location to check. Treat it as unproven.
         </p>
       ) : (

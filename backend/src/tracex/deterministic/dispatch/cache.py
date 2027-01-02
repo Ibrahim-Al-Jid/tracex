@@ -41,16 +41,16 @@ from sqlalchemy.exc import IntegrityError
 
 from tracex.core.limits import Limits, repo_root
 from tracex.deterministic.catalog import Registry, capability_digest
-from tracex.deterministic.dispatch.runner import ToolResult
+from tracex.deterministic.dispatch.runner import ToolResult, runner_limits
 from tracex.deterministic.vocabulary import VocabularyError, ecosystems
 from tracex.infrastructure.storage.checksums import sha256_bytes
+from tracex.infrastructure.storage.deletions import drain, enqueue
 from tracex.infrastructure.storage.objects import ObjectStore, ObjectStoreError
 
 log = logging.getLogger("tracex.tool_cache")
 
-CACHE_FORMAT = 3
+CACHE_FORMAT = 4
 TTL_SECONDS = 7 * 24 * 3600
-_LIMIT_FIELDS = ("analyzer_timeout_seconds", "analyzer_memory_bytes", "analyzer_max_processes", "analyzer_max_output_bytes")
 
 
 def _canon(doc: Any) -> bytes:
@@ -102,8 +102,12 @@ def inputs(reg: Registry, tool_id: str, *, project_id: Any, artifact_digest: str
     """Every input that can change this tool's result on this archive, or None when one cannot be established."""
     repo = repo or repo_root()
     tool = reg.tools.get(tool_id)
-    if tool is None:
+    if tool is None or not tool.get("profile"):
         return None
+    try:
+        profile = (repo / "sandbox" / "profiles" / f"{tool['profile']}.json").read_bytes()
+    except OSError:
+        return None  # a missing profile must reach the runner, even if an older entry exists
     # The checks this run can report on: the caller passes the ones its plan selected, and a caller with no plan gets
     # every check that runs on this tool.
     check_ids = sorted(checks) if checks is not None else sorted(
@@ -122,7 +126,7 @@ def inputs(reg: Registry, tool_id: str, *, project_id: Any, artifact_digest: str
         "tool_definition": sha256_bytes(_canon(tool)),
         "checks": {cid: capability_digest(reg, cid, repo) for cid in check_ids},
         "knowledge": knowledge, "vocabularies": {"ecosystems": vocabulary}, "code": _code_digest(repo),
-        "limits": {name: getattr(limits, name) for name in _LIMIT_FIELDS},
+        "limits": runner_limits(limits), "profile_sha256": sha256_bytes(profile),
         "targets": None if targets is None else sha256_bytes(_canon(sorted(targets))),
     }
 
@@ -176,6 +180,14 @@ def store_result(engine: Engine, store: ObjectStore, project_id: Any, doc: dict[
     versions = {**doc, "object_version": stored.version, "object_sha256": sha256_bytes(data)}
     try:
         with engine.begin() as c:
+            # Serialize writers even for the first insert when there is no row to lock yet.
+            # A sweeping worker can still expire the row first. In either order only the old version is queued.
+            c.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"), {"key": key})
+            old = c.execute(text("SELECT output_ref, versions->>'object_version' AS version FROM cache_entries "
+                                 "WHERE project_id=:p AND key_digest=:k FOR UPDATE"),
+                            {"p": project_id, "k": digest}).first()
+            if old and old.version:
+                enqueue(c, project_id, f"{old.output_ref}@{old.version}", "cache")
             c.execute(
                 text("INSERT INTO cache_entries(project_id,key_digest,output_ref,versions,expires_at) "
                      "VALUES (:p,:k,:o,CAST(:v AS jsonb),:e) ON CONFLICT (project_id,key_digest) DO UPDATE "
@@ -183,7 +195,7 @@ def store_result(engine: Engine, store: ObjectStore, project_id: Any, doc: dict[
                 {"p": project_id, "k": digest, "o": key, "v": json.dumps(versions),
                  "e": now + timedelta(seconds=TTL_SECONDS)})
     except IntegrityError:  # the project was purged while the tool ran: remove the bytes just written
-        store.delete_all_versions(key)
+        store.delete_version(key, stored.version)
         return False
     return True
 
@@ -193,10 +205,10 @@ def sweep_expired(engine: Engine, store: ObjectStore, now: datetime, limit: int 
     with engine.begin() as c:
         rows = c.execute(
             text("DELETE FROM cache_entries WHERE id IN (SELECT id FROM cache_entries WHERE expires_at <= :n "
-                 "ORDER BY expires_at LIMIT :l) RETURNING output_ref"), {"n": now, "l": limit}).all()
-    for row in rows:
-        try:
-            store.delete_all_versions(row.output_ref)
-        except ObjectStoreError:
-            continue
+                 "ORDER BY expires_at LIMIT :l FOR UPDATE SKIP LOCKED) "
+                 "RETURNING project_id, output_ref, versions->>'object_version' AS version"), {"n": now, "l": limit}).all()
+        for row in rows:
+            if row.version:
+                enqueue(c, row.project_id, f"{row.output_ref}@{row.version}", "cache")
+    drain(engine, store, "cache", limit)
     return len(rows)

@@ -9,8 +9,9 @@ The map. Every document in this folder, one line each, so a reader can tell what
   [requirements-traceability.md](requirements-traceability.md), never in a chapter.
 - [architecture.md](architecture.md): how the system is built. The backend layout and what each module owns, then the
   agent layer that reads what the deterministic pipeline finds.
-- [gaps.md](gaps.md): the honest ledger. What has never run, what is known to be wrong, and what a claim elsewhere does
-  not cover.
+- [gaps.md](gaps.md): the honest ledger. What is open, one entry per gap, each with a stable `GAP-` id that a row in
+  the traceability table or a comment in the code can cite. The dated narrative that used to sit in it is in
+  [records/gaps/](records/gaps/), unchanged.
 - [requirements-traceability.md](requirements-traceability.md): one row per requirement, naming the module or test that
   proves it.
 
@@ -39,8 +40,8 @@ Dated, and meant to grow. Each file is named with the day it was written and say
 - [records/ci-failures/](records/ci-failures/): what a red CI run was, what was measured, and what was done about it.
 - [records/reviews/](records/reviews/): what a green check, a run, or a claim about a branch proved when it was read,
   and what it did not.
-- [records/phase5-close.md](records/phase5-close.md) and [records/phase5-step-zero.md](records/phase5-step-zero.md):
-  the two records of the capability-promotion programme, which is phase 3 work.
+- [records/gaps/](records/gaps/): the dated sections that were part of the gap ledger until 2 January 2027, moved out
+  of it unchanged so that the ledger carries only what is open.
 - [records/2026-12-12-team-roles-ended.md](records/2026-12-12-team-roles-ended.md): the owner's decision that ended team
   roles and the role matrix, and the five requirements and three stories the blueprint no longer declares.
 - [records/2026-12-26-e4-semgrep-shard-measurement.md](records/2026-12-26-e4-semgrep-shard-measurement.md): the
@@ -53,6 +54,9 @@ Dated, and meant to grow. Each file is named with the day it was written and say
   `.github/workflows/ci.yml` is where the current shard count lives.
 - [testing/validation-families.md](testing/validation-families.md): how the validation families are pinned.
 
+The retired plan's numbering ("R1 phase 1.2", "step 1.7") is mapped once, beside the decision that retired it, in
+[adr/README.md](adr/README.md). A page title that carries one is naming a batch of work, not a phase.
+
 ## Subsystem pages
 
 The merges that made the seven living pages above did not cover these, and each one is still the only home for what it
@@ -63,17 +67,17 @@ file.
 - [foundation/contributing-notes.md](foundation/contributing-notes.md): the rules for changing this repository. Read it
   before a first commit.
 - [foundation/dependency-scan.md](foundation/dependency-scan.md): the OSV-Scanner path, the pinned advisory snapshot and
-  the second tool (R1 phase 1.2, the retired plan's numbering, not the four-phase model's).
+  the second tool.
 - [foundation/model-gateway.md](foundation/model-gateway.md): the provider adapters, the secret store, verification,
-  pricing and the budget (R1 phase 1.3).
+  pricing and the budget.
 - [foundation/exposure-rule-check.md](foundation/exposure-rule-check.md): exposure escalation from a declaration, what is
   checked and what cannot be (ADR-036).
 - [foundation/github-intake.md](foundation/github-intake.md): the read-only GitHub App intake, and the one-click install
-  flow that replaced typing an installation id (R1 phase 1.5).
+  flow that replaced typing an installation id.
 - [foundation/idempotency.md](foundation/idempotency.md): the behaviour of `Idempotency-Key` on every side-effect
   mutation.
 - [foundation/parallel-analysis.md](foundation/parallel-analysis.md): bounded parallel static analysis and what it
-  measured (R1 phase 1.6).
+  measured.
 - [foundation/review-activity.md](foundation/review-activity.md): persisted review activity, checkpoints and partial
   recovery.
 - [records/validation-ceiling.md](records/validation-ceiling.md): what the validation ceiling was, and what lifted
@@ -87,7 +91,6 @@ file.
   were made, with the date and the re-review trigger for each.
 - [foundation/version-manifest.json](foundation/version-manifest.json): every dependency's version and licence, generated
   and checked by `scripts/version_manifest.py`.
-- [records/dead-files.md](records/dead-files.md): the report that had to exist before anything was deleted.
 - [foundation/frontend.md](foundation/frontend.md): the frontend's rules: layout, components, tokens and the colour
   system.
 - [foundation/measuring-jobs.md](foundation/measuring-jobs.md): how a job is measured, and the numbers it leaves.
@@ -99,3 +102,33 @@ file.
 `scripts/check_docs_paths.py` reads every Markdown file in the repository and fails the `docs-paths` CI job when one
 names a repository path that does not exist. Moving a path means updating every reference to it in the same change, and
 adding a document here in the same change too.
+
+## Who owns which fact
+
+One owner per fact class, and everyone else links to it. This is the table to read before adding a sentence that states
+something a script could count, a phase could settle or a record already holds.
+
+| Fact | Only owner | Everyone else |
+|---|---|---|
+| the requirement register | [blueprint/01-product.md](blueprint/01-product.md) | link |
+| whether a requirement is proved | [requirements-traceability.md](requirements-traceability.md) | link |
+| phase names and numbers | [adr/053-the-four-phase-model.md](adr/053-the-four-phase-model.md) | link |
+| the state of a phase item | [blueprint/07-delivery.md](blueprint/07-delivery.md), item rows | link; never summarise a phase in a word |
+| the module map, as designed | [blueprint/02-architecture.md](blueprint/02-architecture.md) | link |
+| the module map, as built | [architecture.md](architecture.md) | link |
+| capability and coverage counts | the generated summary in [security.md](security.md) and [tree-facts.md](tree-facts.md) | link; never type a number |
+| contract operation counts | [tree-facts.md](tree-facts.md) | link |
+| test counts | [tree-facts.md](tree-facts.md) | link |
+| support states over time | [records/validation-ceiling.md](records/validation-ceiling.md) for the history, [security.md](security.md) for now | link |
+| what is open, and why | [gaps.md](gaps.md), one `GAP-` id per entry | cite the id |
+| what a run did | [records/live-runs/](records/live-runs/) | cite the record |
+| what a CI run proved | [records/ci-failures/](records/ci-failures/) and [records/reviews/](records/reviews/) | cite the record |
+| key-gated checks | the table in [operations.md](operations.md) | link |
+| the SEC invariants, as designed | [blueprint/06-platform-security.md](blueprint/06-platform-security.md) | link |
+| the SEC invariants, as tested | the map in [quality.md](quality.md) | link |
+| a decision, and why | [adr/](adr/README.md) | link once, where it matters |
+| repository conventions | [foundation/contributing-notes.md](foundation/contributing-notes.md) | link |
+
+[scripts/check_doc_facts.py](../scripts/check_doc_facts.py) enforces the two rules that can be checked mechanically: a
+page outside [tree-facts.md](tree-facts.md) does not type a count that page carries, and a page other than
+[07-delivery](blueprint/07-delivery.md) does not state a phase's state.

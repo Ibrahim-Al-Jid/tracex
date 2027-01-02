@@ -63,6 +63,22 @@
   --color-brand-foreground: var(--color-accent-fg);
   --color-muted: var(--color-surface-raised);
 
+  /* the stage: the one dark surface a light theme still needs, for the front page and the sign-in panel. Derived from
+     the accent ramp, so the front page, the sign-in panel and the app cannot become three palettes, and every value is
+     here rather than in a screen's own stylesheet. */
+  --color-stage: color-mix(in srgb, var(--color-accent) 26%, #060a12);
+  --color-stage-raised: color-mix(in srgb, var(--color-accent) 44%, #0a1120);
+  --color-stage-ink: #f7f9ff;
+  --color-stage-ink-muted: color-mix(in srgb, #f7f9ff 74%, var(--color-stage));
+  --color-stage-rule: color-mix(in srgb, var(--color-accent) 26%, transparent);
+  --color-stage-border: color-mix(in srgb, var(--color-accent) 52%, #2b3853);
+  --color-stage-glow: color-mix(in srgb, var(--color-accent) 60%, transparent);
+
+  /* heading tracking: two values, one for a display heading and one for a page title. Four arbitrary negative values on
+     the same kind of heading is what the audit found; a screen picks one of these or none. */
+  --tracking-display: -0.04em;
+  --tracking-heading: -0.02em;
+
   /* type: five steps plus one for a page title, 12px at the floor, each with its line height */
   --text-xs: 0.75rem;
   --text-xs--line-height: 1.05rem;

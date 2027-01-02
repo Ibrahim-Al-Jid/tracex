@@ -486,7 +486,7 @@ def test_an_export_object_that_cannot_be_removed_is_logged_and_the_sweep_continu
         c.execute(text("UPDATE exports SET created_at=:t"), {"t": long_ago})
 
     class Unavailable:
-        def delete_all_versions(self, _key: str) -> int:
+        def delete_version(self, _key: str, _version: str) -> None:
             raise ObjectUnavailable("object store call failed: SlowDown")
 
         def list_keys(self, _prefix: str) -> list[str]:

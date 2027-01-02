@@ -1,14 +1,23 @@
 #!/usr/bin/env sh
-# Shell version of stop.ps1. ./stop.sh keeps data; ./stop.sh --delete-data asks for DELETE and removes volumes too.
+# Default shutdown preserves the named database and object-store volumes.
 set -eu
-cd "$(dirname "$0")"
+case "$#:${1:-}" in
+  0:|1:--delete-data) ;;
+  1:--help|1:-h) echo 'Usage: ./stop.sh [--delete-data]'; exit 0 ;;
+  *) echo 'Usage: ./stop.sh [--delete-data]' >&2; exit 2 ;;
+esac
+CDPATH='' cd -P -- "$(dirname -- "$0")"
+command -v docker >/dev/null 2>&1 || { echo 'Docker is missing from PATH.' >&2; exit 1; }
+docker compose version >/dev/null 2>&1 || { echo 'Docker Compose v2 is required.' >&2; exit 1; }
 if [ "${1:-}" = "--delete-data" ]; then
-  printf 'This permanently deletes the TraceX database and uploaded data. Type DELETE to continue: '
-  read -r answer
-  [ "$answer" = "DELETE" ] || { echo "Cancelled. Nothing was changed."; exit 1; }
+  printf 'This permanently deletes the TraceX database and uploads. Type DELETE to continue: '
+  if ! IFS= read -r answer || [ "$answer" != DELETE ]; then
+    echo 'Cancelled. Data kept.' >&2
+    exit 1
+  fi
   docker compose down --volumes --remove-orphans
-  echo "Stopped. Containers, network and data volumes removed."
+  echo 'Stopped. Containers, network and data volumes removed.'
 else
   docker compose down --remove-orphans
-  echo "Stopped. Containers and network removed. Data volumes kept."
+  echo 'Stopped. Containers and network removed. Data volumes kept.'
 fi

@@ -61,17 +61,17 @@
 
 .landing-home {
   --landing-home-nav-height: clamp(3.65rem, 8.2svh, 4.6rem);
-  --landing-hero-base: #0c0719;
+  --landing-hero-base: var(--color-stage);
 }
 .landing-home-header { position: relative; z-index: 1; }
 .landing-home-header, .landing-hero {
-  --landing-cta: linear-gradient(108deg, #801389, #a51ba0);
-  --landing-cta-ink: #fbf7ff;
-  color: #fbf7ff;
+  --landing-cta: linear-gradient(108deg, var(--color-accent-strong), var(--color-accent));
+  --landing-cta-ink: var(--color-accent-fg);
+  color: var(--color-stage-ink);
 }
-.landing-home-header .landing-nav a, .landing-home-header .landing-sign-in { color: #e4d7ee; }
+.landing-home-header .landing-nav a, .landing-home-header .landing-sign-in { color: var(--color-stage-ink-muted); }
 .landing-home-header .landing-nav a:hover, .landing-home-header .landing-sign-in:hover,
-.landing-home-header :focus-visible, .landing-hero :focus-visible { outline-color: #efa4ff; }
+.landing-home-header :focus-visible, .landing-hero :focus-visible { outline-color: var(--color-stage-glow); }
 
 .landing-hero {
   position: relative;
@@ -87,8 +87,8 @@
   z-index: -1;
   inset: 0;
   background:
-    linear-gradient(90deg, rgb(12 7 25 / .88), rgb(12 7 25 / .65) 30%, rgb(12 7 25 / .18) 60%, transparent 82%),
-    linear-gradient(180deg, rgb(12 7 25 / .77), transparent 28%, transparent 77%, rgb(12 7 25 / .72));
+    linear-gradient(90deg, color-mix(in srgb, var(--color-stage) 88%, transparent), color-mix(in srgb, var(--color-stage) 65%, transparent) 30%, color-mix(in srgb, var(--color-stage) 18%, transparent) 60%, transparent 82%),
+    linear-gradient(180deg, color-mix(in srgb, var(--color-stage) 77%, transparent), transparent 28%, transparent 77%, color-mix(in srgb, var(--color-stage) 72%, transparent));
 }
 .landing-hero-content {
   display: grid;
@@ -101,31 +101,31 @@
   margin: 0;
   font-size: clamp(2.95rem, 4.25vw, 4.75rem);
   font-weight: 760;
-  letter-spacing: -.06em;
+  letter-spacing: var(--tracking-display);
   line-height: .99;
 }
 .landing-hero h1 span {
   display: inline-block;
   margin-top: .15em;
-  color: #f1a1ff;
-  background: linear-gradient(105deg, #e298ff, #fa83e5);
+  color: var(--color-accent);
+  background: linear-gradient(105deg, var(--color-accent), var(--color-accent-strong));
   background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 .landing-hero-copy p {
   max-width: 26rem;
   margin: 1.2rem 0 0;
-  color: #e4d9ed;
+  color: var(--color-stage-ink-muted);
   font-size: clamp(1rem, 1.32vw, 1.2rem);
   line-height: 1.62;
 }
 .landing-actions { flex-wrap: wrap; gap: .75rem; margin-top: 1.4rem; }
 .landing-hero .landing-button--outline {
-  color: #fbf7ff;
-  border-color: rgb(232 183 255 / .5);
-  background: rgb(18 10 32 / .66);
+  color: var(--color-stage-ink);
+  border-color: var(--color-stage-border);
+  background: color-mix(in srgb, var(--color-stage-raised) 66%, transparent);
 }
-.landing-hero .landing-button--outline:hover { background: #302040; }
+.landing-hero .landing-button--outline:hover { background: var(--color-stage-raised); }
 
 .landing-hero-art {
   position: absolute;
@@ -304,14 +304,14 @@
   .landing-nav { grid-column: 1 / -1; grid-row: 2; gap: clamp(.85rem, 5vw, 1.8rem); border-top: 1px solid var(--color-border); }
   .landing-account { grid-column: 2; grid-row: 1; }
   .landing-home-header { background: var(--landing-hero-base); }
-  .landing-home-header .landing-nav { border-color: rgb(232 183 255 / .2); }
+  .landing-home-header .landing-nav { border-color: var(--color-stage-rule); }
   .landing-hero { margin-block-start: 0; padding-block-start: 0; }
   .landing-hero-content { align-content: start; min-height: 30rem; padding-block: 3.5rem 8rem; }
   .landing-hero-art { object-position: 58% center; }
   .landing-hero::after {
     background:
-      linear-gradient(180deg, rgb(12 7 25 / .69), rgb(12 7 25 / .48) 49%, transparent 79%, rgb(12 7 25 / .55)),
-      linear-gradient(90deg, rgb(12 7 25 / .88), rgb(12 7 25 / .32) 72%, rgb(12 7 25 / .12));
+      linear-gradient(180deg, color-mix(in srgb, var(--color-stage) 69%, transparent), color-mix(in srgb, var(--color-stage) 48%, transparent) 49%, transparent 79%, color-mix(in srgb, var(--color-stage) 55%, transparent)),
+      linear-gradient(90deg, color-mix(in srgb, var(--color-stage) 88%, transparent), color-mix(in srgb, var(--color-stage) 32%, transparent) 72%, color-mix(in srgb, var(--color-stage) 12%, transparent));
   }
   .landing-hero h1 { font-size: clamp(2.45rem, 9.15vw, 4rem); }
   .landing-hero-copy p { max-width: 29rem; margin-top: 1rem; }

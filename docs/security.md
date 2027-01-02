@@ -171,9 +171,7 @@ route and handler links (`backend/src/tracex/modules/code_intelligence/python_in
 
 ### Summary
 
-- 50 concepts, 78 capabilities, 75 supported capabilities.
-- 78 checks over 50 weaknesses, using 7 tools.
-- Support states: implemented 3, supported 75.
+- 78 capabilities over 50 weaknesses, using 7 tools, in these support states: implemented 3, supported 75.
 - Languages: any 8, dockerfile 5, javascript 7, json 7, python 31, terraform 5, text 8, toml 3, typescript 7, yaml 6.
 - Ecosystems: cargo 1, go 1, maven 1, npm 6, pnpm 1, pypi 6, yarn 1, and 61 not tied to one ecosystem.
 - Tools: dockerfile-checks 2, flow-checks 15, gitleaks 8, internal-checks 10, osv-scanner 8, semgrep 23, trivy 12.

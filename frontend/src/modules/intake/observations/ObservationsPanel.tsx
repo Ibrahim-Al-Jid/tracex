@@ -40,7 +40,7 @@ export function ObservationsPanel({ projectId }: { projectId: string }) {
   const [environment, setEnvironment] = useState("production");
   const [content, setContent] = useState("");
   const [contentProblem, setContentProblem] = useState<string | null>(null);
-  const rows = observations.data?.items ?? [];
+  const rows = observations.data?.pages.flatMap((page) => page.items) ?? [];
   const ready = source.trim().length > 0 && capturedAtValue.length > 0 && environment.trim().length > 0;
 
   function submit(event: FormEvent) {
@@ -146,6 +146,14 @@ export function ObservationsPanel({ projectId }: { projectId: string }) {
             </li>
           ))}
         </ul>
+      )}
+      {observations.hasNextPage && (
+        <div className="px-4 py-3">
+          <Button type="button" size="sm" disabled={observations.isFetchingNextPage}
+                  onClick={() => void observations.fetchNextPage()}>
+            {observations.isFetchingNextPage ? "Loading…" : "Load more observations"}
+          </Button>
+        </div>
       )}
     </section>
   );

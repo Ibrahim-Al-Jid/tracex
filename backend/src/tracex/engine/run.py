@@ -524,16 +524,14 @@ def _restored_budget(engine: Engine, job: leases.ClaimedJob, limits: Limits, sid
 
     Built from the limits and nothing a caller supplies: the review's model budget plus the policy review's allowance
     (:func:`_budget_ceiling`), so the two pots are one ceiling here and two shares above.
-    The ``model_usage`` rows are the account of dispatched calls (one row per call). Three things on top of them keep
-    a crash from refunding spend: an agent row whose recorded usage is higher than its rows (a usage write that
-    failed) is taken at the higher number; an agent row left open by a dead generation with no usage row at all is
-    presumed to have dispatched one call, charged at its recorded token reserve; and the hard-stop flag an earlier
-    attempt recorded is set again. A crash after a repair call of a task whose first call did write a row is not
-    detectable and is documented as a gap.
+    The shared account includes every reservation, even when a worker died before writing usage for a
+    retry or a repair. For runs without a dispatch ledger, recover from usage and the agent's higher
+    recorded spend, presuming one call for an unfinished agent with no usage row.
     """
     side = side or agent_side()
     calls_ceiling, tokens_ceiling = _budget_ceiling(limits)
     budget = side.budget_for(engine, job, calls_ceiling, tokens_ceiling)
+    ledger = budget.resume_dispatches()
     with engine.begin() as c:
         tot = c.execute(
             text("SELECT count(*), COALESCE(sum(charged_tokens),0), COALESCE(sum(cost),0), count(cost) "
@@ -543,14 +541,29 @@ def _restored_budget(engine: Engine, job: leases.ClaimedJob, limits: Limits, sid
                  "FROM agent_runs ar LEFT JOIN model_usage m ON m.agent_run_id=ar.id "
                  "WHERE ar.project_id=:p AND ar.run_id=:r GROUP BY ar.id"), {"p": job.project_id, "r": job.run_id}).all()
     calls, tokens, stopped = int(tot[0]), int(tot[1]), False
+    presumed: list[int] = []
     for r in rows:
         usage, plan = dict(r.usage or {}), dict(r.budget or {})
         stopped = stopped or bool(usage.get("budget_stopped"))
         calls += max(0, int(usage.get("attempt_calls", usage.get("model_calls", 0)) or 0) - int(r.n))
         tokens += max(0, int(usage.get("attempt_tokens", usage.get("charged_tokens", 0)) or 0) - int(r.tok))
         if r.state in ("queued", "running") and int(r.n) == 0:
-            calls += 1
-            tokens += int(plan.get("restore_tokens", 0))
+            # An agent that never finished may have made a call the durable rows do not carry.
+            if ledger:
+                presumed.append(int(plan.get("restore_tokens", 0)))
+            else:
+                calls += 1
+                tokens += int(plan.get("restore_tokens", 0))
+    if ledger:
+        # The ledger is the account: it holds every call this review dispatched, charged where it was charged, so
+        # it is kept rather than replaced - a call that went out before a crash may have been billed and its charge
+        # stays. What the ledger cannot hold is a worker that died before it registered the call at all. It says so
+        # itself: a dispatch it holds with no usage row is one it has already charged, so those calls are taken off
+        # the presumption, and what is left is the calls it never saw.
+        missed = budget.unreserved_dispatches()
+        unseen = presumed[missed:]
+        budget.presume(len(unseen), sum(unseen))
+        return budget
     if calls or tokens or stopped:
         budget.restore(calls, tokens, Decimal(str(tot[2])) if tot[3] else None, int(tot[3]), stopped=stopped)
     return budget

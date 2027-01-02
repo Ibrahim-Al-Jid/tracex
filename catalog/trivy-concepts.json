@@ -154,6 +154,6 @@
   ],
   "collisions": [
     "WK-027 and WK-028 were the ids of catalog/weaknesses/WK-027.json and WK-028.json, deleted in e54085f9. Those records described a Terraform security group open to any address (CWE-284) and a Terraform bucket with a public ACL (CWE-284), which are TF-OPEN-INGRESS and TF-PUBLIC-STORAGE here, at WK-031 and WK-039. The two ids are used here for two Dockerfile concepts, so an older id now means something else. Recorded, not decided: the numbering is the reviewer's.",
-    "docs/blueprint/05-security-analysis.md assigns WK-027, WK-028, WK-030 and WK-031 to other meanings (logs, CSRF, an OpenAPI declaration gap and an observed response exposure). That document calls its numbers the design baseline and records the code's divergence for WK-017 to WK-023 in the gap ledger rather than fixing it here."
+    "docs/blueprint/05-evidence-and-risk.md assigns WK-027, WK-028, WK-030 and WK-031 to other meanings (logs, CSRF, an OpenAPI declaration gap and an observed response exposure). That document calls its numbers the design baseline and records the code's divergence for WK-017 to WK-023 in the gap ledger rather than fixing it here."
   ]
 }

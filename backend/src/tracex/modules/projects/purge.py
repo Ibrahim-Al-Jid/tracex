@@ -83,6 +83,7 @@ PROJECT_TABLES_IN_PURGE_ORDER: tuple[str, ...] = (
     "artifact_versions",
     "artifacts",
     "assets",
+    "pending_object_deletions",
     "cache_entries",
 )
 

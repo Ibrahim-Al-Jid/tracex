@@ -1,5 +1,5 @@
 import { projectKey } from "../../../shared/lib/query-keys";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useApiClient } from "../../../shared/api/useApiClient";
 import { useSession } from "../../authentication";
 import { createPolicyAsset, findPolicyAsset, listPolicies, storePolicy, type StoredPolicy } from "./api";
@@ -11,9 +11,11 @@ export function policyKeys(account: string, projectId: string, assetId: string) 
 export function usePolicies(projectId: string, assetId: string | null) {
   const client = useApiClient();
   const { account_id } = useSession();
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: policyKeys(account_id, projectId, assetId ?? ""),
-    queryFn: ({ signal }) => listPolicies(client, projectId, assetId ?? "", null, signal),
+    queryFn: ({ pageParam, signal }) => listPolicies(client, projectId, assetId ?? "", pageParam, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.next_cursor,
     enabled: assetId !== null && assetId !== "",
   });
 }

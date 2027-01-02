@@ -14,6 +14,7 @@
 set -euo pipefail
 
 BASE="${1:-http://localhost:8080}"
+BASE="${BASE%/}"
 USER_NAME="${POSTGRES_USER:-tracex}"
 PASSWORD="${POSTGRES_PASSWORD:-tracex}"
 DATABASE="${POSTGRES_DB:-tracex}"
@@ -46,14 +47,15 @@ VOLUME="$(docker compose config --volumes | grep -x 'data')"
 PROJECT="$(docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["name"])')"
 FULL="${PROJECT}_${VOLUME}"
 FILES="$(docker run --rm -v "${FULL}:/data:ro" alpine sh -c 'find /data -type f | wc -l')"
-docker run --rm -v "${FULL}:/data:ro" -v "$PWD:/out" alpine sh -c 'tar -C /data -cf /out/stack-objects.tar .'
-LISTED="$(tar -tf stack-objects.tar | grep -vc '/$' || true)"
-rm -f stack-objects.tar
+work="$(mktemp -d)"
+trap 'rm -f "$work/objects.tar"; rmdir "$work"' EXIT
+docker run --rm -v "${FULL}:/data:ro" alpine tar -C /data -cf - . > "$work/objects.tar"
+LISTED="$(tar -tf "$work/objects.tar" | awk '!/\/$/ { n++ } END {print n+0}')"
 echo "objects: ${FILES} files in ${FULL}"
 [ "$FILES" = "$LISTED" ] || { echo "FAIL: the archive lists ${LISTED} files, the volume holds ${FILES}" >&2; exit 1; }
 
 # 3. The stack still answers after the dump, and the rows are still the ones it had.
 AFTER="$(counts)"
 [ "$BEFORE" = "$AFTER" ] || { echo "FAIL: the stack's rows changed during the drill: ${BEFORE} -> ${AFTER}" >&2; exit 1; }
-curl -fsS "${BASE}/health/ready" >/dev/null
+curl -fsS --max-time 15 "${BASE}/v1/health/ready" >/dev/null
 echo "OK: ${BEFORE}, ${FILES} object files archived and listed, readiness still green"

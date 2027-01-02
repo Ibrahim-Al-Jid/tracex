@@ -1,13 +1,13 @@
 // Owner 2, B3: one finding of one review, with the evidence the review stored for it (REQ-010). The evidence is a
 // locator and a content digest. The code around the line is in the report body, which the PDF prints, so this page
 // points at it rather than pretending it does not exist.
-import { ChevronRight, FileCode2 } from "lucide-react";
-import { Link, useParams } from "react-router";
+import { ChevronLeft, ChevronRight, FileCode2 } from "lucide-react";
+import { Link, useParams, useSearchParams } from "react-router";
 import { ApiError } from "../../../shared/api/errors";
 import { DispositionBadge, PriorityBadge, SeverityBadge, ValidationBadge } from "../findings/FindingBadges";
 import { PageHeader } from "../../../shared/ui/data-display/page-header";
 import { useSelectedReview } from "../history/ReviewSelector";
-import { useFinding } from "../findings/hooks";
+import { useFinding, useFindings } from "../findings/hooks";
 import { PriorityOverride } from "../findings/PriorityOverride";
 import { DispositionControl } from "../findings/DispositionControl";
 import { CodeBlock } from "../evidence/CodeBlock";
@@ -21,6 +21,7 @@ import { ruleMeaning, ruleTitle } from "../findings/rule-names";
 import { describeDisplayError } from "../../../shared/utilities/errors";
 import { ProjectTabs } from "../../projects";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
+import { Button } from "../../../shared/ui/forms/button";
 
 export function FindingDetailPage() {
   const { projectId = "", findingId = "" } = useParams();
@@ -30,6 +31,21 @@ export function FindingDetailPage() {
   // The suggested fix is in the review's report, keyed by the same finding id. It is read separately, and its absence
   // (a review whose report is not ready yet) only means this screen has no fix to show, never that there is none.
   const report = useReport(projectId, scanId);
+  // Triage is a walk through the queue, so the queue comes with the finding: the review's findings in the order the
+  // report lists them, and the reader's own filters carried on the address so a step keeps the list they came from.
+  const list = useFindings(projectId, scanId);
+  const [params] = useSearchParams();
+  const queue = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const position = queue.findIndex((row) => row.finding_id === findingId);
+  const step = (offset: number) => {
+    const target = queue[position + offset];
+    if (target === undefined) return null;
+    const query = new URLSearchParams(params);
+    query.set("review", scanId);
+    return `/projects/${projectId}/findings/${target.finding_id}?${query.toString()}`;
+  };
+  const previous = position > 0 ? step(-1) : null;
+  const next = position >= 0 && position < queue.length - 1 ? step(1) : null;
 
   const backTo = scanId === "" ? `/projects/${projectId}/reviews` : `/projects/${projectId}/reviews/${scanId}`;
   // The first evidence row's locator is where the check looked; every row is listed further down.
@@ -70,6 +86,22 @@ export function FindingDetailPage() {
           )
         }
       />
+
+      {(previous !== null || next !== null || position >= 0) && (
+        <nav aria-label="Findings in this review" className="mt-4 flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" asChild={previous !== null} disabled={previous === null}>
+            {previous !== null ? <Link to={previous}><ChevronLeft size={14} aria-hidden="true" /> Previous finding</Link>
+              : <span><ChevronLeft size={14} aria-hidden="true" /> Previous finding</span>}
+          </Button>
+          <span className="text-xs text-fg-muted" role="status">
+            {position >= 0 ? `Finding ${position + 1} of ${queue.length} loaded` : "Not in the loaded page of findings"}
+          </span>
+          <Button variant="outline" size="sm" asChild={next !== null} disabled={next === null}>
+            {next !== null ? <Link to={next}>Next finding <ChevronRight size={14} aria-hidden="true" /></Link>
+              : <span>Next finding <ChevronRight size={14} aria-hidden="true" /></span>}
+          </Button>
+        </nav>
+      )}
 
       <ProjectTabs projectId={projectId} />
 
@@ -121,19 +153,33 @@ export function FindingDetailPage() {
             )}
           </section>
 
-          {report.data !== undefined && (
-            <section aria-labelledby="code-h" className="tx-panel mt-4 p-5">
-              <h2 id="code-h" className="text-base font-semibold">Code</h2>
-              <CodeBlock snippet={reported?.snippet} status={reported?.snippet_status} />
-              {blockNotes.length > 0 && (
-                <ul aria-label="Code block notes from the report" className="mt-3 space-y-1 text-xs text-fg-subtle">
-                  {blockNotes.map((note) => (
-                    <li key={note}>{note}</li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          )}
+          {/* The panel keeps its place whether or not the report has arrived: a section that disappears reads as a
+              feature this screen does not have, and the report is a separate read that can still be in flight. */}
+          <section aria-labelledby="code-h" className="tx-panel mt-4 p-5">
+            <h2 id="code-h" className="text-base font-semibold">Code</h2>
+            {report.isPending && <p role="status" className="mt-2 text-sm text-fg-muted">Reading this review's report…</p>}
+            {report.isError && (
+              <p className="mt-2 text-sm text-fg-muted">
+                The review's report could not be read just now, so the stored code block is not shown. The finding above is
+                the review's own record and does not depend on it.
+              </p>
+            )}
+            {report.isSuccess && (
+              <>
+                <CodeBlock snippet={reported?.snippet} status={reported?.snippet_status} />
+                {reported === undefined && (
+                  <p className="mt-2 text-sm text-fg-muted">This finding is not in the stored report body, so there is no code block to show.</p>
+                )}
+                {blockNotes.length > 0 && (
+                  <ul aria-label="Code block notes from the report" className="mt-3 space-y-1 text-xs text-fg-subtle">
+                    {blockNotes.map((note) => (
+                      <li key={note}>{note}</li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+          </section>
 
           <dl className="mt-4 grid grid-cols-2 gap-3 text-xs">
             <div className="tx-panel p-4">

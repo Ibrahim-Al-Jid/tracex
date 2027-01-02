@@ -1,4 +1,3 @@
-import { Label, ListBox, Select } from "@heroui/react";
 import { Folder, Plus, Search } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 import { PageHeader } from "../../../shared/ui/data-display/page-header";
@@ -6,6 +5,7 @@ import { EmptyState } from "../../../shared/ui/feedback/empty-state";
 import { LoadingBlock } from "../../../shared/ui/feedback/loading-block";
 import { Button } from "../../../shared/ui/forms/button";
 import { Input } from "../../../shared/ui/forms/input";
+import { Select } from "../../../shared/ui/forms/select";
 import { formatDate } from "../../../shared/utilities/date";
 import { describeDisplayError } from "../../../shared/utilities/errors";
 import { useProjects } from "../hooks";
@@ -38,15 +38,10 @@ export function ProjectsPage() {
           <Input type="search" aria-label="Search projects" value={filter} placeholder="Search projects" className="pl-9"
             onChange={(event) => setOption("q", event.target.value)} />
         </div>
-        <Select value={sort} onChange={(value) => setOption("sort", value === "name" ? "name" : "")} className="w-full sm:w-48">
-          <Label className="sr-only">Sort projects</Label>
-          <Select.Trigger><Select.Value /><Select.Indicator /></Select.Trigger>
-          <Select.Popover>
-            <ListBox>
-              <ListBox.Item id="recent" textValue="Newest first">Newest first</ListBox.Item>
-              <ListBox.Item id="name" textValue="Name A–Z">Name A–Z</ListBox.Item>
-            </ListBox>
-          </Select.Popover>
+        <Select aria-label="Sort projects" value={sort === "name" ? "name" : "recent"}
+          onChange={(event) => setOption("sort", event.target.value === "name" ? "name" : "")} className="w-full sm:w-48">
+          <option value="recent">Newest first</option>
+          <option value="name">Name A–Z</option>
         </Select>
       </div>
       {projects.isPending && <LoadingBlock label="Loading projects…" className="mt-5" />}
@@ -54,6 +49,11 @@ export function ProjectsPage() {
       {projects.isSuccess && visible.length === 0 && (
         <div className="tx-panel mt-5"><EmptyState icon={<Folder size={20} />} title={all.length ? "No matching projects" : "No projects yet"}
           line={all.length ? "Try a different project name." : "Create a project to review a ZIP archive or GitHub repository."} /></div>
+      )}
+      {projects.data?.truncated === true && (
+        <p className="mt-3 text-xs text-fg-muted">
+          The newest {all.length} projects were read; older ones are not in this list.
+        </p>
       )}
       {visible.length > 0 && (
         <ul className="tx-panel mt-5 divide-y divide-border" aria-label="Active projects">

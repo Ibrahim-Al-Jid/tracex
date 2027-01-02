@@ -125,6 +125,11 @@ export function ReviewWorkspacePage() {
           <Button variant="outline" size="sm" asChild>
             <Link to={`/projects/${projectId}/scans/${scanId}`}>What this review did</Link>
           </Button>
+          {/* Comparison is phase 4 and is not built. The entry point says so where a reader looks for it, rather than
+              leaving them to conclude the product cannot compare two reviews at all. */}
+          <Button variant="outline" size="sm" disabled title="Comparing two reviews is not built yet: it is phase 4 of the blueprint.">
+            Compare with…
+          </Button>
           <Button variant="outline" size="sm" disabled={download.isPending} onClick={() => download.mutate("json")}>
             {exporting === "json" ? "Exporting..." : "Export JSON"}
           </Button>
@@ -138,6 +143,10 @@ export function ReviewWorkspacePage() {
           </>
         }
       />
+      <p className="mt-2 text-xs text-fg-subtle">
+        Comparing two reviews, and what changed between them, is not built yet: it is phase 4 of the blueprint and the
+        review you are reading is the only one this screen can show. <Link to={`/projects/${projectId}/reviews`} className="underline hover:text-fg-muted">Every review of this project</Link> is one step away.
+      </p>
       <ProjectTabs projectId={projectId} />
       {download.isError && (isNoReport(download.error) ? (
         // Nothing to export is a state of the review, not a failed download: it is announced politely, coloured as a

@@ -19,6 +19,17 @@ COMPOSE = yaml.safe_load((ROOT / "compose.yaml").read_text(encoding="utf-8"))
 LONG_RUNNING = ("api", "maintenance", "worker", "alerts")
 
 
+def test_local_mail_delivery_is_configured_only_for_the_api() -> None:
+    services = COMPOSE["services"]
+    env = services["api"]["environment"]
+    assert "http://localhost:8080/reset/confirm" in env["TRACEX_RESET_LINK_BASE"]
+    assert env["TRACEX_DEV_LOG_RESET_TOKEN"].endswith(":-false}")
+    for setting in ("HOST", "PORT", "USERNAME", "PASSWORD", "STARTTLS", "SSL", "TIMEOUT_SECONDS"):
+        key = f"TRACEX_SMTP_{setting}"
+        assert key in env[key]
+        assert all(key not in svc.get("environment", {}) for name, svc in services.items() if name != "api")
+
+
 def test_every_long_running_service_restarts() -> None:
     for name in LONG_RUNNING:
         assert COMPOSE["services"][name].get("restart") == "unless-stopped", name

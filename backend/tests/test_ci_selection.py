@@ -13,6 +13,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import textwrap
 from pathlib import Path
 
@@ -31,15 +32,13 @@ def selected(event: str, files: tuple[str, ...] = ()) -> dict[str, str]:
     text = WORKFLOW.read_text(encoding="utf-8")
     block = re.search(r"python3 - <<'PYAREAS'\n(.*?)\n\s*PYAREAS", text, re.S)
     assert block is not None, "the selection block is not where this test reads it"
-    out = REPO / "backend" / ".ci-areas"
-    try:
+    with tempfile.TemporaryDirectory() as directory:
+        out = Path(directory) / "areas"
         subprocess.run([sys.executable, "-c", textwrap.dedent(block.group(1))], check=True,
                        cwd=str(REPO), capture_output=True, text=True,
                        env={**os.environ, "EVENT": event, "BASE_REF": "", "GITHUB_OUTPUT": str(out),
                             "AREA_FILES": "\n".join(files)})
         written = out.read_text(encoding="utf-8")
-    finally:
-        out.unlink(missing_ok=True)
     return dict(line.split("=", 1) for line in written.splitlines() if "=" in line)
 
 
@@ -69,6 +68,11 @@ def test_a_corpus_record_selects_the_jobs_that_compare_it() -> None:
         areas = selected("pull_request", (record,))
         assert areas["backend"] == "true", f"{record} does not schedule the backend jobs that read it"
         assert areas["frontend"] == "false", f"{record} schedules the web jobs, which read no corpus record"
+
+
+def test_a_live_record_used_by_the_worker_selects_backend_and_image_checks() -> None:
+    areas = selected("pull_request", ("docs/records/live-runs/proof.md",))
+    assert areas["backend"] == areas["infra"] == "true"
 
 
 def test_a_documentation_page_on_its_own_still_selects_only_the_documentation() -> None:

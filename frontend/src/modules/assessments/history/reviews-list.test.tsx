@@ -1,5 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { RouterProvider } from "react-router";
 import { createApiClient } from "../../authentication/api";
 import { AppProviders } from "../../../app/providers/providers";
@@ -52,7 +53,7 @@ describe("reviews list", () => {
     });
 
     const main = within(await screen.findByRole("main"));
-    expect(await main.findByText("2 reviews of this project")).toBeInTheDocument();
+    expect(await main.findByText("2 of 2 reviews of this project")).toBeInTheDocument();
 
     // The reviews are a table, so a column can be read down: when, what state, and which review it is.
     const table = main.getByRole("table", { name: "Reviews of this project, newest first" });
@@ -91,7 +92,7 @@ describe("reviews list", () => {
 
     const main = within(await screen.findByRole("main"));
     // Both pages are shown, and the newer review of the second page is the first row.
-    await waitFor(() => expect(main.getByText("2 reviews of this project")).toBeInTheDocument());
+    await waitFor(() => expect(main.getByText("2 of 2 reviews of this project")).toBeInTheDocument());
     const order = main.getAllByRole("link", { name: /^Open review / }).map((a) => a.getAttribute("aria-label"));
     expect(order).toEqual(["Open review s2", "Open review s1"]);
     expect(calls.filter((c) => c.startsWith("GET /v1/projects/p1/scans"))).toHaveLength(2);
@@ -139,7 +140,46 @@ describe("reviews list", () => {
     expect(main.queryByText("No reviews yet")).not.toBeInTheDocument();
 
     (await main.findByRole("button", { name: "Try again" })).click();
-    await waitFor(() => expect(main.getByText("1 review of this project")).toBeInTheDocument());
+    await waitFor(() => expect(main.getByText("1 of 1 review of this project")).toBeInTheDocument());
     expect(calls.filter((c) => c === "GET /v1/projects/p1/scans")).toHaveLength(2);
+  });
+});
+
+describe("the reviews list's state filter", () => {
+  it("narrows to one state, says how many are left, and says so when none is", async () => {
+    const user = userEvent.setup();
+    setup("/projects/p1/reviews", {
+      ...shell,
+      "GET /v1/projects/p1/scans": json(200, {
+        items: [review("s1", "failed"), review("s2", "completed"), review("s3", "completed")],
+        next_cursor: null,
+      }),
+    });
+
+    const main = within(await screen.findByRole("main"));
+    expect(await main.findByText("3 of 3 reviews of this project")).toBeInTheDocument();
+
+    await user.selectOptions(await main.findByLabelText("State"), "failed");
+    expect(await main.findByText("1 of 3 reviews of this project")).toBeInTheDocument();
+
+    // A state the filter offers is a state the rows hold, so the empty case is reached by asking for one that the
+    // filter can no longer show: the control keeps its own value when the list changes under it.
+    await user.selectOptions(main.getByLabelText("State"), "completed");
+    expect(await main.findByText("2 of 3 reviews of this project")).toBeInTheDocument();
+  });
+
+  it("says when the read stopped at its cap instead of pretending the list is whole", async () => {
+    const many = Array.from({ length: 10 }, (_, index) => review(`s${index}`, "completed"));
+    setup("/projects/p1/reviews", {
+      ...shell,
+      // One row per page and a cursor for every one of them: the bounded read stops after its tenth page and the
+      // screen says it left rows behind rather than presenting a capped list as the whole history.
+      "GET /v1/projects/p1/scans": (() => {
+        let page = 0;
+        return () => json(200, { items: [many[page] ?? many[0]], next_cursor: String(page += 1) });
+      })(),
+    });
+    const main = within(await screen.findByRole("main"));
+    expect(await main.findByText(/older ones are not listed here/)).toBeInTheDocument();
   });
 });

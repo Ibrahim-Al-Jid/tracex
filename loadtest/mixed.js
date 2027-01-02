@@ -7,10 +7,11 @@
 // immediately, because one account may hold one active review (ADR-016, active_reviews_per_account): without the
 // cancel, the second creation onward would measure the quota refusal instead of the write path. A refusal that still
 // arrives is counted as `scan_create_refused` and is not a failed request.
-import { ASSET, API, PROJECT, SCAN, headers, http, idempotencyKey, jsonHeaders, stages } from './lib/common.js';
+import { ASSET, API, PROJECT, SCAN, headers, http, idempotencyKey, jsonHeaders, stages, quotaRefusal } from './lib/common.js';
 import { check } from 'k6';
 import { Counter } from 'k6/metrics';
 
+const completed = new Counter('scan_cancelled');
 const refused = new Counter('scan_create_refused');
 
 const steady = (rate, fn) => ({
@@ -30,6 +31,8 @@ export const options = {
     creations: steady(2, 'create'),
   },
   thresholds: {
+    ...(__ENV.IDLE_WORKER === '1' ? {} : { scan_cancelled: ['count>0'] }),
+    checks: ['rate==1'],
     'http_req_duration{name:status}': ['p(95)<150'],
     'http_req_duration{name:report}': ['p(95)<300'],
     'http_req_failed{name:status}': ['rate<0.001'],
@@ -52,14 +55,23 @@ export function create() {
     headers: jsonHeaders({ 'Idempotency-Key': idempotencyKey('scan') }),
     tags: { name: 'scan_create' },
   });
-  if (created.status !== 202) {
+  completed.add(0);
+  const limited = quotaRefusal(created);
+  if (!check(created, { 'created or quota': (r) => r.status === 202 || limited })) return;
+  if (limited) {
     refused.add(1);
     return;
   }
-  const scanId = created.json('scan_id');
+  let scanId;
+  try {
+    scanId = created.json('scan_id');
+  } catch {
+    scanId = null;
+  }
+  if (!check(scanId, { 'scan id returned': (id) => typeof id === 'string' && id.length > 0 })) return;
   const cancelled = http.post(API.cancel(PROJECT, scanId), null, {
     headers: jsonHeaders({ 'Idempotency-Key': idempotencyKey('cancel') }),
     tags: { name: 'scan_cancel' },
   });
-  check(cancelled, { 'cancel answered 202': (r) => r.status === 202 });
+  if (check(cancelled, { 'cancel answered 202': (r) => r.status === 202 })) completed.add(1);
 }

@@ -56,8 +56,11 @@ describe("evidence explorer", () => {
     });
 
     expect(await screen.findByText("server/app.js, lines 6-9")).toBeInTheDocument();
-    expect(screen.getByText("repository_file")).toBeInTheDocument();
-    expect(screen.getByText("package_manifest")).toBeInTheDocument();
+    // The source kind is named on the row and offered in the filter beside it, so the row is the one that has to carry
+    // it: the filter is the control, not the record.
+    const list = screen.getByRole("list", { name: "Evidence records" });
+    expect(within(list).getByText("repository_file")).toBeInTheDocument();
+    expect(within(list).getByText("package_manifest")).toBeInTheDocument();
     expect(await screen.findByText("package.json (package: lodash)")).toBeInTheDocument();
     // The list shows a fingerprint, not the whole digest: the full one is read when a row is opened. The contract does
     // not name the digest algorithm, so the screen does not claim one. Hovering a fingerprint gives the whole value, the
@@ -210,5 +213,36 @@ describe("copying evidence", () => {
     expect(await screen.findByText(/would not let the page copy the digest/)).toBeInTheDocument();
     // Why there is no code here, said once, rather than a pane that pretends the source is missing.
     expect(screen.getByText(/no code to show here/)).toBeInTheDocument();
+  });
+});
+
+describe("the evidence search", () => {
+  it("narrows by locator and by source kind, and says how many rows it searched", async () => {
+    const user = userEvent.setup();
+    setup("/projects/p1/evidence", {
+      ...shell(),
+      "GET /v1/projects/p1/scans/s1/evidence": json(200, {
+        items: [
+          evidence("e1"),
+          evidence("e2", { source_kind: "package_manifest", locator: { path: "package.json", package: "lodash" } }),
+        ],
+        next_cursor: null,
+      }),
+    });
+
+    const list = await screen.findByRole("list", { name: "Evidence records" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+
+    // The search is over what the pages hold, and the control says so: two loaded rows, one of them a manifest.
+    await user.type(screen.getByLabelText("Search a locator"), "package.json");
+    expect(within(screen.getByRole("list", { name: "Evidence records" })).getAllByRole("listitem")).toHaveLength(1);
+
+    await user.clear(screen.getByLabelText("Search a locator"));
+    await user.selectOptions(screen.getByLabelText("Source"), "repository_file");
+    expect(within(screen.getByRole("list", { name: "Evidence records" })).getAllByRole("listitem")).toHaveLength(1);
+
+    // Nothing matches: the list says which rows it searched rather than looking like an empty review.
+    await user.type(screen.getByLabelText("Search a locator"), "nothing-here");
+    expect(screen.getByText(/No evidence in the 2 loaded rows matches that/)).toBeInTheDocument();
   });
 });

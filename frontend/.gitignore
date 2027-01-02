@@ -1,3 +1,5 @@
 test-results/
 playwright-report/
-coverage/
+# Anchored: an unanchored `coverage/` also matched the module directory
+# src/modules/assessments/coverage/ and silently swallowed new tests filed there.
+/coverage/

@@ -1,6 +1,6 @@
 """Seed one account, project, asset and scan for the load-test scenarios (stdlib only: no dependency to install).
 
-    python loadtest/seed.py --base-url http://127.0.0.1:8000 --origin http://localhost:8080 \
+    python loadtest/seed.py --base-url http://localhost:8080 --origin http://localhost:8080 \
         --email load@example.test --password 'load-test-password' --data-dir loadtest/.data
 
 It writes the archives the scenarios upload (10 MiB and 50 MiB, stored entries of random bytes so the compressed size
@@ -18,6 +18,7 @@ import argparse
 import hashlib
 import json
 import os
+import shlex
 import sys
 import urllib.error
 import urllib.request
@@ -70,7 +71,7 @@ def _digest(path: Path) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Seed a project, an asset and a scan for the load-test scenarios.")
-    parser.add_argument("--base-url", default="http://127.0.0.1:8000")
+    parser.add_argument("--base-url", default="http://localhost:8080")
     parser.add_argument(
         "--origin", default="http://localhost:8080", help="the origin the API allows mutations from (TRACEX_ALLOWED_ORIGINS)"
     )
@@ -171,9 +172,13 @@ def main() -> None:
         "ARCHIVE_50M_DIGEST": _digest(large),
     }
     if args.env_file:
-        lines = [f"export {key}={value}" for key, value in env.items()]
-        Path(args.env_file).write_text("\n".join(lines) + "\n")
-    print(json.dumps(env, indent=2))
+        lines = [f"export {key}={shlex.quote(value)}" for key, value in env.items()]
+        target = Path(args.env_file)
+        # A sourced file is executable shell input and carries a live session cookie.
+        with os.fdopen(os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w", encoding="utf-8", newline="\n") as out:
+            out.write("\n".join(lines) + "\n")
+    else:
+        print(json.dumps(env, indent=2))
 
 
 if __name__ == "__main__":

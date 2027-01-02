@@ -1,8 +1,10 @@
-import { ArrowRight, FileArchive, FileCode, Folder, GitBranch, Layers } from "lucide-react";
+import { ArrowRight, FileArchive, FileCode, Folder, GitBranch, Layers, PlayCircle } from "lucide-react";
 import { Link } from "react-router";
 import { useAccount } from "../../account";
 import { mib, useArchiveLimit } from "../../intake";
 import { useProjects } from "../../projects";
+import { EmptyState } from "../../../shared/ui/feedback/empty-state";
+import { Button } from "../../../shared/ui/forms/button";
 import { formatDate } from "../../../shared/utilities/date";
 import "./workspace-home.css";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
@@ -25,6 +27,10 @@ export function WorkspaceHomePage() {
   );
   const recent = (projects.data?.items ?? []).filter((project) => project.state === "active")
     .sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 3);
+  // "Pick up where you left off": the project the reader was in last, which is what this screen already knows. Its
+  // reviews are one step away rather than a second request here: a home screen that asks every project for its scans
+  // to say one line is a request per project on every visit.
+  const latestProject = recent[0];
 
   return (
     <section className="tx-home space-y-7 sm:space-y-9" aria-labelledby="workspace-home-h">
@@ -73,7 +79,18 @@ export function WorkspaceHomePage() {
         </div>
         {projects.isPending && <p role="status" className="mt-3 text-sm text-fg-muted">Loading recent projects…</p>}
         {projects.isError && <ErrorNotice className="mt-3 text-sm" message="Recent projects could not be loaded." />}
-        {projects.isSuccess && recent.length === 0 && <p className="mt-3 text-sm text-fg-muted">No projects yet.</p>}
+        {projects.isSuccess && recent.length === 0 && (
+          <EmptyState
+            icon={<Folder size={20} />}
+            title="No projects yet"
+            line="A project holds one codebase and every review of it. Add a ZIP archive or a GitHub repository to start."
+            action={
+              <Button asChild size="sm">
+                <Link to="/home?new=source">Add a codebase</Link>
+              </Button>
+            }
+          />
+        )}
         {recent.length > 0 && (
           <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {recent.map((project) => (
@@ -92,6 +109,22 @@ export function WorkspaceHomePage() {
           </ul>
         )}
       </section>
+
+      {latestProject !== undefined && (
+        <section aria-labelledby="resume-h" className="tx-panel flex flex-wrap items-center gap-3 p-4">
+          <span aria-hidden="true" className="tx-icon-tile size-9"><PlayCircle size={16} /></span>
+          <div className="min-w-0 flex-1">
+            <h2 id="resume-h" className="text-sm font-semibold">Pick up where you left off</h2>
+            <p className="mt-1 text-xs text-fg-muted">{latestProject.name}, last used {formatDate(latestProject.created_at)}</p>
+          </div>
+          <Button variant="outline" size="sm" asChild>
+            <Link to={`/projects/${latestProject.id}/reviews`}>Its reviews <ArrowRight size={14} aria-hidden="true" /></Link>
+          </Button>
+          <Button variant="outline" size="sm" asChild>
+            <Link to={`/projects/${latestProject.id}/overview`}>Open project</Link>
+          </Button>
+        </section>
+      )}
     </section>
   );
 }

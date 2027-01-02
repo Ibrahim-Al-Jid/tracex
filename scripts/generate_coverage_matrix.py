@@ -173,15 +173,14 @@ def render(registry: Registry) -> str:
     lines = [PREAMBLE]
     lines.append("### Summary")
     lines.append("")
-    # The four numbers, never one on its own. A single number is what a catalogue grows to hit: a hundred of something
-    # says nothing about how much of it can produce a finding a reviewer can trust, so the concept count, the capability
-    # count, the supported count and the per-language and per-ecosystem coverage are reported together and always.
-    supported = states.get("supported", 0)
-    lines.append(f"- {_count(len(weaknesses), 'concept', 'concepts')}, {_count(len(checks), 'capability', 'capabilities')}, "
-                 f"{_count(supported, 'supported capability', 'supported capabilities')}.")
-    lines.append(f"- {_count(len(checks), 'check', 'checks')} over {_count(len(weaknesses), 'weakness', 'weaknesses')}, "
-                 f"using {_count(len(tools), 'tool', 'tools')}.")
-    lines.append(f"- Support states: {_cells([f'{state} {count}' for state, count in sorted(states.items())])}.")
+    # The numbers, never one on its own. A single number is what a catalogue grows to hit: a hundred of something says
+    # nothing about how much of it can produce a finding a reviewer can trust, so the capability count, the weakness
+    # count, the support states and the per-language and per-ecosystem coverage are reported together and always. The
+    # counts appear once each: a bullet that restates a number the bullet above it carries is a second place to drift.
+    lines.append(f"- {_count(len(checks), 'capability', 'capabilities')} over "
+                 f"{_count(len(weaknesses), 'weakness', 'weaknesses')}, using {_count(len(tools), 'tool', 'tools')}, "
+                 f"in these support states: {_cells([f'{state} {count}' for state, count in sorted(states.items())])}.")
+
     lines.append(f"- Languages: {_cells([f'{language} {count}' for language, count in sorted(languages.items())])}.")
     ecosystems = Counter(_ecosystem_of(check) for check in checks)
     unmapped = ecosystems.pop("unmapped", 0)

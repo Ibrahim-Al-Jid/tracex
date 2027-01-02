@@ -13,9 +13,7 @@ import type { Asset } from "../../intake";
 import { ModelCatalogue } from "../../models";
 import { useCodeSharing } from "../../settings";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
-
-const selectClass =
-  "tx-native-select block h-9 w-full px-2 text-sm focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent disabled:opacity-50";
+import { Select } from "../../../shared/ui/forms/select";
 
 /** The words the ranking context uses when the owner has not said: unknown is an answer, not a blank. */
 const contextWord = (value: string | undefined) => {
@@ -94,9 +92,9 @@ export function StartProjectReview({ projectId, artifacts, assets, sources }: {
             {sourceId !== null && (
               <div className="max-w-md">
                 <Label htmlFor="start-snapshot">Source</Label>
-                <select
+                <Select
                   id="start-snapshot"
-                  className={selectClass}
+                  className="block w-full"
                   value={sourceId}
                   onChange={(e) => setChosenAssetId(e.target.value)}
                   disabled={startScan.isPending}
@@ -106,7 +104,7 @@ export function StartProjectReview({ projectId, artifacts, assets, sources }: {
                       {assetsById.get(id)?.identifier ?? `Source ${digest.slice(0, 16)}…`}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
             )}
 

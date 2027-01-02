@@ -105,7 +105,7 @@ export function CoveragePage() {
 
           <h2 id="checks-h" className="mt-6 text-base font-semibold">Checks</h2>
           {records.length === 0 ? (
-            <p className="mt-2 rounded-lg border border-border bg-surface p-4 text-sm text-fg-muted">
+            <p className="mt-2 tx-panel p-4 text-sm text-fg-muted">
               This review recorded no check outcomes, so nothing here says a check ran.
             </p>
           ) : (
