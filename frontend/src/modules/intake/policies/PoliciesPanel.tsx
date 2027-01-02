@@ -17,7 +17,7 @@ export function PoliciesPanel({ projectId }: { projectId: string }) {
   const asset = usePolicyAsset(projectId, identifier);
   const versions = usePolicies(projectId, asset.data?.id ?? null);
   const store = useStorePolicy(projectId);
-  const rows = versions.data?.items ?? [];
+  const rows = versions.data?.pages.flatMap((page) => page.items) ?? [];
   const ready = identifier.trim().length > 0 && label.trim().length > 0 && file !== null;
 
   function submit(event: FormEvent) {
@@ -90,6 +90,14 @@ export function PoliciesPanel({ projectId }: { projectId: string }) {
             </li>
           ))}
         </ul>
+      )}
+      {versions.hasNextPage && (
+        <div className="px-4 py-3">
+          <Button type="button" size="sm" disabled={versions.isFetchingNextPage}
+                  onClick={() => void versions.fetchNextPage()}>
+            {versions.isFetchingNextPage ? "Loading…" : "Load more versions"}
+          </Button>
+        </div>
       )}
     </section>
   );

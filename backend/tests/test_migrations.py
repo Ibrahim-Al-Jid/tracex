@@ -220,6 +220,35 @@ def test_downgrade_to_base_and_back(fresh_db_url: str) -> None:
     command.upgrade(cfg, "head")
 
 
+def test_downgrade_refuses_to_drop_imported_data(engine) -> None:  # type: ignore[no-untyped-def]
+    """A source asset is valid at 0045. Its extra observations still have nowhere to go."""
+    world = make_world(engine)
+    with engine.begin() as conn:
+        conn.execute(text(
+            "INSERT INTO imported_observations(project_id,asset_id,source,captured_at,environment,content,"
+            "content_digest,content_digest_serialization,content_bytes,record_count) "
+            "VALUES (:p,:a,'integration',now(),'test','[]',:digest,'jcs-rfc8785-v1',2,0)"),
+            {"p": world["project_id"], "a": world["asset_id"], "digest": "a" * 64})
+    cfg = alembic_config(engine.url.render_as_string(hide_password=False))
+    with pytest.raises(DBAPIError, match="0046 rollback would discard"):
+        command.downgrade(cfg, "0045")
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT count(*) FROM imported_observations")).scalar_one() == 1
+        assert conn.execute(text("SELECT to_regclass('artifact_links')")).scalar_one()
+
+
+def test_downgrade_preserves_unfinished_deletions(engine) -> None:  # type: ignore[no-untyped-def]
+    world = make_world(engine)
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO pending_object_deletions(project_id,object_ref,kind) VALUES (:p,:ref,'cache')"),
+                     {"p": world["project_id"], "ref": f"projects/{world['project_id']}/runs/test@v1"})
+    cfg = alembic_config(engine.url.render_as_string(hide_password=False))
+    with pytest.raises(DBAPIError, match="Drain pending object deletions"):
+        command.downgrade(cfg, "0047")
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT count(*) FROM pending_object_deletions")).scalar_one() == 1
+
+
 def test_every_foreign_key_is_indexed(engine) -> None:  # type: ignore[no-untyped-def]
     insp = inspect(engine)
     missing = []

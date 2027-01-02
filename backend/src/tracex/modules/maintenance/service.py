@@ -9,9 +9,8 @@ run as often as the deployment likes and a slow pass cannot grow without limit:
    and their bytes are deleted unless something else in the project still references them.
 3. Idempotency-Key records older than ``idempotency_record_ttl_seconds`` are deleted.
 
-The object store is reached while a transaction is open, which is acceptable here and not in a request: a pass is
-one process doing one bounded batch, and the alternative (delete bytes outside the transaction) can lose track of
-bytes it wrote if the process dies in between.
+For versioned outputs, reference removal and deletion work commit atomically. A later pass retries
+failed or interrupted deletes, including on an otherwise quiet pass.
 """
 
 from __future__ import annotations
@@ -26,6 +25,7 @@ from sqlalchemy import Engine, text
 
 from tracex.core.limits import Limits
 from tracex.deterministic.dispatch.cache import sweep_expired
+from tracex.infrastructure.storage.deletions import drain, enqueue
 from tracex.infrastructure.storage.objects import ObjectStore, ObjectStoreError
 from tracex.modules.ingestion.service import stored_ref
 from tracex.modules.projects.purge import purge_due_projects
@@ -280,28 +280,21 @@ def expire_raw_diagnostics(engine: Engine, store: ObjectStore, limits: Limits, n
     The reference is cleared and committed before any object is deleted (IMP-35). The sweep used to hold row locks
     across up to 200 deletions inside one transaction, which the module's own docstring says a request must not do and
     which the pass had the same reason to avoid: the store is a different system, and a deletion cannot be rolled back
-    with the transaction that names it. A crash after the commit leaves an object nothing points at, which the project
-    purge removes; a crash before it leaves the rows exactly as they were.
+    with the transaction that names it. The same transaction saves its deletion task, so a crash after
+    the commit leaves the version queued and a crash before it keeps the original reference intact.
     """
     cutoff = now - timedelta(seconds=limits.raw_diagnostic_ttl_seconds)
-    keys: list[str] = []
     with engine.begin() as c:
         rows = c.execute(
             text("SELECT id, project_id, raw_output_ref FROM tool_runs WHERE raw_output_ref IS NOT NULL "
                  "AND created_at < :cutoff ORDER BY created_at LIMIT :limit FOR UPDATE SKIP LOCKED"),
             {"cutoff": cutoff, "limit": limit}).all()
         for row in rows:
-            keys.append(str(row.raw_output_ref).split("@", 1)[0])
+            enqueue(c, row.project_id, row.raw_output_ref, "raw diagnostic")
             c.execute(text("UPDATE tool_runs SET raw_output_ref=NULL WHERE id=:id AND project_id=:p"),
                       {"id": row.id, "p": row.project_id})
-    for key in keys:
-        try:
-            store.delete_all_versions(key)
-        except ObjectStoreError:
-            # The row no longer points at it, so nothing reads it; the project purge removes what is left, and the
-            # line names the object so an operator can find it (ERR-43).
-            log.warning("raw diagnostic object could not be removed", extra={"fields": {"key": key}})
-    return len(keys)
+    drain(engine, store, "raw diagnostic", limit)
+    return len(rows)
 
 
 def sweep_finished_rows(engine: Engine, store: ObjectStore, limits: Limits, now: datetime, *,
@@ -322,7 +315,6 @@ def sweep_finished_rows(engine: Engine, store: ObjectStore, limits: Limits, now:
     """
     cutoff = now - timedelta(seconds=limits.dead_session_grace_seconds)
     export_cutoff = now - timedelta(days=limits.export_retention_days)
-    export_keys: list[str] = []
     with engine.begin() as conn:
         sessions = conn.execute(
             text("WITH due AS (SELECT id FROM sessions WHERE expires_at < :cutoff ORDER BY expires_at LIMIT :limit) "
@@ -337,9 +329,10 @@ def sweep_finished_rows(engine: Engine, store: ObjectStore, limits: Limits, now:
         exports = conn.execute(
             text("WITH due AS (SELECT id, object_ref FROM exports WHERE created_at < :cutoff "
                  "ORDER BY created_at LIMIT :limit) "
-                 "DELETE FROM exports WHERE id IN (SELECT id FROM due) RETURNING object_ref"),
+                 "DELETE FROM exports WHERE id IN (SELECT id FROM due) RETURNING project_id, object_ref"),
             {"cutoff": export_cutoff, "limit": limit}).all()
-        export_keys = [str(row.object_ref).split("@", 1)[0] for row in exports if row.object_ref]
+        for row in exports:
+            enqueue(conn, row.project_id, row.object_ref, "export")
         verifications = conn.execute(
             text("WITH ranked AS (SELECT id, row_number() OVER (PARTITION BY model_connection_id "
                  "ORDER BY verified_at DESC NULLS LAST, id DESC) AS position "
@@ -347,12 +340,8 @@ def sweep_finished_rows(engine: Engine, store: ObjectStore, limits: Limits, now:
                  "DELETE FROM model_connection_verification_history WHERE id IN "
                  "(SELECT id FROM ranked WHERE position > :keep)"),
             {"keep": limits.verification_history_per_connection}).rowcount or 0
-    for key in export_keys:
-        try:
-            store.delete_all_versions(key)
-        except ObjectStoreError:
-            log.warning("export object could not be removed", extra={"fields": {"key": key}})
-    return int(sessions), int(resets), len(export_keys), int(verifications)
+    drain(engine, store, "export", limit)
+    return int(sessions), int(resets), len(exports), int(verifications)
 
 
 def run_pass(

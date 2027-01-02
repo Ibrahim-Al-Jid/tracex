@@ -36,11 +36,14 @@ import os
 import re
 import resource
 import secrets
+import selectors
 import shutil
 import signal
 import subprocess
 import sys
 import time
+from collections.abc import Callable
+from contextlib import suppress
 from pathlib import Path
 
 log = logging.getLogger("tracex.analyzer.runner")
@@ -439,7 +442,65 @@ def checked_request_version(request: dict) -> int:
     return version
 
 
-def run(request: dict) -> dict:
+class _Diagnostics:
+    """Count both streams while retaining only the reply tail and the initial error marker."""
+
+    def __init__(self) -> None:
+        self.count = 0
+        self.prefix = b""
+        self.tail = b""
+
+    def add(self, chunk: bytes) -> None:
+        self.count += len(chunk)
+        if len(self.prefix) < 6:
+            self.prefix = (self.prefix + (chunk if self.prefix else chunk.lstrip()))[:6]
+        self.tail = (self.tail + chunk)[-2000:]
+
+
+def _kill_group(pid: int) -> None:
+    with suppress(ProcessLookupError):
+        os.killpg(pid, signal.SIGKILL)
+
+
+def _capture(proc: subprocess.Popen[bytes], wall_seconds: int,
+             cancelled: Callable[[], bool]) -> tuple[str, _Diagnostics, _Diagnostics]:
+    """Drain both pipes fairly, including when the tool closes its pipes before it exits."""
+    stdout, stderr = _Diagnostics(), _Diagnostics()
+    deadline = time.monotonic() + wall_seconds
+    status = "ok"
+    assert proc.stdout is not None and proc.stderr is not None
+    with proc.stdout, proc.stderr, selectors.DefaultSelector() as pipes:
+        pipes.register(proc.stdout, selectors.EVENT_READ, stdout)
+        pipes.register(proc.stderr, selectors.EVENT_READ, stderr)
+        while pipes.get_map() or proc.poll() is None:
+            remaining = deadline - time.monotonic()
+            if status == "ok" and (cancelled() or remaining <= 0):
+                # The tool's process group was killed by the stop, which is what "killed" already says on the
+                # wire; a new word for it would have been a status the reply vocabulary, the reason table and
+                # everything that reads a stored status would have to learn (IMP-19, IMP-20). The dispatcher
+                # still records the run as cancelled: classify_failure asks the stop first, whatever the word.
+                status = "killed" if cancelled() else "timeout"
+                _kill_group(proc.pid)
+                # Drain bytes already in the pipes. A surviving writer cannot extend the deadline forever.
+                deadline = time.monotonic() + 1
+                continue
+            if remaining <= 0:
+                break
+            interval = min(remaining, 0.1)
+            if not pipes.get_map():
+                with suppress(subprocess.TimeoutExpired):
+                    proc.wait(timeout=interval)
+                continue
+            for key, _ in pipes.select(interval):
+                block = os.read(key.fd, 64 * 1024)
+                if block:
+                    key.data.add(block)
+                else:
+                    pipes.unregister(key.fd)
+    return status, stdout, stderr
+
+
+def run(request: dict, *, cancelled: Callable[[], bool] = lambda: False) -> dict:
     checked_request_version(request)
     profile = load_profile(request.get("profile", ""), Path(request["profiles_dir"]) if request.get("profiles_dir") else None)
     tool = load_tool(request.get("tool_id", ""), Path(request["tool_dir"]) if request.get("tool_dir") else None)
@@ -492,31 +553,27 @@ def run(request: dict) -> dict:
     uid_tasks = uid_task_count()
     proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             preexec_fn=_limiter(limits, uid_tasks), env=_runner_env(backend))  # noqa: PLW1509
-    status = "ok"
     try:
-        stdout, stderr = proc.communicate(timeout=limits["wall_seconds"])
-    except subprocess.TimeoutExpired:
-        status = "timeout"
-        os.killpg(proc.pid, signal.SIGKILL)
-        stdout, stderr = proc.communicate()
-    # The clock stops when the run does, before the container is torn down: removing a container is not part of the
-    # run, and counting it made a wall-clock check read as if the tool had kept working after its limit.
-    elapsed_ms = int((time.monotonic() - started) * 1000)
-    if backend == "podman":
-        _remove_container(container)  # killing the client does not stop the container
+        status, stdout, stderr = _capture(proc, limits["wall_seconds"], cancelled)
+    finally:
+        # The limiter starts a separate session, outside the dispatcher's process group.
+        _kill_group(proc.pid)
+        proc.wait()
+        elapsed_ms = int((time.monotonic() - started) * 1000)
+        if backend == "podman":
+            _remove_container(container)  # killing the client does not stop the container
     after = resource.getrusage(resource.RUSAGE_CHILDREN)
     peak_rss_kb = after.ru_maxrss  # largest child so far (Linux: kilobytes); a diagnostic, not a limit
     cpu_ms = int(((after.ru_utime + after.ru_stime) - (before.ru_utime + before.ru_stime)) * 1000)
-    try:  # make sure nothing in the group survives
-        os.killpg(proc.pid, signal.SIGKILL)
-    except ProcessLookupError:
-        pass
+    if status == "killed":
+        # Do not walk partial output or fill the dispatcher's pipe while it waits for cleanup.
+        return {"status": status, "container": container if backend == "podman" else None}
     if status == "ok":
         status = exit_status(backend, proc.returncode, nonzero_exit_ok=bool(tool.get("nonzero_exit_ok")),
                              ok_exit_codes=set(tool.get("ok_exit_codes", [0]))) or "ok"
     # A sandbox that never started must not look like a tool that ran: bwrap's own errors, or a tool that
     # declares an output file and produced none, are failures even when the exit code is in ok_exit_codes.
-    if status == "ok" and stderr.lstrip().startswith(b"bwrap:"):
+    if status == "ok" and stderr.prefix == b"bwrap:":
         status = "sandbox_failed"
     # A link under out is the tool choosing a file for the worker to read. The sandbox cannot read what it points at,
     # but the caller can, so a link is a sandbox failure rather than a result. Checked before anything is read through.
@@ -538,11 +595,11 @@ def run(request: dict) -> dict:
         # Named so a caller can tell whether the container this run started is really gone.
         "container": container if backend == "podman" else None,
         "output_bytes": scratch, "output_files": files,
-        "stdout_bytes": len(stdout), "stderr_bytes": len(stderr), "peak_rss_kb": peak_rss_kb,
+        "stdout_bytes": stdout.count, "stderr_bytes": stderr.count, "peak_rss_kb": peak_rss_kb,
         "uid_tasks": uid_tasks,
         "signal": -proc.returncode if proc.returncode < 0 else (proc.returncode - 128 if proc.returncode > 128 else None),
-        "stdout_tail": stdout[-2000:].decode("utf-8", "replace"),
-        "stderr_tail": stderr[-2000:].decode("utf-8", "replace"),
+        "stdout_tail": stdout.tail.decode("utf-8", "replace"),
+        "stderr_tail": stderr.tail.decode("utf-8", "replace"),
         "tool_id": tool["id"], "tool_version": tool.get("version", "unknown"),
         "profile": profile["id"], "limits": limits, "backend": backend,
         # Whether the scratch tmpfs mounts really carry the profile's size cap on this host, so a caller can tell a
@@ -557,8 +614,16 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--request", required=True, help="path to request JSON")
     args = ap.parse_args(argv)
+    stopping = False
+
+    def stop(_signum: int, _frame: object) -> None:
+        nonlocal stopping
+        stopping = True
+
+    # Keep cleanup out of the handler, including when SIGTERM arrives during Popen.
+    signal.signal(signal.SIGTERM, stop)
     try:
-        result = run(load_json(Path(args.request)))
+        result = run(load_json(Path(args.request)), cancelled=lambda: stopping)
         print(json.dumps(result))
         return 0
     except (RunnerError, KeyError, OSError, json.JSONDecodeError) as exc:

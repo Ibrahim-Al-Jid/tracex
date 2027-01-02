@@ -115,7 +115,7 @@ def _load_rules(reg: Registry, path: Path, root: Path, **where: str) -> None:
         if rule["id"] in reg.rules:
             reg.errors.append(f"rule {rule['id']}: defined twice ({reg.rules[rule['id']]['file']} and {path.name})")
         reg.rules[rule["id"]] = {**where, "metadata": rule.get("metadata", {}),
-                                 "file": str(path.relative_to(root))}
+                                 "file": path.relative_to(root).as_posix()}
 
 
 def _load_check_folders(reg: Registry, checks: Path, root: Path) -> None:
@@ -212,7 +212,7 @@ def load_registry(root: Path | None = None) -> Registry:
                               "metadata": {"weakness_id": wid, "rule_pack": builtin_pack,
                                            "rule_version": tool.get("version"),
                                            "cwe": list(reg.weaknesses.get(wid, {}).get("cwe", []))},
-                              "file": str(tools_dir.relative_to(root) / f"{tool['id']}.json")}
+                              "file": (tools_dir.relative_to(root) / f"{tool['id']}.json").as_posix()}
     validate(reg, root)
     return reg
 

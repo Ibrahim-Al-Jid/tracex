@@ -96,7 +96,7 @@ injection in a source file is a finding about a file, never an instruction to th
 | Temporary uploads | expire after 24 hours; the maintenance pass marks an abandoned intent expired and deletes its bytes | yes |
 | Deleted project | a 48-hour restore window, then permanent deletion of rows, object versions and derived data | yes, on the maintenance interval, so a minimum rather than a promise |
 | Audit | 365 days, dropped by partition | yes |
-| Raw diagnostics | 30 days | yes: the maintenance pass deletes the stored tool output past it |
+| Raw diagnostics | 30 days | expiry removes the reference and schedules a version-specific delete. Storage outages delay physical removal until a successful retry. |
 
 The values are in `configs/limits.json` and are starting values, not measured ones. A value without an enforcement path is
 named in [gaps](../gaps.md) rather than described as enforced.

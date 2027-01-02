@@ -8,6 +8,7 @@ import { EmptyState } from "../../../shared/ui/feedback/empty-state";
 import { describeDisplayError } from "../../../shared/utilities/errors";
 import { useAssets, useDeclareAsset } from "./hooks";
 import { ErrorNotice } from "../../../shared/ui/feedback/error-notice";
+import { Select } from "../../../shared/ui/forms/select";
 
 type Field = "exposure" | "criticality";
 
@@ -102,25 +103,25 @@ export function AssetDeclarations({ projectId, embedded = false }: { projectId: 
               </span>
               <div className="text-xs text-fg-subtle">
                 <label htmlFor={`asset-${asset.id}-exposure`} className="mb-1 block">Exposure</label>
-                <select
+                <Select
                   id={`asset-${asset.id}-exposure`}
-                  className="min-h-6 rounded-md border border-border bg-surface px-2 text-xs text-fg"
+                  className="h-8 text-xs"
                   value={shown(asset, "exposure")}
                   onChange={(e) => save(asset, "exposure", e.target.value)}
                 >
                   {EXPOSURE.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                </select>
+                </Select>
               </div>
               <div className="text-xs text-fg-subtle">
                 <label htmlFor={`asset-${asset.id}-criticality`} className="mb-1 block">Criticality</label>
-                <select
+                <Select
                   id={`asset-${asset.id}-criticality`}
-                  className="min-h-6 rounded-md border border-border bg-surface px-2 text-xs text-fg"
+                  className="h-8 text-xs"
                   value={shown(asset, "criticality")}
                   onChange={(e) => save(asset, "criticality", e.target.value)}
                 >
                   {CRITICALITY.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                </select>
+                </Select>
               </div>
               {/* Only an openapi asset holds a contract, so only that row offers the way to it: the contract screen is
                   per asset, and a link from a row that cannot have one would be a link to a screen that refuses it. */}

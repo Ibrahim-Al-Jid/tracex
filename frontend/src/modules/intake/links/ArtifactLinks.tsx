@@ -25,7 +25,7 @@ export function ArtifactLinks({ projectId }: { projectId: string }) {
   const links = useLinks(projectId);
   const create = useCreateLink(projectId);
   const [values, setValues] = useState<Record<string, string>>({});
-  const items = links.data?.items ?? [];
+  const items = links.data?.pages.flatMap((page) => page.items) ?? [];
   const filled = FIELDS.every((f) => (values[f.name] ?? "").trim().length > 0);
   // The digests are checked here as well as by the server: a value that cannot be a digest is a typo the reader can see
   // before a round trip, and the server's own refusal still arrives if one slips through.
@@ -111,6 +111,14 @@ export function ArtifactLinks({ projectId }: { projectId: string }) {
             </li>
           ))}
         </ul>
+      )}
+      {links.hasNextPage && (
+        <div className="px-4 py-3">
+          <Button type="button" size="sm" disabled={links.isFetchingNextPage}
+                  onClick={() => void links.fetchNextPage()}>
+            {links.isFetchingNextPage ? "Loading…" : "Load more links"}
+          </Button>
+        </div>
       )}
     </section>
   );

@@ -41,6 +41,7 @@ def fake_repo(tmp_path: Path) -> Path:
     (root / "catalog" / "advisories" / "osv-snapshot").mkdir(parents=True)
     (root / "catalog" / "advisories" / "osv-snapshot" / "SNAPSHOT.json").write_text('{"records":["GHSA-1"]}')
     (root / "catalog" / "advisories" / "osv-snapshot" / "all.zip").write_bytes(b"advisories-v1")
+    shutil.copytree(real / "sandbox" / "profiles", root / "sandbox" / "profiles")
     (root / "sandbox" / "runner").mkdir(parents=True)
     (root / "sandbox" / "runner" / "runner.py").write_text("# runner v1\n")
     # The vocabulary the key digests, and the one input a test can edit to prove an edit misses.
@@ -63,6 +64,21 @@ def test_the_key_is_stable_and_ignores_limits_that_do_not_touch_a_tool(fake_repo
     base = _key(reg, fake_repo)
     assert _key(reg, fake_repo) == base
     assert _key(reg, fake_repo, limits=load_limits().model_copy(update={"page_size_max": 7})) == base
+
+
+def test_the_key_tracks_workspace_and_profile_contents(fake_repo):
+    reg = load_registry()
+    before = _key(reg, fake_repo)
+    limits = load_limits()
+    assert _key(reg, fake_repo, limits=limits.model_copy(update={
+        "analyzer_scratch_bytes": limits.analyzer_scratch_bytes - 1,
+    })) != before
+    profile = fake_repo / "sandbox" / "profiles" / f"{reg.tools['osv-scanner']['profile']}.json"
+    profile.write_bytes(profile.read_bytes() + b"\n")
+    assert _key(reg, fake_repo) != before
+    profile.unlink()
+    assert cache.inputs(reg, "osv-scanner", project_id=PROJECT, artifact_digest=DIGEST, limits=limits,
+                        targets=None, repo=fake_repo) is None
 
 
 def test_a_changed_rule_digest_misses(fake_repo):
@@ -187,6 +203,20 @@ def test_a_stored_result_comes_back_equal_and_only_for_the_same_inputs(world):
     assert "source" not in str(row.versions)  # inputs and digests only
 
 
+def test_a_second_store_queues_the_version_it_replaced(world):
+    """The old bytes are no longer referenced by the row, so the write that replaces them has to say so."""
+    eng, w, store, doc = world
+    pid = w["project_id"]
+    assert cache.store_result(eng, store, pid, doc, _result(), NOW)
+    with eng.connect() as c:
+        first = c.execute(text("SELECT output_ref, versions->>'object_version' AS v FROM cache_entries")).one()
+    assert cache.store_result(eng, store, pid, doc, _result(), NOW)
+    with eng.connect() as c:
+        queued = c.execute(text("SELECT object_ref FROM pending_object_deletions WHERE project_id=:p"),
+                           {"p": pid}).scalars().all()
+    assert f"{first.output_ref}@{first.v}" in queued
+
+
 def test_only_an_ok_result_is_stored(world):
     eng, w, store, doc = world
     assert not cache.store_result(eng, store, w["project_id"], doc, _result("no_targets"), NOW)
@@ -203,6 +233,23 @@ def test_an_expired_entry_is_a_miss_and_is_replaced_and_then_swept(world):
     assert store.list_keys(f"projects/{w['project_id']}") == []
     with eng.connect() as c:
         assert c.execute(text("SELECT count(*) FROM cache_entries")).scalar_one() == 0
+
+
+def test_a_refill_after_expiry_survives_cleanup_of_the_old_version(world, monkeypatch):
+    eng, w, store, doc = world
+    pid = w["project_id"]
+    cache.store_result(eng, store, pid, doc, _result(), NOW)
+    late = NOW + timedelta(seconds=cache.TTL_SECONDS + 1)
+    remove = store.delete_version
+
+    def refill(key, version):
+        # The SQL expiry committed. A new scan writes the same logical key before the old delete is acknowledged.
+        assert cache.store_result(eng, store, pid, doc, _result(), late)
+        remove(key, version)
+
+    monkeypatch.setattr(store, "delete_version", refill)
+    assert cache.sweep_expired(eng, store, late) == 1
+    assert cache.lookup(eng, store, pid, doc, late) == _result()
 
 
 def test_the_maintenance_pass_sweeps_expired_entries(world):

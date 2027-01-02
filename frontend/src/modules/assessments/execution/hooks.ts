@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { cancelScan, createScan, getScanStatus, getToolOutput, listScans, listToolRuns, type ScanBody, type ScanList } from "./api";
 import { newIdempotencyKey } from "../../../shared/api/client";
 import { useApiClient } from "../../../shared/api/useApiClient";
-import { readEveryPage } from "../../../shared/api/pagination";
+import { readUpTo } from "../../../shared/api/pagination";
 import { useSession } from "../../authentication";
 import { projectKey, scanKey } from "../../../shared/lib/query-keys";
 
@@ -26,8 +26,10 @@ export function useScans(projectId: string) {
     queryKey: scanKeys.list(account_id, projectId),
     enabled: projectId !== "",
     queryFn: async ({ signal }) => {
-      const items = await readEveryPage((cursor) => listScans(client, projectId, { cursor }, signal));
-      return { items: items.reverse(), next_cursor: null };
+      // Newest first, from a bounded read: a project with a thousand reviews should not cost a thousand requests to
+      // open its history, and the page says when it stopped early.
+      const { items, truncated } = await readUpTo((cursor) => listScans(client, projectId, { cursor }, signal));
+      return { items: items.reverse(), next_cursor: null, truncated };
     },
   });
 }

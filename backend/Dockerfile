@@ -1,4 +1,4 @@
-# API and migration image. The `docker` CI job builds it and runs the stack on every pull request; see docs/foundation/docker.md.
+# API and migration image. The `docker` CI job builds it and runs the stack on every pull request; see docs/operations.md.
 FROM python:3.12-slim
 WORKDIR /app
 COPY backend/requirements.lock backend/pyproject.toml /app/backend/

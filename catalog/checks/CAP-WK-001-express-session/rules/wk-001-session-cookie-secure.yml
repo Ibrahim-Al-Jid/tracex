@@ -1,4 +1,4 @@
-# REFERENCE SPIKE, not finished R1 work: deliberately minimal; R1 replaces or extends it. See docs/foundation/r1-boundary.md
+# REFERENCE SPIKE, not finished R1 work: deliberately minimal; R1 replaces or extends it. See docs/blueprint/04-detection.md
 rules:
   - id: tracex.wk-001.session-cookie-secure-false
     languages: [javascript, typescript]

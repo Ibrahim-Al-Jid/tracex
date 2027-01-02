@@ -90,8 +90,21 @@ def test_an_npm_advisory_is_read_from_its_ghsa_and_counted_once_across_packages(
 
 
 @pytest.mark.parametrize("payload", [{}, {"vulnerabilities": None}, {"dependencies": None}])
-def test_an_empty_report_is_not_a_crash(payload: dict) -> None:
-    assert audit.problems(payload, payload, {}) == []
+def test_incomplete_reports_fail_closed(payload: dict) -> None:
+    assert audit.problems(payload, payload, {})
+
+
+def test_auditor_status_and_payload_must_agree() -> None:
+    circular = {"vulnerabilities": {"a": {"via": ["b"], "fixAvailable": False},
+                                     "b": {"via": ["a"], "fixAvailable": False}}}
+    assert audit.problems(pip_report(), circular, {}, npm_status=1)
+    assert not audit.problems(pip_report(), npm_report(), {}, pip_status=0, npm_status=0)
+    assert audit.problems(pip_report(), npm_report(), {}, pip_status=1)
+    assert audit.problems(pip_report(), npm_report(), {}, npm_status=2)
+    assert audit.problems({"dependencies": [{"skip_reason": "unavailable"}]}, npm_report(), {})
+    assert audit.problems(pip_report(), {"error": {}, "vulnerabilities": {}}, {})
+    assert audit.problems(pip_report(), {"vulnerabilities": {"demo": {"via": []}}}, {})
+    assert audit.problems({"dependencies": [{"name": "pkg", "version": "1", "vulns": [{}]}]}, npm_report(), {})
 
 
 def test_the_gate_runs_from_the_two_reports_and_says_which_line_failed(tmp_path, capsys) -> None:

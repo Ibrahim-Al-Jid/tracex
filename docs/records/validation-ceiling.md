@@ -21,6 +21,9 @@ counts. This is an external measurement, not a substitute for the capability's o
 cases, the record lists no OWASP categories and uses the fixture proofs and measured near-miss corpus. An unrelated
 benchmark number does not count as evidence.
 
+The two records of that programme - the phase-5 close record and the phase-5 step-zero record - were deleted on 2 January 2027:
+their content is this page and the promotion scan records it cites, and the commits they named are in the history.
+
 ## 10 December 2026: Phase 5 promotion pass
 
 Fifteen more capabilities now publish `validated` findings, bringing the total to twenty. The
@@ -44,7 +47,7 @@ is held on that and on its near-miss tree reporting its own weakness.
 Twenty-two capabilities were promoted on this tree and then six more once the normalisers bound a findings-reporting
 tool's observation to its weakness, bringing the total to seventy-five of seventy-eight. Each was measured three times and the three runs agree on every number that decides the bar;
 [the run record](../records/live-runs/2026-12-26-phase3-promotion-scans.md) lists all twenty-two with their numbers and
-names the nine that did not move, each with its measured reason:
+the six that followed. Its first pass held nine; three of those are still `implemented`, each with its measured reason:
 
 - `CAP-WK-026-dockerfile-root-user` reports no cause line: DS-0002 is an absence, so there is no span for E3 to bind,
   and accepting a file-level locator would change what `validated` means for every tool;

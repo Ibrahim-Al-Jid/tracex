@@ -63,9 +63,10 @@ def check(path: Path) -> list[str]:
     if ".github" in path.parts:
         for where, script in run_blocks(doc):
             cleaned = re.sub(r"\$\{\{.*?\}\}", "X", script)
-            r = subprocess.run(["bash", "-n"], input=cleaned, capture_output=True, text=True, check=False)
+            r = subprocess.run(["bash", "-n"], input=cleaned.encode("utf-8"), capture_output=True, check=False)
             if r.returncode != 0:
-                problems.append(f"{path}: {where}: {r.stderr.strip().splitlines()[0] if r.stderr.strip() else 'bash -n failed'}")
+                reason = r.stderr.decode("utf-8", errors="replace").strip().splitlines()
+                problems.append(f"{path}: {where}: {reason[0] if reason else 'bash -n failed'}")
     return problems
 
 

@@ -76,6 +76,28 @@ def intake(cl, h, pid, aid, cid, key="intake-key-1", **over):
     return cl.post(f"/v1/projects/{pid}/github-intakes", json=body, headers={**h, "Idempotency-Key": key})
 
 
+def test_archive_normalisation_streams_entries_and_preserves_the_exact_bytes(monkeypatch):
+    from tracex.modules.ingestion.validators.archive import STREAM_CHUNK
+
+    files = {"large.bin": hashlib.shake_256(b"fixture").digest(STREAM_CHUNK + 1), "empty": b""}
+    expected = io.BytesIO()
+    with zipfile.ZipFile(expected, "w") as archive:
+        for name, body in sorted(files.items()):
+            info = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            archive.writestr(info, body)
+
+    original = zipfile.ZipExtFile.read
+
+    def bounded_read(stream, size=-1):
+        assert 0 < size <= STREAM_CHUNK
+        return original(stream, size)
+
+    monkeypatch.setattr(zipfile.ZipExtFile, "read", bounded_read)
+    assert unwrap_and_normalise(wrapped(files), load_limits()) == expected.getvalue()
+
+
 def test_the_wrapper_is_removed_and_the_bytes_depend_only_on_the_files():
     limits = load_limits()
     a = unwrap_and_normalise(wrapped(FILES), limits)

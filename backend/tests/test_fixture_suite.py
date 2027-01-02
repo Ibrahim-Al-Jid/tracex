@@ -437,13 +437,12 @@ def test_same_snapshot_gives_the_same_report(pg_admin_url, tmp_path, cap_id, kin
 #: flag, corrected, and a `near_miss` tree holds code that looks like the pattern and is not it: both are the trees that
 #: prove a check is quiet for the right reason, and until this list was widened only the fifteen promoted checks - thirty
 #: cases - ran them (TX-086). A check with no such fixture is not in it, which is a fact about the record, not a filter.
-#: The two checks whose quiet tree is not quiet. Running them for every check found this, which is the point of TX-086:
-#: each fires on its own corrected or near-miss tree, so a user who fixed the pattern or wrote code that only looks like
-#: it is still told the check found something. They are named here with the fact rather than dropped from the
-#: parametrization, and each is a false positive to fix in the check's own change - not by editing the fixture until the
-#: rule stops matching, which would hide the false positive behind a test that passes. The finding itself lives in
-#: `docs/gaps.md` ("Two analyzer checks are not quiet on their own quiet tree"), which is where a reader who is not
-#: looking at this file will find it.
+#: The one check whose quiet tree is not quiet. Running them for every check found this, which is the point of TX-086:
+#: it fires on its own near-miss tree, so a user who wrote code that only looks like the weakness is still told the
+#: check found something. It is named here with the fact rather than dropped from the parametrization, and it is not
+#: fixed by editing the fixture until the rule stops matching, which would hide the case behind a test that passes.
+#: The definition it turns on - whether a placeholder under a credential name is a finding - is the weakness record's,
+#: and the open question is in `docs/gaps.md`, which is where a reader who is not looking at this file will find it.
 #: The two CAP-WK-039 cases this map also held were the fixture's rather than the rule's: both trees were missing the
 #: public access block their own concept says the corrected form carries. The WK-039 observation they counted came from
 #: the sibling rule AWS-0086, and the corrected trees no longer produce it. AWS-0092 reported nothing on either tree
@@ -451,7 +450,7 @@ def test_same_snapshot_gives_the_same_report(pg_admin_url, tmp_path, cap_id, kin
 #: the quiet trees (ERR-19).
 NOT_QUIET = {
     ("CAP-WK-030-dockerfile-do-not-pass-secrets", "near_miss"):
-        "fires on `ENV API_TOKEN=abcd1234efgh5678`, a value that is not a credential",
+        "fires on `ENV API_TOKEN=abcd1234efgh5678`: the check keys on the name, so the placeholder is reported",
 }
 QUIET_CASES = [(cap_id, kind) for cap_id in sorted(REGISTRY.capabilities)
                for kind in ("fixed", "near_miss")
@@ -462,11 +461,12 @@ QUIET_CASES = [(cap_id, kind) for cap_id in sorted(REGISTRY.capabilities)
 def test_a_known_false_positive_is_still_the_one_we_recorded(pg_admin_url, tmp_path, cap_id, kind):
     """The quiet trees we do not assert as quiet, asserted the other way round (ERR-19, IMP-22).
 
-    Three cases across two checks fire on a tree written to be clean for them, and the rule that fires is an external
-    one we do not own: the fixture is right and the rule is wrong. Leaving them unasserted means that if the upstream
-    rule is corrected, nothing here notices and the note goes stale. So the expectation is written down: this tree
-    still produces a finding for its own weakness. The day it stops, this test fails and the note and the rule digests
-    get revisited, which is the point of recording a known defect rather than skipping it.
+    One case fires on a tree written to be clean for it: the WK-030 dockerfile near-miss, whose rule is an external
+    one we do not own and whose weakness record reads a credential-named variable as the finding itself. Leaving it
+    unasserted means that if the rule or the definition changes, nothing here notices and the note goes stale. So the
+    expectation is written down: this tree still produces a finding for its own weakness. The day it stops, this test
+    fails and the note and the rule digests get revisited, which is the point of recording a known defect rather than
+    skipping it. The two WK-039 trees that used to be listed here were the fixture's defect and are corrected.
     """
     cap = REGISTRY.capabilities[cap_id]
     with _database(pg_admin_url) as url:

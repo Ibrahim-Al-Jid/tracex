@@ -2,7 +2,17 @@
 // scenarios read it from the environment: BASE_URL, ORIGIN, SESSION_COOKIE, CSRF_TOKEN, PROJECT_ID, ASSET_ID, SCAN_ID.
 import http from 'k6/http';
 
-export const BASE = __ENV.BASE_URL || 'http://127.0.0.1:8000';
+// Unexpected errors, including an unreadable response, fail the write threshold.
+export function quotaRefusal(response) {
+  if (response.status !== 429) return false;
+  try {
+    return response.json("code") === "quota_exceeded";
+  } catch {
+    return false;
+  }
+}
+
+export const BASE = __ENV.BASE_URL || 'http://localhost:8080';
 // The API checks Origin on every mutation against the configured allowlist, and the value it knows is the web origin,
 // not the API's own address. Compose sets TRACEX_ALLOWED_ORIGINS to http://localhost:8080.
 export const ORIGIN = __ENV.ORIGIN || 'http://localhost:8080';

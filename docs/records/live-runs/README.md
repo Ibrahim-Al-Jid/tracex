@@ -29,8 +29,8 @@ Two of the records here predate this format and are kept as they were written: `
 has no `agents` list, and `2026-12-06-github-intake-route` carries a text `commit` where the format wants the sha and
 its subject. The reader names the field each of them lacks and stops there, instead of failing on the first absent key:
 an old record and a broken one therefore read differently, the old one naming a field the format added later. A missing
-companion is not a parse failure either: 23 of the 26 run records have no JSON document beside them, because the
-document came with the format.
+companion is not a parse failure either: most run records have no JSON document beside them, because the document came
+with the format. How many is a count of this folder, and this page does not type it.
 
 The rest of the document:
 

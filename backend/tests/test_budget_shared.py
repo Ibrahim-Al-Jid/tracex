@@ -17,6 +17,7 @@ from decimal import Decimal
 from typing import Any
 
 import pytest
+from sqlalchemy import text
 
 from helpers import make_world
 from tracex.agents.models.budget import Reservation, ReviewBudget, SharedReviewBudget
@@ -152,6 +153,65 @@ def test_abandon_gives_back_the_tokens_and_the_call(budget_factory: Callable[[in
     b.abandon(reservation)
     assert b.remaining_tokens == 1_000
     assert b.usage.calls == 0
+
+
+def test_a_presumed_call_is_added_to_the_account_it_lands_on(
+        budget_factory: Callable[[int, int], ReviewBudget]) -> None:
+    """A worker that died before recording a call leaves an account that has to carry it anyway.
+
+    The presumption is added to what the budget already holds, never assigned over it: the account it lands on
+    is the one that survived the crash, and replacing it would refund every call in it.
+    """
+    b = budget_factory(10, 10_000)
+    b.presume(1, 2_000)
+    usage = b.usage
+    assert (usage.calls, usage.charged_tokens) == (1, 2_000)
+    b.presume(1, 500)
+    usage = b.usage
+    assert (usage.calls, usage.charged_tokens) == (2, 2_500)
+
+
+def test_a_negative_presumption_is_refused(budget_factory: Callable[[int, int], ReviewBudget]) -> None:
+    b = budget_factory(10, 10_000)
+    with pytest.raises(ValueError):
+        b.presume(-1, 0)
+    with pytest.raises(ValueError):
+        b.presume(0, -1)
+
+
+def test_only_a_ledger_can_say_which_of_its_calls_never_reported(
+        budget_factory: Callable[[int, int], ReviewBudget]) -> None:
+    """A process-local budget keeps no ledger, so it reports nothing and the worker's usage-based seed is the account."""
+    b = budget_factory(10, 10_000)
+    assert b.unreserved_dispatches() == 0
+    assert b.resume_dispatches() is False
+
+
+def test_a_budget_whose_job_row_is_gone_still_answers(engine: Any) -> None:
+    """A lease names a job; a job that is not there has no rival, so the accounting it guards may still be written."""
+    world = make_world(engine)
+    b = SharedReviewBudget(engine, world["project_id"], world["run_id"], 1, 10, 10_000,
+                           lease=(uuid.uuid4(), 1))
+    b.stop()
+    assert b.stopped is True
+
+
+def test_an_attempt_that_lost_the_lease_writes_nothing(engine: Any) -> None:
+    """The claim that took the lease away owns the review; the attempt it replaced must not move the ledger."""
+    world = make_world(engine, with_job=True)
+    with engine.begin() as c:
+        job_id = c.execute(text("SELECT id FROM jobs")).scalar_one()
+        # The shape a reclaim leaves: the same job, leased again under a newer generation by another worker. The
+        # lease columns are set with it because the table refuses a leased job without a lease_until.
+        c.execute(text("UPDATE jobs SET state='leased', lease_generation=2, leased_by='w2', "
+                       "lease_until=now() + interval '1 hour', heartbeat_at=now() WHERE id=:i"), {"i": job_id})
+    b = SharedReviewBudget(engine, world["project_id"], world["run_id"], 1, 10, 10_000, lease=(job_id, 1))
+    request_id = uuid.uuid4()
+    b.complete(request_id)
+    b.fail(request_id)
+    b.reopen(request_id)
+    with engine.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM model_requests")).scalar_one() == 0
 
 
 def test_a_reservation_is_needed_before_a_charge(engine: Any) -> None:
@@ -299,3 +359,51 @@ def test_a_restore_is_refused_when_the_attempt_no_longer_holds_the_lease(engine:
                                 lease=(stale.job_id, stale.generation))
     winner.restore(2, 200)
     assert winner.usage.calls == 2
+
+
+def test_retry_cannot_be_refunded_by_a_late_release_of_the_first_reservation(engine: Any) -> None:
+    first, second = _two_budgets(engine, 3, 1_000)
+    request_id = uuid.uuid4()
+    assert first.begin(request_id)
+    initial = first.try_reserve(400, request_id)
+    assert isinstance(initial, Reservation)
+    first.release(initial)  # definitive refusal, the call counts but its tokens are returned
+    retry = second.try_reserve(300, request_id)
+    assert isinstance(retry, Reservation)
+    assert retry.serial != initial.serial
+    first.release(initial)
+    first.abandon(initial)
+    first.settle(initial, 999)
+    assert (second.usage.calls, second.usage.charged_tokens, second.stopped) == (2, 300, False)
+    second.settle(retry, 80)
+    assert (second.usage.calls, second.usage.charged_tokens) == (2, 80)
+
+
+def test_reclaim_fences_old_reservations_even_before_the_winner_resumes(engine: Any) -> None:
+    world = make_world(engine, with_job=True)
+    now = datetime.now(UTC)
+    with engine.begin() as c:
+        job = leases.claim_next(c, "w1", now, 60)
+    assert isinstance(job, leases.ClaimedJob)
+    first = SharedReviewBudget(engine, world["project_id"], world["run_id"], job.attempt, 2, 1_000,
+                               lease=(job.job_id, job.generation))
+    held = first.reserve(700)
+    assert held is not None
+    with engine.begin() as c:
+        winner = leases.claim_next(c, "w2", now + timedelta(minutes=2), 60)
+    assert isinstance(winner, leases.ClaimedJob)
+    first.abandon(held)
+    first.settle(held, 5)
+    first.stop()
+    assert first.reserve(10) is None
+    assert not first.begin(uuid.uuid4())
+    with pytest.raises(RuntimeError):
+        first.resume_dispatches()
+    current = SharedReviewBudget(engine, world["project_id"], world["run_id"], winner.attempt, 2, 1_000,
+                                 lease=(winner.job_id, winner.generation))
+    assert current.resume_dispatches()
+    first.release(held)
+    assert (current.usage.calls, current.remaining_tokens, current.stopped) == (1, 300, False)
+    assert current.reserve(301) is None
+    assert current.reserve(300) is not None
+    assert current.exhausted

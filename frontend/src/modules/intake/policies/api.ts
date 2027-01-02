@@ -1,7 +1,8 @@
 import type { components } from "../../../generated/schema";
 // The asset type is the one the assets module already names: a second `Asset` here would collide with it at the
 // module's public surface, and the two are the same shape by construction.
-import type { Asset } from "../assets/api";
+import { listAssets, type Asset } from "../assets/api";
+import { readEveryPage } from "../../../shared/api/pagination";
 import type { ApiClient } from "../../../shared/api/client";
 
 export type PolicyVersion = components["schemas"]["PolicyListItem"];
@@ -28,9 +29,9 @@ export const listPolicies = (client: ApiClient, projectId: string, assetId: stri
  * for the openapi asset, and it is why the generic asset screen never has to offer the `policy` kind.
  */
 export async function findPolicyAsset(client: ApiClient, projectId: string, identifier: string): Promise<Asset | null> {
-  const assets = await client.get<components["schemas"]["AssetListOut"]>(
-    `/v1/projects/${encodeURIComponent(projectId)}/assets`, client.sessionSignal);
-  return assets.items.find((asset) => asset.kind === "policy" && asset.identifier === identifier) ?? null;
+  const signal = client.sessionSignal;
+  const assets = await readEveryPage((cursor) => listAssets(client, projectId, cursor, signal));
+  return assets.find((asset) => asset.kind === "policy" && asset.identifier === identifier) ?? null;
 }
 
 export const createPolicyAsset = (client: ApiClient, projectId: string, identifier: string) =>

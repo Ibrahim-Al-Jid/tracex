@@ -131,7 +131,7 @@ export function ProjectLifecycle({
   if (confirmationOnly) return dialog;
 
   return (
-    <section aria-labelledby="lifecycle-h" className="rounded-lg border border-border bg-surface p-4">
+    <section aria-labelledby="lifecycle-h" className="tx-panel p-4">
       <h2 id="lifecycle-h" className="text-sm font-semibold">Delete this project</h2>
       <p className="mt-1 text-sm text-fg-muted">
         A deleted project can be restored from the screen that deleted it, while its restore window is open. After that

@@ -7,8 +7,12 @@ from __future__ import annotations
 import asyncio
 import json
 import uuid
+from datetime import timedelta
+from decimal import Decimal
 
+import pytest
 from sqlalchemy import text
+from tests.test_foundation_units import NOW
 from tests.test_model_usage import CONNECTION, _gateway, _request
 from tests.test_r15_last_proofs import _usage_row
 from tests.test_r15_proofs import _job
@@ -16,6 +20,7 @@ from tests.test_r15_usage import _Sink
 
 from tracex.core.limits import load_limits
 from tracex.engine.run import _restored_budget
+from tracex.infrastructure.jobs import leases
 from tracex.modules.reviews import stages as stage_rows
 
 
@@ -28,6 +33,51 @@ def _agent_row(engine, job, *, agent_id="AGT-003", task_key="review", unit="d5:A
                  "unit_id,attempt) VALUES (:p,:r,:s,'v1','{}'::jsonb,:st,CAST(:u AS jsonb),:a,:k,:un,1) RETURNING id"),
             {"p": job.project_id, "r": job.run_id, "s": stage, "st": state, "a": agent_id, "k": task_key, "un": unit,
              "u": json.dumps(usage or {})}).scalar_one()
+
+
+@pytest.mark.parametrize("outcome", ["unknown", "settled", "abandoned", "rejected"])
+def test_repair_after_a_recorded_first_call_survives_a_worker_crash(engine, outcome):
+    """The first call made it into model_usage. The second never got that far."""
+    job = _job(engine)
+    limits = load_limits()
+    first = _restored_budget(engine, job, limits)
+    agent = _agent_row(engine, job, state="running")
+    initial = first.reserve(500)
+    assert initial is not None
+    first.settle(initial, 100, Decimal("0.01"))
+    _usage_row(engine, job, agent, cost=Decimal("0.01"), charged=100)
+    repair = first.reserve(700)
+    assert repair is not None
+    if outcome == "settled":
+        first.settle(repair, 220, Decimal("0.02"))
+    elif outcome == "abandoned":
+        first.abandon(repair)
+    elif outcome == "rejected":
+        first.release(repair)
+    with engine.begin() as c:
+        winner = leases.claim_next(c, "w2", NOW + timedelta(minutes=5), 60)
+    assert isinstance(winner, leases.ClaimedJob)
+    restored = _restored_budget(engine, winner, limits).usage
+    assert restored.calls == (1 if outcome == "abandoned" else 2)
+    assert restored.charged_tokens == {"unknown": 800, "settled": 320, "abandoned": 100, "rejected": 100}[outcome]
+    assert restored.cost == Decimal("0.03" if outcome == "settled" else "0.01")
+    # A late sink write after the worker's last settlement cannot add or refund either charge.
+    if outcome == "settled":
+        _usage_row(engine, job, agent, cost=Decimal("0.02"), charged=220)
+    assert _restored_budget(engine, winner, limits).usage == restored
+
+
+def test_registered_request_before_reservation_is_free_on_recovery(engine):
+    job = _job(engine)
+    limits = load_limits()
+    budget = _restored_budget(engine, job, limits)
+    _agent_row(engine, job, state="running")
+    assert budget.begin(uuid.uuid4())
+    with engine.begin() as c:
+        winner = leases.claim_next(c, "w2", NOW + timedelta(minutes=5), 60)
+    assert isinstance(winner, leases.ClaimedJob)
+    resumed = _restored_budget(engine, winner, limits)
+    assert (resumed.usage.calls, resumed.usage.charged_tokens) == (0, 0)
 
 
 def test_a_recorded_attempt_usage_above_its_model_usage_rows_is_taken_at_the_higher_number(engine):

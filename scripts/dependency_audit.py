@@ -69,9 +69,63 @@ def recorded(path: Path = RECORD) -> dict[str, dict[str, Any]]:
     return {f"{entry.get('ecosystem')}:{entry.get('id')}": entry for entry in entries}
 
 
+def _report_errors(pip: Any, npm: Any, pip_status: int | None, npm_status: int | None) -> list[str]:
+    """An empty, complete inventory is clean. An incomplete scan cannot answer the question."""
+    errors = []
+    deps = pip.get("dependencies") if isinstance(pip, dict) else None
+    packages = npm.get("vulnerabilities") if isinstance(npm, dict) else None
+    if not isinstance(deps, list) or "error" in pip:
+        errors.append("pip-audit: missing dependencies or auditor error")
+    else:
+        for dep in deps:
+            if (not isinstance(dep, dict) or not dep.get("name") or not dep.get("version") or "skip_reason" in dep
+                    or not isinstance(dep.get("vulns"), list)
+                    or any(not isinstance(v, dict) or not v.get("id") or not isinstance(v.get("fix_versions"), list)
+                           for v in dep["vulns"])):
+                errors.append("pip-audit: incomplete or skipped dependency")
+                break
+        if pip_status is not None and not errors and pip_status != int(any(dep["vulns"] for dep in deps)):
+            errors.append(f"pip-audit: unexpected exit status {pip_status} for this report")
+    if not isinstance(packages, dict) or "error" in npm:
+        errors.append("npm audit: missing vulnerabilities or auditor error")
+    else:
+        for item in packages.values():
+            if (not isinstance(item, dict) or not isinstance(item.get("via"), list) or not item["via"]
+                    or not isinstance(item.get("fixAvailable"), (bool, dict))
+                    or any(v not in packages if isinstance(v, str) else not isinstance(v, dict) or not v.get("source")
+                           for v in item["via"])):
+                errors.append("npm audit: incomplete advisory or unresolved dependency")
+                break
+        else:
+            # Indirect entries reference package names. Every chain must end in an advisory,
+            # even if the dependency graph also contains cycles.
+            parents: dict[str, list[str]] = {}
+            resolved: set[str] = set()
+            for name, item in packages.items():
+                for via in item["via"]:
+                    if isinstance(via, str):
+                        parents.setdefault(via, []).append(name)
+                    else:
+                        resolved.add(name)
+            pending = list(resolved)
+            while pending:
+                for parent in parents.get(pending.pop(), []):
+                    if parent not in resolved:
+                        resolved.add(parent)
+                        pending.append(parent)
+            if len(resolved) != len(packages):
+                errors.append("npm audit: dependency chain without a concrete advisory")
+        if npm_status is not None and npm_status != int(bool(packages)):
+            errors.append(f"npm audit: unexpected exit status {npm_status} for this report")
+    return errors
+
+
 def problems(python_payload: dict[str, Any], npm_payload: dict[str, Any],
-             record: dict[str, dict[str, Any]]) -> list[str]:
+             record: dict[str, dict[str, Any]], *, pip_status: int | None = None, npm_status: int | None = None) -> list[str]:
     """Everything that makes the audit a failure, in the words the job prints."""
+    errors = _report_errors(python_payload, npm_payload, pip_status, npm_status)
+    if errors:
+        return errors
     reported = {f"{row['ecosystem']}:{row['id']}": row
                 for row in python_advisories(python_payload) + npm_advisories(npm_payload)}
     found: list[str] = []
@@ -97,10 +151,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--pip-json", type=Path, required=True, help="pip-audit --format json output")
     parser.add_argument("--npm-json", type=Path, required=True, help="npm audit --json output")
     parser.add_argument("--record", type=Path, default=RECORD, help="the advisories recorded with a reason")
+    parser.add_argument("--pip-status", type=int)
+    parser.add_argument("--npm-status", type=int)
     args = parser.parse_args(argv)
-    python_payload = json.loads(args.pip_json.read_text(encoding="utf-8"))
-    npm_payload = json.loads(args.npm_json.read_text(encoding="utf-8"))
-    found = problems(python_payload, npm_payload, recorded(args.record))
+    try:
+        python_payload = json.loads(args.pip_json.read_text(encoding="utf-8"))
+        npm_payload = json.loads(args.npm_json.read_text(encoding="utf-8"))
+        found = problems(python_payload, npm_payload, recorded(args.record),
+                         pip_status=args.pip_status, npm_status=args.npm_status)
+    except (ValueError, OSError) as exc:
+        print(f"::error title=dependency-audit::could not read audit input ({type(exc).__name__})")
+        return 1
     if found:
         for line in found:
             print(f"::error title=dependency-audit::{line}")

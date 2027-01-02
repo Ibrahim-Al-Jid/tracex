@@ -12,10 +12,11 @@ output is checked again by the caller on the way in, exactly like an upload.
 from __future__ import annotations
 
 import io
+import shutil
 import zipfile
 
 from tracex.core.limits import Limits
-from tracex.modules.ingestion.validators.archive import ArchiveRejected, validate_zip
+from tracex.modules.ingestion.validators.archive import STREAM_CHUNK, ArchiveRejected, validate_zip
 
 FIXED_TIME = (1980, 1, 1, 0, 0, 0)
 
@@ -33,7 +34,9 @@ def unwrap_and_normalise(data: bytes, limits: Limits) -> bytes:
             info = zipfile.ZipInfo(path, FIXED_TIME)
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o644 << 16
-            target.writestr(info, source.read(entry.raw_name))
+            info.file_size = entry.size
+            with source.open(entry.raw_name) as reader, target.open(info, "w") as writer:
+                shutil.copyfileobj(reader, writer, length=STREAM_CHUNK)
     return out.getvalue()
 
 

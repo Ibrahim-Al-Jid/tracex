@@ -17,9 +17,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-# The export formats are one list, read from the schema module: a migration that restated it would be a second copy that
-# can disagree with the model the application checks against.
-from tracex.infrastructure.database.schema import EXPORT_FORMATS
+# This revision must recreate the contract as it stood at 0046, even after later formats ship.
+EXPORT_FORMATS = ("json", "pdf", "sarif")
 
 revision = "0046"
 down_revision = "0045"
@@ -133,6 +132,15 @@ def downgrade() -> None:
     answer - the alternative is deleting somebody's row - and the rollback check runs on an empty database, where there is
     nothing to refuse.
     """
+    # A link between two existing ZIP versions can pass every old check. Lock both tables until the
+    # end of the transaction so a concurrent import cannot land between preflight and DROP TABLE.
+    op.execute("LOCK TABLE artifact_links, imported_observations IN ACCESS EXCLUSIVE MODE")
+    op.execute(
+        "DO $$ BEGIN "
+        "IF EXISTS (SELECT 1 FROM artifact_links) OR EXISTS (SELECT 1 FROM imported_observations) THEN "
+        "RAISE EXCEPTION '0046 rollback would discard artifact links or imported observations'; "
+        "END IF; END $$;"
+    )
     op.execute("ALTER TABLE exports DROP CONSTRAINT ck_exports_format")
     op.execute("ALTER TABLE exports ADD CONSTRAINT ck_exports_format CHECK (format IN ('json', 'pdf'))")
     op.execute("ALTER TABLE artifacts DROP CONSTRAINT ck_artifacts_kind")

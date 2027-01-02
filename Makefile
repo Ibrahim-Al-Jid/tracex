@@ -35,19 +35,32 @@ include catalog/tools/tool-pins.env
 OSV_VERSION = $(OSV_SCANNER_VERSION)
 OSV_SHA256 = $(OSV_SCANNER_SHA256)
 
-.PHONY: install-analyzers
-install-analyzers:
-	@mkdir -p $(ANALYZER_ROOT)/bin $(ANALYZER_DL)
-	@if [ ! -x $(ANALYZER_ROOT)/bin/semgrep ]; then \
-		python3 -m venv $(ANALYZER_ROOT) && $(ANALYZER_ROOT)/bin/pip install semgrep==$(SEMGREP_VERSION); \
-	fi
-	@fetch() { if [ ! -s "$$3" ]; then curl -fsSL -o "$$3" "$$1"; fi; echo "$$2  $$3" | sha256sum -c -; }; \
-		fetch https://github.com/google/osv-scanner/releases/download/v$(OSV_VERSION)/osv-scanner_linux_amd64 \
+.PHONY: verify-analyzers install-analyzers
+verify-analyzers:
+	@mkdir -p "$(ANALYZER_DL)"
+	@set -eu; fetch() { \
+		if [ ! -s "$$3" ]; then \
+			tmp=$$(mktemp "$$3.XXXXXX"); \
+			trap 'rm -f "$$tmp"' EXIT; \
+			curl -fsSL -o "$$tmp" "$$1"; \
+			printf '%s  %s\n' "$$2" "$$tmp" | sha256sum -c -; \
+			mv -f "$$tmp" "$$3"; \
+			trap - EXIT; \
+		else \
+			printf '%s  %s\n' "$$2" "$$3" | sha256sum -c -; \
+		fi; \
+	}; \
+		fetch "$(OSV_SCANNER_URL)" \
 			$(OSV_SHA256) $(ANALYZER_DL)/osv-scanner; \
-		fetch https://github.com/gitleaks/gitleaks/releases/download/v$(GITLEAKS_VERSION)/gitleaks_$(GITLEAKS_VERSION)_linux_x64.tar.gz \
+		fetch "$(GITLEAKS_URL)" \
 			$(GITLEAKS_SHA256) $(ANALYZER_DL)/gitleaks.tar.gz; \
-		fetch https://github.com/aquasecurity/trivy/releases/download/v$(TRIVY_VERSION)/trivy_$(TRIVY_VERSION)_Linux-64bit.tar.gz \
+		fetch "$(TRIVY_URL)" \
 			$(TRIVY_SHA256) $(ANALYZER_DL)/trivy.tar.gz
+
+install-analyzers: verify-analyzers
+	@python3 -m venv "$(ANALYZER_ROOT)"
+	@"$(ANALYZER_ROOT)/bin/python" -m pip install --require-hashes -r backend/analyzers.lock
+	@"$(ANALYZER_ROOT)/bin/python" -m pip check
 	@install -m 0755 $(ANALYZER_DL)/osv-scanner $(ANALYZER_ROOT)/bin/osv-scanner
 	@tar -xzf $(ANALYZER_DL)/gitleaks.tar.gz -C $(ANALYZER_ROOT)/bin gitleaks
 	@tar -xzf $(ANALYZER_DL)/trivy.tar.gz -C $(ANALYZER_ROOT)/bin trivy

@@ -129,6 +129,8 @@ def sleepy():
 if mode == "spin":
     spin()
 if mode == "sleep":
+    with open("/work/out/started", "w") as marker:
+        marker.write("running")
     sleepy()
 if mode == "bigfile":
     attempt("oversize_file", big_file)

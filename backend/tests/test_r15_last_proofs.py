@@ -214,4 +214,9 @@ def test_a_crash_then_resume_restores_the_cost_of_the_priced_call_made_before_th
     budget then reports no cost although the specialist's priced call (real gateway, real model_usage row) is stored."""
     (rows, tokens, cost), _dead, first = _crash_then_resume(fresh_db_url, tmp_path, "row_write")
     assert rows >= 1 and cost is not None and cost > 0, "the specialist's priced call was written before the crash"
-    assert first.cost == cost, "the restored budget carries the cost the earlier attempt incurred"
+    # The resumed budget carries the cost the review was charged, and it is never less than what the usage rows
+    # hold. It can be more: a call that went out before the crash stays charged, because the provider may have
+    # billed it, and only a reservation settled into the ledger says otherwise. Restoring from the usage rows
+    # alone refunded that call, which is the behaviour this now guards against.
+    assert first.cost is not None and first.cost >= cost, \
+        "the restored budget carries the cost the earlier attempt incurred, and the crashed call stays charged"

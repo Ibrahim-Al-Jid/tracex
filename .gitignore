@@ -10,6 +10,7 @@ node_modules/
 .ruff_cache/
 .mypy_cache/
 .local-secrets/
+.local-objects/
 dist/
 # The wheel build writes here when it is run from inside the repository (python -m build, uv build). It was
 # not ignored, so one `git add -A` after a packaging check put 206 files of duplicated source - and a second
@@ -17,6 +18,7 @@ dist/
 # exact path is the prevention; the habit is to build in a scratch directory outside the checkout.
 /backend/build/
 loadtest/.data/
+/work/
 
 # Local-only trees. The evaluation corpus is fetched into evaluation/, not committed, and apps/ is the old layout's
 # leftovers with Playwright output inside it. Neither belongs in a commit. They were not ignored, so a `git add -A` in

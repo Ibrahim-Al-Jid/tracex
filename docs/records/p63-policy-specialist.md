@@ -23,9 +23,10 @@ things this role could do harm with: widening the statement, inventing a referen
 project compliant, secure or safe. A link is compared on its two recorded digests and its recorded state and nothing
 else, and a predicate with no evidence shown for it is `unknown` rather than passed.
 
-## Why it cannot run yet
+## What it was waiting on
 
-Three things are missing, and none of them is in this item's files.
+Three things were missing on 23 December, and none of them was in this item's files. All three have since landed; the
+addendum at the end of this record says when and where.
 
 1. **P6.1's policy contract (Rana's).** Migration 0046 widened `assets.kind` and `artifacts.kind` to allow `policy`, but
    a widened vocabulary is not a contract: nothing ingests a policy document, nothing reads one, and no observation
@@ -54,3 +55,25 @@ it takes no tool from anyone.
 
 The next step is an observation for a policy statement or a stored link, and a lead route that assigns it. The prompt
 and the reads are already pinned here, so that step does not have to change the words the model is given.
+
+## Addendum (2 January 2027): the three dependencies landed
+
+This record was written in the present tense on 23 December and three of its statements were true that day and are not
+true now. The code, not this page, is the authority; the three, with the commit that landed each:
+
+1. **A policy is ingested.** `backend/src/tracex/modules/intake/policies.py` (25 December, `149a6091`) and
+   `backend/src/tracex/api/routes/policies.py` (26 December, `bc56d3a9`) store a policy document as an artifact and
+   produce the observations a declared policy statement is assessed from, and `PoliciesPanel.tsx` is the screen that
+   declares one.
+2. **A route stores and refuses a link.** `backend/src/tracex/api/routes/links.py` and
+   `backend/src/tracex/modules/intake/links.py` (26 December, `bc56d3a9`) store a link, re-verify it and refuse one with
+   ADR-057's 422, and `ArtifactLinks.tsx` is the screen that declares one.
+3. **The lead hands a declaration to AGT-004.** `backend/src/tracex/agents/lead.py` names `DECLARED_KINDS` and
+   `plan_declared`, which give the policy specialist one task per declaration on an allocation of its own, and
+   `backend/tests/test_p63_declared_dispatch.py` (26 December, `18990529`) walks the stage over a plan that carries
+   declared work only.
+
+So the profile is no longer reviewed data that loads and validates and nothing more: it is planned and dispatched by
+kind. What this addendum still does not claim is a live model run of AGT-004. No recorded review has shown a model a
+policy or a link and kept the answer, so the specialist's dispatch is proved by a test over a plan rather than by a
+run, and the P6 row of [07-delivery](../blueprint/07-delivery.md) is where that state is recorded.

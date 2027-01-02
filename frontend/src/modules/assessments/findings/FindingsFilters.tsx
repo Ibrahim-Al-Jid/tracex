@@ -1,4 +1,5 @@
 import { Label } from "../../../shared/ui/forms/label";
+import { Select } from "../../../shared/ui/forms/select";
 
 /** The states a reader can filter by, as the API declares them. "All findings" is the default, so nothing is hidden. */
 export const FINDING_FILTERS = [
@@ -24,38 +25,38 @@ export function FindingsFilters({ filter, severity, check, file, severities, che
         <div className="flex flex-wrap items-end gap-2">
           <div>
             <Label htmlFor="findings-filter" className="mb-0">Show</Label>
-            <select
+            <Select
               id="findings-filter"
               value={filter}
               onChange={(e) => setParam("show", e.target.value === "all" ? "" : e.target.value)}
-              className="tx-native-select h-8 px-2 text-xs"
+              
             >
               {FINDING_FILTERS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
-            </select>
+            </Select>
           </div>
           <div>
             <Label htmlFor="findings-severity" className="mb-0">Severity</Label>
-            <select
+            <Select
               id="findings-severity"
               value={severity}
               onChange={(e) => setParam("severity", e.target.value)}
-              className="tx-native-select h-8 px-2 text-xs"
+              
             >
               <option value="">Any severity</option>
               {severities.map((v) => <option key={v} value={v}>{v}</option>)}
-            </select>
+            </Select>
           </div>
           <div>
             <Label htmlFor="findings-check" className="mb-0">Check</Label>
-            <select
+            <Select
               id="findings-check"
               value={check}
               onChange={(e) => setParam("check", e.target.value)}
-              className="tx-native-select h-8 px-2 text-xs"
+              
             >
               <option value="">Any check</option>
               {checks.map((v) => <option key={v} value={v}>{v}</option>)}
-            </select>
+            </Select>
           </div>
           <div>
             <Label htmlFor="findings-file" className="mb-0">File</Label>

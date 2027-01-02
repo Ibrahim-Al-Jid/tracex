@@ -33,6 +33,31 @@ function shown(client: unknown) {
 }
 
 describe("PoliciesPanel", () => {
+  it("finds the policy after 50 assets and pages past its first 50 versions", async () => {
+    const get = vi.fn(async (path: string) => {
+      if (path.endsWith("/assets")) {
+        return { items: Array.from({ length: 50 }, (_, i) => ({ id: String(i), kind: "source" })), next_cursor: "more+assets" };
+      }
+      if (path.endsWith("/assets?cursor=more%2Bassets")) {
+        return { items: [{ id: "p51", identifier: "internal-policy", kind: "policy" }], next_cursor: null };
+      }
+      if (path.endsWith("/p51/policies")) {
+        return { items: Array.from({ length: 50 }, (_, i) => ({ id: String(i), label: `old ${i}` })), next_cursor: "more+versions" };
+      }
+      if (path.endsWith("/p51/policies?cursor=more%2Bversions")) {
+        return { items: [{ id: "last", label: "version 51" }], next_cursor: null };
+      }
+      throw new Error(`Unexpected page ${path}`);
+    });
+    const request = vi.fn();
+    shown({ get, request });
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Load more versions" }));
+    expect(await screen.findByText("version 51")).toBeInTheDocument();
+    expect(screen.getByText("old 0")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Load more versions" })).toBeNull();
+    expect(request).not.toHaveBeenCalled();
+  });
+
   it("says a policy has no version yet when the project holds no policy asset", async () => {
     shown(api());
     expect(await screen.findByText("No versions yet")).toBeInTheDocument();

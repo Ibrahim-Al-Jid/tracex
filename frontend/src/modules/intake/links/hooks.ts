@@ -1,5 +1,5 @@
 import { projectKey } from "../../../shared/lib/query-keys";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useApiClient } from "../../../shared/api/useApiClient";
 import { useSession } from "../../authentication";
 import { createLink, listLinks, type ArtifactLink, type LinkBody } from "./api";
@@ -11,9 +11,11 @@ export function linkKeys(account: string, projectId: string) {
 export function useLinks(projectId: string) {
   const client = useApiClient();
   const { account_id } = useSession();
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: linkKeys(account_id, projectId),
-    queryFn: ({ signal }) => listLinks(client, projectId, null, signal),
+    queryFn: ({ pageParam, signal }) => listLinks(client, projectId, pageParam, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.next_cursor,
   });
 }
 

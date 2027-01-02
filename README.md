@@ -35,6 +35,12 @@ Prerequisite: Docker with Compose v2, which is Docker Desktop on Windows and mac
 | `./stop.sh` or `.\stop.ps1` | Stops the stack and keeps the database and the uploads. |
 | `./stop.sh --delete-data` or `.\stop.ps1 -DeleteData` | Also deletes the database and the uploads, after you type `DELETE`. |
 
+Run the launcher from the repository root or use its full path. Docker Compose v2 with `up --wait` and a
+running Linux container engine are required. On Windows, use PowerShell or Git Bash. Keep shell scripts
+on LF line endings. The launchers validate Compose and preserve existing settings. If you copied the example,
+supply a random session secret of at least 32 characters in the ignored local environment file.
+A normal stop preserves both data volumes and your local configuration. [Failure and recovery steps](docs/operations.md).
+
 Then open http://localhost:8080. The stack is PostgreSQL, a one-shot migration, the API, the review worker, a
 maintenance pass, the alert watcher and the web container; [compose.yaml](compose.yaml) is the list and
 [docs/operations.md](docs/operations.md) says what has been verified. It has been run end to end on a Linux CI runner
@@ -154,18 +160,9 @@ reads `catalog/` and nothing else.
 
 ## Documentation
 
-| Page | What it is for |
-|---|---|
-| [docs/blueprint/README.md](docs/blueprint/README.md) | the design baseline, seven chapters |
-| [docs/architecture.md](docs/architecture.md) | how the system is built, module by module |
-| [docs/gaps.md](docs/gaps.md) | what has never run, and what is known to be wrong |
-| [docs/requirements-traceability.md](docs/requirements-traceability.md) | one row per requirement, naming the module or the test that proves it |
-| [docs/security.md](docs/security.md) | the authorization matrix and the generated coverage table |
-| [docs/quality.md](docs/quality.md) | what the tests prove and what they do not |
-| [docs/operations.md](docs/operations.md) | running it: probes, alerts, and the checks that need a key or a deployment |
-| [docs/adr/README.md](docs/adr/README.md) | the decision records |
-| [docs/records/](docs/records/) | dated records of live runs and CI failures |
-| [docs/foundation/](docs/foundation/) | subsystem pages not yet folded into the four living pages |
+[docs/README.md](docs/README.md) is the map: one line per document, the groups they sit in, and the table that says
+which page owns which kind of statement. `scripts/check_docs_paths.py` keeps it complete, so a document that exists and
+has no line there fails the `docs-paths` CI job. This file does not keep a second copy of that list.
 
 ## Configuration
 

@@ -130,6 +130,15 @@ FENCE = re.compile(r"^\s*(```|~~~)")
 #: repository root is read, which is the shape a page uses when it tells the reader where to look next.
 BARE_DOC = re.compile(r"(?<![\w/.-])((?:docs|backend|frontend|catalog|scripts|configs|contracts|loadtest|sandbox)/[\w./-]+\.md)(?![\w/])")
 
+#: A data file names a document too. Three were already broken and nothing read them: a JSON vocabulary, a rule's YAML
+#: header and a Dockerfile each pointed at a document that had moved or never existed, and the Markdown-only sweep could
+#: not see any of them. Only a ``docs/...md`` token is read here, and only in a file that is not Markdown, because that is
+#: the shape whose whole meaning is "go and read this page": a JSON string, a YAML comment, a Dockerfile comment.
+DATA_DOC = re.compile(r"(?<![\w/.-])(docs/[\w./-]+\.md)(?![\w/])")
+DATA_SUFFIXES = (".json", ".yml", ".yaml")
+DATA_NAMES = ("Dockerfile",)
+
+
 #: A source file's comments and docstrings name this repository's layout as often as a document does, and a reference to
 #: a document that moved is a stale claim either way. Six module headers went on citing a deleted
 #: `docs/foundation/phase-boundary.md` through a sweep that read only Markdown, so comments and docstrings are read too.
@@ -1041,6 +1050,44 @@ def map_problems(root: Path) -> list[Problem]:
     return problems
 
 
+def data_files(root: Path) -> list[Path]:
+    """Every tracked JSON, YAML and Dockerfile, as git knows it.
+
+    Markdown is not in this list: a document's references are read by :func:`check_file`, which understands code spans,
+    links and prose. These files carry no markup, so the only claim this reads is a bare ``docs/...md`` token.
+    """
+    try:
+        listed = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "-z", "--", "*.json", "*.yml", "*.yaml", *DATA_NAMES],
+            capture_output=True, check=True).stdout.decode("utf-8", "replace")
+    except (OSError, subprocess.CalledProcessError):
+        names = [p for p in root.rglob("*") if p.suffix in DATA_SUFFIXES or p.name in DATA_NAMES]
+        return sorted(p for p in names if p.is_file() and not (NOT_IN_A_CHECKOUT & set(p.relative_to(root).parts)))
+    return sorted(path for path in (root / name for name in listed.split("\0") if name) if path.is_file())
+
+
+def check_data_file(root: Path, path: Path) -> list[Problem]:
+    """A ``docs/...md`` token in a data file has to name a document that exists."""
+    rel = path.relative_to(root).as_posix()
+    if rel.startswith("docs/"):
+        # A document's own references are read with the rest of the documents, where a code span and a link are told
+        # apart from prose; reading it here as well would report the same reference twice.
+        return []
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        return [Problem(Path(rel), 0, "", f"unreadable: {exc}")]
+    problems: list[Problem] = []
+    for number, line in enumerate(text.splitlines(), start=1):
+        for token in DATA_DOC.findall(line):
+            cleaned = strip_decorations(token)
+            if PLACEHOLDER.search(cleaned):
+                continue
+            if not (root / cleaned).is_file():
+                problems.append(Problem(Path(rel), number, token, "named path does not exist"))
+    return problems
+
+
 def main(argv: list[str]) -> int:
     root = ROOT
     files: list[Path] = []
@@ -1096,6 +1143,8 @@ def main(argv: list[str]) -> int:
     sources = [] if files else python_files(root)
     problems.extend(p for f in sources
                     for p in check_source_file(root, f, strict_references=strict_references))
+    data = [] if files else data_files(root)
+    problems.extend(p for f in data for p in check_data_file(root, f))
     if not files and root == ROOT:
         # The whole-tree run of this repository is the one that can answer for the map: a single-file run checks that
         # file, and a `--root` at a test tree has no map to be complete.
@@ -1129,7 +1178,7 @@ def main(argv: list[str]) -> int:
           f"(code spans read in every chapter; {historical} historical record(s) exempt, {closed} of them saying where "
           f"the record ends; "
           f"links read in all {len(targets)}; record blocks compared: {records}; "
-          f"source comments and docstrings read in all {len(sources)}"
+          f"source comments and docstrings read in all {len(sources)}; data files read: {len(data)}"
           + (f"; strict references: {len(PROVED)} proved removed, {len(SETTLED)} settled by a declared form, "
              f"{len(OPEN)} left open)" if strict_references else "")
           + (f"; {len(APPROVED_UNVERIFIED)} approved unverified, {len(PROVED) + len(SETTLED)} verified, "

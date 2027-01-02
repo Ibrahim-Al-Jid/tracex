@@ -117,9 +117,18 @@ def _crash_and_resume(fresh_db_url, tmp_path, mode):
         _run(eng, job, store, seam)
     assert world.crashed, "the crash happened inside the gateway call"
     before = _usage_rows(eng)
+    # What the ledger had already charged for a call whose usage row never landed, read before the resume, while
+    # the dead attempt's reservations are still the only rows the request ids can be matched against.
+    crashed_charge = _charged_at_crash(eng)
     first_budgets = len(world.budgets)
     assert _run(eng, _reclaim(eng), store, seam) == "completed"
-    return eng, world, before, first_budgets
+    return eng, world, before, first_budgets, crashed_charge
+
+
+def _charged_at_crash(eng) -> int:
+    """What the review's account held when the worker died, read from the budget row itself."""
+    with eng.connect() as c:
+        return int(c.execute(text("SELECT charged_tokens FROM review_budgets")).scalar_one())
 
 
 def _by_agent(eng, rows):
@@ -131,7 +140,7 @@ def test_m9_a_crash_inside_the_provider_call_is_counted_once_through_its_row_and
     """Mid-flight mode. Fails if the restore's `int(r.n) == 0` guard is removed (the crashed call is then charged twice:
     once through its error row, once as a presumed call), if the model_usage totals are not restored (the priced
     specialist call is lost), or if the gateway stops writing the row for a call that died."""
-    eng, world, before, first = _crash_and_resume(fresh_db_url, tmp_path, "mid_flight")
+    eng, world, before, first, _dead = _crash_and_resume(fresh_db_url, tmp_path, "mid_flight")
     limits = load_limits()
     pre = _by_agent(eng, before)
     assert [a for a, _ in pre] == ["AGT-001", "AGT-003"], pre
@@ -157,21 +166,25 @@ def test_m9_a_crash_inside_the_provider_call_is_counted_once_through_its_row_and
 
 @NEEDS_TOOLS
 def test_m9_a_process_death_before_the_usage_row_is_presumed_one_call_and_the_priced_call_survives(fresh_db_url, tmp_path):
-    """Death-before-row mode. Fails if the restore drops the presumption (`calls += 1` / `tokens += restore_tokens`): the
-    dead call has no row, so the resumed budget would show one call and the reviewer's spend would be refunded."""
-    eng, world, before, first = _crash_and_resume(fresh_db_url, tmp_path, "death_before_row")
+    """Death-before-row mode. The reviewer's call was dispatched, so the ledger charged it before the process died, and
+    the resumed account keeps that charge instead of restoring from the usage rows, which never received a row for it.
+    Fails if the resume refunds the dead call, charges it a second time, or presumes the agent's reserve on top."""
+    eng, world, before, first, crashed_charge = _crash_and_resume(fresh_db_url, tmp_path, "death_before_row")
     pre = _by_agent(eng, before)
     assert [a for a, _ in pre] == ["AGT-001"], "no row exists for the call that died: " + repr(pre)
     spec = pre[0][1]
     assert spec.cost is not None and spec.cost > 0
-    with eng.connect() as c:
-        reserve = c.execute(text("SELECT (budget->>'restore_tokens')::int FROM agent_runs "
-                               "WHERE agent_id='AGT-003' AND attempt=1")).scalar_one()
-    assert reserve > 0
     resumed = [u for a, u in world.budgets[first:] if a == "AGT-003"][0]
-    assert resumed.calls == 2, "the specialist's call plus the one the dead worker presumably made"
-    assert resumed.charged_tokens == spec.charged_tokens + reserve, "the presumed call is charged at its recorded reserve"
-    assert resumed.cost == spec.cost, "the priced call written before the crash is not lost"
+    assert resumed.calls == 2, "the specialist's call plus the one the dead worker made"
+    # The dead call is charged, and charged once: the resumed account is exactly the account the ledger held when the
+    # worker died, read from the budget row before the resume. A refund would drop to the specialist's 150 alone, a
+    # second charge of the dead call would add its reservation again, and presuming the agent's 2000-token reserve on
+    # top of a charge the ledger already made would add that instead.
+    assert crashed_charge > spec.charged_tokens, (crashed_charge, spec.charged_tokens)
+    assert resumed.charged_tokens == crashed_charge, (resumed.charged_tokens, crashed_charge)
+    # The priced call written before the crash survives, and the ledger also carries the cost of the call that died:
+    # its charge stays, so the resumed account reports at least what the usage rows hold and never less.
+    assert resumed.cost is not None and resumed.cost >= spec.cost, (resumed.cost, spec.cost)
     after = _usage_rows(eng)
     assert [tuple(r) for r in after[:1]] == [tuple(r) for r in before]
     assert world.provider_calls["AGT-001"] == 1

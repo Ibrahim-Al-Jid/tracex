@@ -85,8 +85,9 @@ test("projects and models have direct navigation and the old models URL still op
   await expect(nav.getByRole("link", { name: "Projects" })).toHaveAttribute("aria-current", "page");
   const projects = page.getByRole("list", { name: "Active projects" });
   await expect(projects.getByRole("link").first()).toContainText("Beta");
-  await page.getByRole("button", { name: /Sort projects/ }).press("Enter");
-  await page.getByRole("option", { name: "Name A–Z" }).click();
+  // One select component everywhere, and it is a native one: the screen is driven the way a reader drives it, by
+  // choosing the option, not by opening a listbox that only one screen used to have.
+  await page.getByRole("combobox", { name: "Sort projects" }).selectOption({ label: "Name A–Z" });
   await expect(projects.getByRole("link").first()).toContainText("Alpha");
   await page.getByRole("searchbox", { name: "Search projects" }).fill("beta");
   await expect(projects.getByRole("link")).toHaveCount(1);
