@@ -212,17 +212,28 @@ jobs:
             /tmp/dl
           key: analyzer-tools-${{ runner.os }}-${{ steps.pins.outputs.key }}
       - name: Install the analyzer binaries the tests import
+        # The cache is a shortcut, never the source of these binaries. It is keyed by the pins and populated by another
+        # job, so a cold cache - a new lockfile, an evicted entry, a run on a ref that has never seen one - used to
+        # leave gitleaks and trivy missing in this job: eight tests then skipped for a missing tool and the skip gate
+        # failed the shard, which is exactly what happened on the first push to main after this lockfile landed. Every
+        # binary is fetched here at its pinned digest, so the job stands on its own and the cache only saves the fetch.
         run: |
           set -e
           mkdir -p /tmp/sg/bin /tmp/dl
           /usr/bin/python3 -m venv /tmp/sg
           /tmp/sg/bin/python -m pip install --require-hashes -r backend/analyzers.lock
           /tmp/sg/bin/python -m pip check
-          if [ ! -s /tmp/dl/osv-scanner ]; then
-            curl -fsSL -o /tmp/dl/osv-scanner "${OSV_SCANNER_URL}"
-          fi
-          echo "${OSV_SCANNER_SHA256}  /tmp/dl/osv-scanner" | sha256sum -c -
+          fetch() {  # url digest dest
+            if [ ! -s "$3" ]; then curl -fsSL -o "$3" "$1"; fi
+            echo "$2  $3" | sha256sum -c -
+          }
+          fetch "${OSV_SCANNER_URL}" "${OSV_SCANNER_SHA256}" /tmp/dl/osv-scanner
+          fetch "${GITLEAKS_URL}" "${GITLEAKS_SHA256}" /tmp/dl/gitleaks.tar.gz
+          fetch "${TRIVY_URL}" "${TRIVY_SHA256}" /tmp/dl/trivy.tar.gz
           install -m 0755 /tmp/dl/osv-scanner /tmp/sg/bin/osv-scanner
+          tar -xzf /tmp/dl/gitleaks.tar.gz -C /tmp/sg/bin gitleaks
+          tar -xzf /tmp/dl/trivy.tar.gz -C /tmp/sg/bin trivy
+          chmod +x /tmp/sg/bin/gitleaks /tmp/sg/bin/trivy
       # What a full run would collect depends on the tools present (some tests are skipped at import without Semgrep,
       # OSV-Scanner or bubblewrap), so the reference list is collected here, in the shards' own environment.
       #
@@ -862,17 +873,28 @@ jobs:
             /tmp/dl
           key: analyzer-tools-${{ runner.os }}-${{ steps.pins.outputs.key }}
       - name: Install the analyzer binaries the tests import
+        # The cache is a shortcut, never the source of these binaries. It is keyed by the pins and populated by another
+        # job, so a cold cache - a new lockfile, an evicted entry, a run on a ref that has never seen one - used to
+        # leave gitleaks and trivy missing in this job: eight tests then skipped for a missing tool and the skip gate
+        # failed the shard, which is exactly what happened on the first push to main after this lockfile landed. Every
+        # binary is fetched here at its pinned digest, so the job stands on its own and the cache only saves the fetch.
         run: |
           set -e
           mkdir -p /tmp/sg/bin /tmp/dl
           /usr/bin/python3 -m venv /tmp/sg
           /tmp/sg/bin/python -m pip install --require-hashes -r backend/analyzers.lock
           /tmp/sg/bin/python -m pip check
-          if [ ! -s /tmp/dl/osv-scanner ]; then
-            curl -fsSL -o /tmp/dl/osv-scanner "${OSV_SCANNER_URL}"
-          fi
-          echo "${OSV_SCANNER_SHA256}  /tmp/dl/osv-scanner" | sha256sum -c -
+          fetch() {  # url digest dest
+            if [ ! -s "$3" ]; then curl -fsSL -o "$3" "$1"; fi
+            echo "$2  $3" | sha256sum -c -
+          }
+          fetch "${OSV_SCANNER_URL}" "${OSV_SCANNER_SHA256}" /tmp/dl/osv-scanner
+          fetch "${GITLEAKS_URL}" "${GITLEAKS_SHA256}" /tmp/dl/gitleaks.tar.gz
+          fetch "${TRIVY_URL}" "${TRIVY_SHA256}" /tmp/dl/trivy.tar.gz
           install -m 0755 /tmp/dl/osv-scanner /tmp/sg/bin/osv-scanner
+          tar -xzf /tmp/dl/gitleaks.tar.gz -C /tmp/sg/bin gitleaks
+          tar -xzf /tmp/dl/trivy.tar.gz -C /tmp/sg/bin trivy
+          chmod +x /tmp/sg/bin/gitleaks /tmp/sg/bin/trivy
       - run: cd backend && alembic upgrade head
       - name: Start the API and one worker
         run: |
